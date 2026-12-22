@@ -1,23 +1,22 @@
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
-import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { executionInput, executionQuery } from "@open-base/core/work/routine/domain/work-input"
+import { executionInput, executionQuery } from "@open-base/core/work/routine/interface/work-input"
 import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
-import { prepareRoutineAccess } from "@/lib/routine/http/prepare-routine-access"
+import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 業務実行台帳の参照権限を要求する
 export const GET = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("query", executionQuery),
+  requireRoutinePermission("routine:read"),
   async (c) => {
-    const access = await prepareRoutineAccess(c, "routine:read")
+    const access = c.var.routineAccess
     const query = c.req.valid("query")
-    const data = await new WorkExecutionRepository(access).executions(query)
+    const workExecutionRepository = new WorkExecutionRepository(c)
+    const data = await workExecutionRepository.executions(access, query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -29,12 +28,14 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("json", executionInput),
+  requireRoutinePermission("routine:record"),
   async (c) => {
-    const access = await prepareRoutineAccess(c, "routine:record")
+    const access = c.var.routineAccess
     const input = c.req.valid("json")
-    const repository = new WorkExecutionRepository(access)
+    const repository = new WorkExecutionRepository(c)
     try {
-      return c.json(await repository.record(input))
+      const result = await repository.record(access, input)
+      return c.json(result)
     } catch (error) {
       if (error instanceof WorkExecutionConflict)
         throw new HTTPException(409, { message: error.message })

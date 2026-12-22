@@ -1,19 +1,17 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { prepareProjectDeletion } from "@/api/http/prepare-project-deletion"
-import { recordKinds } from "@open-base/core/work/project/domain/client-project-command"
-import { deleteClientProject } from "@open-base/core/work/project/application/delete-client-project"
+import { projectDeletionGuards } from "@/api/http/project-deletion-guards"
+import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { DeleteClientProject } from "@open-base/core/work/project/application/delete-client-project"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ record: z.uuid().lowercase() })
 const query = z.strictObject({
-  kind: z.enum(recordKinds),
+  kind: z.enum(ClientProjectChangeValue.recordKinds),
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
@@ -25,16 +23,16 @@ export const DELETE = factory.createHandlers(
   async (c) => {
     const { record: id } = c.req.valid("param")
     const { kind, expected_revision } = c.req.valid("query")
-    const actor = await prepareEmployedActor(
-      c,
+    const actor = await c.var.requireEmployedActor(
       kind === "effort" ? "project:record" : "project:write",
     )
-    const result = await deleteClientProject(
-      new ClientProjectRepository(actor),
-      kind,
-      { id, expected_revision },
-      prepareProjectDeletion(actor.db),
-    )
+    const context = withRevisionAccess(c, actor)
+    const clientProjectRepository = new ClientProjectRepository(context)
+    const deleteClientProject = new DeleteClientProject(context, {
+      clientProjectRepository,
+      ...projectDeletionGuards(context),
+    })
+    const result = await deleteClientProject.execute({ kind, id, expected_revision })
     if (result === "client_project_unavailable") throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)

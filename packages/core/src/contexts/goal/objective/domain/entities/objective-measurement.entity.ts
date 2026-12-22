@@ -1,12 +1,13 @@
-import { z } from "zod"
 import {
-  decimalScale,
-  objectiveMeasurementCommandSchema,
+  ObjectiveMeasurementValue,
   type ObjectiveMeasurementCommand,
-} from "@open-base/core/goal/objective/domain/objective-command"
+} from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
+import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
+import { omitKeys } from "@open-base/core/lib/object/utils"
+import { z } from "zod"
 import type { ObjectiveIndicatorSnapshot } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 
-export const objectiveMeasurementSnapshotSchema = objectiveMeasurementCommandSchema.extend({
+export const objectiveMeasurementSnapshotSchema = ObjectiveMeasurementValue.schema.extend({
   /** 測る目標。記録した時点の指標の版から写し、版を足しても変えない。 */
   objective_id: z.uuid(),
   /** この版を記録した人の従業員。 */
@@ -37,12 +38,55 @@ export type ObjectiveMeasurementContext = Readonly<{
   employeeId: string
 }>
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  indicatorId: string
+  indicatorRevision: number
+  measuredOn: string
+  value: string
+  evidence: string
+  source: { kind: "manual" } | { kind: "import"; origin: string; retrieved_at: string }
+  action: "void" | "record" | "correct"
+  objectiveId: string
+  recordedBy: string
+  status: "void" | "recorded"
+  reason: string | undefined
+}>
+
 /**
  * 実績値の版。記録するときは指標の最新の版を指し、値は指標の桁数で書く。訂正は同じ指標の版のまま値、時点、根拠を
  * 改め、取消は内容を変えずに版を足す。取り消した実績値には版を足さない。定義を改定しても、前の実績値は当時の版を指す。
  */
 export class ObjectiveMeasurementEntity {
-  private constructor(readonly snapshot: Readonly<ObjectiveMeasurementSnapshot>) {
+  readonly id
+  readonly baseRevision
+  readonly indicatorId
+  readonly indicatorRevision
+  readonly measuredOn
+  readonly value
+  readonly evidence
+  readonly source
+  readonly action
+  readonly objectiveId
+  readonly recordedBy
+  readonly status
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.indicatorId = props.indicatorId
+    this.indicatorRevision = props.indicatorRevision
+    this.measuredOn = props.measuredOn
+    this.value = props.value
+    this.evidence = props.evidence
+    this.source = props.source
+    this.action = props.action
+    this.objectiveId = props.objectiveId
+    this.recordedBy = props.recordedBy
+    this.status = props.status
+    this.reason = props.reason
     Object.freeze(this)
   }
 
@@ -52,11 +96,11 @@ export class ObjectiveMeasurementEntity {
     definition: ObjectiveMeasurementDefinition,
     context: ObjectiveMeasurementContext,
   ): ObjectiveMeasurementEntity | ObjectiveMeasurementFailure {
-    const next = objectiveMeasurementCommandSchema.parse(input)
+    const next = new ObjectiveMeasurementValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "objective_measurement_revision_conflict"
     if (previous?.status === "void") return "objective_measurement_void"
-    const { indicator } = definition
+    const indicator = definition.indicator
     if (!previous) {
       if (next.action !== "record") return "invalid_objective_measurement"
       if (!indicator || indicator.status !== "active" || indicator.id !== next.indicator_id)
@@ -73,28 +117,37 @@ export class ObjectiveMeasurementEntity {
         return "invalid_objective_measurement"
       if (!indicator || indicator.id !== next.indicator_id) return "objective_indicator_unavailable"
       if (next.action === "void") {
-        const { action: _a, reason: _r, expected_revision: _e, ...kept } = next
-        const {
-          action: _pa,
-          reason: _pr,
-          expected_revision: _pe,
-          status: _s,
-          objective_id: _o,
-          recorded_by: _b,
-          ...before
-        } = previous
+        const kept = omitKeys(next, ["action", "reason", "expected_revision"])
+        const before = omitKeys(previous, [
+          "action",
+          "reason",
+          "expected_revision",
+          "status",
+          "objective_id",
+          "recorded_by",
+        ])
         if (JSON.stringify(kept) !== JSON.stringify(before)) return "invalid_objective_measurement"
       }
     }
-    if (decimalScale(next.value) !== indicator.scale || next.measured_on > context.today)
-      return "invalid_objective_measurement"
-    return new ObjectiveMeasurementEntity(
-      Object.freeze({
-        ...next,
-        objective_id: indicator.objective_id,
-        recorded_by: context.employeeId,
-        status: next.action === "void" ? "void" : "recorded",
-      }),
+    if (
+      objectiveFieldsRules.decimalScale(next.value) !== indicator.scale ||
+      next.measured_on > context.today
     )
+      return "invalid_objective_measurement"
+    return new ObjectiveMeasurementEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      indicatorId: next.indicator_id,
+      indicatorRevision: next.indicator_revision,
+      measuredOn: next.measured_on,
+      value: next.value,
+      evidence: next.evidence,
+      source: next.source,
+      action: next.action,
+      objectiveId: indicator.objective_id,
+      recordedBy: context.employeeId,
+      status: next.action === "void" ? "void" : "recorded",
+      reason: next.reason,
+    })
   }
 }

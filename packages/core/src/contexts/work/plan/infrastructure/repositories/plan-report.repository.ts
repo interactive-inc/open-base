@@ -1,10 +1,7 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { planReportRevisions as reports } from "@open-base/core/database/schema/work/plan/plans"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   planReportSnapshotSchema,
@@ -44,7 +41,7 @@ const fields = {
 const field = (name: keyof typeof fields) => fields[name]
 
 export class PlanReportRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 作業報告の版を一覧し、読んだ版を監査に残す。`from` と `to` は報告の日で絞る。 */
   list(query: PlanReportQuery) {
@@ -55,8 +52,7 @@ export class PlanReportRepository {
     }
     if (query.from !== undefined) conditions.push(sql`${field("reported_on")} >= ${query.from}`)
     if (query.to !== undefined) conditions.push(sql`${field("reported_on")} <= ${query.to}`)
-    return readCatalogRevisions<PlanReportSnapshot>(
-      this.c,
+    return this.c.var.revisions.read<PlanReportSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -70,12 +66,14 @@ export class PlanReportRepository {
 
   /** 書込みの前に、同じ冪等キーの版と最新の版を、報告した本人の記録に限って読む。 */
   async load(id: string, key: string, employeeId: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, reports, {
+    const loaded = await this.c.var.revisions.load(reports, {
       id,
       key,
       compare: "latest",
       owner: sql`json_extract(${reports.snapshotJson}, '$.reporter_id') = ${employeeId}`,
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -84,51 +82,68 @@ export class PlanReportRepository {
 
   /** 同じ人が同じ工程の同じ日に、取り消していない報告を持つか。 */
   async hasRecorded(phaseId: string, employeeId: string, reportedOn: string) {
-    const { db, guards } = this.c
-    const [result] = await db.batch<{ found: number }>([
-      toD1Statement(
-        db,
-        sql`SELECT EXISTS (SELECT 1 FROM ${reports} current
+    const result = (
+      await this.c.env.DB.batch<{ found: number }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT EXISTS (SELECT 1 FROM ${reports} current
           WHERE ${field("phase_id")} = ${phaseId} AND ${field("reporter_id")} = ${employeeId}
             AND ${field("reported_on")} = ${reportedOn}
             AND ${latest} AND ${field("status")} = 'recorded') AS found`,
-      ),
-      ...guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return result?.results[0]?.found === 1
   }
 
   /** 報告した本人の作業報告の最新の版。他の人の報告は無いものとして扱う。 */
   async latest(id: string, employeeId: string): Promise<PlanReportVersion | null> {
-    const { db, guards } = this.c
-    const [result] = await db.batch<{ revision: number; snapshot_json: string }>([
-      toD1Statement(
-        db,
-        sql`SELECT current.revision, current.snapshot_json FROM ${reports} current
+    const result = (
+      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.revision, current.snapshot_json FROM ${reports} current
           WHERE current.record_id = ${id} AND ${latest} AND ${field("reporter_id")} = ${employeeId}`,
-      ),
-      ...guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = result?.results[0]
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
   /** 最新の版でこの工程を指す作業報告が、取り消したものも含めて一件でもあるか。 */
   async hasAny(phaseId: string) {
-    const { db, guards } = this.c
-    const [result] = await db.batch<{ found: number }>([
-      toD1Statement(
-        db,
-        sql`SELECT EXISTS (SELECT 1 FROM ${reports} current
+    const result = (
+      await this.c.env.DB.batch<{ found: number }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT EXISTS (SELECT 1 FROM ${reports} current
           WHERE ${field("phase_id")} = ${phaseId} AND ${latest}) AS found`,
-      ),
-      ...guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return result?.results[0]?.found === 1
   }
 
   save(report: PlanReportEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: report.snapshot, key, references })
+    const command = {
+      id: report.id,
+      expected_revision: report.baseRevision,
+      phase_id: report.phaseId,
+      reported_on: report.reportedOn,
+      minutes: report.minutes,
+      work: report.work,
+      issues: report.issues,
+      action: report.action,
+      reason: report.reason,
+      project_id: report.projectId,
+      reporter_id: report.reporterId,
+      status: report.status,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 
   /**
@@ -136,7 +151,7 @@ export class PlanReportRepository {
    * ことを同じバッチで確かめ、間に版が足されていれば `reference_unavailable` を返す。
    */
   async delete(report: PlanReportVersion, references: readonly D1PreparedStatement[]) {
-    const result = await deleteCatalogRecord(this.c, storage, {
+    const result = await this.c.var.revisions.delete(storage, {
       id: report.snapshot.id,
       expected_revision: report.revision,
       owner: sql`json_extract(${reports.snapshotJson}, '$.reporter_id') = ${report.snapshot.reporter_id}`,

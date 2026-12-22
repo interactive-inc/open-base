@@ -1,8 +1,9 @@
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { z } from "zod"
 import {
-  clientProjectCommandSchema,
-  type ClientProjectCommand,
-} from "@open-base/core/work/project/domain/client-project-command"
+  ClientProjectChangeValue,
+  type ClientProjectChange,
+} from "@open-base/core/work/project/domain/values/client-project-change.value"
 import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
 
 const source = z.discriminatedUnion("kind", [
@@ -17,85 +18,174 @@ const source = z.discriminatedUnion("kind", [
 export type ReferenceSource = z.infer<typeof source>
 const sources = z.strictObject({ customer: source, offering: source.nullable() })
 type Sources = z.infer<typeof sources>
+type ClientProjectAllocation =
+  | { order_id: string; line_number: number; quantity: number }
+  | undefined
+type ClientProjectObjective = { id: string; revision: number } | undefined
+
+type Props = Readonly<{
+  kind: "project" | "effort"
+  name: string | undefined
+  customerId: string | undefined
+  offeringId: string | null | undefined
+  ownerEmployeeId: string | undefined
+  description: string | undefined
+  status: "active" | "completed" | "cancelled" | "planned" | "void" | "recorded"
+  startsOn: string | null | undefined
+  dueOn: string | null | undefined
+  plannedMinutes: number | null | undefined
+  remainingMinutes: number | null | undefined
+  id: string
+  baseRevision: number
+  allocation: ClientProjectAllocation
+  objective: ClientProjectObjective
+  reason: string | undefined
+  projectId: string | undefined
+  workedOn: string | undefined
+  minutes: number | undefined
+  provenance: Sources | null
+}>
+
 export class ClientProjectEntity {
-  private constructor(
-    readonly command: ClientProjectCommand,
-    readonly provenance: Sources | null,
-  ) {}
+  readonly kind
+  readonly name
+  readonly customerId
+  readonly offeringId
+  readonly ownerEmployeeId
+  readonly description
+  readonly status
+  readonly startsOn
+  readonly dueOn
+  readonly plannedMinutes
+  readonly remainingMinutes
+  readonly id
+  readonly baseRevision
+  readonly allocation
+  readonly objective
+  readonly reason
+  readonly projectId
+  readonly workedOn
+  readonly minutes
+  readonly provenance
+
+  private constructor(props: Props) {
+    this.kind = props.kind
+    this.name = props.name
+    this.customerId = props.customerId
+    this.offeringId = props.offeringId
+    this.ownerEmployeeId = props.ownerEmployeeId
+    this.description = props.description
+    this.status = props.status
+    this.startsOn = props.startsOn
+    this.dueOn = props.dueOn
+    this.plannedMinutes = props.plannedMinutes
+    this.remainingMinutes = props.remainingMinutes
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.allocation = props.allocation
+    this.objective = props.objective
+    this.reason = props.reason
+    this.projectId = props.projectId
+    this.workedOn = props.workedOn
+    this.minutes = props.minutes
+    this.provenance = props.provenance
+    Object.freeze(this)
+  }
   static restore(value: unknown) {
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new ClientProjectError(503, "invalid_project_snapshot")
-    const { reference_sources, ...fields } = value as Record<string, unknown>
-    const command = clientProjectCommandSchema.parse(fields)
+    const source = value as Record<string, unknown>
+    const reference_sources = source.reference_sources
+    const fields = omitKeys(source, ["reference_sources"])
+    const command = ClientProjectChangeValue.parse(fields)
     const provenance =
-      command.kind === "effort"
+      command.action.kind === "effort"
         ? null
         : reference_sources === undefined
           ? {
               customer: { kind: "local" as const },
-              offering: command.offering_id ? { kind: "local" as const } : null,
+              offering: command.action.offering_id ? { kind: "local" as const } : null,
             }
           : sources.parse(reference_sources)
+    return ClientProjectEntity.fromVersion(command, provenance)
+  }
+
+  private static fromVersion(command: ClientProjectChangeValue, provenance: Sources | null) {
     if (
-      command.kind === "project" &&
-      Boolean(command.offering_id) !== Boolean(provenance?.offering)
+      command.action.kind === "project" &&
+      Boolean(command.action.offering_id) !== Boolean(provenance?.offering)
     )
       throw new ClientProjectError(503, "invalid_project_snapshot")
-    return new ClientProjectEntity(command, provenance)
+    return new ClientProjectEntity({
+      kind: command.action.kind,
+      name: "name" in command.action ? command.action.name : undefined,
+      customerId: "customer_id" in command.action ? command.action.customer_id : undefined,
+      offeringId: "offering_id" in command.action ? command.action.offering_id : undefined,
+      ownerEmployeeId:
+        "owner_employee_id" in command.action ? command.action.owner_employee_id : undefined,
+      description: "description" in command.action ? command.action.description : undefined,
+      status: command.action.status,
+      startsOn: "starts_on" in command.action ? command.action.starts_on : undefined,
+      dueOn: "due_on" in command.action ? command.action.due_on : undefined,
+      plannedMinutes:
+        "planned_minutes" in command.action ? command.action.planned_minutes : undefined,
+      remainingMinutes:
+        "remaining_minutes" in command.action ? command.action.remaining_minutes : undefined,
+      id: command.id,
+      baseRevision: command.expected_revision,
+      allocation: "allocation" in command.action ? command.action.allocation : undefined,
+      objective: "objective" in command.action ? command.action.objective : undefined,
+      reason: command.reason,
+      projectId: "project_id" in command.action ? command.action.project_id : undefined,
+      workedOn: "worked_on" in command.action ? command.action.worked_on : undefined,
+      minutes: "minutes" in command.action ? command.action.minutes : undefined,
+      provenance,
+    })
   }
   static change(
     previous: ClientProjectEntity | null,
-    command: ClientProjectCommand,
+    input: ClientProjectChange,
     resolved: { customer?: ReferenceSource; offering?: ReferenceSource },
   ) {
-    const prior = previous?.command
-    if (
-      prior
-        ? prior.id !== command.id ||
-          prior.kind !== command.kind ||
-          prior.expected_revision + 1 !== command.expected_revision
-        : command.expected_revision !== 0
-    )
-      throw new ClientProjectError(409, "client_project_write_conflict")
-    if (command.kind === "effort") {
-      if (prior?.kind === "effort" && prior.project_id !== command.project_id)
+    const prior = previous
+    const command = ClientProjectChangeValue.parse(input)
+    if (!command.follows(prior)) throw new ClientProjectError(409, "client_project_write_conflict")
+    if (command.action.kind === "effort") {
+      if (prior?.kind === "effort" && prior.projectId !== command.action.project_id)
         throw new ClientProjectError(409, "client_project_write_conflict")
-      return new ClientProjectEntity(command, null)
+      return ClientProjectEntity.fromVersion(command, null)
     }
     const before = prior?.kind === "project" ? prior : null
     if (
       before &&
-      (JSON.stringify(before.allocation) !== JSON.stringify(command.allocation) ||
+      (JSON.stringify(before.allocation) !== JSON.stringify(command.action.allocation) ||
         (before.allocation &&
-          (before.customer_id !== command.customer_id ||
-            before.offering_id !== command.offering_id ||
+          (before.customerId !== command.action.customer_id ||
+            before.offeringId !== command.action.offering_id ||
             before.status === "cancelled" ||
             before.status === "completed")))
     )
       throw new ClientProjectError(409, "project_allocation_fixed")
     if (
-      command.allocation &&
+      command.action.allocation &&
       !before &&
-      command.status !== "planned" &&
-      command.status !== "active"
+      command.action.status !== "planned" &&
+      command.action.status !== "active"
     )
       throw new ClientProjectError(409, "invalid_project_allocation")
     const customer =
-      before?.customer_id === command.customer_id
+      before?.customerId === command.action.customer_id
         ? previous?.provenance?.customer
         : resolved.customer
-    const offering = !command.offering_id
+    const offering = !command.action.offering_id
       ? null
-      : before?.offering_id === command.offering_id
+      : before?.offeringId === command.action.offering_id
         ? previous?.provenance?.offering
         : resolved.offering
-    if (!customer || (command.offering_id && !offering))
+    if (!customer || (command.action.offering_id && !offering))
       throw new ClientProjectError(409, "client_project_reference_unavailable")
-    if (command.allocation && (customer.kind !== "local" || offering?.kind !== "local"))
+    if (command.action.allocation && (customer.kind !== "local" || offering?.kind !== "local"))
       throw new ClientProjectError(409, "project_allocation_local_only")
-    return new ClientProjectEntity(command, { customer, offering: offering ?? null })
-  }
-  snapshot() {
-    return this.provenance ? { ...this.command, reference_sources: this.provenance } : this.command
+    return ClientProjectEntity.fromVersion(command, { customer, offering: offering ?? null })
   }
 }

@@ -1,26 +1,25 @@
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
-import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { definitionInput, definitionQuery } from "@open-base/core/work/routine/domain/work-input"
+import { definitionInput, definitionQuery } from "@open-base/core/work/routine/interface/work-input"
 import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
-import { prepareRoutineAccess } from "@/lib/routine/http/prepare-routine-access"
+import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { prepareCompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-
-const factory = createFactory<HonoEnv>()
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import { RecordRoutineDefinition } from "@open-base/core/work/routine/application/record-routine-definition"
 
 // @authorization permission - 業務実行台帳の参照権限を要求する
 export const GET = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("query", definitionQuery),
+  requireRoutinePermission("routine:read"),
   async (c) => {
-    const access = await prepareRoutineAccess(c, "routine:read")
+    const access = c.var.routineAccess
     const query = c.req.valid("query")
-    const data = await new WorkExecutionRepository(access).definitions(query)
+    const workExecutionRepository = new WorkExecutionRepository(c)
+    const data = await workExecutionRepository.definitions(access, query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -32,23 +31,23 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("json", definitionInput),
+  requireRoutinePermission("routine:manage"),
   async (c) => {
-    const access = await prepareRoutineAccess(c, "routine:manage")
+    const access = c.var.routineAccess
     const input = c.req.valid("json")
-    const guard = await prepareCompanyAuthoritySnapshotGuard(
-      { database: access.database },
-      { accountIds: [], employeeCodes: [] },
-    )
-    if (guard instanceof Error) throw new HTTPException(503)
-    const owner = await openCompanyEmployeeDirectory(c).findById(
-      restoreWorkforceId("employee", input.owner_employee_id),
-    )
-    if (owner instanceof Error) throw new HTTPException(503)
-    if (input.status === "active" && owner?.employment?.status !== "ACTIVE")
-      throw new HTTPException(422, { message: "active_owner_required" })
-    const repository = new WorkExecutionRepository({ ...access, guards: [...access.guards, guard] })
+    const authority = new CompanyAuthoritySnapshotGuard(c)
+    const employees = new OpenCompanyEmployeeDirectory(c)
+    const workExecutionRepository = new WorkExecutionRepository(c)
+    const recordRoutineDefinition = new RecordRoutineDefinition(c, {
+      authority,
+      employees,
+      workExecutionRepository,
+    })
     try {
-      return c.json(await repository.saveDefinition(input))
+      const result = await recordRoutineDefinition.execute({ access, ...input })
+      if (result === "unavailable") throw new HTTPException(503)
+      if (result === "active_owner_required") throw new HTTPException(422, { message: result })
+      return c.json(result)
     } catch (error) {
       if (error instanceof WorkExecutionConflict)
         throw new HTTPException(409, { message: error.message })

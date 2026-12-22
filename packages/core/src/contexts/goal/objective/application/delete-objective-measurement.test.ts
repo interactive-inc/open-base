@@ -1,5 +1,8 @@
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
+import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { expect, test } from "vitest"
-import { deleteObjectiveMeasurement } from "@open-base/core/goal/objective/application/delete-objective-measurement"
+import { DeleteObjectiveMeasurement } from "@open-base/core/goal/objective/application/delete-objective-measurement"
 import type { ObjectiveSnapshot } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 import type { ObjectiveMeasurementSnapshot } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 
@@ -40,14 +43,16 @@ const measurement: ObjectiveMeasurementSnapshot = {
 function fake() {
   const deleted: string[] = []
   const context = {
-    measurements: {
+    measurementsRepository: repositoryFake(ObjectiveMeasurementRepository, {
       latest: async () => ({ revision: 1, snapshot: measurement }),
       delete: async (_command: unknown, employeeId: string) => {
         deleted.push(employeeId)
         return { id: measurement.id, deleted_revisions: 1 }
       },
-    },
-    objectives: { latest: async () => ({ revision: 1, snapshot: objective }) },
+    }),
+    objectivesRepository: repositoryFake(ObjectiveRepository, {
+      latest: async () => ({ revision: 1, snapshot: objective }),
+    }),
   }
   return { context, deleted }
 }
@@ -58,18 +63,33 @@ test("記録した人と目標の管理者は実績値を消せ、他の閲覧�
   const { context, deleted } = fake()
   const command = { id: measurement.id, expected_revision: 1 }
   for (const employee of [recorder, owner])
-    expect(await deleteObjectiveMeasurement(context, command, as(employee))).toEqual({
+    expect(
+      await new DeleteObjectiveMeasurement(unitContext, context).execute({
+        ...command,
+        viewer: as(employee),
+      }),
+    ).toEqual({
       id: measurement.id,
       deleted_revisions: 1,
     })
-  expect(await deleteObjectiveMeasurement(context, command, as(viewer))).toBe(
-    "objective_manager_required",
-  )
-  expect(await deleteObjectiveMeasurement(context, command, as(crypto.randomUUID()))).toBe(
-    "objective_measurement_unavailable",
-  )
   expect(
-    await deleteObjectiveMeasurement(context, { ...command, expected_revision: 2 }, as(owner)),
+    await new DeleteObjectiveMeasurement(unitContext, context).execute({
+      ...command,
+      viewer: as(viewer),
+    }),
+  ).toBe("objective_manager_required")
+  expect(
+    await new DeleteObjectiveMeasurement(unitContext, context).execute({
+      ...command,
+      viewer: as(crypto.randomUUID()),
+    }),
+  ).toBe("objective_measurement_unavailable")
+  expect(
+    await new DeleteObjectiveMeasurement(unitContext, context).execute({
+      ...command,
+      expected_revision: 2,
+      viewer: as(owner),
+    }),
   ).toBe("objective_measurement_revision_conflict")
   expect(deleted).toEqual([recorder, owner])
 })

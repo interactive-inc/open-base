@@ -1,18 +1,23 @@
-import {
-  catalogDeletionCommandSchema,
-  type CatalogDeletionCommand,
-} from "@open-base/core/lib/validation/catalog-deletion.schema"
-import {
-  canManageObjective,
-  canViewObjective,
-  type ObjectiveViewer,
-} from "@open-base/core/goal/objective/domain/policies/objective-visibility.policy"
-import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
+import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import {
+  ObjectiveVisibilityService,
+  type ObjectiveViewer,
+} from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
 
-type Context = Readonly<{
-  measurements: Pick<ObjectiveMeasurementRepository, "latest" | "delete">
-  objectives: Pick<ObjectiveRepository, "latest">
+const objectiveVisibilityService = new ObjectiveVisibilityService()
+
+type Deps = Readonly<{
+  measurementsRepository: ObjectiveMeasurementRepository
+  objectivesRepository: ObjectiveRepository
+}>
+
+type Props = Readonly<{
+  readonly id: string
+  readonly expected_revision: number
+  viewer: ObjectiveViewer
 }>
 
 /**
@@ -20,25 +25,39 @@ type Context = Readonly<{
  * 消せる。閲覧できない目標の実績値は無い実績値と区別しない。読んだ最新の版を前提にし、消したことは監査に残す。再送は
  * 無い実績値として返す。
  */
-export async function deleteObjectiveMeasurement(
-  c: Context,
-  input: CatalogDeletionCommand,
-  viewer: ObjectiveViewer,
-) {
-  const command = catalogDeletionCommandSchema.parse(input)
-  const measurement = await c.measurements.latest(command.id)
-  const objective = measurement && (await c.objectives.latest(measurement.snapshot.objective_id))
-  if (!measurement || !objective || !canViewObjective(objective.snapshot, viewer))
-    return "objective_measurement_unavailable"
-  if (
-    measurement.snapshot.recorded_by !== viewer.employeeId &&
-    !canManageObjective(objective.snapshot, viewer.employeeId)
-  )
-    return "objective_manager_required"
-  if (measurement.revision !== command.expected_revision)
-    return "objective_measurement_revision_conflict"
-  const result = await c.measurements.delete(command, viewer.employeeId)
-  if (result === "catalog_record_unavailable") return "objective_measurement_unavailable"
-  if (typeof result === "string") return "objective_measurement_revision_conflict"
-  return result
+export class DeleteObjectiveMeasurement {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
+    const measurement = await this.deps.measurementsRepository.latest(command.id)
+    const objective =
+      measurement &&
+      (await this.deps.objectivesRepository.latest(measurement.snapshot.objective_id))
+    if (
+      !measurement ||
+      !objective ||
+      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
+    )
+      return "objective_measurement_unavailable"
+    if (
+      measurement.snapshot.recorded_by !== props.viewer.employeeId &&
+      !objectiveVisibilityService.canManageObjective(objective.snapshot, props.viewer.employeeId)
+    )
+      return "objective_manager_required"
+    if (measurement.revision !== command.expected_revision)
+      return "objective_measurement_revision_conflict"
+    const result = await this.deps.measurementsRepository.delete(command, props.viewer.employeeId)
+    if (result === "catalog_record_unavailable") return "objective_measurement_unavailable"
+    if (typeof result === "string") return "objective_measurement_revision_conflict"
+    return result
+  }
 }

@@ -2,17 +2,14 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-client"
 import { destructive, jsonResult, segment } from "@/mcp/lib/api-tool"
-import {
-  clientProjectCommandSchema,
-  recordKinds,
-} from "@open-base/core/work/project/domain/client-project-command"
+import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
 export function registerProjectTools(server: McpServer) {
   server.tool(
     "project_records",
     "List client projects or effort. A project includes planned, actual, remaining, forecast, and variance minutes. Set history with a record ID to read its revisions.",
     {
-      kind: z.enum(recordKinds),
+      kind: z.enum(ClientProjectChangeValue.recordKinds),
       id: z.uuid().optional(),
       project_id: z.uuid().optional().describe("Filter effort by project"),
       customer_id: z.uuid().optional().describe("Filter projects by customer"),
@@ -35,7 +32,7 @@ export function registerProjectTools(server: McpServer) {
     "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
     {
       idempotency_key: z.uuid(),
-      record: clientProjectCommandSchema,
+      record: ClientProjectChangeValue.schema,
     },
     async ({ idempotency_key, record }) => ({
       content: [
@@ -56,7 +53,7 @@ export function registerProjectTools(server: McpServer) {
     "project_delete",
     "Delete a client project or an effort record with all its versions only with explicit user intent, including a completed or cancelled project and a voided effort. Effort can be deleted only by the person who recorded it; other people's effort is not found. A project that still has effort, plan phases or daily reports is refused: delete those first. Pass the kind and the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     {
-      kind: z.enum(recordKinds),
+      kind: z.enum(ClientProjectChangeValue.recordKinds),
       id: z.uuid(),
       expected_revision: z.number().int().positive().max(2147483647),
     },

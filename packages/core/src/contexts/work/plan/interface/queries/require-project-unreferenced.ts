@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
   planPhaseRevisions,
@@ -9,12 +10,17 @@ import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
  * 案件を消すときに、削除と同じバッチで工程と作業報告の参照を検査する。工程と作業報告のどの版も案件を指していなければ
  * 通し、一つでも指していれば全体を取り消す。工程と作業報告は案件を変えないので、残る記録はどれも案件を指したままになる。
  */
-export function requireProjectUnreferenced(db: D1Database, projectId: string) {
-  return batchGuard(
-    db,
-    sql`NOT EXISTS (SELECT 1 FROM ${planPhaseRevisions}
+export class RequireProjectUnreferenced {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+  execute(projectId: string) {
+    return batchGuard(
+      this.c.env.DB,
+      sql`NOT EXISTS (SELECT 1 FROM ${planPhaseRevisions}
       WHERE json_extract(${planPhaseRevisions.snapshotJson}, '$.project_id') = ${projectId})
     AND NOT EXISTS (SELECT 1 FROM ${planReportRevisions}
       WHERE json_extract(${planReportRevisions.snapshotJson}, '$.project_id') = ${projectId})`,
-  )
+    )
+  }
 }

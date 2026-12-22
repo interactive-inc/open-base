@@ -1,22 +1,15 @@
-import { sql } from "drizzle-orm"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
-import type {
-  SystemClockContext,
-  SystemD1Context,
-} from "@open-base/core/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
 import {
-  systemWorkActorSchema,
-  systemWorkAuthenticationSchema,
+  systemWorkActorRules,
   type SystemWorkActor,
   type SystemWorkAuthentication,
-} from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
+} from "@open-base/core/work/task/lib/work/system-work-actor-rules"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { OpenPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
-type Context = SystemD1Context &
-  SystemClockContext &
-  Readonly<{ authentication: SystemReadAuthentication }>
 export type SystemWorkAuthorization = Readonly<{
   actor: SystemWorkActor
   authentication: SystemWorkAuthentication
@@ -89,35 +82,37 @@ export class SystemWorkAuthorizationAdapter {
     Object.freeze(this)
   }
 
-  async prepare(
+  async authorize(
+    authentication: SystemReadAuthentication | undefined,
     input: Readonly<{ permission: string; stepUpToken: string | null }>,
   ): Promise<SystemWorkAuthorization | SystemWorkItemError> {
+    if (authentication === undefined) return new SystemWorkItemError("forbidden")
     if (!/^system:work:(read|create|perform|review|manage)$/.test(input.permission))
       return new SystemWorkItemError("forbidden")
     const hash =
       input.stepUpToken === null
         ? null
-        : await openPrincipalSecrets().hashRawSecret(input.stepUpToken)
+        : await new OpenPrincipalSecrets().hashRawSecret(input.stepUpToken)
     if (hash instanceof Error) return new SystemWorkItemError("forbidden", hash)
     const parameters = (now: Date): AuthorizationParameters => ({
-      accountId: this.c.authentication.accountId,
-      tokenVersion: this.c.authentication.tokenVersion,
+      accountId: authentication.accountId,
+      tokenVersion: authentication.tokenVersion,
       now: now.getTime(),
-      credentialId: this.c.authentication.machineCredentialId ?? null,
-      issuedAt: this.c.authentication.issuedAtMs,
+      credentialId: authentication.machineCredentialId ?? null,
+      issuedAt: authentication.issuedAtMs,
       stepUpHash: hash,
       permission: input.permission,
-      expiresAt: this.c.authentication.expiresAtMs,
-      identityBindingId: this.c.authentication.identityBindingId,
-      sessionFamilyId: this.c.authentication.sessionFamilyId,
+      expiresAt: authentication.expiresAtMs,
+      identityBindingId: authentication.identityBindingId,
+      sessionFamilyId: authentication.sessionFamilyId,
     })
     const validTime = () => {
       const now = this.c.var.now().getTime()
       return (
         Number.isSafeInteger(now) &&
-        now >= this.c.authentication.issuedAtMs &&
-        now < this.c.authentication.expiresAtMs &&
-        Date.now() < this.c.authentication.expiresAtMs
+        now >= authentication.issuedAtMs &&
+        now < authentication.expiresAtMs &&
+        this.c.var.wallTime() < authentication.expiresAtMs
       )
     }
     if (!validTime()) return new SystemWorkItemError("forbidden")
@@ -127,20 +122,21 @@ export class SystemWorkAuthorizationAdapter {
         authorized(parameters(this.c.var.now())),
       ).first<Snapshot>()
       if (snapshot === null) return new SystemWorkItemError("forbidden")
-      const actor = systemWorkActorSchema.safeParse({
-        accountId: this.c.authentication.accountId,
+      const actor = systemWorkActorRules.schema.safeParse({
+        accountId: authentication.accountId,
         principalId: snapshot.principal_id,
         kind: snapshot.kind,
       })
-      const authentication = systemWorkAuthenticationSchema.safeParse({
-        tokenVersion: this.c.authentication.tokenVersion,
-        credentialId: this.c.authentication.machineCredentialId ?? null,
+      const parsedAuthentication = systemWorkActorRules.systemWorkAuthenticationSchema.safeParse({
+        tokenVersion: authentication.tokenVersion,
+        credentialId: authentication.machineCredentialId ?? null,
         stepUpGrantId: snapshot.step_up_id,
       })
-      if (!actor.success || !authentication.success) return new SystemWorkItemError("unavailable")
+      if (!actor.success || !parsedAuthentication.success)
+        return new SystemWorkItemError("unavailable")
       return Object.freeze({
         actor: actor.data,
-        authentication: authentication.data,
+        authentication: parsedAuthentication.data,
         isAdmin: snapshot.is_admin === 1,
         permission: input.permission,
         assertions: () => {
@@ -171,7 +167,7 @@ export class SystemWorkAuthorizationAdapter {
         WHERE account.id=${accountId} AND account.status='active' AND account.closed_at IS NULL
           AND principal.kind IN ('human','agent') AND account.created_at<=${now} AND principal.created_at<=${now}`,
       ).first()
-      const actor = systemWorkActorSchema.safeParse(row)
+      const actor = systemWorkActorRules.schema.safeParse(row)
       return actor.success ? actor.data : new SystemWorkItemError("invalid")
     } catch (cause) {
       return new SystemWorkItemError("unavailable", cause)

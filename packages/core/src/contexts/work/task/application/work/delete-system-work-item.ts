@@ -1,13 +1,25 @@
-import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-import { deleteSystemWorkItemSchema } from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
 import type { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
-import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+import {
+  type SystemWorkActor,
+  type SystemWorkAuthentication,
+} from "@open-base/core/work/task/lib/work/system-work-actor-rules"
+import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
-type Context = Readonly<{
-  repository: Pick<SystemWorkItemRepository, "findCurrent" | "delete">
-  authorization: SystemWorkAuthorization
-  now: () => Date
+type SystemWorkAuthorization<Effect> = Readonly<{
+  actor: SystemWorkActor
+  authentication: SystemWorkAuthentication
+  isAdmin: boolean
+  permission: string
+  assertions: () => ReadonlyArray<Effect> | SystemWorkItemError
 }>
+
+type Deps = Readonly<{
+  systemWorkItemRepository: SystemWorkItemRepository
+  authorization: SystemWorkAuthorization<WriteEffect>
+}>
+
+type Props = Readonly<{ id: string; expectedRevision: number }>
 
 /**
  * 責任者が、成果を承認していない作業を全ての版ごと消す。作業の依頼は危険度の低い記録なので、誤って作った依頼も、取り
@@ -15,31 +27,43 @@ type Context = Readonly<{
  * 直前の再認証を受けて行い、読んだ最新の版を前提にする。消したことは監査に残す。再送は無い作業として返す。
  */
 export class DeleteSystemWorkItem {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async execute(input: unknown) {
-    const command = deleteSystemWorkItemSchema.safeParse(input)
-    if (!command.success) return new SystemWorkItemError("invalid", command.error)
-    const proof = this.c.authorization
+  async execute(props: Props) {
+    const proof = this.deps.authorization
     if (
       proof.permission !== "system:work:manage" ||
       proof.actor.kind !== "human" ||
       proof.authentication.stepUpGrantId === null
     )
       return new SystemWorkItemError("forbidden")
-    const current = await this.c.repository.findCurrent(command.data.id)
+    const current = await this.deps.systemWorkItemRepository.findCurrent(
+      this.deps.authorization,
+      props.id,
+    )
     if (current instanceof Error) return current
     if (current === null) return new SystemWorkItemError("not_found")
     const allowed = current.canBeDeletedBy(proof.actor, proof.authentication)
     if (allowed instanceof Error) return allowed
-    if (current.snapshot.revision !== command.data.expectedRevision)
-      return new SystemWorkItemError("conflict")
-    const audit = current.deletionAudit(proof.actor, proof.authentication, this.c.now())
+    if (current.revision !== props.expectedRevision) return new SystemWorkItemError("conflict")
+    const audit = current.deletionAudit(
+      proof.actor,
+      proof.authentication,
+      this.c.var.now(),
+      this.c.var.uuid(),
+    )
     if (audit instanceof Error) return new SystemWorkItemError("invalid", audit)
-    const deleted = await this.c.repository.delete(current, audit)
+    const deleted = await this.deps.systemWorkItemRepository.delete(
+      this.deps.authorization,
+      current,
+      audit,
+    )
     if (deleted instanceof Error) return deleted
-    return { id: current.snapshot.id, deleted_revisions: current.snapshot.revision }
+    return { id: current.id, deleted_revisions: current.revision }
   }
 }

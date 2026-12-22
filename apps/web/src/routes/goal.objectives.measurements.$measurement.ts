@@ -1,15 +1,13 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareObjectiveActor } from "@/api/http/prepare-objective-actor"
-import { deleteObjectiveMeasurement } from "@open-base/core/goal/objective/application/delete-objective-measurement"
+import { DeleteObjectiveMeasurement } from "@open-base/core/goal/objective/application/delete-objective-measurement"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ measurement: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -21,17 +19,24 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareObjectiveActor(c, "objective:record")
+    const actor = await c.var.requireEmployedActor("objective:record", "objective:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const viewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
+
+    const context = withRevisionAccess(c, actor)
     const { measurement: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteObjectiveMeasurement(
-      {
-        measurements: new ObjectiveMeasurementRepository(actor),
-        objectives: new ObjectiveRepository(actor),
-      },
-      { id, expected_revision },
-      actor.viewer,
-    )
+    const measurementsRepository = new ObjectiveMeasurementRepository(context)
+    const objectivesRepository = new ObjectiveRepository(context)
+    const deleteObjectiveMeasurement = new DeleteObjectiveMeasurement(context, {
+      measurementsRepository,
+      objectivesRepository,
+    })
+    const result = await deleteObjectiveMeasurement.execute({
+      id,
+      expected_revision,
+      viewer: viewer,
+    })
     if (result === "objective_measurement_unavailable")
       throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })

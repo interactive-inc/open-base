@@ -1,10 +1,10 @@
+import { type ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { expect, test } from "vitest"
 import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
-import type { ObjectiveCommand } from "@open-base/core/goal/objective/domain/objective-command"
 
 const creator = crypto.randomUUID()
 const owner = crypto.randomUUID()
-const registered: ObjectiveCommand = {
+const registered: Readonly<ObjectiveChangeValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   level: "organization",
@@ -20,10 +20,10 @@ const registered: ObjectiveCommand = {
   reason: "Annual plan",
 }
 
-function saved(command: ObjectiveCommand = registered) {
+function saved(command: Readonly<ObjectiveChangeValue> = registered) {
   const entity = ObjectiveEntity.change(null, command, { employeeId: creator })
   if (typeof entity === "string") throw new Error(entity)
-  return entity.snapshot
+  return toObjectiveRecord(entity)
 }
 
 test("登録は版0の register だけで、登録した人を固定し、組織、責任者、閲覧者、上位の目標を確かめる", () => {
@@ -36,7 +36,8 @@ test("登録は版0の register だけで、登録した人を固定し、組織
       { employeeId: creator },
     ),
   ).toMatchObject({
-    snapshot: { created_by: creator, status: "active" },
+    createdBy: creator,
+    status: "active",
     checksOrganization: true,
     checksOwner: true,
     addedViewers: [viewer],
@@ -77,7 +78,8 @@ test("変更は登録した人か今の責任者だけで、変えない組織�
     "objective_manager_required",
   )
   expect(ObjectiveEntity.change(previous, amend, { employeeId: owner })).toMatchObject({
-    snapshot: { created_by: creator, title: "New" },
+    createdBy: creator,
+    title: "New",
     checksOrganization: false,
     checksOwner: false,
     addedViewers: [],
@@ -100,16 +102,36 @@ test("閉じると取り消すは内容を変えず、閉じた目標には版�
   ).toBe("invalid_objective_transition")
   const closed = ObjectiveEntity.change(previous, close, { employeeId: creator })
   if (typeof closed === "string") throw new Error(closed)
-  expect(closed).toMatchObject({ snapshot: { status: "closed" }, checksOwner: false })
+  expect(closed).toMatchObject({ status: "closed", checksOwner: false })
   expect(
     ObjectiveEntity.change(
-      closed.snapshot,
+      toObjectiveRecord(closed),
       { ...registered, expected_revision: 2, action: "amend" },
       { employeeId: creator },
     ),
   ).toBe("objective_finalized")
   const cancel = { ...close, action: "cancel" as const }
   expect(ObjectiveEntity.change(previous, cancel, { employeeId: owner })).toMatchObject({
-    snapshot: { status: "cancelled" },
+    status: "cancelled",
   })
 })
+
+function toObjectiveRecord(value: ObjectiveEntity) {
+  return {
+    id: value.id,
+    expected_revision: value.baseRevision,
+    level: value.level,
+    title: value.title,
+    description: value.description,
+    organization_id: value.organizationId,
+    owner_id: value.ownerId,
+    starts_on: value.startsOn,
+    ends_on: value.endsOn,
+    parent: value.parent,
+    visibility: value.visibility,
+    action: value.action,
+    created_by: value.createdBy,
+    status: value.status,
+    reason: value.reason,
+  }
+}

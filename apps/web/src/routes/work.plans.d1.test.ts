@@ -1,9 +1,9 @@
+import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
-import { savePlanPhase } from "@open-base/core/work/plan/application/save-plan-phase"
-import type { PlanPhaseCommand } from "@open-base/core/work/plan/domain/plan-command"
+import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
-import { requireOpenProject } from "@open-base/core/work/project/interface/queries/require-open-project"
+import { RequireOpenProject } from "@open-base/core/work/project/interface/queries/require-open-project"
 
 const phases = "work/plans/phases"
 const reports = "work/plans/reports"
@@ -111,15 +111,15 @@ function phase(projectId: string, extra: Json = {}) {
     expected_revision: 0,
     project_id: projectId,
     parent_id: null,
-    kind: "phase",
+    kind: "phase" as const,
     name: "Design",
     description: "",
     assignee_id: null,
     starts_on: "2020-04-01",
     ends_on: "2020-04-30",
     depends_on: [] as string[],
-    progress: "not_started",
-    action: "register",
+    progress: "not_started" as const,
+    action: "register" as const,
     reason: "Plan",
     ...extra,
   }
@@ -145,29 +145,32 @@ function report(phaseId: string, extra: Json = {}) {
  * だけで締めた案件を拒否することを確かめる。
  */
 function direct(db: D1Database, owner: Person) {
-  const repository = new PlanPhaseRepository({
-    db,
-    guards: [],
-    accountId: owner.accountId,
-    requestId: crypto.randomUUID(),
-    now: new Date(),
-    disclose: async () => {},
-    audit: () => [],
-  })
+  const repository = new PlanPhaseRepository(
+    withRevisionAccess(createContext(db), {
+      db,
+      guards: [],
+      accountId: owner.accountId,
+      requestId: crypto.randomUUID(),
+      now: new Date(),
+      disclose: async () => {},
+      audit: () => [],
+    }),
+  )
   const preparation = {
     employeeId: owner.employeeId,
     today: "2020-04-01",
     areActiveEmployees: async () => true,
     isOpenProject: async () => true,
-    requireOpenProject: (projectId: string) => requireOpenProject(db, projectId),
+    requireOpenProject: (projectId: string) =>
+      new RequireOpenProject(createContext(db)).execute(projectId),
   }
   return { repository, preparation }
 }
 
-const revise = (record: Json, revision: number, extra: Json = {}) => ({
+const revise = (record: ReturnType<typeof phase>, revision: number, extra: Json = {}) => ({
   ...record,
   expected_revision: revision,
-  action: "revise",
+  action: "revise" as const,
   reason: "Replan",
   ...extra,
 })
@@ -320,7 +323,7 @@ test("両方が循環の無い依存の図を読んだ後に保存しても、�
       if (waiting === 0) resolve()
     }
   })
-  const phasesPort = {
+  const phasesPort = Object.assign(new PlanPhaseRepository(createContext(db)), {
     load: repository.load.bind(repository),
     graph: async (projectId: string) => {
       const graph = await repository.graph(projectId)
@@ -331,16 +334,17 @@ test("両方が循環の無い依存の図を読んだ後に保存しても、�
       await barrier
       return repository.save(...args)
     },
-  }
+  })
   const results = await Promise.all(
     [revise(left, 1, { depends_on: [right.id] }), revise(right, 1, { depends_on: [left.id] })].map(
       (command) =>
-        savePlanPhase(
-          { phases: phasesPort },
-          command as PlanPhaseCommand,
-          crypto.randomUUID(),
-          preparation,
-        ),
+        new RecordPlanPhase(createContext(db), {
+          phasesRepository: phasesPort,
+          ...preparation,
+        }).execute({
+          ...command,
+          key: crypto.randomUUID(),
+        }),
     ),
   )
   expect(results.filter((result) => typeof result === "object")).toHaveLength(1)
@@ -429,12 +433,13 @@ test("完了した案件には工程も作業報告も足せず、読んだ後�
   // 読んだ後に案件が締められても、保存と同じバッチの検査が取り消す。
   const { repository, preparation } = direct(db, owner)
   expect(
-    await savePlanPhase(
-      { phases: repository },
-      phase(project.id) as PlanPhaseCommand,
-      crypto.randomUUID(),
-      preparation,
-    ),
+    await new RecordPlanPhase(createContext(db), {
+      phasesRepository: repository,
+      ...preparation,
+    }).execute({
+      ...phase(project.id),
+      key: crypto.randomUUID(),
+    }),
   ).toBe("plan_project_unavailable")
 })
 

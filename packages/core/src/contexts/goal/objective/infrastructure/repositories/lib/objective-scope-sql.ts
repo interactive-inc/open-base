@@ -1,7 +1,7 @@
+import { type ObjectiveReference } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { sql, type SQL } from "drizzle-orm"
 import { objectiveRevisions as objectives } from "@open-base/core/database/schema/goal/objective/objectives"
-import type { ObjectiveReference } from "@open-base/core/goal/objective/domain/objective-command"
-import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/policies/objective-visibility.policy"
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
 
 /** 目標の最新の版。別名 `scope` で参照する。 */
 const latest = (objectiveId: SQL, condition: SQL) =>

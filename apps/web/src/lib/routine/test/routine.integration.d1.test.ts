@@ -1,10 +1,14 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { definitionInput, executionInput } from "@open-base/core/work/routine/domain/work-input"
-import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
+import { definitionInput, executionInput } from "@open-base/core/work/routine/interface/work-input"
+import {
+  WorkExecutionRepository,
+  type RoutineAccess,
+} from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 
 test("records only assigned agent executions and retains idempotent history after retirement", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
@@ -30,16 +34,15 @@ test("records only assigned agent executions and retains idempotent history afte
   }
   const assigned = await seedAgent()
   const unrelated = await seedAgent()
-  const repository = (accountId: string, machine = true) =>
-    new WorkExecutionRepository({
-      database,
-      accountId,
-      machine,
-      now: new Date(),
-      guards: [],
-      audit: () => [],
-    })
-  const definitions = repository(owner.accountId, false)
+  const repository = new WorkExecutionRepository(createContext(database))
+  const accessFor = (accountId: string, machine = true): RoutineAccess => ({
+    accountId,
+    machine,
+    now: new Date(),
+    guards: [],
+    audit: () => [],
+  })
+  const definitions = accessFor(owner.accountId, false)
   const definition = definitionInput.parse({
     slug: "example-follow-up",
     expected_revision: 0,
@@ -51,8 +54,8 @@ test("records only assigned agent executions and retains idempotent history afte
     status: "active",
     reason: "Register work",
   })
-  const created = await definitions.saveDefinition(definition)
-  expect(await definitions.saveDefinition(definition)).toEqual(created)
+  const created = await repository.saveDefinition(definitions, definition)
+  expect(await repository.saveDefinition(definitions, definition)).toEqual(created)
   const run = executionInput.parse({
     id: crypto.randomUUID(),
     slug: definition.slug,
@@ -62,34 +65,37 @@ test("records only assigned agent executions and retains idempotent history afte
     outcome: "succeeded",
     summary: "Completed",
   })
-  await expect(repository(unrelated.accountId).record(run)).rejects.toThrow(
+  await expect(repository.record(accessFor(unrelated.accountId), run)).rejects.toThrow(
     "work_execution_conflict",
   )
-  const agent = repository(assigned.accountId)
-  const [first, second] = await Promise.all([agent.record(run), agent.record(run)])
+  const agent = accessFor(assigned.accountId)
+  const [first, second] = await Promise.all([
+    repository.record(agent, run),
+    repository.record(agent, run),
+  ])
   expect(first).toEqual(second)
-  const manual = await definitions.record({
+  const manual = await repository.record(definitions, {
     ...run,
     id: crypto.randomUUID(),
     ai_assisted: true,
     trigger: "scheduled",
   })
-  await expect(agent.record({ ...run, summary: "Different" })).rejects.toThrow(
+  await expect(repository.record(agent, { ...run, summary: "Different" })).rejects.toThrow(
     "work_execution_conflict",
   )
-  await definitions.saveDefinition({
+  await repository.saveDefinition(definitions, {
     ...definition,
     expected_revision: 1,
     status: "retired",
     tags: ["archive"],
     reason: "Retire work",
   })
-  expect(await agent.record(run)).toEqual(first)
-  await expect(agent.record({ ...run, id: crypto.randomUUID() })).rejects.toThrow(
+  expect(await repository.record(agent, run)).toEqual(first)
+  await expect(repository.record(agent, { ...run, id: crypto.randomUUID() })).rejects.toThrow(
     "work_execution_conflict",
   )
   expect(
-    await definitions.executions({
+    await repository.executions(definitions, {
       tag: "customer",
       agent_id: assigned.principalId,
       limit: 10,
@@ -103,7 +109,9 @@ test("records only assigned agent executions and retains idempotent history afte
       definition_revision: 1,
     },
   ])
-  expect(await definitions.executions({ slug: definition.slug, limit: 10, offset: 0 })).toEqual(
+  expect(
+    await repository.executions(definitions, { slug: definition.slug, limit: 10, offset: 0 }),
+  ).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         id: manual.id,
@@ -120,14 +128,15 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
   const owner = fixture.people[0]
   if (!owner) throw new Error("owner fixture unavailable")
   const database = fixture.database
-  const repository = new WorkExecutionRepository({
-    database,
+  const execution = createContext(database)
+  const repository = new WorkExecutionRepository(execution)
+  const access: RoutineAccess = {
     accountId: owner.accountId,
     machine: false,
     now: new Date(),
     guards: [],
     audit: () => [],
-  })
+  }
   const define = (slug: string) =>
     definitionInput.parse({
       slug,
@@ -139,30 +148,33 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
       reason: "Register work",
     })
   const trial = define("example-trial")
-  await repository.saveDefinition(trial)
-  await repository.saveDefinition({
+  await repository.saveDefinition(access, trial)
+  await repository.saveDefinition(access, {
     ...trial,
     expected_revision: 1,
     status: "retired",
     reason: "Retire",
   })
 
-  await expect(repository.deleteDefinition(trial.slug, 1)).rejects.toThrow(
+  await expect(repository.deleteDefinition(access, trial.slug, 1)).rejects.toThrow(
     "work_execution_conflict",
   )
-  expect(await repository.deleteDefinition(trial.slug, 2)).toEqual({
+  expect(await repository.deleteDefinition(access, trial.slug, 2)).toEqual({
     slug: trial.slug,
     deleted_revisions: 2,
     deleted_runs: 0,
   })
-  expect(await repository.definitions({ slug: trial.slug, limit: 10, offset: 0 })).toEqual([])
-  expect(await repository.deleteDefinition(trial.slug, 2)).toBeNull()
+  expect(await repository.definitions(access, { slug: trial.slug, limit: 10, offset: 0 })).toEqual(
+    [],
+  )
+  expect(await repository.deleteDefinition(access, trial.slug, 2)).toBeNull()
   // 削除したslugは新しい定義として登録し直せる
-  expect(await repository.saveDefinition(trial)).toMatchObject({ revision: 1 })
+  expect(await repository.saveDefinition(access, trial)).toMatchObject({ revision: 1 })
 
   const used = define("example-used")
-  await repository.saveDefinition(used)
+  await repository.saveDefinition(access, used)
   await repository.record(
+    access,
     executionInput.parse({
       id: crypto.randomUUID(),
       slug: used.slug,
@@ -173,22 +185,22 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
       summary: "Completed",
     }),
   )
-  await expect(repository.deleteDefinition(used.slug, 1)).rejects.toThrow(
+  await expect(repository.deleteDefinition(access, used.slug, 1)).rejects.toThrow(
     "work_execution_definition_has_runs",
   )
   await expect(
     database.prepare("DELETE FROM routine_definitions WHERE slug = ?").bind(used.slug).run(),
   ).rejects.toThrow("work_execution_definition_retained")
   // 古い版を前提にすれば、実行履歴ごとでも消さない。
-  await expect(repository.deleteDefinition(used.slug, 2, true)).rejects.toThrow(
+  await expect(repository.deleteDefinition(access, used.slug, 2, true)).rejects.toThrow(
     "work_execution_conflict",
   )
-  expect(await repository.deleteDefinition(used.slug, 1, true)).toEqual({
+  expect(await repository.deleteDefinition(access, used.slug, 1, true)).toEqual({
     slug: used.slug,
     deleted_revisions: 1,
     deleted_runs: 1,
   })
-  expect(await repository.executions({ slug: used.slug, limit: 10, offset: 0 })).toEqual([])
+  expect(await repository.executions(access, { slug: used.slug, limit: 10, offset: 0 })).toEqual([])
 }, 60_000)
 
 test("実行履歴は訂正として参照されていなければ一件ずつ消せ、消したことを監査に残す", async () => {
@@ -197,14 +209,15 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
   if (!owner) throw new Error("owner fixture unavailable")
   const database = fixture.database
   const now = new Date()
-  const repository = new WorkExecutionRepository({
-    database,
+  const execution = createContext(database)
+  const repository = new WorkExecutionRepository(execution)
+  const access: RoutineAccess = {
     accountId: owner.accountId,
     machine: false,
     now,
     guards: [],
     audit: (targetType, targetId, revision, action = "work_execution.recorded", details = {}) => {
-      const event = createAuditEvent({
+      const event = createAuditEvent(crypto.randomUUID(), {
         actorAccountId: owner.accountId,
         action,
         targetType,
@@ -218,9 +231,9 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
         occurredAt: now,
       })
       if (event instanceof Error) throw event
-      return prepareSystemAuditEventAppend({ database, event })
+      return new OpenAuditWriter(execution).prepareAppend(event)
     },
-  })
+  }
   const definition = definitionInput.parse({
     slug: "example-daily",
     expected_revision: 0,
@@ -230,7 +243,7 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
     status: "active",
     reason: "Register work",
   })
-  await repository.saveDefinition(definition)
+  await repository.saveDefinition(access, definition)
   const run = (extra: Record<string, unknown> = {}) =>
     executionInput.parse({
       id: crypto.randomUUID(),
@@ -244,33 +257,35 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
     })
   const original = run()
   const correction = run({ corrects_id: original.id, outcome: "succeeded", summary: "Fixed" })
-  await repository.record(original)
-  await repository.record(correction)
+  await repository.record(access, original)
+  await repository.record(access, correction)
 
-  await expect(repository.deleteRun(owner.accountId, original.id)).rejects.toThrow(
+  await expect(repository.deleteRun(access, owner.accountId, original.id)).rejects.toThrow(
     "work_execution_run_has_corrections",
   )
-  expect(await repository.deleteRun(owner.accountId, crypto.randomUUID())).toBeNull()
-  expect(await repository.deleteRun(owner.accountId, correction.id)).toEqual({
+  expect(await repository.deleteRun(access, owner.accountId, crypto.randomUUID())).toBeNull()
+  expect(await repository.deleteRun(access, owner.accountId, correction.id)).toEqual({
     id: correction.id,
     reporter_account_id: owner.accountId,
     deleted_runs: 1,
   })
-  expect(await repository.deleteRun(owner.accountId, original.id)).toMatchObject({
+  expect(await repository.deleteRun(access, owner.accountId, original.id)).toMatchObject({
     deleted_runs: 1,
   })
-  expect(await repository.deleteRun(owner.accountId, original.id)).toBeNull()
-  expect(await repository.executions({ slug: definition.slug, limit: 10, offset: 0 })).toEqual([])
+  expect(await repository.deleteRun(access, owner.accountId, original.id)).toBeNull()
+  expect(
+    await repository.executions(access, { slug: definition.slug, limit: 10, offset: 0 }),
+  ).toEqual([])
 
   // 実行の記録の書き換えは引き続き拒否する。
-  await repository.record(original)
+  await repository.record(access, original)
   await expect(
     database
       .prepare("UPDATE routine_runs SET received_at = 'x' WHERE id = ?")
       .bind(original.id)
       .run(),
   ).rejects.toThrow("work_execution_run_immutable")
-  expect(await repository.deleteDefinition(definition.slug, 1, true)).toMatchObject({
+  expect(await repository.deleteDefinition(access, definition.slug, 1, true)).toMatchObject({
     deleted_runs: 1,
   })
   const events = await database

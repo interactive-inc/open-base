@@ -1,5 +1,11 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { expect, test } from "vitest"
-import { deleteObjective } from "@open-base/core/goal/objective/application/delete-objective"
+import { DeleteObjective } from "@open-base/core/goal/objective/application/delete-objective"
 import type { ObjectiveSnapshot } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 
 const owner = crypto.randomUUID()
@@ -20,7 +26,7 @@ const objective: ObjectiveSnapshot = {
   created_by: owner,
   status: "closed",
 }
-const unreferenced = {} as D1PreparedStatement
+const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 
 function fake(
   result:
@@ -32,18 +38,14 @@ function fake(
 ) {
   const deleted: unknown[] = []
   const context = {
-    objectives: {
+    objectivesRepository: repositoryFake(ObjectiveRepository, {
       latest: async (id: string) =>
         id === objective.id ? { revision: 2, snapshot: objective } : null,
-      delete: async (
-        command: unknown,
-        employeeId: string,
-        references: readonly D1PreparedStatement[],
-      ) => {
+      delete: async (command: unknown, employeeId: string, references: readonly object[]) => {
         deleted.push({ command, employeeId, references })
         return result
       },
-    },
+    }),
   }
   const preparation = (employeeId: string) => ({
     viewer: { employeeId, organizationUnitId: null },
@@ -55,7 +57,9 @@ function fake(
 test("登録した人か責任者が、閉じた目標も他の業務の参照が無いことを同じバッチで確かめて消せる", async () => {
   const { context, preparation, deleted } = fake()
   const command = { id: objective.id, expected_revision: 2 }
-  expect(await deleteObjective(context, command, preparation(owner))).toEqual({
+  expect(
+    await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute(command),
+  ).toEqual({
     id: objective.id,
     deleted_revisions: 2,
   })
@@ -65,21 +69,29 @@ test("登録した人か責任者が、閉じた目標も他の業務の参照�
 test("閲覧できない人には無い目標、閲覧者には管理者が要ると返し、古い版では消さない", async () => {
   const { context, preparation, deleted } = fake()
   const command = { id: objective.id, expected_revision: 2 }
-  expect(await deleteObjective(context, command, preparation(crypto.randomUUID()))).toBe(
-    "objective_unavailable",
-  )
-  expect(await deleteObjective(context, command, preparation(viewer))).toBe(
-    "objective_manager_required",
-  )
   expect(
-    await deleteObjective(context, { ...command, expected_revision: 1 }, preparation(owner)),
+    await new DeleteObjective(unitContext, {
+      ...context,
+      ...preparation(crypto.randomUUID()),
+    }).execute(command),
+  ).toBe("objective_unavailable")
+  expect(
+    await new DeleteObjective(unitContext, {
+      ...context,
+      ...preparation(viewer),
+    }).execute(command),
+  ).toBe("objective_manager_required")
+  expect(
+    await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute({
+      ...command,
+      expected_revision: 1,
+    }),
   ).toBe("objective_revision_conflict")
   expect(
-    await deleteObjective(
-      context,
-      { id: crypto.randomUUID(), expected_revision: 1 },
-      preparation(owner),
-    ),
+    await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute({
+      id: crypto.randomUUID(),
+      expected_revision: 1,
+    }),
   ).toBe("objective_unavailable")
   expect(deleted).toEqual([])
 })
@@ -88,10 +100,15 @@ test("上位に置く目標、指標、実績値、他の業務からの参照�
   const command = { id: objective.id, expected_revision: 2 }
   for (const result of ["catalog_record_referenced", "reference_unavailable"] as const) {
     const { context, preparation } = fake(result)
-    expect(await deleteObjective(context, command, preparation(owner))).toBe("objective_referenced")
+    expect(
+      await new DeleteObjective(unitContext, {
+        ...context,
+        ...preparation(owner),
+      }).execute(command),
+    ).toBe("objective_referenced")
   }
   const { context, preparation } = fake("catalog_revision_conflict")
-  expect(await deleteObjective(context, command, preparation(owner))).toBe(
-    "objective_revision_conflict",
-  )
+  expect(
+    await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute(command),
+  ).toBe("objective_revision_conflict")
 })

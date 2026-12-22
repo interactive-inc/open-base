@@ -1,15 +1,13 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareObjectiveActor } from "@/api/http/prepare-objective-actor"
-import { deleteObjectiveIndicator } from "@open-base/core/goal/objective/application/delete-objective-indicator"
+import { DeleteObjectiveIndicator } from "@open-base/core/goal/objective/application/delete-objective-indicator"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ indicator: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -21,17 +19,24 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareObjectiveActor(c, "objective:write")
+    const actor = await c.var.requireEmployedActor("objective:write", "objective:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const viewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
+
+    const context = withRevisionAccess(c, actor)
     const { indicator: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteObjectiveIndicator(
-      {
-        indicators: new ObjectiveIndicatorRepository(actor),
-        objectives: new ObjectiveRepository(actor),
-      },
-      { id, expected_revision },
-      actor.viewer,
-    )
+    const indicatorsRepository = new ObjectiveIndicatorRepository(context)
+    const objectivesRepository = new ObjectiveRepository(context)
+    const deleteObjectiveIndicator = new DeleteObjectiveIndicator(context, {
+      indicatorsRepository,
+      objectivesRepository,
+    })
+    const result = await deleteObjectiveIndicator.execute({
+      id,
+      expected_revision,
+      viewer: viewer,
+    })
     if (result === "objective_indicator_unavailable")
       throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })

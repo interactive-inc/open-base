@@ -1,19 +1,20 @@
+import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { planPhaseRevisions as phases } from "@open-base/core/database/schema/work/plan/plans"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { MAX_PLAN_PHASES } from "@open-base/core/work/plan/domain/plan-command"
 import {
   planPhaseSnapshotSchema,
   type PlanPhaseEntity,
   type PlanPhaseSnapshot,
 } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
-import { comparePlanSchedule } from "@open-base/core/work/plan/domain/policies/plan-schedule-variance.policy"
+import { PlanScheduleVarianceService } from "@open-base/core/work/plan/domain/services/plan-schedule-variance.service"
+
+const planScheduleVarianceService = new PlanScheduleVarianceService()
 
 const storage = { table: phases, target: "plan_phase" }
 const parse = (row: { snapshot_json: string }) =>
@@ -33,7 +34,7 @@ const latest = (name: string) =>
     WHERE head.record_id = ${sql.identifier(name)}.record_id)`
 
 export class PlanPhaseRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 工程と節目の版を一覧し、読んだ版を監査に残す。履歴でない一覧は、最初の版の予定を当初の予定として並べ、現在の予定との
@@ -56,7 +57,7 @@ export class PlanPhaseRepository {
       query.history ? undefined : latest("current"),
     ]
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({
           record_id: current.recordId,
@@ -79,23 +80,25 @@ export class PlanPhaseRepository {
         .limit(query.limit)
         .offset(query.offset),
     )
-    const [result] = await this.c.db.batch<{
-      record_id: string
-      revision: number
-      snapshot_json: string
-      actor_account_id: string
-      recorded_at: string
-      request_id: string
-      baseline_starts_on: string
-      baseline_ends_on: string
-    }>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<{
+        record_id: string
+        revision: number
+        snapshot_json: string
+        actor_account_id: string
+        recorded_at: string
+        request_id: string
+        baseline_starts_on: string
+        baseline_ends_on: string
+      }>([statement, ...this.c.var.revisions.access.guards])
+    )[0]
     if (!result) throw new Error("plan_phase_read_unavailable")
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       storage.target,
       result.results.map((row) => ({ id: row.record_id, revision: row.revision })),
     )
     return result.results.map((row) => {
-      const { expected_revision: _, ...record } = parse(row)
+      const record = omitKeys(parse(row), ["expected_revision"])
       const baseline = { starts_on: row.baseline_starts_on, ends_on: row.baseline_ends_on }
       return {
         ...record,
@@ -104,17 +107,21 @@ export class PlanPhaseRepository {
         actor_account_id: row.actor_account_id,
         recorded_at: row.recorded_at,
         request_id: row.request_id,
-        ...(query.history ? {} : { baseline, ...comparePlanSchedule(baseline, record) }),
+        ...(query.history
+          ? {}
+          : { baseline, ...planScheduleVarianceService.comparePlanSchedule(baseline, record) }),
       }
     })
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, phases, {
+    const loaded = await this.c.var.revisions.load(phases, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -123,44 +130,46 @@ export class PlanPhaseRepository {
 
   /** 工程の最新の版。 */
   async latest(id: string): Promise<PlanPhaseVersion | null> {
-    const { db, guards } = this.c
-    const [result] = await db.batch<{ revision: number; snapshot_json: string }>([
-      toD1Statement(
-        db,
-        sql`SELECT revision, snapshot_json FROM ${phases} WHERE record_id = ${id}
+    const result = (
+      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision, snapshot_json FROM ${phases} WHERE record_id = ${id}
           ORDER BY revision DESC LIMIT 1`,
-      ),
-      ...guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = result?.results[0]
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
   /** 案件の工程と節目を、取り消したものも含めて最新の版で読む。上限より一つ多く読み、読み切れないことを返す。 */
   async graph(projectId: string): Promise<PlanPhaseGraph> {
-    const { db, guards } = this.c
-    const [result] = await db.batch<{ revision: number; snapshot_json: string }>([
-      toD1Statement(
-        db,
-        sql`SELECT current.revision, current.snapshot_json FROM ${phases} current
+    const result = (
+      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.revision, current.snapshot_json FROM ${phases} current
           WHERE json_extract(current.snapshot_json, '$.project_id') = ${projectId} AND ${latest("current")}
-          ORDER BY current.record_id LIMIT ${MAX_PLAN_PHASES + 1}`,
-      ),
-      ...guards,
-    ])
+          ORDER BY current.record_id LIMIT ${PlanPhaseChangeValue.MAX_PLAN_PHASES + 1}`,
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const rows = result?.results ?? []
     return {
       phases: rows
-        .slice(0, MAX_PLAN_PHASES)
+        .slice(0, PlanPhaseChangeValue.MAX_PLAN_PHASES)
         .map((row) => ({ revision: row.revision, snapshot: parse(row) })),
-      truncated: rows.length > MAX_PLAN_PHASES,
+      truncated: rows.length > PlanPhaseChangeValue.MAX_PLAN_PHASES,
     }
   }
 
   /** 工程の最新の版が有効で、記録する人がその担当者であることを、保存と同じバッチで確かめる文。 */
   requireAssigned(phaseId: string, employeeId: string) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`EXISTS (SELECT 1 FROM ${phases} current WHERE current.record_id = ${phaseId} AND ${latest("current")}
         AND json_extract(current.snapshot_json, '$.status') = 'active'
         AND json_extract(current.snapshot_json, '$.assignee_id') = ${employeeId})`,
@@ -168,7 +177,25 @@ export class PlanPhaseRepository {
   }
 
   save(phase: PlanPhaseEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: phase.snapshot, key, references })
+    const command = {
+      id: phase.id,
+      expected_revision: phase.baseRevision,
+      project_id: phase.projectId,
+      parent_id: phase.parentId,
+      kind: phase.kind,
+      name: phase.name,
+      description: phase.description,
+      assignee_id: phase.assigneeId,
+      starts_on: phase.startsOn,
+      ends_on: phase.endsOn,
+      depends_on: phase.dependsOn,
+      progress: phase.progress,
+      action: phase.action,
+      reason: phase.reason,
+      depth: phase.depth,
+      status: phase.status,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 
   /**
@@ -177,7 +204,7 @@ export class PlanPhaseRepository {
    * `plan_phase_referenced` を返す。
    */
   async delete(phase: PlanPhaseVersion, references: readonly D1PreparedStatement[]) {
-    const result = await deleteCatalogRecord(this.c, storage, {
+    const result = await this.c.var.revisions.delete(storage, {
       id: phase.snapshot.id,
       expected_revision: phase.revision,
       references,

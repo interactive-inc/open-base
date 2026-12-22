@@ -1,7 +1,7 @@
+import { type ObjectiveMeasurementCommand } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 import { expect, test } from "vitest"
 import { ObjectiveMeasurementEntity } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveIndicatorSnapshot } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
-import type { ObjectiveMeasurementCommand } from "@open-base/core/goal/objective/domain/objective-command"
 
 const indicator: ObjectiveIndicatorSnapshot = {
   id: crypto.randomUUID(),
@@ -34,12 +34,10 @@ const current = { indicator, latestRevision: 2 }
 
 test("記録は指標の最新の版を指し、値を指標の桁数で書き、今日より後の時点を拒否する", () => {
   expect(ObjectiveMeasurementEntity.change(null, recorded, current, context)).toMatchObject({
-    snapshot: {
-      objective_id: indicator.objective_id,
-      recorded_by: context.employeeId,
-      status: "recorded",
-      value: "18.5",
-    },
+    objectiveId: indicator.objective_id,
+    recordedBy: context.employeeId,
+    status: "recorded",
+    value: "18.5",
   })
   expect(
     ObjectiveMeasurementEntity.change(null, recorded, { ...current, latestRevision: 3 }, context),
@@ -82,13 +80,20 @@ test("定義を改定した後も、訂正は記録した時点の指標の版�
     },
   }
   expect(
-    ObjectiveMeasurementEntity.change(first.snapshot, correct, revised, corrector),
+    ObjectiveMeasurementEntity.change(
+      toObjectiveMeasurementRecord(first),
+      correct,
+      revised,
+      corrector,
+    ),
   ).toMatchObject({
-    snapshot: { value: "19.0", indicator_revision: 2, recorded_by: corrector.employeeId },
+    value: "19.0",
+    indicatorRevision: 2,
+    recordedBy: corrector.employeeId,
   })
   expect(
     ObjectiveMeasurementEntity.change(
-      first.snapshot,
+      toObjectiveMeasurementRecord(first),
       { ...correct, indicator_revision: 3 },
       revised,
       corrector,
@@ -102,21 +107,44 @@ test("取消は内容を変えず、取り消した実績値には版を足さ�
   const voiding = { ...recorded, expected_revision: 1, action: "void" as const, reason: "Mistake" }
   expect(
     ObjectiveMeasurementEntity.change(
-      first.snapshot,
+      toObjectiveMeasurementRecord(first),
       { ...voiding, value: "1.0" },
       current,
       context,
     ),
   ).toBe("invalid_objective_measurement")
-  const voided = ObjectiveMeasurementEntity.change(first.snapshot, voiding, current, context)
+  const voided = ObjectiveMeasurementEntity.change(
+    toObjectiveMeasurementRecord(first),
+    voiding,
+    current,
+    context,
+  )
   if (typeof voided === "string") throw new Error(voided)
-  expect(voided.snapshot.status).toBe("void")
+  expect(voided.status).toBe("void")
   expect(
     ObjectiveMeasurementEntity.change(
-      voided.snapshot,
+      toObjectiveMeasurementRecord(voided),
       { ...voiding, expected_revision: 2, action: "correct" },
       current,
       context,
     ),
   ).toBe("objective_measurement_void")
 })
+
+function toObjectiveMeasurementRecord(value: ObjectiveMeasurementEntity) {
+  return {
+    id: value.id,
+    expected_revision: value.baseRevision,
+    indicator_id: value.indicatorId,
+    indicator_revision: value.indicatorRevision,
+    measured_on: value.measuredOn,
+    value: value.value,
+    evidence: value.evidence,
+    source: value.source,
+    action: value.action,
+    objective_id: value.objectiveId,
+    recorded_by: value.recordedBy,
+    status: value.status,
+    reason: value.reason,
+  }
+}

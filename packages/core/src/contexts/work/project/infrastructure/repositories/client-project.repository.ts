@@ -1,22 +1,23 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
-import { drizzle } from "drizzle-orm/d1"
 import {
   projectRecords,
   projectRevisions,
 } from "@open-base/core/database/schema/work/project/projects"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import type { ClientProjectCommand } from "@open-base/core/work/project/domain/client-project-command"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import {
+  ClientProjectChangeValue,
+  type ClientProjectChange,
+} from "@open-base/core/work/project/domain/values/client-project-change.value"
 import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
-import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-type Context = CatalogStorageContext & Readonly<{ employeeId: string }>
 type Query = Readonly<{
-  kind: ClientProjectCommand["kind"]
+  kind: ClientProjectChange["kind"]
   id?: string
   project_id?: string
   customer_id?: string
@@ -41,7 +42,7 @@ export class ClientProjectRepository {
   constructor(private readonly c: Context) {}
 
   async list(query: Query) {
-    const db = this.c.db
+    const db = this.c.env.DB
     const source = query.history
       ? sql`${projectRecords} r JOIN ${projectRevisions} v ON r.id = v.record_id`
       : sql`project_current v JOIN ${projectRecords} r ON r.id = v.record_id`
@@ -67,24 +68,26 @@ export class ClientProjectRepository {
       ORDER BY r.id, v.revision DESC LIMIT ${query.limit} OFFSET ${query.offset}
     `,
     )
-    const [result] = await db.batch<Row>([statement, ...this.c.guards])
+    const result = (await db.batch<Row>([statement, ...this.c.var.revisions.access.guards]))[0]
     const records = result!.results.map((row) => this.present(row))
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       "client_project_record",
-      records.map(({ id, revision }) => ({ id, revision })),
+      records.map((item) => ({ id: item.id, revision: item.revision })),
     )
     return records
   }
 
-  async load(command: ClientProjectCommand) {
+  async load(command: ClientProjectChange) {
     if (command.expected_revision === 0) return null
-    const [result] = await this.c.db.batch<{ snapshot_json: string }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT v.snapshot_json FROM ${projectRevisions} v JOIN ${projectRecords} r ON r.id=v.record_id WHERE r.id=${command.id} AND r.kind=${command.kind} AND v.revision=${command.expected_revision} AND (r.kind<>'effort' OR r.employee_id=${this.c.employeeId})`,
-      ),
-      ...this.c.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT v.snapshot_json FROM ${projectRevisions} v JOIN ${projectRecords} r ON r.id=v.record_id WHERE r.id=${command.id} AND r.kind=${command.kind} AND v.revision=${command.expected_revision} AND (r.kind<>'effort' OR r.employee_id=${this.c.var.revisions.employeeId})`,
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const prior = result?.results[0]
     if (!prior) throw new ClientProjectError(409, "client_project_write_conflict")
     return ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))
@@ -94,7 +97,7 @@ export class ClientProjectRepository {
     limit: number,
   ) {
     return toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`
           SELECT CASE WHEN coalesce(sum(json_extract(snapshot_json,'$.allocation.quantity')),0)+${allocation.quantity}<=${limit}
           THEN 1 ELSE json_extract('', '$') END AS ok
@@ -106,15 +109,17 @@ export class ClientProjectRepository {
     )
   }
   async save(entity: ClientProjectEntity, key: string, references: readonly D1PreparedStatement[]) {
-    const { command } = entity
-    const db = this.c.db
-    const snapshot = JSON.stringify(entity.snapshot())
+    const command = this.toFields(entity)
+    const db = this.c.env.DB
+    const snapshot = JSON.stringify(this.toRecord(entity))
     const revision = command.expected_revision + 1
     const create = toD1Statement(
       db,
-      drizzle(db)
-        .insert(projectRecords)
-        .values({ id: command.id, kind: command.kind, employeeId: this.c.employeeId }),
+      this.c.var.database.insert(projectRecords).values({
+        id: command.id,
+        kind: command.kind,
+        employeeId: this.c.var.revisions.employeeId,
+      }),
     )
     // 工数の記録は本人の記録にだけ版を足せる。条件に合わないと record_id が NULL になり、追記は失敗する。
     const append = toD1Statement(
@@ -124,14 +129,14 @@ export class ClientProjectRepository {
         (record_id, revision, actor_account_id, idempotency_key, reason, recorded_at, request_id, snapshot_json)
       VALUES (
         (SELECT r.id FROM ${projectRecords} r
-         WHERE r.id = ${command.id} AND r.kind = ${command.kind} AND (r.kind != 'effort' OR r.employee_id = ${this.c.employeeId})),
-        ${revision}, ${this.c.accountId}, ${key}, ${command.reason ?? null}, ${this.c.now.toISOString()}, ${this.c.requestId}, ${snapshot}
+         WHERE r.id = ${command.id} AND r.kind = ${command.kind} AND (r.kind != 'effort' OR r.employee_id = ${this.c.var.revisions.employeeId})),
+        ${revision}, ${this.c.var.revisions.access.accountId}, ${key}, ${command.reason ?? null}, ${this.c.var.revisions.access.now.toISOString()}, ${this.c.var.revisions.access.requestId}, ${snapshot}
       )
     `,
     )
     const writes = command.expected_revision === 0 ? [create, append] : [append]
-    const event = createAuditEvent({
-      actorAccountId: this.c.accountId,
+    const event = createAuditEvent(this.c.var.uuid(), {
+      actorAccountId: this.c.var.revisions.access.accountId,
       action: "client_project.record.saved",
       targetType: "client_project_record",
       targetId: command.id,
@@ -140,14 +145,18 @@ export class ClientProjectRepository {
       authorizationJson: null,
       beforeJson: null,
       afterJson: null,
-      metadataJson: JSON.stringify({ kind: command.kind, revision, request_id: this.c.requestId }),
-      occurredAt: this.c.now,
+      metadataJson: JSON.stringify({
+        kind: command.kind,
+        revision,
+        request_id: this.c.var.revisions.access.requestId,
+      }),
+      occurredAt: this.c.var.revisions.access.now,
     })
     if (event instanceof Error)
       throw new ClientProjectError(503, "client_project_audit_unavailable")
-    const audit = prepareSystemAuditEventAppend({ database: db, event })
+    const audit = new OpenAuditWriter(this.c).prepareAppend(event)
     try {
-      await db.batch([...this.c.guards, ...references, ...writes, ...audit])
+      await db.batch([...this.c.var.revisions.access.guards, ...references, ...writes, ...audit])
       return { id: command.id, revision }
     } catch (error) {
       const replay = await this.replay(key, command)
@@ -169,18 +178,18 @@ export class ClientProjectRepository {
    * 他の業務からの参照は、合成側が用意した文（`references`）を同じバッチで先に流して確かめる。
    */
   delete(
-    kind: ClientProjectCommand["kind"],
-    command: CatalogDeletionCommand,
+    kind: ClientProjectChange["kind"],
+    command: RevisionToDelete,
     references: readonly D1PreparedStatement[] = [],
   ) {
-    const db = this.c.db
-    return deleteCatalogRecord(
-      this.c,
+    const db = this.c.env.DB
+    return this.c.var.revisions.delete(
       { table: projectRevisions, target: "client_project" },
       {
-        ...command,
+        id: command.id,
+        expected_revision: command.expected_revision,
         owner: sql`EXISTS (SELECT 1 FROM ${projectRecords} record WHERE record.id = ${projectRevisions.recordId}
-          AND record.kind = ${kind} AND (record.kind <> 'effort' OR record.employee_id = ${this.c.employeeId}))`,
+          AND record.kind = ${kind} AND (record.kind <> 'effort' OR record.employee_id = ${this.c.var.revisions.employeeId}))`,
         references,
         trailing: [
           toD1Statement(
@@ -192,27 +201,32 @@ export class ClientProjectRepository {
     )
   }
 
-  async replay(key: string, command: ClientProjectCommand) {
+  async replay(key: string, command: ClientProjectChange) {
     const statement = toD1Statement(
-      this.c.db,
-      sql`SELECT record_id AS id, revision, snapshot_json FROM ${projectRevisions} WHERE actor_account_id = ${this.c.accountId} AND idempotency_key = ${key}`,
+      this.c.env.DB,
+      sql`SELECT record_id AS id, revision, snapshot_json FROM ${projectRevisions} WHERE actor_account_id = ${this.c.var.revisions.access.accountId} AND idempotency_key = ${key}`,
     )
-    const [result] = await this.c.db.batch<{ id: string; revision: number; snapshot_json: string }>(
-      [statement, ...this.c.guards],
-    )
+    const result = (
+      await this.c.env.DB.batch<{ id: string; revision: number; snapshot_json: string }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const prior = result?.results[0]
     if (prior === undefined) return null
     if (
-      JSON.stringify(ClientProjectEntity.restore(JSON.parse(prior.snapshot_json)).command) !==
-      JSON.stringify(command)
+      !sameJson(
+        this.toFields(ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))),
+        command,
+      )
     )
       throw new ClientProjectError(409, "idempotency_key_reused")
     return { id: prior.id, revision: prior.revision }
   }
 
   private present(row: Row) {
-    const command = ClientProjectEntity.restore(JSON.parse(row.snapshot_json)).snapshot()
-    const { expected_revision: _, reason: __, ...record } = command
+    const command = this.toRecord(ClientProjectEntity.restore(JSON.parse(row.snapshot_json)))
+    const record = omitKeys(command, ["expected_revision", "reason"])
     const actual = row.actual_minutes
     const forecast =
       command.kind === "project" && actual !== null && command.remaining_minutes !== null
@@ -240,5 +254,42 @@ export class ClientProjectRepository {
           }
         : {}),
     }
+  }
+  private toFields(entity: ClientProjectEntity) {
+    return ClientProjectChangeValue.schema.parse(
+      entity.kind === "project"
+        ? {
+            kind: entity.kind,
+            name: entity.name,
+            customer_id: entity.customerId,
+            offering_id: entity.offeringId,
+            owner_employee_id: entity.ownerEmployeeId,
+            description: entity.description,
+            status: entity.status,
+            starts_on: entity.startsOn,
+            due_on: entity.dueOn,
+            planned_minutes: entity.plannedMinutes,
+            remaining_minutes: entity.remainingMinutes,
+            id: entity.id,
+            expected_revision: entity.baseRevision,
+            allocation: entity.allocation,
+            objective: entity.objective,
+            reason: entity.reason,
+          }
+        : {
+            kind: entity.kind,
+            project_id: entity.projectId,
+            worked_on: entity.workedOn,
+            minutes: entity.minutes,
+            status: entity.status,
+            id: entity.id,
+            expected_revision: entity.baseRevision,
+            reason: entity.reason,
+          },
+    )
+  }
+  private toRecord(entity: ClientProjectEntity) {
+    const fields = this.toFields(entity)
+    return entity.provenance ? { ...fields, reference_sources: entity.provenance } : fields
   }
 }

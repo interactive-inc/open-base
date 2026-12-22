@@ -1,16 +1,14 @@
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
+import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareObjectiveActor } from "@/api/http/prepare-objective-actor"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { objectiveCommandSchema } from "@open-base/core/goal/objective/domain/objective-command"
-import { saveObjective } from "@open-base/core/goal/objective/application/save-objective"
+import { RecordObjective } from "@open-base/core/goal/objective/application/record-objective"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
-
-const factory = createFactory<HonoEnv>()
 
 const querySchema = catalogQuerySchema.safeExtend({
   organization_id: z.uuid().lowercase().optional(),
@@ -23,9 +21,14 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareObjectiveActor(c, "objective:read")
+    const actor = await c.var.requireEmployedActor("objective:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const viewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
+
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new ObjectiveRepository(actor).list(query, actor.viewer)
+    const objectiveRepository = new ObjectiveRepository(context)
+    const data = await objectiveRepository.list(query, viewer)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -36,18 +39,24 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と目標の変更権限を検査し、変更は登録した人か今の責任者に限り、担当の組織、責任者、閲覧者の今日の状態と、上位の目標の閲覧を同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", objectiveCommandSchema),
+  zValidator("json", ObjectiveChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareObjectiveActor(c, "objective:write")
-    const result = await saveObjective(
-      { objectives: new ObjectiveRepository(actor) },
-      command,
-      key.data,
-      actor.objective,
-    )
+    const actor = await c.var.requireEmployedActor("objective:write", "objective:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const viewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
+
+    const units = new ReadOrganizationUnits(c)
+    const context = withRevisionAccess(c, actor)
+    const objectivesRepository = new ObjectiveRepository(context)
+    const recordObjective = new RecordObjective(context, {
+      objectivesRepository,
+      units,
+      employees: c.var.employees,
+    })
+    const result = await recordObjective.execute({ viewer, today, ...command, key: key.data })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

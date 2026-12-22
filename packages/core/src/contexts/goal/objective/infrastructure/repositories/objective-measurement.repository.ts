@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import {
   objectiveIndicatorRevisions as indicators,
@@ -9,18 +10,14 @@ import {
   type ObjectiveMeasurementEntity,
   type ObjectiveMeasurementSnapshot,
 } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
-import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/policies/objective-visibility.policy"
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
 import {
   managedObjectiveSql,
   visibleObjectiveSql,
 } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-scope-sql"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: measurements, target: "objective_measurement" }
 const parse = (row: { snapshot_json: string }) =>
@@ -41,7 +38,7 @@ type Definition = Readonly<{
 }>
 
 export class ObjectiveMeasurementRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 読む人が閲覧の範囲に入る目標の実績値だけを返す。各版に、記録した時点の指標の定義を付ける。
@@ -58,8 +55,7 @@ export class ObjectiveMeasurementRepository {
       )
     if (query.from !== undefined) conditions.push(sql`${measuredOn} >= ${query.from}`)
     if (query.to !== undefined) conditions.push(sql`${measuredOn} <= ${query.to}`)
-    const rows = await readCatalogRevisions<ObjectiveMeasurementSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<ObjectiveMeasurementSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -81,21 +77,21 @@ export class ObjectiveMeasurementRepository {
   private async definitions(pairs: ReadonlyArray<{ id: string; revision: number }>) {
     const unique = [...new Map(pairs.map((pair) => [`${pair.id}:${pair.revision}`, pair])).values()]
     if (unique.length === 0) return new Map<string, Definition>()
-    const { db, guards } = this.c
-    const [result] = await db.batch<{ record_id: string; revision: number; snapshot_json: string }>(
-      [
+
+    const result = (
+      await this.c.env.DB.batch<{ record_id: string; revision: number; snapshot_json: string }>([
         toD1Statement(
-          db,
+          this.c.env.DB,
           sql`SELECT found.record_id, found.revision, found.snapshot_json FROM ${indicators} found
             WHERE EXISTS (SELECT 1 FROM json_each(${JSON.stringify(unique)}) pair
               WHERE json_extract(pair.value, '$.id') = found.record_id
                 AND json_extract(pair.value, '$.revision') = found.revision)`,
         ),
-        ...guards,
-      ],
-    )
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const rows = result?.results ?? []
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       "objective_indicator",
       rows.map((row) => ({ id: row.record_id, revision: row.revision })),
     )
@@ -119,11 +115,13 @@ export class ObjectiveMeasurementRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, measurements, {
+    const loaded = await this.c.var.revisions.load(measurements, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -135,20 +133,40 @@ export class ObjectiveMeasurementRepository {
     key: string,
     references: readonly D1PreparedStatement[],
   ) {
-    return saveCatalogRevision(this.c, storage, { command: measurement.snapshot, key, references })
+    const command = {
+      id: measurement.id,
+      expected_revision: measurement.baseRevision,
+      indicator_id: measurement.indicatorId,
+      indicator_revision: measurement.indicatorRevision,
+      measured_on: measurement.measuredOn,
+      value: measurement.value,
+      evidence: measurement.evidence,
+      source: measurement.source,
+      action: measurement.action,
+      objective_id: measurement.objectiveId,
+      recorded_by: measurement.recordedBy,
+      status: measurement.status,
+      reason: measurement.reason,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references,
+    })
   }
 
   /** 実績値の最新の版。 */
   async latest(id: string) {
-    const { db, guards } = this.c
-    const [result] = await db.batch<{ revision: number; snapshot_json: string }>([
-      toD1Statement(
-        db,
-        sql`SELECT revision, snapshot_json FROM ${measurements} WHERE record_id = ${id}
+    const result = (
+      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision, snapshot_json FROM ${measurements} WHERE record_id = ${id}
           ORDER BY revision DESC LIMIT 1`,
-      ),
-      ...guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = result?.results[0]
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
@@ -157,9 +175,10 @@ export class ObjectiveMeasurementRepository {
    * 実績値を全ての版ごと消し、消したことを同じバッチで監査に残す。最新の版を記録した人か、測る目標の登録した人か今の
    * 責任者だけが消せる。
    */
-  delete(command: CatalogDeletionCommand, employeeId: string) {
-    return deleteCatalogRecord(this.c, storage, {
-      ...command,
+  delete(command: RevisionToDelete, employeeId: string) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
       owner: sql`(json_extract(${measurements.snapshotJson}, '$.recorded_by') = ${employeeId}
         OR ${managedObjectiveSql(sql`json_extract(${measurements.snapshotJson}, '$.objective_id')`, employeeId)})`,
     })

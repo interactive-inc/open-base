@@ -17,18 +17,18 @@
 ## 削除
 
 - 工程は `application/delete-plan-phase`、作業報告は `application/delete-plan-report` が消す。工程は工程の管理の権限で、作業報告は報告した本人だけが消せる。完了か取消になった案件の記録は消せない。
-- 子の工程（取り消したものも含む）、最新の版で前に置く工程、最新の版で指す作業報告が残る工程は消さず、`plan_phase_has_children`、`plan_phase_has_dependents`、`plan_phase_has_reports` を返す。まとめて消さないのは、一つの操作で他の人の報告まで消えないようにするため。判定は `domain/policies/plan-phase-deletion.policy` が持ち、`plan_phase_no_delete` のtriggerも同じ条件で拒否する。
+- 子の工程（取り消したものも含む）、最新の版で前に置く工程、最新の版で指す作業報告が残る工程は消さず、`plan_phase_has_children`、`plan_phase_has_dependents`、`plan_phase_has_reports` を返す。まとめて消さないのは、一つの操作で他の人の報告まで消えないようにするため。判定は `domain/services/plan-phase-deletion.service` が持ち、`plan_phase_no_delete` のtriggerも同じ条件で拒否する。
 - 作業報告の古い版は、移す前の工程を指したまま残る。参照の判定には最新の版だけを使う。
 
 ## 依存の循環
 
-- `domain/policies/plan-dependency-cycle.policy` が、変える工程の前の工程から依存をたどって自分に戻れるかを判定する。取り消した工程の依存もたどる。
+- `domain/services/plan-dependency-cycle.service` が、変える工程の前の工程から依存をたどって自分に戻れるかを判定する。取り消した工程の依存もたどる。
 - `plan_phase_cycle` のtriggerが、同じ条件を再帰の問い合わせで確かめる。保存はD1のバッチの中で順に実行されるので、二つの保存が同時に循環の無い図を読んでも、後の保存をtriggerが取り消す。applicationは競合の後に図を読み直し、循環なら `plan_dependency_cycle` を返す。
 - 新しく前に置く工程が同じ案件の有効な工程であること、親が同じ案件の有効な工程で段が一つ深いこと、子の残る工程の取消と上限を超える工程はドメインとtriggerの両方で拒否する。
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存せず、合成側（`apps/web/src/api/http/prepare-plan-actor.ts`）が案件とCompanyの公開操作を呼ぶ。applicationは `PlanPhasePreparation` と `PlanReportPreparation` で受け取る。
+業務context同士は直接依存せず、合成側（`apps/web/src/api/http/plan-references.ts`）が案件とCompanyの公開操作を呼ぶ。applicationは `PlanPhaseReferences` と `PlanReportReferences` で受け取る。
 
 - 案件の状態は `work/project` の `interface/queries/read-open-project` で先に読み、`interface/queries/require-open-project` の文を工程と作業報告の保存と同じバッチに並べる。案件の最新の版が予定か進行中でなければ全体を取り消す。
 - 担当者の在籍はCompanyの `open-company-employee-directory` で今日の状態を読む。

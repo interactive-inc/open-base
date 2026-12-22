@@ -2,7 +2,8 @@ import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
+import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/lib/task/errors"
 import { systemWorkHistoryResponseSchema } from "@/lib/task/http/work-item-response-schemas"
@@ -22,17 +23,22 @@ export const GET = systemFactory.createHandlers(
   ),
   async (context) => {
     context.header("Cache-Control", "no-store")
-    const prepared = await prepareSystemWorkContext(context, {
-      permission: "system:work:read",
-      requiresStepUp: false,
-    })
-    if (prepared instanceof Error) throw new SystemWorkItemHttpError(prepared)
+    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
+    const authorization = await systemWorkAuthorizationAdapter.authorize(
+      context.var.bearerReadAuthentication,
+      {
+        permission: "system:work:read",
+        stepUpToken: null,
+      },
+    )
+    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const id = context.req.valid("param").task
-    const current = await prepared.repository.findCurrent(id)
+    const current = await systemWorkItemRepository.findCurrent(authorization, id)
     if (current instanceof Error) throw new SystemWorkItemHttpError(current)
     if (current === null) throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
     const query = context.req.valid("query")
-    const revisions = await prepared.repository.history({
+    const revisions = await systemWorkItemRepository.history(authorization, {
       id,
       after: query.after,
       limit: query.limit + 1,
@@ -41,9 +47,8 @@ export const GET = systemFactory.createHandlers(
     const page = revisions.slice(0, query.limit)
     return context.json(
       systemWorkHistoryResponseSchema.parse({
-        revisions: page.map((item) => item.snapshot),
-        nextRevision:
-          revisions.length > query.limit ? (page.at(-1)?.snapshot.revision ?? null) : null,
+        revisions: page,
+        nextRevision: revisions.length > query.limit ? (page.at(-1)?.revision ?? null) : null,
       }),
       200,
     )

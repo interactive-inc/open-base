@@ -1,11 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { taskEvidence } from "@open-base/core/database/schema/work/task/tasks"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-
-type Context = SystemD1Context
 
 /** 復号した証拠の全メタデータと作業への紐付けを、開示監査と同じtransactionで照合する。 */
 export class SystemWorkEvidenceGuardAdapter {

@@ -1,6 +1,6 @@
+import { type ObjectiveIndicatorCommand } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { expect, test } from "vitest"
 import { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
-import type { ObjectiveIndicatorCommand } from "@open-base/core/goal/objective/domain/objective-command"
 
 const defined: ObjectiveIndicatorCommand = {
   id: crypto.randomUUID(),
@@ -18,13 +18,14 @@ const defined: ObjectiveIndicatorCommand = {
 
 test("目標値は指標の桁数で書き、浮動小数点に変えない", () => {
   expect(ObjectiveIndicatorEntity.change(null, defined)).toMatchObject({
-    snapshot: { target: "30.0", status: "active" },
+    target: "30.0",
+    status: "active",
   })
   for (const target of ["30", "30.00", "3e1", "030.0", "-0.0", " 30.0"])
     expect(() => ObjectiveIndicatorEntity.change(null, { ...defined, target })).toThrow()
   expect(
     ObjectiveIndicatorEntity.change(null, { ...defined, scale: 0, target: "-12" }),
-  ).toMatchObject({ snapshot: { target: "-12" } })
+  ).toMatchObject({ target: "-12" })
 })
 
 test("改定は測る目標を変えず、廃止は内容を変えずに最後の版になる", () => {
@@ -37,25 +38,49 @@ test("改定は測る目標を変えず、廃止は内容を変えずに最後�
     scale: 2,
     target: "32.50",
   }
-  expect(ObjectiveIndicatorEntity.change(first.snapshot, revise)).toMatchObject({
-    snapshot: { scale: 2, target: "32.50" },
+  expect(ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), revise)).toMatchObject({
+    scale: 2,
+    target: "32.50",
   })
   expect(
-    ObjectiveIndicatorEntity.change(first.snapshot, {
+    ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), {
       ...revise,
       objective_id: crypto.randomUUID(),
     }),
   ).toBe("invalid_objective_indicator_transition")
   const retire = { ...defined, expected_revision: 1, action: "retire" as const }
-  expect(ObjectiveIndicatorEntity.change(first.snapshot, { ...retire, target: "31.0" })).toBe(
-    "invalid_objective_indicator_transition",
-  )
-  const retired = ObjectiveIndicatorEntity.change(first.snapshot, retire)
+  expect(
+    ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), {
+      ...retire,
+      target: "31.0",
+    }),
+  ).toBe("invalid_objective_indicator_transition")
+  const retired = ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), retire)
   if (typeof retired === "string") throw new Error(retired)
   expect(
-    ObjectiveIndicatorEntity.change(retired.snapshot, { ...revise, expected_revision: 2 }),
+    ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(retired), {
+      ...revise,
+      expected_revision: 2,
+    }),
   ).toBe("objective_indicator_retired")
-  expect(ObjectiveIndicatorEntity.change(first.snapshot, defined)).toBe(
+  expect(ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), defined)).toBe(
     "objective_indicator_revision_conflict",
   )
 })
+
+function toObjectiveIndicatorRecord(value: ObjectiveIndicatorEntity) {
+  return {
+    id: value.id,
+    expected_revision: value.baseRevision,
+    objective_id: value.objectiveId,
+    name: value.name,
+    definition: value.definition,
+    unit: value.unit,
+    method: value.method,
+    scale: value.scale,
+    target: value.target,
+    action: value.action,
+    status: value.status,
+    reason: value.reason,
+  }
+}

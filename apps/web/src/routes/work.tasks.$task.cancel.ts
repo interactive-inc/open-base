@@ -1,6 +1,7 @@
+import { SystemWorkChangeValue } from "@open-base/core/work/task/domain/values/work/system-work-change.value"
 import { CancelSystemWorkItem } from "@open-base/core/work/task/application/work/cancel-system-work-item"
-import { cancelSystemWorkItemSchema } from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
-import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
+import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
 import { systemWorkCommandResponseSchema } from "@/lib/task/http/work-item-response-schemas"
 import { SystemWorkItemHttpError } from "@/lib/task/errors"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
@@ -15,15 +16,28 @@ export const POST = systemFactory.createHandlers(
   zValidator("param", z.object({ task: z.uuid() })),
   requireSystemStepUp,
   zValidator("header", z.object({ "x-system-step-up": z.string().regex(/^[0-9a-f]{64}$/) })),
-  zValidator("json", cancelSystemWorkItemSchema.omit({ kind: true, id: true })),
+  zValidator(
+    "json",
+    SystemWorkChangeValue.cancelSystemWorkItemSchema.omit({ kind: true, id: true }),
+  ),
   async (context) => {
     context.header("Cache-Control", "no-store")
-    const prepared = await prepareSystemWorkContext(context, {
-      permission: "system:work:manage",
-      requiresStepUp: true,
+    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
+    const authorization = await systemWorkAuthorizationAdapter.authorize(
+      context.var.bearerReadAuthentication,
+      {
+        permission: "system:work:manage",
+        stepUpToken: context.req.header("x-system-step-up") ?? "",
+      },
+    )
+    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    const systemWorkItemRepository = new SystemWorkItemRepository(context)
+    const cancelSystemWorkItem = new CancelSystemWorkItem(context, {
+      authorization,
+      systemWorkItemRepository,
+      systemWorkAuthorizationAdapter,
     })
-    if (prepared instanceof Error) throw new SystemWorkItemHttpError(prepared)
-    const saved = await new CancelSystemWorkItem(prepared).execute({
+    const saved = await cancelSystemWorkItem.execute({
       ...context.req.valid("json"),
       kind: "cancel",
       id: context.req.valid("param").task,
@@ -31,7 +45,7 @@ export const POST = systemFactory.createHandlers(
     if (saved instanceof Error) throw new SystemWorkItemHttpError(saved)
     return context.json(
       systemWorkCommandResponseSchema.parse({
-        workItem: saved.workItem.snapshot,
+        workItem: saved.workItem,
         replayed: saved.replayed,
       }),
       saved.replayed ? 200 : 201,

@@ -1,14 +1,13 @@
+import { objectiveDeletionGuards } from "@/api/http/objective-reference"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareObjectiveActor } from "@/api/http/prepare-objective-actor"
-import { deleteObjective } from "@open-base/core/goal/objective/application/delete-objective"
+import { DeleteObjective } from "@open-base/core/goal/objective/application/delete-objective"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ objective: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,14 +19,20 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareObjectiveActor(c, "objective:write")
+    const actor = await c.var.requireEmployedActor("objective:write", "objective:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const viewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
+
+    const context = withRevisionAccess(c, actor)
     const { objective: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteObjective(
-      { objectives: new ObjectiveRepository(actor) },
-      { id, expected_revision },
-      actor.deletion,
-    )
+    const objectivesRepository = new ObjectiveRepository(context)
+    const deleteObjective = new DeleteObjective(context, {
+      objectivesRepository,
+      viewer,
+      unreferenced: (id) => objectiveDeletionGuards(c, id),
+    })
+    const result = await deleteObjective.execute({ id, expected_revision })
     if (result === "objective_unavailable") throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)

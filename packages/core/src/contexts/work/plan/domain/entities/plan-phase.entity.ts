@@ -1,19 +1,13 @@
+import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import { z } from "zod"
-import {
-  MAX_PLAN_DEPTH,
-  isWellFormedPlanPhase,
-  planPhaseCommandSchema,
-  planPhaseFieldsSchema,
-  type PlanPhaseCommand,
-} from "@open-base/core/work/plan/domain/plan-command"
 
-export const planPhaseSnapshotSchema = planPhaseFieldsSchema
+export const planPhaseSnapshotSchema = PlanPhaseChangeValue.planPhaseFieldsSchema
   .extend({
     /** 木の中の段。親を持たない工程は1。登録した後は変えない。 */
-    depth: z.number().int().min(1).max(MAX_PLAN_DEPTH),
+    depth: z.number().int().min(1).max(PlanPhaseChangeValue.MAX_PLAN_DEPTH),
     status: z.enum(["active", "cancelled"]),
   })
-  .refine(isWellFormedPlanPhase, "invalid plan phase")
+  .refine(PlanPhaseChangeValue.isWellFormedPlanPhase, "invalid plan phase")
 export type PlanPhaseSnapshot = z.infer<typeof planPhaseSnapshotSchema>
 
 export type PlanPhaseFailure =
@@ -24,37 +18,95 @@ export type PlanPhaseFailure =
   | "plan_hierarchy_too_deep"
 
 /** 取消で変えてはいけない内容。版の番号、操作、理由、段、状態を除く。 */
-const content = (value: PlanPhaseCommand | PlanPhaseSnapshot) => {
-  const fields: Record<string, unknown> = { ...value }
-  for (const key of ["action", "reason", "expected_revision", "depth", "status"]) delete fields[key]
-  return JSON.stringify(
-    Object.keys(fields)
-      .sort()
-      .map((key) => [key, fields[key]]),
-  )
+const content = (value: PlanPhaseChangeValue | PlanPhaseSnapshot) => {
+  return JSON.stringify({
+    id: value.id,
+    project_id: value.project_id,
+    parent_id: value.parent_id,
+    kind: value.kind,
+    name: value.name,
+    description: value.description,
+    assignee_id: value.assignee_id,
+    starts_on: value.starts_on,
+    ends_on: value.ends_on,
+    depends_on: value.depends_on,
+    progress: value.progress,
+  })
 }
+
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  projectId: string
+  parentId: string | null
+  kind: "phase" | "milestone"
+  name: string
+  description: string
+  assigneeId: string | null
+  startsOn: string
+  endsOn: string
+  dependsOn: string[]
+  progress: "in_progress" | "not_started" | "done"
+  action: "cancel" | "register" | "revise"
+  reason: string
+  depth: number
+  status: "active" | "cancelled"
+  addedDependencies: readonly string[]
+  checksAssignee: boolean
+}>
 
 /**
  * 案件の工程か節目の版。案件、親の工程、種類、段は登録した後に変えない。取り消した工程には版を足さず、取消は内容を
  * 変えない。親は同じ案件の有効な工程に限り、節目は親にならない。
  */
 export class PlanPhaseEntity {
-  private constructor(
-    readonly snapshot: Readonly<PlanPhaseSnapshot>,
-    /** 新しく前に置いた工程。同じ案件の有効な工程かを確かめる。 */
-    readonly addedDependencies: readonly string[],
-    /** 担当者を新しく指定したか。今日在籍しているかを確かめる。 */
-    readonly checksAssignee: boolean,
-  ) {
+  readonly id
+  readonly baseRevision
+  readonly projectId
+  readonly parentId
+  readonly kind
+  readonly name
+  readonly description
+  readonly assigneeId
+  readonly startsOn
+  readonly endsOn
+  readonly dependsOn
+  readonly progress
+  readonly action
+  readonly reason
+  readonly depth
+  readonly status
+  readonly addedDependencies
+  readonly checksAssignee
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.projectId = props.projectId
+    this.parentId = props.parentId
+    this.kind = props.kind
+    this.name = props.name
+    this.description = props.description
+    this.assigneeId = props.assigneeId
+    this.startsOn = props.startsOn
+    this.endsOn = props.endsOn
+    this.dependsOn = props.dependsOn
+    this.progress = props.progress
+    this.action = props.action
+    this.reason = props.reason
+    this.depth = props.depth
+    this.status = props.status
+    this.addedDependencies = props.addedDependencies
+    this.checksAssignee = props.checksAssignee
     Object.freeze(this)
   }
 
   static change(
     previous: PlanPhaseSnapshot | null,
-    input: PlanPhaseCommand,
+    input: PlanPhaseChangeValue,
     parent: PlanPhaseSnapshot | null,
   ): PlanPhaseEntity | PlanPhaseFailure {
-    const next = planPhaseCommandSchema.parse(input)
+    const next = new PlanPhaseChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "plan_phase_revision_conflict"
     if (previous && previous.status !== "active") return "plan_phase_cancelled"
@@ -70,7 +122,7 @@ export class PlanPhaseEntity {
           parent.kind !== "phase"
         )
           return "plan_parent_unavailable"
-        if (parent.depth >= MAX_PLAN_DEPTH) return "plan_hierarchy_too_deep"
+        if (parent.depth >= PlanPhaseChangeValue.MAX_PLAN_DEPTH) return "plan_hierarchy_too_deep"
         depth = parent.depth + 1
       }
     } else {
@@ -87,16 +139,28 @@ export class PlanPhaseEntity {
       depth = previous.depth
     }
     const before = new Set(previous?.depends_on ?? [])
-    return new PlanPhaseEntity(
-      Object.freeze({
-        ...next,
-        depth,
-        status: next.action === "cancel" ? ("cancelled" as const) : ("active" as const),
-      }),
-      next.depends_on.filter((phaseId) => !before.has(phaseId)),
-      next.action !== "cancel" &&
+    return new PlanPhaseEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      projectId: next.project_id,
+      parentId: next.parent_id,
+      kind: next.kind,
+      name: next.name,
+      description: next.description,
+      assigneeId: next.assignee_id,
+      startsOn: next.starts_on,
+      endsOn: next.ends_on,
+      dependsOn: next.depends_on,
+      progress: next.progress,
+      action: next.action,
+      reason: next.reason,
+      depth,
+      status: next.action === "cancel" ? ("cancelled" as const) : ("active" as const),
+      addedDependencies: next.depends_on.filter((phaseId) => !before.has(phaseId)),
+      checksAssignee:
+        next.action !== "cancel" &&
         next.assignee_id !== null &&
         previous?.assignee_id !== next.assignee_id,
-    )
+    })
   }
 }

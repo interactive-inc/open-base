@@ -1,3 +1,4 @@
+import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
@@ -169,7 +170,7 @@ test("担当の組織を範囲に含めると、その組織を主務とする�
     disclose: async () => {},
     audit: () => [],
   }
-  const repository = new ObjectiveRepository(context)
+  const repository = new ObjectiveRepository(withRevisionAccess(createContext(context.db), context))
   const query = { history: false, offset: 0, limit: 50 }
   const stranger = crypto.randomUUID()
   expect(

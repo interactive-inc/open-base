@@ -1,15 +1,14 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { taskEvidence, taskRevisions, tasks } from "@open-base/core/database/schema/work/task/tasks"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
-type Context = SystemD1Context & Readonly<{ authorization: SystemWorkAuthorization }>
 type Row = Readonly<{ snapshot_json: string; access_command: string }>
 const latest = sql`current.revision=(SELECT max(revision) FROM ${taskRevisions} WHERE work_item_id=current.work_item_id)`
 
@@ -20,74 +19,89 @@ export class SystemWorkItemRepository {
   }
 
   /** 管理者、責任者、担当者、引継ぎ先だけが現在の依頼を読める。 */
-  private visible() {
-    const admin = this.c.authorization.isAdmin ? 1 : 0
-    const { accountId, principalId } = this.c.authorization.actor
+  private visible(authorization: SystemWorkAuthorization) {
+    const admin = authorization.isAdmin ? 1 : 0
+    const accountId = authorization.actor.accountId
+    const principalId = authorization.actor.principalId
     return sql`(${admin}=1 OR (current.accountable_account_id=${accountId} AND current.accountable_principal_id=${principalId})
   OR (current.assignee_account_id=${accountId} AND current.assignee_principal_id=${principalId})
   OR (json_extract(current.snapshot_json,'$.handover.to.accountId')=${accountId} AND json_extract(current.snapshot_json,'$.handover.to.principalId')=${principalId}))`
   }
 
-  prepareReadAssertion(commandId: string): D1PreparedStatement {
+  prepareReadAssertion(
+    authorization: SystemWorkAuthorization,
+    commandId: string,
+  ): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible()} AND current.command_id=${commandId})
+      SELECT 1 FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible(authorization)} AND current.command_id=${commandId})
       THEN 1 ELSE json_extract('{}','work_item_read_changed') END AS ok`,
     )
   }
 
-  async findCurrent(id: string) {
+  async findCurrent(authorization: SystemWorkAuthorization, id: string) {
     const records = await this.read(
+      authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT current.snapshot_json,current.command_id AS access_command
-      FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible()} AND current.work_item_id=${id}`,
+      FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible(authorization)} AND current.work_item_id=${id}`,
       ),
     )
     return records instanceof Error ? records : (records.at(0) ?? null)
   }
 
-  async findCommand(commandId: string) {
+  async findCommand(authorization: SystemWorkAuthorization, commandId: string) {
     const records = await this.read(
+      authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT previous.snapshot_json,current.command_id AS access_command
       FROM ${taskRevisions} current JOIN ${taskRevisions} previous ON previous.work_item_id=current.work_item_id
-      WHERE ${latest} AND ${this.visible()} AND previous.command_id=${commandId}`,
+      WHERE ${latest} AND ${this.visible(authorization)} AND previous.command_id=${commandId}`,
       ),
     )
     return records instanceof Error ? records : (records.at(0) ?? null)
   }
 
-  async list(input: Readonly<{ after: string | null; limit: number }>) {
+  async list(
+    authorization: SystemWorkAuthorization,
+    input: Readonly<{ after: string | null; limit: number }>,
+  ) {
     return this.read(
+      authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT current.snapshot_json,current.command_id AS access_command
-      FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible()}
+      FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible(authorization)}
       ${input.after === null ? sql`` : sql`AND current.work_item_id>${input.after}`}
       ORDER BY current.work_item_id LIMIT ${input.limit}`,
       ),
     )
   }
 
-  async history(input: Readonly<{ id: string; after: number; limit: number }>) {
+  async history(
+    authorization: SystemWorkAuthorization,
+    input: Readonly<{ id: string; after: number; limit: number }>,
+  ) {
     return this.read(
+      authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT previous.snapshot_json,current.command_id AS access_command
       FROM ${taskRevisions} current JOIN ${taskRevisions} previous ON previous.work_item_id=current.work_item_id
-      WHERE ${latest} AND ${this.visible()} AND current.work_item_id=${input.id} AND previous.revision>${input.after}
+      WHERE ${latest} AND ${this.visible(authorization)} AND current.work_item_id=${input.id} AND previous.revision>${input.after}
       ORDER BY previous.revision LIMIT ${input.limit}`,
       ),
     )
   }
 
   private async read(
+    authorization: SystemWorkAuthorization,
     statement: D1PreparedStatement,
   ): Promise<ReadonlyArray<SystemWorkItemEntity> | SystemWorkItemError> {
-    const assertions = this.c.authorization.assertions()
+    const assertions = authorization.assertions()
     if (assertions instanceof Error) return assertions
     try {
       const batch = await this.c.env.DB.batch<Row>([...assertions, statement, ...assertions])
@@ -102,9 +116,9 @@ export class SystemWorkItemRepository {
           return new SystemWorkItemError("unavailable")
         entities.push(entity)
       }
-      const finalAssertions = this.c.authorization.assertions()
+      const finalAssertions = authorization.assertions()
       if (finalAssertions instanceof Error) return finalAssertions
-      const guards = rows.map((row) => this.prepareReadAssertion(row.access_command))
+      const guards = rows.map((row) => this.prepareReadAssertion(authorization, row.access_command))
       const verified = await this.c.env.DB.batch([...finalAssertions, ...guards])
       if (
         verified.length !== finalAssertions.length + guards.length ||
@@ -118,25 +132,26 @@ export class SystemWorkItemRepository {
   }
 
   async append(
+    authorization: SystemWorkAuthorization,
     entity: SystemWorkItemEntity,
     before: SystemWorkItemEntity | null,
   ): Promise<void | SystemWorkItemError> {
-    const value = entity.snapshot
+    const value = entity
     const audit = entity.audit(before)
     if (audit instanceof Error || !(await entity.verifyResult()))
       return new SystemWorkItemError("invalid", audit)
-    const assertions = this.c.authorization.assertions()
+    const assertions = authorization.assertions()
     if (assertions instanceof Error) return assertions
     if (
-      value.actor.accountId !== this.c.authorization.actor.accountId ||
-      value.actor.principalId !== this.c.authorization.actor.principalId ||
-      JSON.stringify(value.authentication) !== JSON.stringify(this.c.authorization.authentication)
+      value.actor.accountId !== authorization.actor.accountId ||
+      value.actor.principalId !== authorization.actor.principalId ||
+      JSON.stringify(value.authentication) !== JSON.stringify(authorization.authentication)
     )
       return new SystemWorkItemError("forbidden")
     try {
       const statements: D1PreparedStatement[] = [
         ...assertions,
-        ...openAuditWriter(this.c).prepareAppend(audit),
+        ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ]
       if (before === null)
         statements.push(
@@ -154,7 +169,7 @@ export class SystemWorkItemRepository {
           sql`INSERT INTO ${taskRevisions}
         (id,work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,accountable_account_id,accountable_principal_id,
           assignee_account_id,assignee_principal_id,recorded_at,snapshot_json,audit_event_id)
-        VALUES (${crypto.randomUUID()},${value.id},${value.revision},${value.commandId},${value.action},${value.state},${value.actor.accountId},${value.actor.principalId},${value.accountable.accountId},${value.accountable.principalId},${value.assignee.accountId},${value.assignee.principalId},${Date.parse(value.recordedAt)},${JSON.stringify(value)},${value.auditEventId})`,
+        VALUES (${this.c.var.uuid()},${value.id},${value.revision},${value.commandId},${value.action},${value.state},${value.actor.accountId},${value.actor.principalId},${value.accountable.accountId},${value.accountable.principalId},${value.assignee.accountId},${value.assignee.principalId},${Date.parse(value.recordedAt)},${JSON.stringify(value)},${value.auditEventId})`,
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         ...assertions,
@@ -173,11 +188,12 @@ export class SystemWorkItemRepository {
    * 削除を拒否する。証拠の添付そのものはSystemの添付として残る。
    */
   async delete(
+    authorization: SystemWorkAuthorization,
     entity: SystemWorkItemEntity,
     audit: SystemAuditEventProps,
   ): Promise<void | SystemWorkItemError> {
-    const value = entity.snapshot
-    const assertions = this.c.authorization.assertions()
+    const value = entity
+    const assertions = authorization.assertions()
     if (assertions instanceof Error) return assertions
     const db = this.c.env.DB
     const statements = [
@@ -185,7 +201,7 @@ export class SystemWorkItemRepository {
       toD1Statement(
         db,
         sql`SELECT CASE WHEN EXISTS (
-        SELECT 1 FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible()}
+        SELECT 1 FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible(authorization)}
           AND current.work_item_id=${value.id} AND current.revision=${value.revision})
         AND NOT EXISTS (SELECT 1 FROM ${taskRevisions} approved
           WHERE approved.work_item_id=${value.id} AND approved.action='approve')
@@ -201,7 +217,7 @@ export class SystemWorkItemRepository {
       ),
       toD1Statement(db, sql`DELETE FROM ${tasks} WHERE ${tasks.id}=${value.id}`),
       abortWhenPreviousStatementChangedNoRows(db),
-      ...openAuditWriter(this.c).prepareAppend(audit),
+      ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ...assertions,
     ]
     try {

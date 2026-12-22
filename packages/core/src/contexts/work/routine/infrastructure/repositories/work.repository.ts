@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import {
   routineDefinitions,
@@ -11,11 +13,10 @@ import type {
   definitionQuery,
   executionInput,
   executionQuery,
-} from "@open-base/core/work/routine/domain/work-input"
+} from "@open-base/core/work/routine/interface/work-input"
 import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
 
-type StorageContext = Readonly<{
-  database: D1Database
+export type RoutineAccess = Readonly<{
   accountId: string
   machine: boolean
   now: Date
@@ -30,11 +31,11 @@ type StorageContext = Readonly<{
 }>
 
 export class WorkExecutionRepository {
-  constructor(private readonly c: StorageContext) {}
+  constructor(private readonly c: Context) {}
 
-  async definitions(query: z.infer<typeof definitionQuery>) {
+  async definitions(access: RoutineAccess, query: z.infer<typeof definitionQuery>) {
     const statement = toD1Statement(
-      this.c.database,
+      this.c.env.DB,
       sql`
       SELECT id, revision, snapshot_json, recorded_at FROM ${routineDefinitions} definition
       WHERE 1
@@ -44,12 +45,12 @@ export class WorkExecutionRepository {
       ORDER BY slug LIMIT ${query.limit} OFFSET ${query.offset}
     `,
     )
-    return this.read(statement)
+    return this.read(access, statement)
   }
 
-  async executions(query: z.infer<typeof executionQuery>) {
+  async executions(access: RoutineAccess, query: z.infer<typeof executionQuery>) {
     const statement = toD1Statement(
-      this.c.database,
+      this.c.env.DB,
       sql`
       SELECT run.agent_id, run.reporter_account_id, run.definition_id, run.received_at, run.snapshot_json, definition.owner_employee_id
       FROM ${routineRuns} run JOIN ${routineDefinitions} definition
@@ -68,43 +69,43 @@ export class WorkExecutionRepository {
       ORDER BY run.received_at DESC, run.reporter_account_id, run.id LIMIT ${query.limit} OFFSET ${query.offset}
     `,
     )
-    return this.read(statement)
+    return this.read(access, statement)
   }
 
-  async saveDefinition(input: z.infer<typeof definitionInput>) {
-    const db = this.c.database
+  async saveDefinition(access: RoutineAccess, input: z.infer<typeof definitionInput>) {
+    const db = this.c.env.DB
     const revision = input.expected_revision + 1
     const snapshot = JSON.stringify(input)
-    const id = crypto.randomUUID()
+    const id = this.c.var.uuid()
     // 定義の識別子は最初の版で決まり、以後の版はそれを引き継ぐ。
     const write = toD1Statement(
       db,
       sql`
       INSERT INTO ${routineDefinitions} (id, slug, revision, agent_id, owner_employee_id, status, snapshot_json, actor_account_id, recorded_at)
       VALUES (coalesce((SELECT id FROM ${routineDefinitions} WHERE slug = ${input.slug} AND revision = 1), ${id}),
-        ${input.slug}, ${revision}, ${input.agent_id}, ${input.owner_employee_id}, ${input.status}, ${snapshot}, ${this.c.accountId}, ${this.c.now.toISOString()})
+        ${input.slug}, ${revision}, ${input.agent_id}, ${input.owner_employee_id}, ${input.status}, ${snapshot}, ${access.accountId}, ${access.now.toISOString()})
     `,
     )
     const replay = toD1Statement(
       db,
       sql`
       SELECT id, revision, snapshot_json FROM ${routineDefinitions}
-      WHERE slug = ${input.slug} AND revision = ${revision} AND actor_account_id = ${this.c.accountId}
+      WHERE slug = ${input.slug} AND revision = ${revision} AND actor_account_id = ${access.accountId}
     `,
     )
-    return this.write({
+    return this.write(access, {
       write,
       replay,
       snapshot,
-      audit: this.c.audit("work_definition", input.slug, revision),
+      audit: access.audit("work_definition", input.slug, revision),
     })
   }
 
-  async record(input: z.infer<typeof executionInput>) {
-    const db = this.c.database
+  async record(access: RoutineAccess, input: z.infer<typeof executionInput>) {
+    const db = this.c.env.DB
     const snapshot = JSON.stringify(input)
-    const account = this.c.accountId
-    const machine = Number(this.c.machine)
+    const account = access.accountId
+    const machine = Number(access.machine)
     const corrects = input.corrects_id ?? null
     // 定義が有効な最新版で、機械は自分の担当の定義だけに記録できる。条件に合わないと definition_id が NULL になり、追記は失敗する。
     const write = toD1Statement(
@@ -123,7 +124,7 @@ export class WorkExecutionRepository {
            AND NOT EXISTS (SELECT 1 FROM ${routineDefinitions} later WHERE later.slug = ${input.slug} AND later.revision > ${input.definition_revision})
            AND (${corrects} IS NULL OR EXISTS (SELECT 1 FROM ${routineRuns} prior
              WHERE prior.id = ${corrects} AND prior.reporter_account_id = ${account} AND prior.definition_id = definition.id))),
-        ${input.definition_revision}, ${snapshot}, ${this.c.now.toISOString()})
+        ${input.definition_revision}, ${snapshot}, ${access.now.toISOString()})
     `,
     )
     const replay = toD1Statement(
@@ -133,11 +134,11 @@ export class WorkExecutionRepository {
       WHERE run.reporter_account_id = ${account} AND run.id = ${input.id}
     `,
     )
-    return this.write({
+    return this.write(access, {
       write,
       replay,
       snapshot,
-      audit: this.c.audit("work_execution", input.id, input.definition_revision),
+      audit: access.audit("work_execution", input.id, input.definition_revision),
     })
   }
 
@@ -146,19 +147,26 @@ export class WorkExecutionRepository {
    * ときだけ実行履歴ごと消す。読んだ時の最新revisionと実行履歴の件数を削除と同じバッチで確かめ、間に版か実行が足されて
    * いれば消さない。消した実行履歴の件数は監査に残す。
    */
-  async deleteDefinition(slug: string, expectedRevision: number, withRuns = false) {
-    const db = this.c.database
-    const [state] = await db.batch<{ revision: number | null; runs: number }>([
-      toD1Statement(
-        db,
-        sql`
+  async deleteDefinition(
+    access: RoutineAccess,
+    slug: string,
+    expectedRevision: number,
+    withRuns = false,
+  ) {
+    const db = this.c.env.DB
+    const state = (
+      await db.batch<{ revision: number | null; runs: number }>([
+        toD1Statement(
+          db,
+          sql`
         SELECT (SELECT max(revision) FROM ${routineDefinitions} WHERE slug = ${slug}) AS revision,
           (SELECT count(*) FROM ${routineRuns} run WHERE run.definition_id IN
             (SELECT id FROM ${routineDefinitions} WHERE slug = ${slug})) AS runs
       `,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...access.guards,
+      ])
+    )[0]
     const current = state?.results[0]
     if (current?.revision == null) return null
     if (current.runs > 0 && !withRuns)
@@ -172,7 +180,7 @@ export class WorkExecutionRepository {
           (SELECT id FROM ${routineDefinitions} WHERE slug = ${slug})) = ${current.runs}`,
     )
     const head = [
-      ...this.c.guards,
+      ...access.guards,
       unchanged,
       toD1Statement(
         db,
@@ -184,7 +192,7 @@ export class WorkExecutionRepository {
       const results = await db.batch([
         ...head,
         toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${slug}`),
-        ...this.c.audit(
+        ...access.audit(
           "work_definition",
           slug,
           expectedRevision,
@@ -209,27 +217,29 @@ export class WorkExecutionRepository {
    * 実行は消さず、先に訂正の実行を消す。実行が残っていて参照が無いことは削除と同じバッチでも確かめ、間に消されたか
    * 訂正が足されていれば消さない。
    */
-  async deleteRun(reporterAccountId: string, id: string) {
-    const db = this.c.database
-    const [state] = await db.batch<{ definition_revision: number; corrections: number }>([
-      toD1Statement(
-        db,
-        sql`
+  async deleteRun(access: RoutineAccess, reporterAccountId: string, id: string) {
+    const db = this.c.env.DB
+    const state = (
+      await db.batch<{ definition_revision: number; corrections: number }>([
+        toD1Statement(
+          db,
+          sql`
         SELECT run.definition_revision,
           (SELECT count(*) FROM ${routineRuns} later
             WHERE later.reporter_account_id = run.reporter_account_id
               AND json_extract(later.snapshot_json, '$.corrects_id') = run.id) AS corrections
         FROM ${routineRuns} run WHERE run.reporter_account_id = ${reporterAccountId} AND run.id = ${id}
       `,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...access.guards,
+      ])
+    )[0]
     const current = state?.results[0]
     if (!current) return null
     if (current.corrections > 0)
       throw new WorkExecutionConflict("work_execution_run_has_corrections")
     const head = [
-      ...this.c.guards,
+      ...access.guards,
       batchGuard(
         db,
         sql`EXISTS (SELECT 1 FROM ${routineRuns} run
@@ -246,7 +256,7 @@ export class WorkExecutionRepository {
           db,
           sql`DELETE FROM ${routineRuns} WHERE reporter_account_id = ${reporterAccountId} AND id = ${id}`,
         ),
-        ...this.c.audit(
+        ...access.audit(
           "work_execution",
           id,
           current.definition_revision,
@@ -266,19 +276,24 @@ export class WorkExecutionRepository {
     }
   }
 
-  private async write(input: {
-    write: D1PreparedStatement
-    replay: D1PreparedStatement
-    snapshot: string
-    audit: ReadonlyArray<D1PreparedStatement>
-  }) {
-    const db = this.c.database
+  private async write(
+    access: RoutineAccess,
+    input: {
+      write: D1PreparedStatement
+      replay: D1PreparedStatement
+      snapshot: string
+      audit: ReadonlyArray<D1PreparedStatement>
+    },
+  ) {
+    const db = this.c.env.DB
     try {
-      const [result] = await db.batch<{ id: string; revision: number }>([
-        ...this.c.guards,
-        input.write,
-        ...input.audit,
-      ])
+      const result = (
+        await db.batch<{ id: string; revision: number }>([
+          ...access.guards,
+          input.write,
+          ...input.audit,
+        ])
+      )[0]
       if (!result?.success) throw new Error("write failed")
     } catch (error) {
       if (
@@ -287,24 +302,29 @@ export class WorkExecutionRepository {
       )
         throw error
     }
-    const [result] = await db.batch<{ id: string; revision: number; snapshot_json: string }>([
-      input.replay,
-      ...this.c.guards,
-    ])
+    const result = (
+      await db.batch<{ id: string; revision: number; snapshot_json: string }>([
+        input.replay,
+        ...access.guards,
+      ])
+    )[0]
     const prior = result?.results[0]
     if (prior?.snapshot_json !== input.snapshot)
       throw new WorkExecutionConflict("work_execution_conflict")
     return { id: prior.id, revision: prior.revision }
   }
 
-  private async read(statement: D1PreparedStatement) {
-    const [result] = await this.c.database.batch<
-      { snapshot_json: string } & Record<string, unknown>
-    >([statement, ...this.c.guards])
+  private async read(access: RoutineAccess, statement: D1PreparedStatement) {
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string } & Record<string, unknown>>([
+        statement,
+        ...access.guards,
+      ])
+    )[0]
     if (!result?.success) throw new Error("read failed")
-    return result.results.map(({ snapshot_json, ...metadata }) => ({
-      ...JSON.parse(snapshot_json),
-      ...metadata,
+    return result.results.map((source) => ({
+      ...JSON.parse(source.snapshot_json),
+      ...omitKeys(source, ["snapshot_json"]),
     }))
   }
 }

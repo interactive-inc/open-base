@@ -1,15 +1,12 @@
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { workSlug } from "@open-base/core/work/routine/domain/work-input"
+import { workSlug } from "@open-base/core/work/routine/interface/work-input"
 import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
-import { prepareRoutineAccess } from "@/lib/routine/http/prepare-routine-access"
+import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 人の管理権限を要求し、実行履歴のない定義を消す。with_runs を指定したときだけ実行履歴ごと消し、消した件数を監査に残す
 export const DELETE = factory.createHandlers(
@@ -22,15 +19,18 @@ export const DELETE = factory.createHandlers(
       with_runs: z.enum(["true", "false"]).optional(),
     }),
   ),
+  requireRoutinePermission("routine:manage"),
   async (c) => {
-    const access = await prepareRoutineAccess(c, "routine:manage")
-    const { slug } = c.req.valid("param")
-    const { expected_revision, with_runs } = c.req.valid("query")
+    const access = c.var.routineAccess
+    const slug = c.req.valid("param").slug
+    const query = c.req.valid("query")
     try {
-      const deleted = await new WorkExecutionRepository(access).deleteDefinition(
+      const workExecutionRepository = new WorkExecutionRepository(c)
+      const deleted = await workExecutionRepository.deleteDefinition(
+        access,
         slug,
-        expected_revision,
-        with_runs === "true",
+        query.expected_revision,
+        query.with_runs === "true",
       )
       if (deleted === null) throw new HTTPException(404)
       return c.json(deleted)
