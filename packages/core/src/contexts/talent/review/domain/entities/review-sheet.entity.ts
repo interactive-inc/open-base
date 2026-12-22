@@ -1,5 +1,5 @@
+import { ApplicationError, ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import {
   ReviewEvaluationPolicyValue,
   type ReviewEvaluationPolicyData,
@@ -134,16 +134,21 @@ export class ReviewSheetEntity {
     Object.freeze(this)
   }
 
-  static restore(input: unknown): ReviewSheetEntity {
+  static restore(input: unknown): ReviewSheetEntity | UnprocessableError {
     const parsed = sheetSchema.safeParse(input)
-    if (!parsed.success) throw new ReviewError(422, "invalid_sheet")
+    if (!parsed.success) return new UnprocessableError("invalid_sheet")
     const data = parsed.data
     const policy = ReviewEvaluationPolicyValue.create(data.evaluation_policy)
+    if (policy instanceof ApplicationError) return policy
     data.evaluation_policy = policy.terms()
-    policy.validateGoals(data.goals, false)
-    for (const assessment of data.self_assessments) policy.validateScore(assessment.score)
+    const refused = policy.validateGoals(data.goals, false)
+    if (refused) return refused
+    for (const assessment of data.self_assessments) {
+      const invalid = policy.validateScore(assessment.score)
+      if (invalid) return invalid
+    }
     if (new Set(data.goals.map((goal) => goal.id)).size !== data.goals.length)
-      throw new ReviewError(422, "duplicate_goal")
+      return new UnprocessableError("duplicate_goal")
     data.goals.forEach(Object.freeze)
     Object.freeze(data.goals)
     data.self_assessments.forEach(Object.freeze)
@@ -183,9 +188,9 @@ export class ReviewSheetEntity {
     })
   }
 
-  reviseGoals(goals: ReviewGoal[], at: string) {
+  reviseGoals(goals: ReviewGoal[], at: string): ReviewSheetEntity | ApplicationError {
     if (!["draft", "goals_returned", "goals_rejected"].includes(this.status))
-      throw new ReviewError(409, "goals_locked")
+      return new ConflictError("goals_locked")
     return this.next(
       {
         goals: goals.map((goal) => ({ ...goal, section_key: goal.section_key ?? "mbo" })),
@@ -196,40 +201,51 @@ export class ReviewSheetEntity {
     )
   }
 
-  reopenGoals(at: string) {
-    if (this.status !== "goals_approved") throw new ReviewError(409, "goals_amendment_not_allowed")
+  reopenGoals(at: string): ReviewSheetEntity | ApplicationError {
+    if (this.status !== "goals_approved") return new ConflictError("goals_amendment_not_allowed")
     return this.next({ status: "draft", self_assessments: [], approval: null }, at)
   }
 
-  selfEvaluate(assessments: ReviewSelfAssessment[], at: string) {
+  selfEvaluate(
+    assessments: ReviewSelfAssessment[],
+    at: string,
+  ): ReviewSheetEntity | ApplicationError {
     if (!["goals_approved", "evaluation_returned", "evaluation_rejected"].includes(this.status))
-      throw new ReviewError(409, "self_assessment_locked")
-    this.validateAssessments(assessments)
+      return new ConflictError("self_assessment_locked")
+    const refused = this.validateAssessments(assessments)
+    if (refused) return refused
     return this.next({ self_assessments: assessments, status: "goals_approved" }, at)
   }
 
-  submit(phase: ReviewPhase, at: string) {
+  submit(phase: ReviewPhase, at: string): ReviewSheetEntity | ApplicationError {
     if (phase === "goals") {
       if (!["draft", "goals_returned", "goals_rejected"].includes(this.status))
-        throw new ReviewError(409, "goals_not_submittable")
-      if (this.goals.length === 0) throw new ReviewError(422, "goal_weights_must_total_100")
-      ReviewEvaluationPolicyValue.create(this.evaluationPolicy).validateGoals(this.goals, true)
+        return new ConflictError("goals_not_submittable")
+      if (this.goals.length === 0) return new UnprocessableError("goal_weights_must_total_100")
+      const policy = ReviewEvaluationPolicyValue.create(this.evaluationPolicy)
+      if (policy instanceof ApplicationError) return policy
+      const refused = policy.validateGoals(this.goals, true)
+      if (refused) return refused
     } else {
       if (!["goals_approved", "evaluation_returned", "evaluation_rejected"].includes(this.status))
-        throw new ReviewError(409, "evaluation_not_submittable")
-      this.validateAssessments(this.selfAssessments)
+        return new ConflictError("evaluation_not_submittable")
+      const refused = this.validateAssessments(this.selfAssessments)
+      if (refused) return refused
     }
     return this.next({ status: phase === "goals" ? "goals_pending" : "evaluation_pending" }, at)
   }
 
-  decide(outcome: "pending" | "approved" | "rejected" | "returned", at: string) {
+  decide(
+    outcome: "pending" | "approved" | "rejected" | "returned",
+    at: string,
+  ): ReviewSheetEntity | ApplicationError {
     const phase =
       this.status === "goals_pending"
         ? "goals"
         : this.status === "evaluation_pending"
           ? "evaluation"
           : null
-    if (phase === null) throw new ReviewError(409, "sheet_not_pending")
+    if (phase === null) return new ConflictError("sheet_not_pending")
     const status =
       outcome === "pending"
         ? this.status
@@ -241,8 +257,8 @@ export class ReviewSheetEntity {
     return this.next({ status }, at)
   }
 
-  cancel(at: string) {
-    if (["finalized", "cancelled"].includes(this.status)) throw new ReviewError(409, "sheet_closed")
+  cancel(at: string): ReviewSheetEntity | ApplicationError {
+    if (["finalized", "cancelled"].includes(this.status)) return new ConflictError("sheet_closed")
     return this.next({ status: "cancelled" }, at)
   }
 
@@ -263,14 +279,18 @@ export class ReviewSheetEntity {
     })
   }
 
-  validateAssessments(assessments: ReadonlyArray<ReviewAssessment>) {
+  /** 評価が全ての目標にあり、点数が尺度にあるかを確かめる。問題が無ければ null。 */
+  validateAssessments(assessments: ReadonlyArray<ReviewAssessment>): UnprocessableError | null {
+    const policy = ReviewEvaluationPolicyValue.create(this.evaluationPolicy)
+    if (policy instanceof ApplicationError) return policy
     for (const assessment of assessments) {
       const goal_id = assessment.goal_id
       const score = assessment.score
       const comment = assessment.comment
       if (!assessmentSchema.safeParse({ goal_id, score, comment }).success)
-        throw new ReviewError(422, "invalid_assessment")
-      ReviewEvaluationPolicyValue.create(this.evaluationPolicy).validateScore(score)
+        return new UnprocessableError("invalid_assessment")
+      const invalid = policy.validateScore(score)
+      if (invalid) return invalid
     }
     const ids = new Set(assessments.map((value) => value.goal_id))
     if (
@@ -278,20 +298,21 @@ export class ReviewSheetEntity {
       ids.size !== this.goals.length ||
       this.goals.some((goal) => !ids.has(goal.id))
     )
-      throw new ReviewError(422, "assessments_must_cover_each_goal")
+      return new UnprocessableError("assessments_must_cover_each_goal")
+    return null
   }
 
   summarizeAssessments(assessments: ReadonlyArray<ReviewAssessment>) {
-    this.validateAssessments(assessments)
-    return ReviewEvaluationPolicyValue.create(this.evaluationPolicy).summarize(
-      this.goals,
-      assessments,
-    )
+    const refused = this.validateAssessments(assessments)
+    if (refused) return refused
+    const policy = ReviewEvaluationPolicyValue.create(this.evaluationPolicy)
+    if (policy instanceof ApplicationError) return policy
+    return policy.summarize(this.goals, assessments)
   }
 
-  private next(change: Partial<ReviewSheetData>, at: string) {
+  private next(change: Partial<ReviewSheetData>, at: string): ReviewSheetEntity | ApplicationError {
     if (Date.parse(at) < Date.parse(this.updatedAt))
-      throw new ReviewError(409, "clock_moved_backwards")
+      return new ConflictError("clock_moved_backwards")
     return ReviewSheetEntity.restore({
       id: this.id,
       cycle_id: this.cycleId,

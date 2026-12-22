@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"

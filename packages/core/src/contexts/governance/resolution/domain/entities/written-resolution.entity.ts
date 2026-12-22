@@ -1,3 +1,4 @@
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   WrittenResolutionValue,
   type WrittenTarget,
@@ -8,7 +9,7 @@ import {
   frozenReferencesRules,
   type FrozenReferences,
 } from "@open-base/core/governance/resolution/lib/frozen-references-rules"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
 import {
   writtenResolutionStateRules,
@@ -16,16 +17,6 @@ import {
 } from "@open-base/core/governance/resolution/lib/written-resolution-state-rules"
 
 const resolutionReferencesService = new ResolutionReferencesService()
-
-export type WrittenResolutionFailure =
-  | "resolution_written_revision_conflict"
-  | "resolution_written_body_fixed"
-  | "resolution_written_closed"
-  | "resolution_written_resolved"
-  | "resolution_written_declared"
-  | "resolution_written_proposed_in_future"
-  | "resolution_articles_not_provided"
-  | "resolution_officer_holder_duplicate"
 
 /** 記録した提案の版。 */
 export type WrittenResolutionVersion = Readonly<{
@@ -109,33 +100,43 @@ export class WrittenResolutionEntity {
     Object.freeze(this)
   }
 
+  /** 保存した版から、受け取った内容だけを取り出す。 */
+  static commandOf(stored: StoredWrittenResolutionCommand): WrittenResolutionCommand {
+    const command = omitKeys(stored, ["frozen", "articles_revision"])
+    return command
+  }
+
   static change(
     previous: WrittenResolutionVersion | null,
     input: WrittenResolutionCommand,
     context: WrittenResolutionContext,
-  ): WrittenResolutionEntity | WrittenResolutionFailure {
+  ): WrittenResolutionEntity | ApplicationError {
     const command = new WrittenResolutionValue(input)
     if ((previous?.revision ?? 0) !== command.expected_revision)
-      return "resolution_written_revision_conflict"
+      return new ConflictError("resolution_written_revision_conflict")
     if (previous) {
-      if (previous.snapshot.body !== command.body) return "resolution_written_body_fixed"
-      if (previous.snapshot.status === "withdrawn") return "resolution_written_closed"
+      if (previous.snapshot.body !== command.body)
+        return new ConflictError("resolution_written_body_fixed")
+      if (previous.snapshot.status === "withdrawn")
+        return new ConflictError("resolution_written_closed")
       const state = writtenResolutionStateRules.writtenResolutionState(
         previous.snapshot,
         context.consents,
         (at) => at.slice(0, 10),
       )
-      if (state.status === "resolved") return "resolution_written_resolved"
+      if (state.status === "resolved") return new ConflictError("resolution_written_resolved")
       if (
         context.consents.length > 0 &&
         (command.status !== "withdrawn" || content(previous.snapshot) !== content(command))
       )
-        return "resolution_written_declared"
+        return new ConflictError("resolution_written_declared")
     }
-    if (command.proposed_on > context.today) return "resolution_written_proposed_in_future"
+    if (command.proposed_on > context.today)
+      return new ConflictError("resolution_written_proposed_in_future")
     let articlesRevision: number | null = null
     if (command.body === "board") {
-      if (!context.articles?.board_written_resolution) return "resolution_articles_not_provided"
+      if (!context.articles?.board_written_resolution)
+        return new ConflictError("resolution_articles_not_provided")
       articlesRevision = context.articles.revision
     }
     if (
@@ -150,7 +151,7 @@ export class WrittenResolutionEntity {
         WrittenResolutionValue.PROPOSER_REFERENCE_ID,
       ]).length > 0
     )
-      return "resolution_officer_holder_duplicate"
+      return new ConflictError("resolution_officer_holder_duplicate")
     const next = WrittenResolutionValue.storedWrittenResolutionSchema.parse({
       id: command.id,
       expected_revision: command.expected_revision,
@@ -182,12 +183,4 @@ export class WrittenResolutionEntity {
       reason: next.reason,
     })
   }
-}
-
-/** 保存した版から、受け取った内容だけを取り出す。 */
-export function writtenResolutionCommandOf(
-  stored: StoredWrittenResolutionCommand,
-): WrittenResolutionCommand {
-  const command = omitKeys(stored, ["frozen", "articles_revision"])
-  return command
 }

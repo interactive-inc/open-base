@@ -1,13 +1,9 @@
+import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { WorkingConditions } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
 import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
 
 export const postingSnapshotSchema = PostingChangeValue.schema
 export type PostingSnapshot = PostingChangeValue
-export type PostingFailure =
-  | "recruitment_posting_revision_conflict"
-  | "recruitment_selector_required"
-  | "invalid_recruitment_posting_transition"
-
 const RECORD_FIELDS = new Set(["expected_revision", "change", "reason", "status"])
 
 /** 版の記録の項目と状態を除いて、求人の内容が同じか。 */
@@ -84,18 +80,19 @@ export class PostingEntity {
     previous: PostingSnapshot | null,
     input: PostingChangeValue,
     employeeId: string,
-  ): PostingEntity | PostingFailure {
+  ): PostingEntity | ApplicationError {
     const next = new PostingChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "recruitment_posting_revision_conflict"
+      return new ConflictError("recruitment_posting_revision_conflict")
     if (
       !next.selectors.includes(employeeId) ||
       (previous !== null && !previous.selectors.includes(employeeId))
     )
-      return "recruitment_selector_required"
-    if (previous && previous.id !== next.id) return "invalid_recruitment_posting_transition"
+      return new ForbiddenError("recruitment_selector_required")
+    if (previous && previous.id !== next.id)
+      return new ConflictError("invalid_recruitment_posting_transition")
     const allowed = previous ? allowsTransition(previous, next) : next.change.type === "opened"
-    if (!allowed) return "invalid_recruitment_posting_transition"
+    if (!allowed) return new ConflictError("invalid_recruitment_posting_transition")
     return new PostingEntity({
       id: next.id,
       baseRevision: next.expected_revision,

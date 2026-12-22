@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"

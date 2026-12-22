@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
 import {
@@ -5,7 +6,7 @@ import {
   type PrivacyErasureTarget,
 } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
 import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
-import { sameJson } from "@open-base/core/lib/object/utils"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
 import { PrivacyActionService } from "@open-base/core/compliance/privacy/domain/services/privacy-action.service"
@@ -24,16 +25,10 @@ type Deps = Readonly<{
     target: Exclude<PrivacyErasureTarget, { type: "other" }>,
     actionId: string,
     requester: PrivacyRequester,
-  ) => Promise<PrivacyErasureOutcome | PrivacyHandOffFailure>
+  ) => Promise<PrivacyErasureOutcome | ApplicationError>
   requestsRepository: PrivacyRequestRepository
   actionsRepository: PrivacyActionRepository
 }>
-
-export type PrivacyHandOffFailure =
-  | "employee_not_found"
-  | "employee_account_not_found"
-  | "inquiry_not_found"
-  | "shareholder_link_not_found"
 
 type Props = Readonly<{
   id: string
@@ -70,11 +65,11 @@ export class HandOffPrivacyErasure {
         action.kind === "erasure" &&
         sameJson(action.target, props.target)
         ? { id: props.id, revision: replay.revision, outcome: action.outcome }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
-    if (existing) return "privacy_action_exists"
+    if (existing) return new ConflictError("privacy_action_exists")
     const state = await this.deps.requestsRepository.readState(props.request_id)
-    if (!state) return "privacy_request_not_found"
+    if (!state) return new NotFoundError("privacy_request_not_found")
     const context = {
       kind: state.request.kind,
       status: state.request.status,
@@ -92,15 +87,15 @@ export class HandOffPrivacyErasure {
       target.type === "employee" &&
       (requester.type !== "employee" || requester.employee_id !== target.employee_id)
     )
-      return "privacy_erasure_target_mismatch"
+      return new ConflictError("privacy_erasure_target_mismatch")
     if (target.type === "shareholder" && requester.type !== "person")
-      return "privacy_erasure_target_mismatch"
+      return new ConflictError("privacy_erasure_target_mismatch")
     let outcome: PrivacyErasureOutcome
     if (blocked !== null) outcome = { type: "blocked", ...blocked }
-    else if (target.type === "other") return "privacy_erasure_owner_unknown"
+    else if (target.type === "other") return new ConflictError("privacy_erasure_owner_unknown")
     else {
       const result = await this.deps.handOff(target, props.id, requester)
-      if (typeof result === "string") return result
+      if (result instanceof ApplicationError) return result
       outcome = result
     }
     const action = PrivacyActionEntity.record(
@@ -112,11 +107,11 @@ export class HandOffPrivacyErasure {
       },
       context,
     )
-    if (typeof action === "string") return action
+    if (action instanceof ApplicationError) return action
     const saved = await this.deps.actionsRepository.save(action, props.key, [
       this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
     ])
-    if (typeof saved === "string") return saved
+    if (saved instanceof ApplicationError) return saved
     return { ...saved, outcome }
   }
 }

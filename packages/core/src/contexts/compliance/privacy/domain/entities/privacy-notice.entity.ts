@@ -1,11 +1,8 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   PrivacyNoticeValue,
   type PrivacyNoticeChange,
 } from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
-
-export type PrivacyNoticeFailure =
-  | "privacy_notice_revision_conflict"
-  | "privacy_notice_published_in_future"
 
 type Props = Readonly<{
   id: string
@@ -41,12 +38,12 @@ export class PrivacyNoticeEntity {
     previous: PrivacyNoticeChange | null,
     input: PrivacyNoticeChange,
     today: string,
-  ): PrivacyNoticeEntity | PrivacyNoticeFailure {
+  ): PrivacyNoticeEntity | ApplicationError {
     const next = new PrivacyNoticeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "privacy_notice_revision_conflict"
+      return new ConflictError("privacy_notice_revision_conflict")
     if (next.published_on !== null && next.published_on > today)
-      return "privacy_notice_published_in_future"
+      return new ConflictError("privacy_notice_published_in_future")
     return new PrivacyNoticeEntity({
       id: next.id,
       baseRevision: next.expected_revision,

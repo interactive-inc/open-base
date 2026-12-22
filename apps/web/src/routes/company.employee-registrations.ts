@@ -1,6 +1,6 @@
 import { RegisterEmployee } from "@/lib/company/operations/register-employee"
 import { factory } from "@/api/http/factory"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import {

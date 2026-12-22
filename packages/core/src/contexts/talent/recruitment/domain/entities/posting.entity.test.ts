@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
 import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
@@ -18,29 +19,30 @@ const revised = {
 
 test("求人は選考に関わる人が開き、変える人は前後の版で選考に関わる人でなければならない", () => {
   const opened = PostingEntity.change(null, posting, selector)
-  if (typeof opened === "string") throw new Error(opened)
-  expect(PostingEntity.change(null, posting, crypto.randomUUID())).toBe(
-    "recruitment_selector_required",
-  )
+  if (opened instanceof ApplicationError) throw opened
+  expect(PostingEntity.change(null, posting, crypto.randomUUID())).toMatchObject({
+    constructor: ForbiddenError,
+    code: "recruitment_selector_required",
+  })
   expect(
     PostingEntity.change(
       toPostingRecord(opened),
       { ...revised, selectors: [interviewer] },
       selector,
     ),
-  ).toBe("recruitment_selector_required")
+  ).toMatchObject({ constructor: ForbiddenError, code: "recruitment_selector_required" })
   expect(typeof PostingEntity.change(toPostingRecord(opened), revised, selector)).not.toBe("string")
   expect(
     PostingEntity.change(toPostingRecord(opened), { ...revised, retention_days: 180 }, selector),
-  ).toBe("invalid_recruitment_posting_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_recruitment_posting_transition" })
   expect(
     PostingEntity.change(toPostingRecord(opened), { ...revised, expected_revision: 2 }, selector),
-  ).toBe("recruitment_posting_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "recruitment_posting_revision_conflict" })
 })
 
 test("締切と再開は内容を変えず、締め切った求人は訂正だけを受け付ける", () => {
   const opened = PostingEntity.change(null, posting, selector)
-  if (typeof opened === "string") throw new Error(opened)
+  if (opened instanceof ApplicationError) throw opened
   const closed = PostingEntity.change(
     toPostingRecord(opened),
     {
@@ -52,10 +54,10 @@ test("締切と再開は内容を変えず、締め切った求人は訂正だ�
     },
     selector,
   )
-  if (typeof closed === "string") throw new Error(closed)
+  if (closed instanceof ApplicationError) throw closed
   expect(
     PostingEntity.change(toPostingRecord(closed), { ...revised, expected_revision: 2 }, selector),
-  ).toBe("invalid_recruitment_posting_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_recruitment_posting_transition" })
   expect(
     typeof PostingEntity.change(
       toPostingRecord(closed),
@@ -69,7 +71,7 @@ test("締切と再開は内容を変えず、締め切った求人は訂正だ�
       { ...revised, expected_revision: 2, change: { type: "reopened" } },
       selector,
     ),
-  ).toBe("invalid_recruitment_posting_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_recruitment_posting_transition" })
 })
 
 test("短時間か有期の求人だけが追加の明示事項を持ち、段階と選考に関わる人は重ならない", () => {

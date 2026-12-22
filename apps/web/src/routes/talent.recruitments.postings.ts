@@ -1,9 +1,11 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
 import { RecordPosting } from "@open-base/core/talent/recruitment/application/record-posting"
@@ -47,9 +49,7 @@ export const POST = factory.createHandlers(
       active: c.var.employees.active,
     })
     const result = await recordPosting.execute({ ...command, key: key.data })
-    if (result === "recruitment_selector_required")
-      throw new HTTPException(403, { message: result })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

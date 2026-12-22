@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { PlanReportEntity } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
 
 type Deps = Readonly<{
@@ -57,19 +60,21 @@ export class RecordPlanReport {
       const stored = omitKeys(replay.snapshot, ["project_id", "reporter_id", "status"])
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
-    if (props.expected_revision > 0 && !latest) return "plan_report_revision_conflict"
+    if (props.expected_revision > 0 && !latest)
+      return new ConflictError("plan_report_revision_conflict")
     const phase = await this.deps.phasesRepository.latest(props.phase_id)
-    if (!phase) return "plan_phase_unavailable"
+    if (!phase) return new ConflictError("plan_phase_unavailable")
     const report = PlanReportEntity.change(latest, omitKeys(props, ["key"]), {
       employeeId: this.deps.employeeId,
       today: this.deps.today,
       phase: phase.snapshot,
     })
-    if (typeof report === "string") return report
+    if (report instanceof ApplicationError) return report
     const projectId = report.projectId
-    if (!(await this.deps.isOpenProject(projectId))) return "plan_project_unavailable"
+    if (!(await this.deps.isOpenProject(projectId)))
+      return new ConflictError("plan_project_unavailable")
     const references = [this.deps.requireOpenProject(projectId)]
     if (!latest || latest.phase_id !== props.phase_id) {
       if (
@@ -79,14 +84,16 @@ export class RecordPlanReport {
           props.reported_on,
         )
       )
-        return "plan_report_duplicate"
+        return new ConflictError("plan_report_duplicate")
       references.push(
         this.deps.phasesRepository.requireAssigned(props.phase_id, this.deps.employeeId),
       )
     }
     const result = await this.deps.reportsRepository.save(report, props.key, references)
-    if (result === "reference_unavailable") return "plan_report_reference_changed"
-    if (result === "catalog_write_conflict") return "plan_write_conflict"
+    if (result instanceof ApplicationError && result.code === "reference_unavailable")
+      return new ConflictError("plan_report_reference_changed", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_write_conflict")
+      return new ConflictError("plan_write_conflict", undefined, { cause: result })
     return result
   }
 }

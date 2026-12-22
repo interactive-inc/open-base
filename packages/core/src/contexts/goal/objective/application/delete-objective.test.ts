@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -29,12 +30,10 @@ const objective: ObjectiveSnapshot = {
 const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 
 function fake(
-  result:
-    | { id: string; deleted_revisions: number }
-    | "catalog_record_unavailable"
-    | "catalog_revision_conflict"
-    | "catalog_record_referenced"
-    | "reference_unavailable" = { id: objective.id, deleted_revisions: 2 },
+  result: { id: string; deleted_revisions: number } | ConflictError = {
+    id: objective.id,
+    deleted_revisions: 2,
+  },
 ) {
   const deleted: unknown[] = []
   const context = {
@@ -74,41 +73,41 @@ test("閲覧できない人には無い目標、閲覧者には管理者が要�
       ...context,
       ...preparation(crypto.randomUUID()),
     }).execute(command),
-  ).toBe("objective_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "objective_unavailable" })
   expect(
     await new DeleteObjective(unitContext, {
       ...context,
       ...preparation(viewer),
     }).execute(command),
-  ).toBe("objective_manager_required")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_manager_required" })
   expect(
     await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute({
       ...command,
       expected_revision: 1,
     }),
-  ).toBe("objective_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_revision_conflict" })
   expect(
     await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute({
       id: crypto.randomUUID(),
       expected_revision: 1,
     }),
-  ).toBe("objective_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "objective_unavailable" })
   expect(deleted).toEqual([])
 })
 
 test("上位に置く目標、指標、実績値、他の業務からの参照が残れば参照として断る", async () => {
   const command = { id: objective.id, expected_revision: 2 }
-  for (const result of ["catalog_record_referenced", "reference_unavailable"] as const) {
-    const { context, preparation } = fake(result)
+  for (const code of ["catalog_record_referenced", "reference_unavailable"]) {
+    const { context, preparation } = fake(new ConflictError(code))
     expect(
       await new DeleteObjective(unitContext, {
         ...context,
         ...preparation(owner),
       }).execute(command),
-    ).toBe("objective_referenced")
+    ).toMatchObject({ constructor: ConflictError, code: "objective_referenced" })
   }
-  const { context, preparation } = fake("catalog_revision_conflict")
+  const { context, preparation } = fake(new ConflictError("catalog_revision_conflict"))
   expect(
     await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute(command),
-  ).toBe("objective_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_revision_conflict" })
 })

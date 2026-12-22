@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, vi, test } from "vitest"
 import { UpdateOrganizationProfile } from "@open-base/core/company/organization/application/organization/update-organization-profile"

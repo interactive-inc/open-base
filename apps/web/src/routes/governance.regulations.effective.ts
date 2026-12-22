@@ -1,9 +1,10 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import { ReadEffectiveRegulations } from "@open-base/core/governance/regulation/interface/queries/read-effective-regulations"
 import { RegulationAcknowledgmentRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-acknowledgment.repository"
@@ -29,7 +30,7 @@ export const GET = factory.createHandlers(
       on,
       kind: query.kind,
     })
-    if (typeof result === "string") throw new HTTPException(422, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     const manages = actor.permissionKeys.has("regulation:read")
     const withheld = manages ? result.withheld : []
     await actor.disclose(

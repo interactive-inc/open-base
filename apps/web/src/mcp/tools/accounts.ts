@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
+import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { segment } from "@/mcp/lib/segment"
 import {
   expectedRevision,
   idempotencyKey,
@@ -10,7 +11,8 @@ import {
   stepUpNote,
   stepUpToken,
 } from "@/mcp/lib/tool-inputs"
-import { companyListQuery, withIds } from "@/mcp/lib/company-inputs"
+import { companyListQuery } from "@/mcp/lib/company-inputs"
+import { withIds } from "@/mcp/lib/with-ids"
 
 const accountId = z.uuid().describe("System Account ID")
 const email = z.string().trim().toLowerCase().email().min(3).max(254)

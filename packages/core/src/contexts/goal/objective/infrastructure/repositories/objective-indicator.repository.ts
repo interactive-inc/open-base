@@ -8,10 +8,8 @@ import {
 } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 import type { ObjectiveMeasurementDefinition } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import {
-  managedObjectiveSql,
-  visibleObjectiveSql,
-} from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-scope-sql"
+import { managedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/managed-objective-sql"
+import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"

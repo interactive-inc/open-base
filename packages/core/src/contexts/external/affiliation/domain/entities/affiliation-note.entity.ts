@@ -1,12 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   AffiliationChangeValue,
   type AffiliationNoteCommand,
 } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
-
-export type AffiliationNoteFailure =
-  | "affiliation_note_revision_conflict"
-  | "affiliation_note_subject_fixed"
-  | "affiliation_note_retracted"
 
 type Props = Readonly<{
   id: string
@@ -39,13 +35,13 @@ export class AffiliationNoteEntity {
   static change(
     previous: AffiliationNoteCommand | null,
     input: AffiliationNoteCommand,
-  ): AffiliationNoteEntity | AffiliationNoteFailure {
+  ): AffiliationNoteEntity | ConflictError {
     const next = Object.freeze(AffiliationChangeValue.affiliationNoteCommandSchema.parse(input))
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "affiliation_note_revision_conflict"
-    if (previous?.status === "retracted") return "affiliation_note_retracted"
+      return new ConflictError("affiliation_note_revision_conflict")
+    if (previous?.status === "retracted") return new ConflictError("affiliation_note_retracted")
     if (previous && (previous.id !== next.id || previous.affiliation_id !== next.affiliation_id))
-      return "affiliation_note_subject_fixed"
+      return new ConflictError("affiliation_note_subject_fixed")
     return new AffiliationNoteEntity({
       id: next.id,
       baseRevision: next.expected_revision,

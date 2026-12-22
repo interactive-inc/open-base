@@ -1,11 +1,13 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { PlanReferences } from "@/api/http/plan-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { PlanReferences } from "@/api/http/work/plan-references"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
@@ -50,7 +52,7 @@ export const POST = factory.createHandlers(
       ...references.plan,
     })
     const result = await recordPlanPhase.execute({ ...command, key: key.data })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

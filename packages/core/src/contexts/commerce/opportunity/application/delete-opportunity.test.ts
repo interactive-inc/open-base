@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -7,17 +8,21 @@ import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infr
 import { expect, test } from "vitest"
 import { DeleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
 
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
+
 const id = crypto.randomUUID()
 const command = { id, expected_revision: 3 }
 const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 const preparation = { unreferenced: () => [unreferenced] }
 
-type Result =
-  | { id: string; deleted_revisions: number }
-  | "catalog_record_unavailable"
-  | "catalog_revision_conflict"
-  | "catalog_record_referenced"
-  | "reference_unavailable"
+type Result = Awaited<ReturnType<OpportunityRepository["delete"]>>
 
 function fake(result: Result = { id, deleted_revisions: 3 }) {
   const calls: unknown[] = []
@@ -52,7 +57,19 @@ test("無い商談、古い版、参照が残る商談を符号で分ける", as
       opportunityRepository: repositoryFake(OpportunityRepository, fake(result).repository),
       ...preparation,
     }).execute(command)
-  expect(await run("catalog_record_unavailable")).toBe("opportunity_not_found")
-  expect(await run("catalog_revision_conflict")).toBe("opportunity_revision_conflict")
-  expect(await run("reference_unavailable")).toBe("opportunity_referenced")
+  expectFailure(
+    await run(new NotFoundError("catalog_record_unavailable")),
+    NotFoundError,
+    "opportunity_not_found",
+  )
+  expectFailure(
+    await run(new ConflictError("catalog_revision_conflict")),
+    ConflictError,
+    "opportunity_revision_conflict",
+  )
+  expectFailure(
+    await run(new ConflictError("reference_unavailable")),
+    ConflictError,
+    "opportunity_referenced",
+  )
 })

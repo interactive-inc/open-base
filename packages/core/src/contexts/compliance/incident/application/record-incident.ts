@@ -1,6 +1,13 @@
+import {
+  ApplicationError,
+  ConflictError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 import type { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
 
@@ -52,20 +59,22 @@ export class RecordIncident {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const previous = state?.incident ?? null
     const incident = IncidentEntity.change(previous, omitKeys(props, ["key"]), this.deps.now)
-    if (typeof incident === "string") return incident
+    if (incident instanceof ApplicationError) return incident
     if (!previous && props.discoverer.type === "principal") {
       const exists = await this.deps.directoryAdapter.principalExists(props.discoverer.principal_id)
-      if (exists instanceof Error) return "principal_directory_unavailable"
-      if (!exists) return "incident_discoverer_not_found"
+      if (exists instanceof Error)
+        return new UnavailableError("principal_directory_unavailable", undefined, { cause: exists })
+      if (!exists) return new NotFoundError("incident_discoverer_not_found")
     }
     const assignee = props.assignee_employee_id
     if (assignee !== null && assignee !== previous?.assignee_employee_id) {
       const account = await this.deps.directoryAdapter.recipientOf(assignee, this.deps.today)
-      if (account instanceof Error) return "employee_directory_unavailable"
-      if (account === null) return "incident_assignee_not_found"
+      if (account instanceof Error)
+        return new UnavailableError("employee_directory_unavailable", undefined, { cause: account })
+      if (account === null) return new NotFoundError("incident_assignee_not_found")
     }
     return this.deps.incidentsRepository.save(incident, props.key)
   }

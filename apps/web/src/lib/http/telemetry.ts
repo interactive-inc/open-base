@@ -1,18 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 
 type Invocation = { id: string; tool: string }
-export const invocation = new AsyncLocalStorage<Invocation>()
 
-export function rayId(ray?: string) {
-  return ray && /^[0-9a-f]{16,32}(-[A-Z]{3})?$/i.test(ray) ? ray.split("-")[0] : undefined
-}
-export function timed<T>(
-  tracing: Tracing | undefined,
-  name: string,
-  run: (span?: Span) => Promise<T>,
-) {
-  return tracing?.enterSpan ? tracing.enterSpan(name, (span) => run(span)) : run()
-}
+export const invocation = new AsyncLocalStorage<Invocation>()
 
 // 集計キーは操作種別だけとし、要求・主体・業務データの識別子を含めない。
 export function measure(

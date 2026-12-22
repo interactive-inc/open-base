@@ -1,3 +1,4 @@
+import { ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { DefinitionImpactService } from "@open-base/core/app/collection/domain/services/definition-impact.service"
 import type { z } from "zod"
@@ -52,9 +53,9 @@ export class InspectApplication {
     const guards = props.guards
     const organization = actor.organizationId
     const audit = props.auditInspection()
-    if (!audit.length) return "unavailable"
+    if (!audit.length) return new NotFoundError("", "unavailable")
     if (query.view === "history") {
-      if (!actor.canManage) return "forbidden"
+      if (!actor.canManage) return new ForbiddenError("", "forbidden")
       const appId = query.appId
       const collectionId = query.collectionId
       const recordId = query.recordId
@@ -83,7 +84,7 @@ export class InspectApplication {
       }
     }
     const designer = actor.canDesign || actor.canPublish
-    if (query.view === "definition" && !designer) return "forbidden"
+    if (query.view === "definition" && !designer) return new ForbiddenError("", "forbidden")
     const statement =
       query.view === "catalog"
         ? toD1Statement(
@@ -104,12 +105,12 @@ export class InspectApplication {
     const rows = results[guards.length]!.results
     if (query.view === "definition") {
       const row = rows[0]
-      if (!row) return "unavailable"
+      if (!row) return new NotFoundError("", "unavailable")
       const definition = collectionRules.appDefinition.parse(JSON.parse(row.definition_json))
       const published = row.published_json
         ? collectionRules.appDefinition.parse(JSON.parse(row.published_json))
         : null
-      if (row.published && !published) return "unavailable"
+      if (row.published && !published) return new NotFoundError("", "unavailable")
       return {
         version: row.version,
         published: row.published,

@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -36,8 +37,10 @@ export class DeleteTarget {
     const result = await this.deps.targetRepository.delete(command, props.employeeId, [
       this.deps.targetSnapshotRepository.prepareDeleteForTarget(command.id),
     ])
-    if (result === "catalog_record_unavailable") return "target_unavailable"
-    if (typeof result === "string") return "target_revision_conflict"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("target_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("target_revision_conflict", undefined, { cause: result })
     return result
   }
 }

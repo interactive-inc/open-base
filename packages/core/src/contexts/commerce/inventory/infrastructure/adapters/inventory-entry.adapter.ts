@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, asc, eq, lte, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {

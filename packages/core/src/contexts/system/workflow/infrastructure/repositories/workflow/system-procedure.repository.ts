@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -161,7 +162,7 @@ export class SystemProcedureRepository {
     options: OperationOptions,
     definition: ProcedureDefinitionEntity,
     expectedRevision: number,
-  ): Promise<true | "revision_conflict" | Error> {
+  ): Promise<true | Error> {
     try {
       await this.c.env.DB.batch([
         ...(options.publishGuards ?? []),
@@ -172,7 +173,7 @@ export class SystemProcedureRepository {
       return true
     } catch (cause) {
       if (isAbortedByGuard(cause) || this.isConstraintConflict(cause)) {
-        return "revision_conflict"
+        return new ConflictError("revision_conflict", undefined, { cause })
       }
       return cause instanceof Error
         ? cause
@@ -200,14 +201,15 @@ export class SystemProcedureRepository {
     key: ProcedureKey
     expectedRevision: number
     retiredAt: Date
-  }): Promise<true | "not_found" | "revision_conflict" | Error> {
+  }): Promise<true | Error> {
     try {
       const existing = await toD1Statement(
         this.c.env.DB,
         sql`SELECT current_revision, status FROM system_procedure_definitions WHERE key = ${input.key}`,
       ).first<{ current_revision: number; status: "active" | "retired" }>()
-      if (existing === null || existing.status === "retired") return "not_found"
-      if (existing.current_revision !== input.expectedRevision) return "revision_conflict"
+      if (existing === null || existing.status === "retired") return new NotFoundError("not_found")
+      if (existing.current_revision !== input.expectedRevision)
+        return new ConflictError("revision_conflict")
       await this.c.env.DB.batch([
         toD1Statement(
           this.c.env.DB,
@@ -220,7 +222,8 @@ export class SystemProcedureRepository {
 
       return true
     } catch (cause) {
-      if (isAbortedByGuard(cause)) return "revision_conflict"
+      if (isAbortedByGuard(cause))
+        return new ConflictError("revision_conflict", undefined, { cause })
       return cause instanceof Error
         ? cause
         : new Error("failed to retire system procedure", { cause })

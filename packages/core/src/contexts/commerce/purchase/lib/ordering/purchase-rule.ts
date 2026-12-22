@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   type PurchaseRuleVersion,
   PurchaseRules,
@@ -15,11 +16,6 @@ export type PurchaseRule = Readonly<{
   payment_limit_days: number | null
   required_items: readonly NoticeItem[]
 }>
-
-export type PurchaseRuleFailure =
-  | "purchase_rule_unavailable"
-  | "purchase_notice_incomplete"
-  | "purchase_payment_due_exceeds_limit"
 
 type Known = boolean | null
 
@@ -109,13 +105,13 @@ export class PurchaseConditions {
   static checkPurchaseRule(
     purchase: OrderingFacts,
     rule: PurchaseRule | null,
-  ): PurchaseRuleFailure | null {
+  ): ConflictError | null {
     const notice = purchase.notice
     if (notice === null) return null
-    if (rule === null) return "purchase_rule_unavailable"
+    if (rule === null) return new ConflictError("purchase_rule_unavailable")
     const pending = new Set(notice.pending.map((entry) => entry.item))
     if (rule.required_items.some((item) => notice[item] === null && !pending.has(item)))
-      return "purchase_notice_incomplete"
+      return new ConflictError("purchase_notice_incomplete")
     const days = rule.payment_limit_days
     const due = notice.payment_due_on
     if (days === null || due === null) return null
@@ -124,6 +120,8 @@ export class PurchaseConditions {
       (notice.delivery_due_on === null
         ? null
         : PurchaseConditions.shiftDate(notice.delivery_due_on, days - 1))
-    return limit !== null && due > limit ? "purchase_payment_due_exceeds_limit" : null
+    return limit !== null && due > limit
+      ? new ConflictError("purchase_payment_due_exceeds_limit")
+      : null
   }
 }

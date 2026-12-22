@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -22,8 +23,10 @@ export class DeleteLicenseAssignment {
 
   async execute(props: Props) {
     const result = await this.deps.licenseAssignmentRepository.delete(new RevisionToDelete(props))
-    if (result === "catalog_record_unavailable") return "license_assignment_unavailable"
-    if (typeof result === "string") return "license_assignment_revision_conflict"
+    if (result instanceof NotFoundError)
+      return new NotFoundError("license_assignment_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("license_assignment_revision_conflict", undefined, { cause: result })
     return result
   }
 }

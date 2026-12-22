@@ -1,10 +1,11 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { offeringDeletionGuards } from "@/api/http/offering-deletion-guards"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { offeringDeletionGuards } from "@/api/http/catalog/offering-deletion-guards"
 import { DeleteOffering } from "@open-base/core/catalog/offering/application/delete-offering"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 
@@ -29,8 +30,7 @@ export const DELETE = factory.createHandlers(
       unreferenced: offeringDeletionGuards(context),
     })
     const result = await deleteOffering.execute({ id, expected_revision })
-    if (result === "offering_unavailable") throw new HTTPException(404, { message: result })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

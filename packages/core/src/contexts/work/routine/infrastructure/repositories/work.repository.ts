@@ -1,5 +1,6 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql } from "drizzle-orm"
 import {
   routineDefinitions,
@@ -14,7 +15,6 @@ import type {
   executionInput,
   executionQuery,
 } from "@open-base/core/work/routine/interface/work-input"
-import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
 
 export type RoutineAccess = Readonly<{
   accountId: string
@@ -171,9 +171,8 @@ export class WorkExecutionRepository {
     const current = state?.results[0]
     if (current?.revision == null) return null
     if (current.runs > 0 && !withRuns)
-      throw new WorkExecutionConflict("work_execution_definition_has_runs")
-    if (current.revision !== expectedRevision)
-      throw new WorkExecutionConflict("work_execution_conflict")
+      return new ConflictError("work_execution_definition_has_runs")
+    if (current.revision !== expectedRevision) return new ConflictError("work_execution_conflict")
     const unchanged = batchGuard(
       db,
       sql`(SELECT max(revision) FROM ${routineDefinitions} WHERE slug = ${slug}) = ${expectedRevision}
@@ -208,7 +207,7 @@ export class WorkExecutionRepository {
       }
     } catch (error) {
       if (error instanceof Error && /malformed JSON|retained/i.test(error.message))
-        throw new WorkExecutionConflict("work_execution_conflict")
+        return new ConflictError("work_execution_conflict", undefined, { cause: error })
       throw error
     }
   }
@@ -229,7 +228,7 @@ export class WorkExecutionRepository {
     }>,
   ) {
     if (props.slug === props.target_slug)
-      throw new WorkExecutionConflict("work_execution_replace_same_definition")
+      return new ConflictError("work_execution_replace_same_definition")
     const db = this.c.env.DB
     const latest = (value: string) =>
       sql`(SELECT max(revision) FROM ${routineDefinitions} WHERE slug = ${value})`
@@ -256,14 +255,14 @@ export class WorkExecutionRepository {
     const current = state[0]?.results[0]
     if (current?.revision == null) return null
     if (current.target_id == null || current.target_revision == null)
-      throw new WorkExecutionConflict("work_execution_replace_target_not_found")
+      return new ConflictError("work_execution_replace_target_not_found")
     if (current.target_status !== "active")
-      throw new WorkExecutionConflict("work_execution_replace_target_retired")
+      return new ConflictError("work_execution_replace_target_retired")
     if (
       current.revision !== props.expected_revision ||
       current.target_revision !== props.target_expected_revision
     )
-      throw new WorkExecutionConflict("work_execution_conflict")
+      return new ConflictError("work_execution_conflict")
     const unchanged = batchGuard(
       db,
       sql`${latest(props.slug)} = ${props.expected_revision} AND ${runs} = ${current.runs}
@@ -307,7 +306,7 @@ export class WorkExecutionRepository {
       }
     } catch (error) {
       if (error instanceof Error && /malformed JSON|retained|immutable/i.test(error.message))
-        throw new WorkExecutionConflict("work_execution_conflict")
+        return new ConflictError("work_execution_conflict", undefined, { cause: error })
       throw error
     }
   }
@@ -336,8 +335,7 @@ export class WorkExecutionRepository {
     )[0]
     const current = state?.results[0]
     if (!current) return null
-    if (current.corrections > 0)
-      throw new WorkExecutionConflict("work_execution_run_has_corrections")
+    if (current.corrections > 0) return new ConflictError("work_execution_run_has_corrections")
     const head = [
       ...access.guards,
       batchGuard(
@@ -371,7 +369,7 @@ export class WorkExecutionRepository {
       }
     } catch (error) {
       if (error instanceof Error && /malformed JSON/i.test(error.message))
-        throw new WorkExecutionConflict("work_execution_conflict")
+        return new ConflictError("work_execution_conflict", undefined, { cause: error })
       throw error
     }
   }
@@ -409,8 +407,7 @@ export class WorkExecutionRepository {
       ])
     )[0]
     const prior = result?.results[0]
-    if (prior?.snapshot_json !== input.snapshot)
-      throw new WorkExecutionConflict("work_execution_conflict")
+    if (prior?.snapshot_json !== input.snapshot) return new ConflictError("work_execution_conflict")
     return { id: prior.id, revision: prior.revision }
   }
 

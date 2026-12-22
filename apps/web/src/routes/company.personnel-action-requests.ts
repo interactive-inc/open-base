@@ -1,7 +1,7 @@
 import { CreatePersonnelActionRequest } from "@/lib/company/operations/create-personnel-action-request"
 import { ListPersonnelActionRequests } from "@/api/http/personnel-action-requests/list-personnel-action-requests"
 import { factory } from "@/api/http/factory"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { BadRequestError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"

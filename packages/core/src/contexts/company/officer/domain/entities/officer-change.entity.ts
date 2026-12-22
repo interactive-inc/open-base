@@ -2,7 +2,10 @@ import {
   CompanyChangeValue,
   type CompanyChangeInput,
 } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import {
+  CompanyResourceValidationError,
+  CompanyForbiddenError,
+} from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { OfficerTermValue } from "@open-base/core/company/officer/domain/values/officer-term.value"
 
@@ -40,10 +43,10 @@ export class OfficerChangeEntity {
     action: OfficerChangeAction,
     actor: CompanyActorValue,
     change: Omit<CompanyChangeInput, "actorAccountId">,
-  ): OfficerChangeEntity | CompanyResourceValidationError | "forbidden" {
+  ): OfficerChangeEntity | CompanyResourceValidationError | CompanyForbiddenError {
     const organizationId = change.resources[0]?.organizationId ?? ""
     if (!actor.canAccessOrganization(organizationId) || !actor.hasPermission("officer:write"))
-      return "forbidden"
+      return new CompanyForbiddenError()
     const command = CompanyChangeValue.create({ ...change, actorAccountId: actor.accountId })
     if (command instanceof CompanyResourceValidationError) return command
     if (!command.matches(changeAction[action], ["officer"]))

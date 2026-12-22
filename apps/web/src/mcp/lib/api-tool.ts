@@ -1,7 +1,10 @@
 import type { McpServer, ToolCallback } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js"
 import type { z } from "zod"
-import { clients, apiDownload, apiRequest, type RequestOptions } from "@/mcp/lib/api-client"
+import { clients, type RequestOptions } from "@/mcp/lib/api-client"
+import { apiDownload } from "@/mcp/lib/api-download"
+import { apiRequest } from "@/mcp/lib/api-request"
+import { jsonResult } from "@/mcp/lib/json-result"
 
 /** 一つのツール呼び出しが送るAPI要求。`output_path` があれば本体をファイルへ書き出す。 */
 export type ApiCall = RequestOptions & { path: string; outputPath?: string }
@@ -13,6 +16,7 @@ export const readOnly: ToolAnnotations = {
   idempotentHint: true,
   openWorldHint: false,
 }
+
 /** 記録を足す・改めるツール。利用者の明示の意図が要る。 */
 export const write: ToolAnnotations = {
   readOnlyHint: false,
@@ -20,22 +24,13 @@ export const write: ToolAnnotations = {
   idempotentHint: false,
   openWorldHint: false,
 }
+
 /** 取消・削除・停止など、戻せないか影響の大きいツール。 */
 export const destructive: ToolAnnotations = {
   readOnlyHint: false,
   destructiveHint: true,
   idempotentHint: false,
   openWorldHint: false,
-}
-
-/** URLのpath segmentへ値を入れる。入力のschemaで形を絞ったうえで、ここでも符号化する。 */
-export function segment(value: string | number): string {
-  return encodeURIComponent(String(value))
-}
-
-/** API応答をMCPの結果にする。 */
-export function jsonResult(value: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] }
 }
 
 /**

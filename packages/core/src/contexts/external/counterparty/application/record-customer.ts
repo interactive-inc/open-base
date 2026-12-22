@@ -1,6 +1,8 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { type CounterpartySubject } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
 
@@ -51,13 +53,15 @@ export class RecordCustomer {
   async execute(props: Props) {
     const command = { ...omitKeys(props, ["key"]), aliases: props.aliases ?? [] }
     const previous = await this.deps.customersRepository.load(command.id, command.expected_revision)
-    if (!previous && command.expected_revision !== 0) return "customer_revision_conflict"
+    if (!previous && command.expected_revision !== 0)
+      return new ConflictError("customer_revision_conflict")
     const entity = CustomerEntity.change(previous, command)
-    if (!entity) return "invalid_customer_transition"
+    if (!entity) return new ConflictError("invalid_customer_transition")
     if (previous) return this.deps.customersRepository.save(entity, props.key, [])
-    if (!(await this.deps.isKnownSubject(command.subject))) return "counterparty_subject_not_found"
+    if (!(await this.deps.isKnownSubject(command.subject)))
+      return new NotFoundError("counterparty_subject_not_found")
     if (await this.deps.customersRepository.isSubjectTaken(command.id, command.subject.id))
-      return "counterparty_subject_taken"
+      return new ConflictError("counterparty_subject_taken")
     return this.deps.customersRepository.save(entity, props.key, [
       this.deps.requireKnownSubject(command.subject),
       this.deps.customersRepository.requireSubjectFree(command.id, command.subject.id),

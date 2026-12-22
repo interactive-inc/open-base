@@ -7,7 +7,7 @@
 - `affiliation_revisions` に所属の版を追記する。人物、組織、任意の部署、任意の役職名、開始日と終了日、終わり方（`ending`）、状態（`active`、`voided`）を持つ。期間は開始日を含み終了日を含まない半開区間で、終了日を省けば続いている所属になる。
 - 人物、組織、部署は最初の版から変えない。人物と組織の版は所属を足しても増えない。異動と退職は所属の版で確かめ、人物と組織の版とは別に記録する。
 - 終わり方は退職（`left`）、異動（`transferred`、`next_id`）、不明（`unknown`）で、終了日があるときだけ持つ。異動の次の所属は、同じ人物と組織の有効な所属で、この所属の終了日に始まるものに限る。
-- 兼任はできる。同じ人物、組織、部署（部署の無い所属どうしを含む）の有効な所属の期間は重ねない（`periodsOverlap`）。
+- 兼任はできる。同じ人物、組織、部署（部署の無い所属どうしを含む）の有効な所属の期間は重ねない（`HalfOpenPeriod.overlaps`）。
 - 部署を指す所属は、その組織の部署が存在した期間に隙間なく含まれる。部署の期間と版は組織の公開操作（`read-department-periods`）で読み、読んだ版が保存の時にも最新であることを `require-department-revision` で保存と同じバッチに並べる。
 - 取り消した（`voided`）所属には版を足さない。
 
@@ -29,7 +29,7 @@
 
 ## 削除
 
-所属、役割、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-affiliation`、`delete-affiliation-role`、`delete-affiliation-note`）。`0069_loosen_commerce_external_records.sql`が、役割、メモ、別の所属の異動の次として指す所属の削除をtriggerで拒否する。連絡先からの参照は合成側（`apps/web/src/api/http/affiliation-references.ts`）が `external/contact` の `interface/queries/require-owner-unreferenced-by-contacts` の文を削除と同じバッチに並べて確かめる。人物、組織、部署を消すときは、`interface/queries/require-party-unreferenced-by-affiliations` が、所属のどの版もそれを指していないことを確かめる文を返す。
+所属、役割、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-affiliation`、`delete-affiliation-role`、`delete-affiliation-note`）。`0069_loosen_commerce_external_records.sql`が、役割、メモ、別の所属の異動の次として指す所属の削除をtriggerで拒否する。連絡先からの参照は合成側（`apps/web/src/api/http/external/affiliation-references.ts`）が `external/contact` の `interface/queries/require-owner-unreferenced-by-contacts` の文を削除と同じバッチに並べて確かめる。人物、組織、部署を消すときは、`interface/queries/require-party-unreferenced-by-affiliations` が、所属のどの版もそれを指していないことを確かめる文を返す。
 
 ## 検証
 

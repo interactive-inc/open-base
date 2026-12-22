@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
 import {
@@ -29,12 +30,12 @@ const context = (register: ReturnType<typeof registerOf>, extra = {}) => ({
 test("持株が負になる異動と、種類の合計が発行済みの総数と合わない異動を拒む", () => {
   const { common, alice, bob, issuance } = founded()
   const empty = registerOf({ classes: [[common]], shareholders: [[alice], [bob]] })
-  expect(
-    ShareholderMovementEntity.record(
-      movementOf("issuance", "2020-04-01", [lineOf(alice.id, common.id, 999)]),
-      context(empty),
-    ),
-  ).toBe("shareholder_class_total_mismatch")
+  const shareholderClassTotalMismatch = ShareholderMovementEntity.record(
+    movementOf("issuance", "2020-04-01", [lineOf(alice.id, common.id, 999)]),
+    context(empty),
+  )
+  expect(shareholderClassTotalMismatch).toBeInstanceOf(ConflictError)
+  expect(shareholderClassTotalMismatch).toMatchObject({ code: "shareholder_class_total_mismatch" })
   expect(ShareholderMovementEntity.record(issuance, context(empty))).toBeInstanceOf(
     ShareholderMovementEntity,
   )
@@ -43,15 +44,15 @@ test("持株が負になる異動と、種類の合計が発行済みの総数�
     shareholders: [[alice], [bob]],
     movements: [issuance],
   })
-  expect(
-    ShareholderMovementEntity.record(
-      movementOf("transfer", "2021-04-01", [
-        lineOf(alice.id, common.id, -1001),
-        lineOf(bob.id, common.id, 1001),
-      ]),
-      context(recorded),
-    ),
-  ).toBe("shareholder_holding_negative")
+  const shareholderHoldingNegative = ShareholderMovementEntity.record(
+    movementOf("transfer", "2021-04-01", [
+      lineOf(alice.id, common.id, -1001),
+      lineOf(bob.id, common.id, 1001),
+    ]),
+    context(recorded),
+  )
+  expect(shareholderHoldingNegative).toBeInstanceOf(ConflictError)
+  expect(shareholderHoldingNegative).toMatchObject({ code: "shareholder_holding_negative" })
   expect(
     ShareholderMovementEntity.record(
       movementOf("transfer", "2021-04-01", [
@@ -77,9 +78,12 @@ test("発行済みの総数は異動の有効日に有効な種類の版で比�
     movements: [issuance],
   })
   const more = (on: string) => movementOf("issuance", on, [lineOf(alice.id, common.id, 500)])
-  expect(ShareholderMovementEntity.record(more("2022-03-31"), context(register))).toBe(
-    "shareholder_class_total_mismatch",
+  const shareholderClassTotalMismatch = ShareholderMovementEntity.record(
+    more("2022-03-31"),
+    context(register),
   )
+  expect(shareholderClassTotalMismatch).toBeInstanceOf(ConflictError)
+  expect(shareholderClassTotalMismatch).toMatchObject({ code: "shareholder_class_total_mismatch" })
   expect(ShareholderMovementEntity.record(more("2022-04-01"), context(register))).toBeInstanceOf(
     ShareholderMovementEntity,
   )
@@ -97,31 +101,42 @@ test("種類ごとの増減の向き、有効日の順、今日より後、人�
       lineOf(alice.id, common.id, -10),
       lineOf(bob.id, common.id, 10, { acquired_on: on }),
     ])
-  expect(ShareholderMovementEntity.record(transfer("2019-12-31"), context(register))).toBe(
-    "shareholder_movement_out_of_order",
+  const shareholderMovementOutOfOrder = ShareholderMovementEntity.record(
+    transfer("2019-12-31"),
+    context(register),
   )
-  expect(ShareholderMovementEntity.record(transfer("2027-04-11"), context(register))).toBe(
-    "shareholder_movement_in_future",
+  expect(shareholderMovementOutOfOrder).toBeInstanceOf(ConflictError)
+  expect(shareholderMovementOutOfOrder).toMatchObject({ code: "shareholder_movement_out_of_order" })
+  const shareholderMovementInFuture = ShareholderMovementEntity.record(
+    transfer("2027-04-11"),
+    context(register),
   )
-  expect(
-    ShareholderMovementEntity.record(
-      transfer("2021-01-01"),
-      context(register, { decidedByHuman: false }),
-    ),
-  ).toBe("shareholder_human_decision_required")
+  expect(shareholderMovementInFuture).toBeInstanceOf(ConflictError)
+  expect(shareholderMovementInFuture).toMatchObject({ code: "shareholder_movement_in_future" })
+  const shareholderHumanDecisionRequired = ShareholderMovementEntity.record(
+    transfer("2021-01-01"),
+    context(register, { decidedByHuman: false }),
+  )
+  expect(shareholderHumanDecisionRequired).toBeInstanceOf(ForbiddenError)
+  expect(shareholderHumanDecisionRequired).toMatchObject({
+    code: "shareholder_human_decision_required",
+  })
   for (const [kind, lines] of [
     ["issuance", [lineOf(alice.id, common.id, -10)]],
     ["cancellation", [lineOf(alice.id, common.id, 10)]],
     ["transfer", [lineOf(alice.id, common.id, -10)]],
     ["split", [lineOf(alice.id, common.id, -10)]],
     ["consolidation", [lineOf(alice.id, common.id, 10)]],
-  ] as const)
-    expect(
-      ShareholderMovementEntity.record(
-        movementOf(kind, "2021-01-01", [...lines]),
-        context(register),
-      ),
-    ).toBe("shareholder_movement_kind_invalid")
+  ] as const) {
+    const shareholderMovementKindInvalid = ShareholderMovementEntity.record(
+      movementOf(kind, "2021-01-01", [...lines]),
+      context(register),
+    )
+    expect(shareholderMovementKindInvalid).toBeInstanceOf(ConflictError)
+    expect(shareholderMovementKindInvalid).toMatchObject({
+      code: "shareholder_movement_kind_invalid",
+    })
+  }
 })
 
 test("行の株主と種類は、有効日に記載と版があるものに限る", () => {
@@ -135,18 +150,21 @@ test("行の株主と種類は、有効日に記載と版があるものに限�
   })
   const to = (id: string, classId = common.id) =>
     movementOf("transfer", "2022-01-01", [lineOf(alice.id, classId, -10), lineOf(id, classId, 10)])
-  expect(ShareholderMovementEntity.record(to(late.id), context(register))).toBe(
-    "shareholder_not_effective",
+  const shareholderNotEffective = ShareholderMovementEntity.record(to(late.id), context(register))
+  expect(shareholderNotEffective).toBeInstanceOf(ConflictError)
+  expect(shareholderNotEffective).toMatchObject({ code: "shareholder_not_effective" })
+  const shareholderNotFound = ShareholderMovementEntity.record(
+    to("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"),
+    context(register),
   )
-  expect(
-    ShareholderMovementEntity.record(to("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"), context(register)),
-  ).toBe("shareholder_not_found")
-  expect(
-    ShareholderMovementEntity.record(
-      to(carol.id, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"),
-      context(register),
-    ),
-  ).toBe("shareholder_class_not_found")
+  expect(shareholderNotFound).toBeInstanceOf(NotFoundError)
+  expect(shareholderNotFound).toMatchObject({ code: "shareholder_not_found" })
+  const shareholderClassNotFound = ShareholderMovementEntity.record(
+    to(carol.id, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"),
+    context(register),
+  )
+  expect(shareholderClassNotFound).toBeInstanceOf(NotFoundError)
+  expect(shareholderClassNotFound).toMatchObject({ code: "shareholder_class_not_found" })
 })
 
 test("株券発行会社では株券の番号を持つ人を確かめ、設定が無ければ番号を受け付けない", () => {
@@ -165,18 +183,31 @@ test("株券発行会社では株券の番号を持つ人を確かめ、設定�
       lineOf(alice.id, common.id, -500, { certificate_numbers: out }),
       lineOf(bob.id, common.id, 500, { certificate_numbers: incoming }),
     ])
-  expect(ShareholderMovementEntity.record(transfer(["A-9"], []), issued)).toBe(
-    "shareholder_certificate_not_held",
+  const shareholderCertificateNotHeld = ShareholderMovementEntity.record(
+    transfer(["A-9"], []),
+    issued,
   )
-  expect(ShareholderMovementEntity.record(transfer([], ["A-1"]), issued)).toBe(
-    "shareholder_certificate_duplicate",
+  expect(shareholderCertificateNotHeld).toBeInstanceOf(ConflictError)
+  expect(shareholderCertificateNotHeld).toMatchObject({ code: "shareholder_certificate_not_held" })
+  const shareholderCertificateDuplicate = ShareholderMovementEntity.record(
+    transfer([], ["A-1"]),
+    issued,
   )
+  expect(shareholderCertificateDuplicate).toBeInstanceOf(ConflictError)
+  expect(shareholderCertificateDuplicate).toMatchObject({
+    code: "shareholder_certificate_duplicate",
+  })
   expect(ShareholderMovementEntity.record(transfer(["A-1"], ["A-1"]), issued)).toBeInstanceOf(
     ShareholderMovementEntity,
   )
-  expect(ShareholderMovementEntity.record(transfer(["A-1"], ["A-1"]), context(register))).toBe(
-    "shareholder_certificates_not_issued",
+  const shareholderCertificatesNotIssued = ShareholderMovementEntity.record(
+    transfer(["A-1"], ["A-1"]),
+    context(register),
   )
+  expect(shareholderCertificatesNotIssued).toBeInstanceOf(ConflictError)
+  expect(shareholderCertificatesNotIssued).toMatchObject({
+    code: "shareholder_certificates_not_issued",
+  })
 })
 
 test("同じ株主と種類の行を重ねた異動と、有効日より後に取得した行は受け付けない", () => {

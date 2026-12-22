@@ -1,9 +1,6 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { describe, expect, test } from "vitest"
-import {
-  RegulationEntity,
-  regulationApprovalPayloadOf,
-  regulationCommandOf,
-} from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import {
   approvalFor,
@@ -54,73 +51,85 @@ describe("一つの版の形", () => {
 describe("版の遷移", () => {
   test("最初の版は下書きで、改定の要点を持たず、種類は変えられない", () => {
     const draft = draftOf()
-    expect(
-      RegulationEntity.change(
-        null,
-        { ...draft, change: { type: "established", application_number: 1 } },
-        context,
-      ),
-    ).toBe("invalid_regulation_transition")
-    expect(RegulationEntity.change(null, { ...draft, amendment_summary: "x" }, context)).toBe(
-      "invalid_regulation_transition",
+    const invalidRegulationTransition = RegulationEntity.change(
+      null,
+      { ...draft, change: { type: "established", application_number: 1 } },
+      context,
     )
+    expect(invalidRegulationTransition).toBeInstanceOf(ConflictError)
+    expect(invalidRegulationTransition).toMatchObject({ code: "invalid_regulation_transition" })
+    const invalidRegulationTransition2 = RegulationEntity.change(
+      null,
+      { ...draft, amendment_summary: "x" },
+      context,
+    )
+    expect(invalidRegulationTransition2).toBeInstanceOf(ConflictError)
+    expect(invalidRegulationTransition2).toMatchObject({ code: "invalid_regulation_transition" })
     const first = RegulationEntity.change(null, draft, context)
-    if (typeof first === "string") throw new Error(first)
+    if (first instanceof ApplicationError) throw first
     expect(toRegulationRecord(first)).toMatchObject({
       status: "draft",
       drafted_by: drafter,
       version: null,
       established: null,
     })
-    expect(
-      RegulationEntity.change(
-        toRegulationRecord(first),
-        { ...draft, expected_revision: 1, kind: "agreement" },
-        context,
-      ),
-    ).toBe("invalid_regulation_transition")
-    expect(
-      RegulationEntity.change(
-        toRegulationRecord(first),
-        { ...draft, expected_revision: 0 },
-        context,
-      ),
-    ).toBe("regulation_revision_conflict")
+    const invalidRegulationTransition3 = RegulationEntity.change(
+      toRegulationRecord(first),
+      { ...draft, expected_revision: 1, kind: "agreement" },
+      context,
+    )
+    expect(invalidRegulationTransition3).toBeInstanceOf(ConflictError)
+    expect(invalidRegulationTransition3).toMatchObject({ code: "invalid_regulation_transition" })
+    const regulationRevisionConflict = RegulationEntity.change(
+      toRegulationRecord(first),
+      { ...draft, expected_revision: 0 },
+      context,
+    )
+    expect(regulationRevisionConflict).toBeInstanceOf(ConflictError)
+    expect(regulationRevisionConflict).toMatchObject({ code: "regulation_revision_conflict" })
   })
 
   test("確定は直前の下書きを本人以外が承認したときだけで、下書きの内容を変えない", () => {
     const draft = draftOf()
     const first = RegulationEntity.change(null, draft, context)
-    if (typeof first === "string") throw new Error(first)
-    const payload = regulationApprovalPayloadOf(toRegulationRecord(first))!
+    if (first instanceof ApplicationError) throw first
+    const payload = RegulationEntity.approvalPayloadOf(toRegulationRecord(first))!
     const establish = {
       ...draft,
       expected_revision: 1,
       change: { type: "established" as const, application_number: 7 },
       reason: "Approved",
     }
-    expect(RegulationEntity.change(toRegulationRecord(first), establish, context)).toBe(
-      "regulation_approval_invalid",
+    const regulationApprovalInvalid = RegulationEntity.change(
+      toRegulationRecord(first),
+      establish,
+      context,
     )
-    expect(
-      RegulationEntity.change(toRegulationRecord(first), establish, {
+    expect(regulationApprovalInvalid).toBeInstanceOf(ConflictError)
+    expect(regulationApprovalInvalid).toMatchObject({ code: "regulation_approval_invalid" })
+    const regulationApprovalInvalid2 = RegulationEntity.change(
+      toRegulationRecord(first),
+      establish,
+      {
         accountId: drafter,
         approval: approvalFor(payload, { number: 8 }),
-      }),
-    ).toBe("regulation_approval_invalid")
-    expect(
-      RegulationEntity.change(
-        toRegulationRecord(first),
-        { ...establish, title: "Changed" },
-        { accountId: drafter, approval: approvalFor(payload) },
-      ),
-    ).toBe("invalid_regulation_transition")
+      },
+    )
+    expect(regulationApprovalInvalid2).toBeInstanceOf(ConflictError)
+    expect(regulationApprovalInvalid2).toMatchObject({ code: "regulation_approval_invalid" })
+    const invalidRegulationTransition = RegulationEntity.change(
+      toRegulationRecord(first),
+      { ...establish, title: "Changed" },
+      { accountId: drafter, approval: approvalFor(payload) },
+    )
+    expect(invalidRegulationTransition).toBeInstanceOf(ConflictError)
+    expect(invalidRegulationTransition).toMatchObject({ code: "invalid_regulation_transition" })
     expect(() => approvalFor(payload, { decider: drafter })).toThrow()
     const established = RegulationEntity.change(toRegulationRecord(first), establish, {
       accountId: approver,
       approval: approvalFor(payload),
     })
-    if (typeof established === "string") throw new Error(established)
+    if (established instanceof ApplicationError) throw established
     expect(toRegulationRecord(established)).toMatchObject({
       status: "established",
       drafted_by: drafter,
@@ -133,8 +142,8 @@ describe("版の遷移", () => {
         effective_until: "2028-03-31",
       },
     })
-    expect(regulationApprovalPayloadOf(toRegulationRecord(established))).toBeNull()
-    expect(regulationCommandOf(toRegulationRecord(established))).toEqual(establish)
+    expect(RegulationEntity.approvalPayloadOf(toRegulationRecord(established))).toBeNull()
+    expect(RegulationEntity.commandOf(toRegulationRecord(established))).toEqual(establish)
   })
 
   test("改定は要点を持つ下書きで、前の確定の版の施行日より後に施行し、確定するまで前の確定を残す", () => {
@@ -147,43 +156,51 @@ describe("版の遷移", () => {
       effective_until: "2029-03-31",
       reason: "Renew for the next year",
     }
-    expect(RegulationEntity.change(established, amendment, context)).toBe(
-      "regulation_amendment_summary_required",
+    const regulationAmendmentSummaryRequired = RegulationEntity.change(
+      established,
+      amendment,
+      context,
     )
-    expect(
-      RegulationEntity.change(
-        established,
-        { ...amendment, effective_from: "2027-04-01", amendment_summary: "Renew" },
-        context,
-      ),
-    ).toBe("regulation_effective_from_not_after_previous")
+    expect(regulationAmendmentSummaryRequired).toBeInstanceOf(ConflictError)
+    expect(regulationAmendmentSummaryRequired).toMatchObject({
+      code: "regulation_amendment_summary_required",
+    })
+    const regulationEffectiveFromNotAfterPrevious = RegulationEntity.change(
+      established,
+      { ...amendment, effective_from: "2027-04-01", amendment_summary: "Renew" },
+      context,
+    )
+    expect(regulationEffectiveFromNotAfterPrevious).toBeInstanceOf(ConflictError)
+    expect(regulationEffectiveFromNotAfterPrevious).toMatchObject({
+      code: "regulation_effective_from_not_after_previous",
+    })
     const drafted = RegulationEntity.change(
       established,
       { ...amendment, amendment_summary: "Renew" },
       context,
     )
-    if (typeof drafted === "string") throw new Error(drafted)
+    if (drafted instanceof ApplicationError) throw drafted
     expect(toRegulationRecord(drafted)).toMatchObject({
       status: "draft",
       version: null,
       established: { version: 1, revision: 2 },
     })
     expect(
-      JSON.parse(regulationApprovalPayloadOf(toRegulationRecord(drafted))!.regulation_terms),
+      JSON.parse(RegulationEntity.approvalPayloadOf(toRegulationRecord(drafted))!.regulation_terms),
     ).toMatchObject({ version: 2, amendment_summary: "Renew" })
     // 一度確定した規程は取り消せない。
-    expect(
-      RegulationEntity.change(
-        toRegulationRecord(drafted),
-        {
-          ...amendment,
-          amendment_summary: "Renew",
-          expected_revision: 3,
-          change: { type: "cancelled" },
-        },
-        context,
-      ),
-    ).toBe("invalid_regulation_transition")
+    const invalidRegulationTransition = RegulationEntity.change(
+      toRegulationRecord(drafted),
+      {
+        ...amendment,
+        amendment_summary: "Renew",
+        expected_revision: 3,
+        change: { type: "cancelled" },
+      },
+      context,
+    )
+    expect(invalidRegulationTransition).toBeInstanceOf(ConflictError)
+    expect(invalidRegulationTransition).toMatchObject({ code: "invalid_regulation_transition" })
     const { established: second } = establishedOf(
       { ...amendment, amendment_summary: "Renew" },
       established,
@@ -194,28 +211,28 @@ describe("版の遷移", () => {
   test("取消は一度も確定していない下書きだけで、取り消した規程には版を足さない", () => {
     const draft = draftOf()
     const first = RegulationEntity.change(null, draft, context)
-    if (typeof first === "string") throw new Error(first)
+    if (first instanceof ApplicationError) throw first
     const cancelled = RegulationEntity.change(
       toRegulationRecord(first),
       { ...draft, expected_revision: 1, change: { type: "cancelled" }, reason: "Not needed" },
       context,
     )
-    if (typeof cancelled === "string") throw new Error(cancelled)
+    if (cancelled instanceof ApplicationError) throw cancelled
     expect(cancelled.status).toBe("cancelled")
-    expect(
-      RegulationEntity.change(
-        toRegulationRecord(cancelled),
-        { ...draft, expected_revision: 2 },
-        context,
-      ),
-    ).toBe("regulation_cancelled")
+    const regulationCancelled = RegulationEntity.change(
+      toRegulationRecord(cancelled),
+      { ...draft, expected_revision: 2 },
+      context,
+    )
+    expect(regulationCancelled).toBeInstanceOf(ConflictError)
+    expect(regulationCancelled).toMatchObject({ code: "regulation_cancelled" })
   })
 
   test("前の版に無い原本だけを新しく紐付け、同じ添付を別の内容で指す版を拒否する", () => {
     const kept = documentOf()
     const draft = draftOf({ documents: [kept] })
     const first = RegulationEntity.change(null, draft, context)
-    if (typeof first === "string") throw new Error(first)
+    if (first instanceof ApplicationError) throw first
     expect(first.addedDocuments).toEqual([kept])
     const added = documentOf()
     const next = RegulationEntity.change(
@@ -223,19 +240,23 @@ describe("版の遷移", () => {
       { ...draft, expected_revision: 1, documents: [kept, added] },
       context,
     )
-    if (typeof next === "string") throw new Error(next)
+    if (next instanceof ApplicationError) throw next
     expect(next.addedDocuments).toEqual([added])
-    expect(
-      RegulationEntity.change(
-        toRegulationRecord(first),
-        { ...draft, expected_revision: 1, documents: [{ ...kept, byte_size: 2048 }] },
-        context,
-      ),
-    ).toBe("invalid_regulation_transition")
-    const many = Array.from({ length: 11 }, documentOf)
-    expect(RegulationEntity.change(null, draftOf({ documents: many }), context)).toBe(
-      "invalid_regulation_transition",
+    const invalidRegulationTransition = RegulationEntity.change(
+      toRegulationRecord(first),
+      { ...draft, expected_revision: 1, documents: [{ ...kept, byte_size: 2048 }] },
+      context,
     )
+    expect(invalidRegulationTransition).toBeInstanceOf(ConflictError)
+    expect(invalidRegulationTransition).toMatchObject({ code: "invalid_regulation_transition" })
+    const many = Array.from({ length: 11 }, documentOf)
+    const invalidRegulationTransition2 = RegulationEntity.change(
+      null,
+      draftOf({ documents: many }),
+      context,
+    )
+    expect(invalidRegulationTransition2).toBeInstanceOf(ConflictError)
+    expect(invalidRegulationTransition2).toMatchObject({ code: "invalid_regulation_transition" })
   })
 })
 

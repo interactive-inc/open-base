@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
@@ -77,15 +78,15 @@ test("保存期間を過ぎた終了した問い合わせを消し、記録し�
   ).toEqual(record)
   expect(saved).toHaveLength(1)
   const early = fake({ current: { recordedAt: "2027-02-15T00:00:00.000Z" } })
-  expect(
-    await new EraseInquiry(unitContext, {
-      ...early.context,
-      ...early.preparation,
-    }).execute({
-      ...command,
-      key: "key",
-    }),
-  ).toBe("inquiry_retention_not_elapsed")
+  const inquiryRetentionNotElapsed = await new EraseInquiry(unitContext, {
+    ...early.context,
+    ...early.preparation,
+  }).execute({
+    ...command,
+    key: "key",
+  })
+  expect(inquiryRetentionNotElapsed).toBeInstanceOf(ConflictError)
+  expect(inquiryRetentionNotElapsed).toMatchObject({ code: "inquiry_retention_not_elapsed" })
 })
 
 test("同じ冪等キーの再送は記録済みの消去を返し、違う依頼は拒否し、消去済みは消去済みとして返す", async () => {
@@ -99,36 +100,36 @@ test("同じ冪等キーの再送は記録済みの消去を返し、違う依�
       key: "key",
     }),
   ).toEqual(record)
-  expect(
-    await new EraseInquiry(unitContext, {
-      ...replayed.context,
-      ...replayed.preparation,
-    }).execute({
-      ...command,
-      basis: "individual_number",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new EraseInquiry(unitContext, {
+    ...replayed.context,
+    ...replayed.preparation,
+  }).execute({
+    ...command,
+    basis: "individual_number",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   const erased = fake({ erased: record })
-  expect(
-    await new EraseInquiry(unitContext, {
-      ...erased.context,
-      ...erased.preparation,
-    }).execute({
-      ...command,
-      key: "other",
-    }),
-  ).toBe("inquiry_erased")
+  const inquiryErased = await new EraseInquiry(unitContext, {
+    ...erased.context,
+    ...erased.preparation,
+  }).execute({
+    ...command,
+    key: "other",
+  })
+  expect(inquiryErased).toBeInstanceOf(ConflictError)
+  expect(inquiryErased).toMatchObject({ code: "inquiry_erased" })
   const hidden = fake({ current: { escalated: true } })
-  expect(
-    await new EraseInquiry(unitContext, {
-      ...hidden.context,
-      ...hidden.preparation,
-    }).execute({
-      ...command,
-      key: "key",
-    }),
-  ).toBe("inquiry_not_found")
+  const inquiryNotFound = await new EraseInquiry(unitContext, {
+    ...hidden.context,
+    ...hidden.preparation,
+  }).execute({
+    ...command,
+    key: "key",
+  })
+  expect(inquiryNotFound).toBeInstanceOf(NotFoundError)
+  expect(inquiryNotFound).toMatchObject({ code: "inquiry_not_found" })
   expect([...replayed.saved, ...erased.saved, ...hidden.saved]).toEqual([])
 })
 
@@ -145,8 +146,15 @@ test("再送と消去済みの答えも、現在の閲覧権限で判定する",
       ...state.preparation,
       canReadEscalated: true,
     })
-    expect(await denied.execute(props)).toBe("inquiry_not_found")
-    expect(await allowed.execute(props)).toEqual(replay ? record : "inquiry_erased")
+    const inquiryNotFound = await denied.execute(props)
+    expect(inquiryNotFound).toBeInstanceOf(NotFoundError)
+    expect(inquiryNotFound).toMatchObject({ code: "inquiry_not_found" })
+    const answered = await allowed.execute(props)
+    if (replay) expect(answered).toEqual(record)
+    else {
+      expect(answered).toBeInstanceOf(ConflictError)
+      expect(answered).toMatchObject({ code: "inquiry_erased" })
+    }
     expect(state.saved).toEqual([])
   }
 })

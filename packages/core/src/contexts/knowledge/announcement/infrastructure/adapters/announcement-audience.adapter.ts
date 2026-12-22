@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
@@ -35,8 +36,9 @@ export class AnnouncementAudienceAdapter {
         },
         today,
       )
-      if (page instanceof Error) return "employee_directory_unavailable" as const
-      if (page.total > MAX_CANDIDATES) return "announcement_audience_too_large" as const
+      if (page instanceof Error)
+        return new UnavailableError("employee_directory_unavailable", undefined, { cause: page })
+      if (page.total > MAX_CANDIDATES) return new ConflictError("announcement_audience_too_large")
       for (const employee of page.employees)
         if (employee.employment?.status === "ACTIVE")
           candidates.push({
@@ -49,13 +51,14 @@ export class AnnouncementAudienceAdapter {
       audience,
       candidates,
     )
-    if (typeof selected === "string") return selected
+    if (selected instanceof ApplicationError) return selected
     const accountLinks = new ReadCompanyAccountEmployeeLinks(this.c)
     const links = await accountLinks.findMany({
       employeeIds: selected,
       asOf: today,
     })
-    if (links instanceof Error) return "employee_directory_unavailable" as const
+    if (links instanceof Error)
+      return new UnavailableError("employee_directory_unavailable", undefined, { cause: links })
     const accounts = new Map<string, string>(links.map((link) => [link.employeeId, link.accountId]))
     return selected.map((employeeId) => ({
       employee_id: employeeId,

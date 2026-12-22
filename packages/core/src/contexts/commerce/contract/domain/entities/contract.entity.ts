@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 import {
   type ContractCommand,
@@ -11,11 +12,6 @@ export const contractSnapshotSchema = ContractChangeValue.fieldsSchema
   .extend({ deadline_on: z.iso.date().nullable() })
   .refine(ContractChangeValue.isConsistent, "inconsistent contract")
 export type ContractSnapshot = ContractCommand & { deadline_on: string | null }
-export type ContractFailure =
-  | "contract_revision_conflict"
-  | "contract_voided"
-  | "invalid_contract_transition"
-
 /** 一度に紐付ける原本の上限。添付の確認は一度に10件までを扱う。 */
 const MAX_ADDED_DOCUMENTS = 10
 
@@ -165,18 +161,18 @@ export class ContractEntity {
   static change(
     previous: ContractSnapshot | null,
     input: ContractCommand,
-  ): ContractEntity | ContractFailure {
+  ): ContractEntity | ConflictError {
     const next = new ContractChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "contract_revision_conflict"
-    if (previous?.status === "voided") return "contract_voided"
+      return new ConflictError("contract_revision_conflict")
+    if (previous?.status === "voided") return new ConflictError("contract_voided")
     if (previous && (previous.id !== next.id || previous.counterparty_id !== next.counterparty_id))
-      return "invalid_contract_transition"
+      return new ConflictError("invalid_contract_transition")
     const allowed = previous
       ? new ContractTransitionService().allowsTransition(previous, next)
       : next.change.type === "concluded"
     const added = addedDocuments(previous, next)
-    if (!allowed || !added) return "invalid_contract_transition"
+    if (!allowed || !added) return new ConflictError("invalid_contract_transition")
     const snapshot = contractSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,

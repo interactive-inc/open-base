@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
+import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { segment } from "@/mcp/lib/segment"
 import { intentNote, organizationId, pathId, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
 
 const roleId = z.uuid().describe("System Role ID")

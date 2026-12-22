@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
@@ -36,14 +37,15 @@ export class ReleaseAttachmentPreservation {
       command.id,
     )
     if (existing instanceof Error) return existing
-    if (existing === null || existing.attachmentId !== command.attachmentId) return "not_found"
+    if (existing === null || existing.attachmentId !== command.attachmentId)
+      return new NotFoundError("保全が見つかりません", "preservation_not_found")
     const release = existing.release
     if (release !== null)
       return release.operationId === command.operationId &&
         release.reason === command.reason &&
         release.actorAccountId === command.actorAccountId
         ? { kind: "replayed" as const, preservation: existing }
-        : "conflict"
+        : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
     const preservation = existing.lift({
       operationId: command.operationId,
       reason: command.reason,
@@ -51,7 +53,12 @@ export class ReleaseAttachmentPreservation {
       at: props.now.toISOString(),
       auditEventId: this.c.var.uuid(),
     })
-    if (preservation instanceof Error) return "conflict"
+    if (preservation instanceof Error)
+      return new ConflictError(
+        "保全の内容または対象の状態が変わっています",
+        "preservation_conflict",
+        { cause: preservation },
+      )
     const audit = preservation.audit(existing)
     if (audit instanceof Error) return audit
     const written = await this.deps.attachmentPreservationRepository.write(
@@ -60,7 +67,7 @@ export class ReleaseAttachmentPreservation {
       audit,
     )
     if (written === "written") return { kind: "released" as const, preservation }
-    if (written instanceof Error) return written
+    if (!(written instanceof ConflictError)) return written
     const raced = await this.deps.attachmentPreservationRepository.find(
       this.deps.authorization,
       command.id,
@@ -74,6 +81,6 @@ export class ReleaseAttachmentPreservation {
       racedRelease.reason === command.reason &&
       racedRelease.actorAccountId === command.actorAccountId
       ? { kind: "replayed" as const, preservation: raced }
-      : "conflict"
+      : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
   }
 }

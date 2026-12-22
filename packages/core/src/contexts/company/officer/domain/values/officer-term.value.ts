@@ -6,7 +6,7 @@ import {
 import { type ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 
 /** 公開の読み取りで返す、役員等の任期の版。会社版は読んだ側が添える。 */
 export type OfficerTerm = Readonly<{
@@ -114,7 +114,11 @@ export class OfficerTermValue {
         : new CompanyResourceValidationError("invalid_officer_term")
     const endDate = CalendarDateValue.create(endedOn)
     const endsOn = endDate instanceof Error ? endDate : endDate.next()
-    if (endsOn instanceof Error || term.endsOn !== endsOn || !periodContainsDate(term, endedOn))
+    if (
+      endsOn instanceof Error ||
+      term.endsOn !== endsOn ||
+      !new HalfOpenPeriod(term).containsDate(endedOn)
+    )
       return new CompanyResourceValidationError("invalid_officer_term")
     return null
   }

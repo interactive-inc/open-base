@@ -1,10 +1,11 @@
-import { objectiveDeletionGuards } from "@/api/http/objective-reference"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { objectiveDeletionGuards } from "@/api/http/goal/objective-deletion-guards"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { DeleteObjective } from "@open-base/core/goal/objective/application/delete-objective"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 
@@ -33,8 +34,7 @@ export const DELETE = factory.createHandlers(
       unreferenced: (id) => objectiveDeletionGuards(c, id),
     })
     const result = await deleteObjective.execute({ id, expected_revision })
-    if (result === "objective_unavailable") throw new HTTPException(404, { message: result })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   type DecliningRate,
   FixedAssetRules,
@@ -15,12 +16,6 @@ export type FixedAssetRule = Readonly<{
   sme_annual_cap_yen: number | null
 }>
 
-export type FixedAssetRuleFailure =
-  | "fixed_asset_rule_unavailable"
-  | "fixed_asset_rate_unavailable"
-  | "fixed_asset_cost_out_of_range"
-  | "fixed_asset_lending_excluded"
-
 export class FixedAssetRuleResolver {
   private constructor() {}
 
@@ -33,7 +28,7 @@ export class FixedAssetRuleResolver {
    * 特例は上限と期限を確かめ、期限を過ぎて次の版が無ければ当てる版が無い。貸付け（主要な事業として
    * 行われるものを除く。）の用に供した資産は、それを外す版では少額の資産、一括償却資産、特例にしない。
    */
-  static resolveFixedAssetRule(content: DepreciableAsset): FixedAssetRule | FixedAssetRuleFailure {
+  static resolveFixedAssetRule(content: DepreciableAsset): FixedAssetRule | ConflictError {
     const method = content.method
     const acquired = content.acquired_on
     const cost = content.acquisition_cost_yen
@@ -43,12 +38,12 @@ export class FixedAssetRuleResolver {
         acquired,
       )
       const years = content.useful_life_years
-      if (!version || years === null) return "fixed_asset_rule_unavailable"
+      if (!version || years === null) return new ConflictError("fixed_asset_rule_unavailable")
       const rates =
         method === "straight_line"
           ? { rate: FixedAssetRuleResolver.straightLineRate(years), revised: null, guarantee: null }
           : (version.declining[years] ?? null)
-      if (!rates) return "fixed_asset_rate_unavailable"
+      if (!rates) return new ConflictError("fixed_asset_rate_unavailable")
       return {
         version: `${method}:${version.id}`,
         residual_yen: version.residual_yen,
@@ -57,12 +52,12 @@ export class FixedAssetRuleResolver {
       }
     }
     const small = FixedAssetRules.ruleVersionOn(FixedAssetRules.SMALL_ASSET_RULE_VERSIONS, acquired)
-    if (!small) return "fixed_asset_rule_unavailable"
+    if (!small) return new ConflictError("fixed_asset_rule_unavailable")
     if (method === "immediate" || method === "lump_sum") {
       const below = method === "immediate" ? small.immediate_below_yen : small.lump_sum_below_yen
-      if (cost >= below) return "fixed_asset_cost_out_of_range"
+      if (cost >= below) return new ConflictError("fixed_asset_cost_out_of_range")
       if (small.excludes_non_core_lending && content.non_core_lending)
-        return "fixed_asset_lending_excluded"
+        return new ConflictError("fixed_asset_lending_excluded")
       return {
         version: `small:${small.id}`,
         residual_yen: 0,
@@ -75,11 +70,11 @@ export class FixedAssetRuleResolver {
       acquired,
     )
     if (!sme || (sme.ends_on !== null && content.service_started_on > sme.ends_on))
-      return "fixed_asset_rule_unavailable"
+      return new ConflictError("fixed_asset_rule_unavailable")
     if (cost < small.immediate_below_yen || cost >= sme.below_yen)
-      return "fixed_asset_cost_out_of_range"
+      return new ConflictError("fixed_asset_cost_out_of_range")
     if (sme.excludes_non_core_lending && content.non_core_lending)
-      return "fixed_asset_lending_excluded"
+      return new ConflictError("fixed_asset_lending_excluded")
     return {
       version: `sme:${sme.id}`,
       residual_yen: 0,

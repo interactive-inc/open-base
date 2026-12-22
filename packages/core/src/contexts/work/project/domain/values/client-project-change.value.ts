@@ -1,4 +1,4 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { z } from "zod"
 
 type Props = Readonly<

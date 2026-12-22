@@ -1,4 +1,6 @@
-import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
@@ -255,11 +257,11 @@ test("読んだ部署の木が保存までに変われば、保存のバッチ�
     }),
   )
   const stale = await repository.readTree(id)
-  if (stale === "overflow") throw new Error(stale)
+  if (stale instanceof ApplicationError) throw stale
   expect(await status(departments(id), departmentOf(id, [period("2027-04-01", null)]))).toBe(200)
   await expect(db.batch([repository.requireTreeUnchanged(id, stale.revisions)])).rejects.toThrow()
   const fresh = await repository.readTree(id)
-  if (fresh === "overflow") throw new Error(fresh)
+  if (fresh instanceof ApplicationError) throw fresh
   await expect(
     db.batch([repository.requireTreeUnchanged(id, fresh.revisions)]),
   ).resolves.toBeDefined()

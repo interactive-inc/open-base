@@ -1,9 +1,9 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ReadShareholder } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder"
 
 const params = z.strictObject({ shareholder: z.uuid().lowercase() })

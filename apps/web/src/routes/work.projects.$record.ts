@@ -1,10 +1,11 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { projectDeletionGuards } from "@/api/http/project-deletion-guards"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { projectDeletionGuards } from "@/api/http/work/project-deletion-guards"
 import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 import { DeleteClientProject } from "@open-base/core/work/project/application/delete-client-project"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
@@ -33,8 +34,7 @@ export const DELETE = factory.createHandlers(
       ...projectDeletionGuards(context),
     })
     const result = await deleteClientProject.execute({ kind, id, expected_revision })
-    if (result === "client_project_unavailable") throw new HTTPException(404, { message: result })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

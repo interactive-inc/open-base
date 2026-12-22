@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { InventoryValuationCalculator } from "@open-base/core/commerce/inventory/lib/valuation/compute-inventory-valuation"
 import {
@@ -87,25 +88,25 @@ test("単価の分からない入庫、在庫の無い時の増やす調整、�
     receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 3 }]),
     at(1),
   )
-  expect(InventoryValuationCalculator.computeMovingAverage(unknown, "2027-01-10")).toBe(
-    "inventory_valuation_cost_missing",
+  expect(InventoryValuationCalculator.computeMovingAverage(unknown, "2027-01-10")).toEqual(
+    new ConflictError("inventory_valuation_cost_missing"),
   )
   const found = inventoryLedgerRules.entriesOf(
     adjustmentOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 3 }]),
     at(1),
   )
-  expect(InventoryValuationCalculator.computeMovingAverage(found, "2027-01-10")).toBe(
-    "inventory_valuation_cost_missing",
+  expect(InventoryValuationCalculator.computeMovingAverage(found, "2027-01-10")).toEqual(
+    new ConflictError("inventory_valuation_cost_missing"),
   )
   const negative = inventoryLedgerRules.entriesOf(
     issueOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 1 }]),
     at(1),
   )
-  expect(InventoryValuationCalculator.computeMovingAverage(negative, "2027-01-10")).toBe(
-    "inventory_valuation_negative",
+  expect(InventoryValuationCalculator.computeMovingAverage(negative, "2027-01-10")).toEqual(
+    new ConflictError("inventory_valuation_negative"),
   )
-  expect(InventoryValuationCalculator.computeMovingAverage(ledger, "1960-01-01")).toBe(
-    "inventory_valuation_rule_unavailable",
+  expect(InventoryValuationCalculator.computeMovingAverage(ledger, "1960-01-01")).toEqual(
+    new ConflictError("inventory_valuation_rule_unavailable"),
   )
 })
 
@@ -130,7 +131,7 @@ test("総平均法は期首と期中の入庫の金額の合計を総数量で�
       ends_on: "2027-01-31",
       opening_amount_yen: null,
     }),
-  ).toBe("inventory_valuation_opening_required")
+  ).toEqual(new ConflictError("inventory_valuation_opening_required"))
   expect(
     InventoryValuationCalculator.computeTotalAverage(ledger, {
       starts_on: "2027-01-01",

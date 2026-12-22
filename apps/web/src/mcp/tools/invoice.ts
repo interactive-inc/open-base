@@ -1,7 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
-import { apiRequest } from "@/mcp/lib/api-client"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { readOnly, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-request"
 import { invoiceInputSchema } from "@open-base/core/accounting/invoice/interface/invoice-input"
 import { invoicePaymentInputSchema } from "@open-base/core/accounting/invoice/interface/invoice-payment-input"
 

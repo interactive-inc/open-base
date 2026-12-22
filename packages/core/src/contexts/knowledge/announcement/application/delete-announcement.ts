@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
@@ -31,8 +32,10 @@ export class DeleteAnnouncement {
       this.deps.acknowledgmentsRepository.prepareDelete(command.id),
       this.deps.remindersRepository.prepareDelete(command.id),
     ])
-    if (result === "catalog_record_unavailable") return "announcement_not_found"
-    if (typeof result === "string") return "announcement_revision_conflict"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("announcement_not_found", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("announcement_revision_conflict", undefined, { cause: result })
     return result
   }
 }

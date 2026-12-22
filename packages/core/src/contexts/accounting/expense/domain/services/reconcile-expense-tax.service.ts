@@ -1,4 +1,5 @@
-import { sameJson } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import { expenseFieldRules } from "@open-base/core/accounting/expense/lib/expense-field-rules"
 import type {
@@ -60,13 +61,13 @@ export class ReconcileExpenseTaxService {
         expense.lines.map((_, index) => index),
       )
     )
-      return "expense_tax_mismatch" as const
+      return new ConflictError("expense_tax_mismatch")
     const supplied =
       supplier.registration_number === expense.payee.registration_number &&
       (supplier.basis === "receipt" || expense.payee.counterparty !== null)
     return supplied
       ? ReconcileExpenseTaxService.reconcileDeductions(expense, taxing)
-      : ("expense_tax_mismatch" as const)
+      : new ConflictError("expense_tax_mismatch")
   }
 
   /**
@@ -99,6 +100,6 @@ export class ReconcileExpenseTaxService {
           ) === BigInt(group.total_minor)
         )
       })
-    return matched ? null : ("expense_tax_mismatch" as const)
+    return matched ? null : new ConflictError("expense_tax_mismatch")
   }
 }

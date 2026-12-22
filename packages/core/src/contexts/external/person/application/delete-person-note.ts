@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -25,8 +26,9 @@ export class DeletePersonNote {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.personId,
     )
-    if (result === "catalog_record_unavailable") return "person_note_not_found"
-    if (typeof result === "string") return "person_note_revision_conflict"
-    return result
+    if (!(result instanceof ApplicationError)) return result
+    if (result.code === "catalog_record_unavailable")
+      return new NotFoundError("person_note_not_found", undefined, { cause: result })
+    return new ConflictError("person_note_revision_conflict", undefined, { cause: result })
   }
 }

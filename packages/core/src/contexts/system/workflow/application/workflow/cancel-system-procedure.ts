@@ -20,9 +20,7 @@ export class CancelSystemProcedure {
     Object.freeze(this)
   }
 
-  async execute(
-    props: Props,
-  ): Promise<true | "not_found" | "not_pending" | InvalidSystemWorkflowError | Error> {
+  async execute(props: Props): Promise<true | InvalidSystemWorkflowError | Error> {
     if (
       !Number.isSafeInteger(props.number) ||
       props.number <= 0 ||

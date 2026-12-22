@@ -1,10 +1,11 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 import { expect, test } from "vitest"
 import { RecordMeeting } from "@open-base/core/governance/resolution/application/record-meeting"
@@ -100,22 +101,22 @@ test("固定できない相手は保存せずに理由を返し、再送は保�
   const command = meetingOf()
   const store = meetings()
   const missing = repositoryFake(ResolutionOfficerAdapter, {
-    freeze: async () => "resolution_officer_not_found" as const,
+    freeze: async () => new NotFoundError("resolution_officer_not_found"),
   })
   const never = async (): Promise<never> => {
     throw new Error("unexpected read")
   }
-  expect(
-    await new RecordMeeting(unitContext, {
-      meetingsRepository: repositoryFake(MeetingRepository, store),
-      today,
-      officerAdapter: missing,
-      freezeShareholders: never,
-    }).execute({
-      ...command,
-      key: "key",
-    }),
-  ).toBe("resolution_officer_not_found")
+  const resolutionOfficerNotFound = await new RecordMeeting(unitContext, {
+    meetingsRepository: repositoryFake(MeetingRepository, store),
+    today,
+    officerAdapter: missing,
+    freezeShareholders: never,
+  }).execute({
+    ...command,
+    key: "key",
+  })
+  expect(resolutionOfficerNotFound).toBeInstanceOf(NotFoundError)
+  expect(resolutionOfficerNotFound).toMatchObject({ code: "resolution_officer_not_found" })
   expect(store.saved).toHaveLength(0)
   const replayed = meetings({ replay: meetingVersionOf(command) })
   expect(
@@ -132,12 +133,12 @@ test("固定できない相手は保存せずに理由を返し、再送は保�
     id: command.id,
     revision: 1,
   })
-  expect(
-    await new RecordMeeting(unitContext, {
-      meetingsRepository: repositoryFake(MeetingRepository, replayed),
-      today,
-      officerAdapter: repositoryFake(ResolutionOfficerAdapter, { freeze: never }),
-      freezeShareholders: never,
-    }).execute({ ...command, title: "Other", key: "key" }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordMeeting(unitContext, {
+    meetingsRepository: repositoryFake(MeetingRepository, replayed),
+    today,
+    officerAdapter: repositoryFake(ResolutionOfficerAdapter, { freeze: never }),
+    freezeShareholders: never,
+  }).execute({ ...command, title: "Other", key: "key" })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
 })

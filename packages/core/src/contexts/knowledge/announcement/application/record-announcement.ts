@@ -1,9 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import type { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
 
 type Deps = Readonly<{
@@ -56,20 +58,20 @@ export class RecordAnnouncement {
       ])
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     if ((latest?.expected_revision ?? -1) + 1 !== props.expected_revision)
-      return "announcement_revision_conflict"
+      return new ConflictError("announcement_revision_conflict")
     const publishes = latest?.status === "draft" && props.change.type === "published"
     const recipients = publishes
       ? await this.deps.audienceAdapter.resolve(props.audience, this.deps.today)
       : null
-    if (typeof recipients === "string") return recipients
+    if (recipients instanceof ApplicationError) return recipients
     const announcement = AnnouncementEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       recipients,
     })
-    if (typeof announcement === "string") return announcement
+    if (announcement instanceof ApplicationError) return announcement
     const acknowledged =
       announcement.notification === "amended"
         ? await this.deps.acknowledgmentsRepository.list(announcement.id)
@@ -77,7 +79,7 @@ export class RecordAnnouncement {
     const publication = announcement.publication(acknowledged)
     const notifications =
       publication === null ? [] : this.deps.notificationAdapter.notify(this.deps.at, publication)
-    if (typeof notifications === "string") return notifications
+    if (notifications instanceof ApplicationError) return notifications
     return this.deps.announcementRepository.save(announcement, props.key, notifications)
   }
 }

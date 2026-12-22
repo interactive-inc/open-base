@@ -1,6 +1,6 @@
 import { disclosurePolicyFields } from "@open-base/core/system/record/lib/preservation/preserved-record-disclosure-policy-fields"
 import { preservedRecordFields } from "@open-base/core/system/record/lib/preservation/preserved-record-fields"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { DisclosePreservedRecordIndexPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-index-persistence.adapter"

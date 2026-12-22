@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import type { AffiliationNoteRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AffiliationNoteEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-note.entity"
 
@@ -38,14 +40,14 @@ export class RecordAffiliationNote {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const note = AffiliationNoteEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof note === "string") return note
+    if (note instanceof ApplicationError) return note
     if (
       !latest &&
       (await this.deps.affiliationsRepository.readStatus(props.affiliation_id)) === null
     )
-      return "affiliation_not_found"
+      return new NotFoundError("affiliation_not_found")
     return this.deps.notesRepository.save(note, props.key, [])
   }
 }

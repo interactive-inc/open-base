@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
 import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/canonical-organization-authority-evidence.adapter"
 import { ResolveOrganizationAuthority } from "@open-base/core/company/organization/lib/workforce/resolve-organization-authority"
@@ -135,7 +135,7 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
         return new CompanyUnexpectedError("組織単位を読み取れません", { cause: organization.cause })
       }
       for (const unit of organization.snapshot.units) {
-        if (!unit.isVoid && periodContainsDate(unit, asOf))
+        if (!unit.isVoid && new HalfOpenPeriod(unit).containsDate(asOf))
           organizationUnitIdsByCode.set(unit.code, unit.organizationUnitId)
       }
     }

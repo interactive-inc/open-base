@@ -1,10 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { describe, expect, test } from "vitest"
 import {
-  JournalEntryEntity,
-  journalEntryApprovalPayload,
-  journalEntryCommandOf,
   type JournalEntryContext,
   type JournalEntrySnapshot,
+  JournalEntryEntity,
 } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import type { JournalTaxResult } from "@open-base/core/accounting/journal/lib/journal-tax-rules"
@@ -34,13 +33,13 @@ function saved(
   extra: Partial<JournalEntryContext> = {},
 ) {
   const result = JournalEntryEntity.change(previous, command, context(extra))
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   return result.toSnapshot()
 }
 
 function posting(snapshot: JournalEntrySnapshot, number = 7): Readonly<EntryChangeValue> {
   return {
-    ...journalEntryCommandOf(snapshot),
+    ...JournalEntryEntity.commandOf(snapshot),
     expected_revision: snapshot.expected_revision + 1,
     status: "posted",
     change: { type: "posted", application_number: number },
@@ -49,7 +48,7 @@ function posting(snapshot: JournalEntrySnapshot, number = 7): Readonly<EntryChan
 }
 
 const approvalOf = (snapshot: JournalEntrySnapshot, options = {}) =>
-  approvalFor(journalEntryApprovalPayload(snapshot)!, options)
+  approvalFor(JournalEntryEntity.approvalPayloadOf(snapshot)!, options)
 
 const taxedLine = (amount: number) =>
   lineOf("credit", "400", amount, {
@@ -142,19 +141,26 @@ describe("勘定科目", () => {
       JournalEntryEntity.change(null, command, context({ accounts }))
     expect(
       failure(draftOf({ lines: [lineOf("debit", "999", 1), lineOf("credit", "400", 1)] })),
-    ).toBe("journal_account_invalid")
+    ).toMatchObject({ constructor: ConflictError, code: "journal_account_invalid" })
     const sub = [lineOf("debit", "130", 1, { sub_account_code: "A01" }), lineOf("credit", "400", 1)]
     expect(failure(draftOf({ lines: sub }))).toBeInstanceOf(JournalEntryEntity)
-    expect(failure(draftOf({ lines: sub, entry_date: "2027-05-01" }))).toBe(
-      "journal_account_invalid",
-    )
-    expect(failure(draftOf({ entry_date: "2019-12-31" }))).toBe("journal_account_invalid")
+    expect(failure(draftOf({ lines: sub, entry_date: "2027-05-01" }))).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_account_invalid",
+    })
+    expect(failure(draftOf({ entry_date: "2019-12-31" }))).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_account_invalid",
+    })
     const voided = chart.map((account) =>
       account.code === "100"
         ? accountOf("100", "asset", { status: "voided", change: { type: "voided" } })
         : account,
     )
-    expect(failure(draftOf(), voided)).toBe("journal_account_invalid")
+    expect(failure(draftOf(), voided)).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_account_invalid",
+    })
   })
 })
 
@@ -169,7 +175,7 @@ describe("下書きと計上", () => {
       JournalEntryEntity.change(
         draft,
         {
-          ...journalEntryCommandOf(draft),
+          ...JournalEntryEntity.commandOf(draft),
           expected_revision: 1,
           change: { type: "revised" },
           ...extra,
@@ -177,10 +183,16 @@ describe("下書きと計上", () => {
         context({ accountId: approver }),
       )
     const revised = revise({ description: "Changed" })
-    if (typeof revised === "string") throw new Error(revised)
+    if (revised instanceof ApplicationError) throw revised
     expect(revised.preparedBy).toBe(approver)
-    expect(revise({ source: null })).toBe("invalid_journal_entry_transition")
-    expect(revise({ expected_revision: 2 })).toBe("journal_entry_revision_conflict")
+    expect(revise({ source: null })).toMatchObject({
+      constructor: ConflictError,
+      code: "invalid_journal_entry_transition",
+    })
+    expect(revise({ expected_revision: 2 })).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_entry_revision_conflict",
+    })
     const evidence = (index: number) => ({
       attachment_id: crypto.randomUUID(),
       sha256: String(index % 10).repeat(64),
@@ -189,93 +201,103 @@ describe("下書きと計上", () => {
       byte_size: 100,
     })
     const one = revise({ evidence: [evidence(1)] })
-    if (typeof one === "string") throw new Error(one)
+    if (one instanceof ApplicationError) throw one
     expect(one.addedEvidence).toHaveLength(1)
     const withEvidence = one.toSnapshot()
     const dropped = JournalEntryEntity.change(
       withEvidence,
       {
-        ...journalEntryCommandOf(withEvidence),
+        ...JournalEntryEntity.commandOf(withEvidence),
         expected_revision: 2,
         change: { type: "revised" },
         evidence: [],
       },
       context(),
     )
-    expect(dropped).toBe("invalid_journal_entry_transition")
+    expect(dropped).toMatchObject({
+      constructor: ConflictError,
+      code: "invalid_journal_entry_transition",
+    })
     const many = revise({ evidence: Array.from({ length: 11 }, (_, index) => evidence(index)) })
-    expect(many).toBe("invalid_journal_entry_transition")
+    expect(many).toMatchObject({
+      constructor: ConflictError,
+      code: "invalid_journal_entry_transition",
+    })
   })
 
   test("計上は直前の下書きの版を本文にした本人以外の承認だけで、内容を変えず、締めた期間を拒否する", () => {
     const draft = saved(null, draftOf())
     const command = posting(draft)
-    expect(JournalEntryEntity.change(draft, command, context())).toBe("journal_approval_invalid")
+    expect(JournalEntryEntity.change(draft, command, context())).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_approval_invalid",
+    })
     expect(
       JournalEntryEntity.change(
         draft,
         command,
         context({ approval: approvalOf(draft, { number: 8 }) }),
       ),
-    ).toBe("journal_approval_invalid")
+    ).toMatchObject({ constructor: ConflictError, code: "journal_approval_invalid" })
     expect(
       JournalEntryEntity.change(
         draft,
         { ...command, description: "Changed" },
         context({ approval: approvalOf(draft) }),
       ),
-    ).toBe("invalid_journal_entry_transition")
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_journal_entry_transition" })
     expect(
       JournalEntryEntity.change(
         draft,
         command,
         context({ approval: approvalOf(draft), closed: true }),
       ),
-    ).toBe("journal_period_closed")
+    ).toMatchObject({ constructor: ConflictError, code: "journal_period_closed" })
     const stale = saved(draft, {
-      ...journalEntryCommandOf(draft),
+      ...JournalEntryEntity.commandOf(draft),
       expected_revision: 1,
       change: { type: "revised" },
     })
     expect(
       JournalEntryEntity.change(stale, posting(stale), context({ approval: approvalOf(draft) })),
-    ).toBe("journal_approval_invalid")
+    ).toMatchObject({ constructor: ConflictError, code: "journal_approval_invalid" })
     const posted = saved(draft, command, { approval: approvalOf(draft), accountId: approver })
     expect(posted).toMatchObject({
       status: "posted",
       prepared_by: preparer,
       approval: { application_number: 7, entry_revision: 1 },
     })
-    expect(journalEntryApprovalPayload(posted)).toBeNull()
+    expect(JournalEntryEntity.approvalPayloadOf(posted)).toBeNull()
     expect(
       JournalEntryEntity.change(
         posted,
         {
-          ...journalEntryCommandOf(posted),
+          ...JournalEntryEntity.commandOf(posted),
           expected_revision: 2,
           status: "draft",
           change: { type: "revised" },
         },
         context(),
       ),
-    ).toBe("journal_entry_final")
+    ).toMatchObject({ constructor: ConflictError, code: "journal_entry_final" })
   })
 
   test("取り消した下書きは計上せず、取消は内容を変えない", () => {
     const draft = saved(null, draftOf())
     const discard = {
-      ...journalEntryCommandOf(draft),
+      ...JournalEntryEntity.commandOf(draft),
       expected_revision: 1,
       status: "discarded" as const,
       change: { type: "discarded" as const },
     }
-    expect(JournalEntryEntity.change(draft, { ...discard, description: "Other" }, context())).toBe(
-      "invalid_journal_entry_transition",
-    )
+    expect(
+      JournalEntryEntity.change(draft, { ...discard, description: "Other" }, context()),
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_journal_entry_transition" })
     const discarded = saved(draft, discard, { accounts: [] })
-    expect(JournalEntryEntity.change(discarded, posting(discarded), context())).toBe(
-      "journal_entry_final",
-    )
+    expect(JournalEntryEntity.change(discarded, posting(discarded), context())).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_entry_final",
+    })
   })
 })
 
@@ -296,17 +318,34 @@ describe("消費税", () => {
     )
     const failure = (command: Readonly<EntryChangeValue>, tax: unknown) =>
       JournalEntryEntity.change(null, command, context({ tax }))
-    expect(failure(exclusive(99), taxResult())).toBe("journal_tax_mismatch")
-    expect(failure(exclusive(100), null)).toBe("journal_tax_mismatch")
-    expect(failure(exclusive(100), { ...taxResult(), extra: true })).toBe("journal_tax_mismatch")
-    expect(failure(exclusive(100), taxResult({ credit: taxSide(2, 1000, 100) }))).toBe(
-      "journal_tax_mismatch",
-    )
-    expect(failure(exclusive(100), taxResult({ debit: taxSide(0, 1000, 100) }))).toBe(
-      "journal_tax_mismatch",
-    )
-    expect(failure(exclusive(100), taxResult({ rounding: "ceil" }))).toBe("journal_tax_mismatch")
-    expect(failure(draftOf(), taxResult())).toBe("journal_tax_mismatch")
+    expect(failure(exclusive(99), taxResult())).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_tax_mismatch",
+    })
+    expect(failure(exclusive(100), null)).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_tax_mismatch",
+    })
+    expect(failure(exclusive(100), { ...taxResult(), extra: true })).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_tax_mismatch",
+    })
+    expect(failure(exclusive(100), taxResult({ credit: taxSide(2, 1000, 100) }))).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_tax_mismatch",
+    })
+    expect(failure(exclusive(100), taxResult({ debit: taxSide(0, 1000, 100) }))).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_tax_mismatch",
+    })
+    expect(failure(exclusive(100), taxResult({ rounding: "ceil" }))).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_tax_mismatch",
+    })
+    expect(failure(draftOf(), taxResult())).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_tax_mismatch",
+    })
     const inclusive = draftOf({
       lines: [lineOf("debit", "100", 1100), taxedLine(1100)],
       tax: { price_basis: "inclusive", rounding: "floor" },
@@ -315,9 +354,9 @@ describe("消費税", () => {
     expect(
       failure(inclusive, taxResult({ price_basis: "inclusive", credit: included })),
     ).toBeInstanceOf(JournalEntryEntity)
-    expect(failure(inclusive, taxResult({ price_basis: "exclusive", credit: included }))).toBe(
-      "journal_tax_mismatch",
-    )
+    expect(
+      failure(inclusive, taxResult({ price_basis: "exclusive", credit: included })),
+    ).toMatchObject({ constructor: ConflictError, code: "journal_tax_mismatch" })
   })
 
   test("端数処理を省いた仕訳は自社の登録情報の版を残し、計上の版は下書きの税額を引き継ぐ", () => {
@@ -326,9 +365,10 @@ describe("消費税", () => {
       tax: { price_basis: "exclusive" as const, rounding: null },
     }
     const profile = { id: crypto.randomUUID(), revision: 3 }
-    expect(JournalEntryEntity.change(null, command, context({ tax: taxResult() }))).toBe(
-      "journal_tax_mismatch",
-    )
+    expect(JournalEntryEntity.change(null, command, context({ tax: taxResult() }))).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_tax_mismatch",
+    })
     const draft = saved(null, command, {
       tax: taxResult({ rounding_source: "profile", profile }),
     })
@@ -358,15 +398,23 @@ describe("訂正", () => {
     const attempt = (command: Readonly<EntryChangeValue>, original: typeof target | null) =>
       JournalEntryEntity.change(null, command, context({ original }))
     expect(attempt(reversal, target)).toBeInstanceOf(JournalEntryEntity)
-    expect(attempt(reversal, null)).toBe("journal_correction_invalid")
-    expect(attempt(reversal, { ...target, reversed: true })).toBe("journal_correction_invalid")
-    expect(attempt({ ...reversal, lines: [...reversal.lines].reverse() }, target)).toBe(
-      "journal_correction_invalid",
-    )
+    expect(attempt(reversal, null)).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_correction_invalid",
+    })
+    expect(attempt(reversal, { ...target, reversed: true })).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_correction_invalid",
+    })
+    expect(attempt({ ...reversal, lines: [...reversal.lines].reverse() }, target)).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_correction_invalid",
+    })
     const draftOriginal = saved(null, draftOf())
-    expect(attempt(reversal, { snapshot: draftOriginal, reversed: false })).toBe(
-      "journal_correction_invalid",
-    )
+    expect(attempt(reversal, { snapshot: draftOriginal, reversed: false })).toMatchObject({
+      constructor: ConflictError,
+      code: "journal_correction_invalid",
+    })
     const reversed = saved(null, reversal, { original: target })
     const ofReversal = draftOf({
       lines: flipped(reversed),
@@ -374,7 +422,7 @@ describe("訂正", () => {
     })
     expect(
       attempt(ofReversal, { snapshot: { ...reversed, status: "posted" }, reversed: false }),
-    ).toBe("journal_correction_invalid")
+    ).toMatchObject({ constructor: ConflictError, code: "journal_correction_invalid" })
   })
 
   test("新しい仕訳は下書きにでき、元の仕訳の取消を計上した後にだけ計上する", () => {
@@ -392,7 +440,7 @@ describe("訂正", () => {
         command,
         context({ approval, original: { snapshot: original, reversed: false } }),
       ),
-    ).toBe("journal_replacement_unreversed")
+    ).toMatchObject({ constructor: ConflictError, code: "journal_replacement_unreversed" })
     expect(
       JournalEntryEntity.change(
         replacement,

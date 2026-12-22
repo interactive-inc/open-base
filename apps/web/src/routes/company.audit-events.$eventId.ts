@@ -5,7 +5,7 @@ import { throwAuditRouteError } from "@/api/http/audit/throw-audit-route-error"
 import { toPublicAuditDetail } from "@/api/http/audit/to-public-audit-detail"
 import { auditDetailPermission } from "@/api/http/middlewares/audit-detail-permission"
 import { auditDetailValidation } from "@/api/http/middlewares/audit-detail-validation"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 
 // @authorization permission - 権限キーで判定する

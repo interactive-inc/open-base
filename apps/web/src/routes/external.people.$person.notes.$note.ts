@@ -1,9 +1,10 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { personFailure } from "@/api/http/person-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { DeletePersonNote } from "@open-base/core/external/person/application/delete-person-note"
 import { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
 
@@ -34,7 +35,7 @@ export const DELETE = factory.createHandlers(
       ...c.req.valid("query"),
       personId: person,
     })
-    if (typeof result === "string") personFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

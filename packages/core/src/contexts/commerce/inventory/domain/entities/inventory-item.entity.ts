@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   InventoryItemChangeValue,
   type InventoryItemCommand,
@@ -7,13 +8,6 @@ import {
   type InventoryEntry,
   inventoryLedgerRules,
 } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
-
-export type InventoryItemFailure =
-  | "inventory_item_revision_conflict"
-  | "inventory_item_effective_backward"
-  | "inventory_item_identity_fixed"
-  | "inventory_on_hand_negative"
-  | "inventory_item_received_after_discontinued"
 
 type Props = Readonly<{
   id: string
@@ -66,25 +60,25 @@ export class InventoryItemEntity {
     previous: InventoryItemCommand | null,
     input: InventoryItemInput,
     context: Readonly<{ entries: readonly InventoryEntry[] }>,
-  ): InventoryItemEntity | InventoryItemFailure {
+  ): InventoryItemEntity | ConflictError {
     const next = new InventoryItemChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "inventory_item_revision_conflict"
+      return new ConflictError("inventory_item_revision_conflict")
     if (previous && next.effective_on < previous.effective_on)
-      return "inventory_item_effective_backward"
+      return new ConflictError("inventory_item_effective_backward")
     if (previous && (previous.offering.id !== next.offering.id || previous.unit !== next.unit))
-      return "inventory_item_identity_fixed"
+      return new ConflictError("inventory_item_identity_fixed")
     const own = context.entries.filter((entry) => entry.item_id === next.id)
     if (
       next.negative_on_hand === "reject" &&
       inventoryLedgerRules.firstNegativeBalance(own) !== null
     )
-      return "inventory_on_hand_negative"
+      return new ConflictError("inventory_on_hand_negative")
     if (
       next.status === "discontinued" &&
       own.some((entry) => entry.kind === "receipt" && entry.effective_on >= next.effective_on)
     )
-      return "inventory_item_received_after_discontinued"
+      return new ConflictError("inventory_item_received_after_discontinued")
     return new InventoryItemEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

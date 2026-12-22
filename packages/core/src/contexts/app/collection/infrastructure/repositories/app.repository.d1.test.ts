@@ -1,8 +1,15 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnprocessableError,
+} from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import type { z } from "zod"
 import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
 import { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
-import { CompileRecordSearch } from "@open-base/core/app/collection/interface/queries/search-records"
+import { CompileRecordSearch } from "@open-base/core/app/collection/interface/queries/compile-record-search"
 import { InspectApplication } from "@open-base/core/app/collection/interface/queries/inspect-app"
 import { countLocalD1Queries } from "@system/test/local-d1/count-local-d1-queries.test-support"
 import { SearchRecords } from "@open-base/core/app/collection/interface/queries/search-records"
@@ -124,8 +131,8 @@ test("同時貸出と再送は一件だけ確定し、古い返却で新しい�
       values: { book: "b1" },
     })
   const results = await Promise.all([loan("a"), loan("b")])
-  expect(results.filter((r) => r === "conflict")).toHaveLength(1)
-  const first = results[0] === "conflict" ? "b" : "a"
+  expect(results.filter((r) => r instanceof ConflictError && r.code === "conflict")).toHaveLength(1)
+  const first = results[0] instanceof ConflictError ? "b" : "a"
   expect(await loan(first)).toMatchObject({ sequence: 4, replayed: true })
   expect(
     await execute("retire", {
@@ -135,8 +142,8 @@ test("同時貸出と再送は一件だけ確定し、古い返却で新しい�
       recordId: "b1",
       revision: 1,
     }),
-  ).toBe("conflict")
-  expect(await loan("third")).toBe("conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "conflict" })
+  expect(await loan("third")).toMatchObject({ constructor: ConflictError, code: "conflict" })
   const close = () =>
     execute("close", {
       action: "close",
@@ -148,7 +155,7 @@ test("同時貸出と再送は一件だけ確定し、古い返却で新しい�
   expect(await close()).toMatchObject({ sequence: 5 })
   expect(await loan("next")).toMatchObject({ sequence: 6 })
   expect(await close()).toMatchObject({ sequence: 5, replayed: true })
-  expect(await loan("another")).toBe("conflict")
+  expect(await loan("another")).toMatchObject({ constructor: ConflictError, code: "conflict" })
   expect(await database.prepare("SELECT count(*) FROM collection_events").first("count(*)")).toBe(6)
 }, 30000)
 
@@ -181,7 +188,10 @@ test("既存の蔵書を残して出版社を追加し、検索と非公開列�
     { id: "note", label: "管理用", kind: "text", visibility: "managers", required: false },
   )
   expect(await publish(2)).toMatchObject({ sequence: 5 })
-  expect(await create(1, "stale", { title: "C" })).toBe("conflict")
+  expect(await create(1, "stale", { title: "C" })).toMatchObject({
+    constructor: ConflictError,
+    code: "conflict",
+  })
   expect(
     await create(2, "new", { title: "B", publisher: "星出版", note: "private" }),
   ).toMatchObject({ sequence: 6 })
@@ -198,10 +208,19 @@ test("既存の蔵書を残して出版社を追加し、検索と非公開列�
   const found = await search("publisher", "contains", "星")
   expect(found).toMatchObject({ records: [{ recordId: "new", values: { publisher: "星出版" } }] })
   expect(JSON.stringify(found)).not.toContain("private")
-  expect(await search("note", "eq", "private")).toBe("forbidden")
+  expect(await search("note", "eq", "private")).toMatchObject({
+    constructor: ForbiddenError,
+    code: "forbidden",
+  })
   expect(await create(2, "empty", { title: "C", publisher: "" })).toMatchObject({ sequence: 7 })
-  expect(await create(2, "invalid", { title: "" })).toBe("invalid")
-  expect(await create(2, "null", { title: "D", publisher: null })).toBe("invalid")
+  expect(await create(2, "invalid", { title: "" })).toMatchObject({
+    constructor: UnprocessableError,
+    code: "invalid",
+  })
+  expect(await create(2, "null", { title: "D", publisher: null })).toMatchObject({
+    constructor: UnprocessableError,
+    code: "invalid",
+  })
   expect(
     await execute("clear", {
       action: "correct",
@@ -219,9 +238,12 @@ test("既存の蔵書を残して出版社を追加し、検索と非公開列�
   expect(await search("publisher", "cleared")).toMatchObject({
     records: [{ recordId: "new", values: { title: "B", publisher: null } }],
   })
-  expect(await search("note", "cleared")).toBe("forbidden")
+  expect(await search("note", "cleared")).toMatchObject({
+    constructor: ForbiddenError,
+    code: "forbidden",
+  })
   fields.push({ id: "extra", label: "必須", kind: "text", visibility: "members", required: true })
-  expect(await publish(3)).toBe("migration_required")
+  expect(await publish(3)).toMatchObject({ constructor: ConflictError, code: "migration_required" })
   expect(await search("publisher", "eq", "星出版")).toMatchObject({ version: 2 })
 }, 30000)
 
@@ -261,7 +283,7 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
         references: [{ field: "book", display: "title", contains: "Book", order: "desc" }],
       },
     })
-    if (typeof page === "string") throw new Error(page)
+    if (page instanceof ApplicationError) throw page
     expect(page.records.length).toBe(count)
     expect(page.records[0]?.references).toEqual({
       book: ["Book " + String(count).padStart(3, "0")],
@@ -294,7 +316,7 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
         collectionRules.appDefinition.parse(definition),
         1,
       )
-      if (typeof prepared === "string") throw new Error(prepared)
+      if (prepared instanceof ApplicationError) throw prepared
       const { query } = prepared
       const plan = await toD1Statement(database, sql`EXPLAIN QUERY PLAN ${query}`).all<{
         detail: string
@@ -375,11 +397,17 @@ test("必須列の移行は全件で確定し、重複・競合・型の不一�
     values: { book: "b" },
   })
   await draft(2, [...original, required])
-  expect(await publish(2, { expectedSequence: 5 })).toBe("conflict")
-  expect(await publish(2, { expectedSequence: 6 })).toBe("invalid")
-  expect(await publish(2, { expectedSequence: 6, defaults: { books: { shelf: 1 } } })).toBe(
-    "conflict",
-  )
+  expect(await publish(2, { expectedSequence: 5 })).toMatchObject({
+    constructor: ConflictError,
+    code: "conflict",
+  })
+  expect(await publish(2, { expectedSequence: 6 })).toMatchObject({
+    constructor: UnprocessableError,
+    code: "invalid",
+  })
+  expect(
+    await publish(2, { expectedSequence: 6, defaults: { books: { shelf: 1 } } }),
+  ).toMatchObject({ constructor: ConflictError, code: "conflict" })
   const read = () =>
     new SearchRecords(createContext(database)).execute({
       actor,
@@ -393,9 +421,9 @@ test("必須列の移行は全件で確定し、重複・競合・型の不一�
     defaults: { books: { shelf: 1 } },
     overrides: [{ collectionId: "books", recordId: "b", revision: 1, values: { shelf: 2 } }],
   }
-  expect(await publish(2, { ...plan, defaults: { books: { title: null, shelf: 1 } } })).toBe(
-    "invalid",
-  )
+  expect(
+    await publish(2, { ...plan, defaults: { books: { title: null, shelf: 1 } } }),
+  ).toMatchObject({ constructor: UnprocessableError, code: "invalid" })
   expect(await publish(2, plan)).toMatchObject({ sequence: 7 })
   expect(await publish(2, plan)).toMatchObject({ replayed: true })
   expect(await read()).toMatchObject({
@@ -413,7 +441,7 @@ test("必須列の移行は全件で確定し、重複・競合・型の不一�
       recordId: "L2",
       values: { book: "b" },
     }),
-  ).toBe("conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "conflict" })
   await draft(3, original)
   expect(
     await publish(3, { expectedSequence: 8, retire: [{ collectionId: "books", field: "shelf" }] }),
@@ -462,7 +490,7 @@ test("複数参照を元の順序で一行に展開し、別会社と欠損・�
         collections: [books, { ...bundles, fields: [{ ...bundles.fields[0], target }] }],
       },
     })
-  expect(await draft("bundles")).toBe("invalid")
+  expect(await draft("bundles")).toMatchObject({ constructor: UnprocessableError, code: "invalid" })
   expect(await draft("books")).toMatchObject({ sequence: 1 })
   await execute("publish", { action: "publish", version: 1, expectedPublishedVersion: 0 })
   for (const id of ["a", "b", "c"])
@@ -481,8 +509,14 @@ test("複数参照を元の順序で一行に展開し、別会社と欠損・�
       version: 1,
       values: { titles },
     })
-  expect(await create("bad", ["a", "a"])).toBe("invalid")
-  expect(await create("missing", ["a", "unknown"])).toBe("conflict")
+  expect(await create("bad", ["a", "a"])).toMatchObject({
+    constructor: UnprocessableError,
+    code: "invalid",
+  })
+  expect(await create("missing", ["a", "unknown"])).toMatchObject({
+    constructor: ConflictError,
+    code: "conflict",
+  })
   expect(await create("one", ["c", "b", "a"])).toMatchObject({ sequence: 6 })
   expect(await create("two", ["a", "c"])).toMatchObject({ sequence: 7 })
   const query = {
@@ -511,7 +545,7 @@ test("複数参照を元の順序で一行に展開し、別会社と欠損・�
       actor: { ...actor, organizationId: crypto.randomUUID() },
       query,
     }),
-  ).toBe("unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "unavailable" })
 }, 30000)
 
 test("監査を用意できない照会や書き込みは成功させない", async () => {
@@ -532,13 +566,13 @@ test("監査を用意できない照会や書き込みは成功させない", as
       ...context,
       query: { view: "definition", appId: "library" },
     }),
-  ).toBe("unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "unavailable" })
   expect(
     await new SearchRecords(createContext(database)).execute({
       ...context,
       query: { appId: "library", collectionId: "books" },
     }),
-  ).toBe("unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "unavailable" })
   const execution = createContext(database)
   const change = new ChangeApp(execution, {
     appRepository: new AppRepository(execution),

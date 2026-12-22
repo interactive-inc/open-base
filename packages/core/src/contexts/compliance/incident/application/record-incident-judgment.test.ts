@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import { IncidentJudgmentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-judgment.repository"
@@ -14,6 +15,7 @@ import {
   incidentOf,
   judgmentOf,
   now,
+  failureOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const incident = incidentOf()
@@ -71,28 +73,34 @@ test("判定は使った事故の版が保存の時にも最新であること�
 
 test("人の本人でなければ、事故が無ければ、理由の無い変更なら記録しない", async () => {
   expect(
-    await new RecordIncidentJudgment(unitContext, fake().context).execute({
-      ...judgmentOf(incident.id),
-      key: "key",
-      now,
-      decidedByHuman: false,
-    }),
-  ).toBe("incident_human_decision_required")
+    failureOf(
+      await new RecordIncidentJudgment(unitContext, fake().context).execute({
+        ...judgmentOf(incident.id),
+        key: "key",
+        now,
+        decidedByHuman: false,
+      }),
+    ),
+  ).toEqual([ForbiddenError, "incident_human_decision_required"])
   expect(
-    await new RecordIncidentJudgment(unitContext, fake({ incident: null }).context).execute({
-      ...judgmentOf(incident.id),
-      key: "key",
-      ...human,
-    }),
-  ).toBe("incident_not_found")
+    failureOf(
+      await new RecordIncidentJudgment(unitContext, fake({ incident: null }).context).execute({
+        ...judgmentOf(incident.id),
+        key: "key",
+        ...human,
+      }),
+    ),
+  ).toEqual([NotFoundError, "incident_not_found"])
   const first = judgmentOf(incident.id)
   expect(
-    await new RecordIncidentJudgment(unitContext, fake({ latest: first }).context).execute({
-      ...judgmentOf(incident.id, { expected_revision: 1, result: "reportable" }),
-      key: "key",
-      ...human,
-    }),
-  ).toBe("incident_judgment_reason_required")
+    failureOf(
+      await new RecordIncidentJudgment(unitContext, fake({ latest: first }).context).execute({
+        ...judgmentOf(incident.id, { expected_revision: 1, result: "reportable" }),
+        key: "key",
+        ...human,
+      }),
+    ),
+  ).toEqual([ConflictError, "incident_judgment_reason_required"])
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
@@ -109,11 +117,13 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     revision: 1,
   })
   expect(
-    await new RecordIncidentJudgment(unitContext, context).execute({
-      ...first,
-      result: "reportable",
-      key: "key",
-      ...human,
-    }),
-  ).toBe("idempotency_key_reused")
+    failureOf(
+      await new RecordIncidentJudgment(unitContext, context).execute({
+        ...first,
+        result: "reportable",
+        key: "key",
+        ...human,
+      }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
 })

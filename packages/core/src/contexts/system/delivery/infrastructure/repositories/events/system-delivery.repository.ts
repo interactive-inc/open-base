@@ -1,5 +1,5 @@
 import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
-import { type Context } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { type AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"

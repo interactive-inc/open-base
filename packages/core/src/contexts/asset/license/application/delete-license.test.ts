@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
@@ -22,16 +23,16 @@ test("契約を読んだ版で消し、割当が残る契約は参照として�
     id: command.id,
     deleted_revisions: 2,
   })
-  for (const [result, code] of [
-    ["catalog_record_unavailable", "license_unavailable"],
-    ["catalog_revision_conflict", "license_revision_conflict"],
-    ["catalog_record_referenced", "license_referenced"],
+  for (const [result, constructor, code] of [
+    [new NotFoundError("catalog_record_unavailable"), NotFoundError, "license_unavailable"],
+    [new ConflictError("catalog_revision_conflict"), ConflictError, "license_revision_conflict"],
+    [new ConflictError("catalog_record_referenced"), ConflictError, "license_referenced"],
   ] as const)
     expect(
       await new DeleteLicense(unitContext, {
         licenseRepository: repositoryFake(LicenseRepository, fake(result)),
       }).execute(command),
-    ).toBe(code)
+    ).toMatchObject({ constructor, code })
 })
 
 test("割当を回収の版も含めて読んだ版で消す", async () => {
@@ -47,16 +48,16 @@ test("割当を回収の版も含めて読んだ版で消す", async () => {
     await new DeleteLicenseAssignment(unitContext, {
       licenseAssignmentRepository: repositoryFake(
         LicenseAssignmentRepository,
-        fake("catalog_record_unavailable"),
+        fake(new NotFoundError("catalog_record_unavailable")),
       ),
     }).execute(command),
-  ).toBe("license_assignment_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "license_assignment_unavailable" })
   expect(
     await new DeleteLicenseAssignment(unitContext, {
       licenseAssignmentRepository: repositoryFake(
         LicenseAssignmentRepository,
-        fake("catalog_revision_conflict"),
+        fake(new ConflictError("catalog_revision_conflict")),
       ),
     }).execute(command),
-  ).toBe("license_assignment_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "license_assignment_revision_conflict" })
 })

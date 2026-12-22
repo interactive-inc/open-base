@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -7,7 +7,7 @@ import {
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
+import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
 
 /** 監査に残す記録の参照。識別子と版だけで、中身を持たない。 */
@@ -154,7 +154,7 @@ export class WhistleblowingAccessEventRepository {
       sql`(${events.reportId} IS NULL OR ${events.reportId} IN (
         SELECT id FROM ${reports}
         WHERE json_extract(content_json, '$.kind') IN (SELECT value FROM json_each(${JSON.stringify(handler.kinds)}))
-          AND id NOT IN (${excludedReportIds(handler.employeeId)})
+          AND id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(handler.employeeId)})
       ))`,
     ]
     if (query.reportId !== undefined) conditions.push(eq(events.reportId, query.reportId))

@@ -1,6 +1,9 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { ScheduleRepository } from "@open-base/core/attendance/schedule/infrastructure/repositories/schedule.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { ScheduleEntity } from "@open-base/core/attendance/schedule/domain/entities/schedule.entity"
 
@@ -45,9 +48,9 @@ export class RecordSchedule {
         omitKeys(props, ["key", "employeeId", "now", "zone"]),
       )
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision)
-      return "stale_schedule_revision"
+      return new ConflictError("stale_schedule_revision")
     const authorization =
       props.action === "apply" &&
       previous?.approval_payload &&
@@ -69,6 +72,6 @@ export class RecordSchedule {
           props.key,
           authorization ? [authorization.guard] : [],
         )
-      : "invalid_schedule_transition"
+      : new ConflictError("invalid_schedule_transition")
   }
 }

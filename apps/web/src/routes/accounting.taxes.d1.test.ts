@@ -75,6 +75,7 @@ test("登録情報は機能と権限を確かめ、自社は一つだけ登録�
   const second = { ...self, id: crypto.randomUUID() }
   expect(await (await call(profiles, second)).json()).toEqual({
     error: "catalog_write_conflict",
+    code: "catalog_write_conflict",
   })
 })
 
@@ -166,6 +167,7 @@ test("変更、訂正、取消を版として足し、取り消した取引先�
   expect((await call(profiles, voided)).status).toBe(200)
   expect(await (await call(profiles, { ...voided, expected_revision: 4 })).json()).toEqual({
     error: "tax_profile_voided",
+    code: "tax_profile_voided",
   })
   expect(
     (await call(profiles, { ...corrected, expected_revision: 4, reason: "Again" })).status,
@@ -233,7 +235,10 @@ test("税額は自社の端数処理を使い、端数処理が無ければ計�
     groups: [{ tax_minor: 105 }, { tax_minor: 84 }, { tax_minor: 10 }],
   })
   const early = { ...invoice, lines: [{ ...invoice.lines[0], taxed_on: "2019-09-30" }] }
-  expect(await (await call(path, early)).json()).toEqual({ error: "tax_rule_unavailable" })
+  expect(await (await call(path, early)).json()).toEqual({
+    error: "tax_rule_unavailable",
+    code: "tax_rule_unavailable",
+  })
   expect((await call(path, { ...invoice, currency: "USD" })).status).toBe(400)
 })
 
@@ -279,7 +284,10 @@ test("仕入の控除の割合は、取引先の登録の期間で取引の日�
     await (await call(path, { ...purchase, supplier: "registered", period: null })).json(),
   ).toMatchObject({ supplier: "registered", registration: null })
   const early = { ...purchase, supplier: "registered", taxed_on: "2019-09-30", period: null }
-  expect(await (await call(path, early)).json()).toEqual({ error: "tax_rule_unavailable" })
+  expect(await (await call(path, early)).json()).toEqual({
+    error: "tax_rule_unavailable",
+    code: "tax_rule_unavailable",
+  })
 })
 
 test("規則の版を、全ての版と取引の日付で選んだ版で返す", async () => {

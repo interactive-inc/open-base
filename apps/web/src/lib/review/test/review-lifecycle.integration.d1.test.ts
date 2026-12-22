@@ -1,4 +1,5 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { rejects } from "node:assert/strict"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
@@ -364,7 +365,9 @@ test("承認後の目標改定は旧承認を履歴に保ち、新しい承認�
 
 async function expectRejected(value: Promise<unknown>, expected?: string) {
   await rejects(
-    value,
+    value.then((result) => {
+      if (result instanceof ApplicationError) throw result
+    }),
     (error: unknown) =>
       error instanceof Error && (expected === undefined || error.message.includes(expected)),
   )

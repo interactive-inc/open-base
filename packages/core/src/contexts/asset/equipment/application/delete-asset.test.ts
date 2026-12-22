@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -43,16 +44,16 @@ test("備品か施設を、予約の参照が無いことを同じバッチで�
 
 test("無い記録、古い版、予約が指す施設を符号で分けて断る", async () => {
   const none = () => []
-  for (const [result, code] of [
-    ["catalog_record_unavailable", "asset_unavailable"],
-    ["catalog_revision_conflict", "asset_revision_conflict"],
-    ["catalog_record_referenced", "asset_referenced"],
-    ["reference_unavailable", "asset_referenced"],
+  for (const [result, constructor, code] of [
+    [new NotFoundError("catalog_record_unavailable"), NotFoundError, "asset_unavailable"],
+    [new ConflictError("catalog_revision_conflict"), ConflictError, "asset_revision_conflict"],
+    [new ConflictError("catalog_record_referenced"), ConflictError, "asset_referenced"],
+    [new ConflictError("reference_unavailable"), ConflictError, "asset_referenced"],
   ] as const)
     expect(
       await new DeleteAsset(unitContext, {
         assetRepository: repositoryFake(AssetRepository, fake(result).repository),
         unreferenced: none,
       }).execute(command),
-    ).toBe(code)
+    ).toMatchObject({ constructor, code })
 })

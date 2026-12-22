@@ -1,4 +1,10 @@
 import {
+  type ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
+import {
   ShareholderMovementValue,
   type ShareholderMovementCommand,
   type ShareholderMovementKind,
@@ -10,21 +16,6 @@ import {
   type StoredShareholder,
   type StoredShareholderMovement,
 } from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
-
-export type ShareholderMovementFailure =
-  | "shareholder_human_decision_required"
-  | "shareholder_movement_in_future"
-  | "shareholder_movement_out_of_order"
-  | "shareholder_movement_kind_invalid"
-  | "shareholder_not_found"
-  | "shareholder_not_effective"
-  | "shareholder_class_not_found"
-  | "shareholder_class_not_effective"
-  | "shareholder_certificates_not_issued"
-  | "shareholder_certificate_duplicate"
-  | "shareholder_certificate_not_held"
-  | "shareholder_holding_negative"
-  | "shareholder_class_total_mismatch"
 
 /** 異動を記録するときに読む、記録済みの名簿と要求の主体。 */
 export type ShareholderMovementContext = Readonly<{
@@ -116,27 +107,29 @@ export class ShareholderMovementEntity {
   static record(
     input: ShareholderMovementCommand,
     context: ShareholderMovementContext,
-  ): ShareholderMovementEntity | ShareholderMovementFailure {
+  ): ShareholderMovementEntity | ApplicationError {
     const next = new ShareholderMovementValue(input)
-    if (!context.decidedByHuman) return "shareholder_human_decision_required"
-    if (next.effective_on > context.today) return "shareholder_movement_in_future"
+    if (!context.decidedByHuman) return new ForbiddenError("shareholder_human_decision_required")
+    if (next.effective_on > context.today)
+      return new ConflictError("shareholder_movement_in_future")
     const latest = shareholderRegisterRules.orderMovements(context.movements).at(-1)
     if (latest && next.effective_on < latest.effective_on)
-      return "shareholder_movement_out_of_order"
-    if (!fitsKind(next.kind, next.lines)) return "shareholder_movement_kind_invalid"
+      return new ConflictError("shareholder_movement_out_of_order")
+    if (!fitsKind(next.kind, next.lines))
+      return new ConflictError("shareholder_movement_kind_invalid")
     for (const line of next.lines) {
       const versions = context.shareholders.get(line.shareholder_id)
-      if (!versions?.length) return "shareholder_not_found"
+      if (!versions?.length) return new NotFoundError("shareholder_not_found")
       if (!shareholderRegisterRules.versionOn(versions, next.effective_on))
-        return "shareholder_not_effective"
+        return new ConflictError("shareholder_not_effective")
       const classes = context.classes.get(line.class_id)
-      if (!classes?.length) return "shareholder_class_not_found"
+      if (!classes?.length) return new NotFoundError("shareholder_class_not_found")
       if (!shareholderRegisterRules.versionOn(classes, next.effective_on))
-        return "shareholder_class_not_effective"
+        return new ConflictError("shareholder_class_not_effective")
     }
     const certificates = next.lines.flatMap((line) => line.certificate_numbers)
     if (!context.certificatesIssued && certificates.length > 0)
-      return "shareholder_certificates_not_issued"
+      return new ConflictError("shareholder_certificates_not_issued")
 
     const holdings = shareholderRegisterRules.holdingsOn(context.movements, null)
     const issuedNumbers = new Set<string>()
@@ -148,14 +141,14 @@ export class ShareholderMovementEntity {
         shareholderRegisterRules.holdingKey(line.shareholder_id, line.class_id),
       )?.certificates
       if (line.certificate_numbers.some((number) => !held?.has(number)))
-        return "shareholder_certificate_not_held"
+        return new ConflictError("shareholder_certificate_not_held")
       for (const number of line.certificate_numbers)
         issuedNumbers.delete(`${line.class_id}:${number}`)
     }
     for (const line of next.lines.filter((item) => item.shares > 0))
       for (const number of line.certificate_numbers) {
         const key = `${line.class_id}:${number}`
-        if (issuedNumbers.has(key)) return "shareholder_certificate_duplicate"
+        if (issuedNumbers.has(key)) return new ConflictError("shareholder_certificate_duplicate")
         issuedNumbers.add(key)
       }
 
@@ -165,14 +158,15 @@ export class ShareholderMovementEntity {
         (holdings.get(shareholderRegisterRules.holdingKey(line.shareholder_id, line.class_id))
           ?.shares ?? 0) < 0
       )
-        return "shareholder_holding_negative"
+        return new ConflictError("shareholder_holding_negative")
     const held = shareholderRegisterRules.heldSharesByClass(holdings)
     for (const classId of new Set(next.lines.map((line) => line.class_id))) {
       const version = shareholderRegisterRules.versionOn(
         context.classes.get(classId) ?? [],
         next.effective_on,
       )
-      if (version?.issued_shares !== held.get(classId)) return "shareholder_class_total_mismatch"
+      if (version?.issued_shares !== held.get(classId))
+        return new ConflictError("shareholder_class_total_mismatch")
     }
     return new ShareholderMovementEntity({
       id: next.id,

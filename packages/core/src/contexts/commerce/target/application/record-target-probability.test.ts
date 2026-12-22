@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { expect, test } from "vitest"
@@ -6,6 +7,15 @@ import type {
   TargetProbabilityEntity,
   TargetProbabilityRecord,
 } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const command: TargetProbabilityRecord = {
   id: crypto.randomUUID(),
@@ -48,12 +58,14 @@ test("確度を定義し、古い版を前提にした改定と冪等キーの�
     revision: 1,
   })
   const stale = fake({ latest: command })
-  expect(
+  expectFailure(
     await new RecordTargetProbability(unitContext, stale.context).execute({
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("target_probability_revision_conflict")
+    ConflictError,
+    "target_probability_revision_conflict",
+  )
   const replay = fake({ replay: command })
   expect(
     await new RecordTargetProbability(unitContext, replay.context).execute({
@@ -64,12 +76,14 @@ test("確度を定義し、古い版を前提にした改定と冪等キーの�
     id: command.id,
     revision: 1,
   })
-  expect(
+  expectFailure(
     await new RecordTargetProbability(unitContext, replay.context).execute({
       ...command,
       rates: { ...command.rates, lead: 20 },
       key: crypto.randomUUID(),
     }),
-  ).toBe("idempotency_key_reused")
+    ConflictError,
+    "idempotency_key_reused",
+  )
   expect([...stale.saved, ...replay.saved]).toEqual([])
 })

@@ -1,11 +1,13 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordOpportunity } from "@open-base/core/commerce/opportunity/application/record-opportunity"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { CommerceReferences } from "@/api/http/commerce-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { CommerceReferences } from "@/api/http/commerce/commerce-references"
 import { opportunityInputSchema } from "@open-base/core/commerce/opportunity/interface/opportunity-input"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -44,7 +46,7 @@ export const POST = factory.createHandlers(
       prepareReference: references.requireCustomer,
     })
     const result = await recordOpportunity.execute({ ...command, key: key.data })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

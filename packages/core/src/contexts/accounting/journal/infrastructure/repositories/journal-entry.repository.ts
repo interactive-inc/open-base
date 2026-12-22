@@ -1,5 +1,6 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -7,10 +8,9 @@ import {
   journalPostings as postings,
 } from "@open-base/core/database/schema/accounting/journal/journals"
 import {
-  journalEntryApprovalPayload,
   journalEntrySnapshotSchema,
-  type JournalEntryEntity,
   type JournalEntrySnapshot,
+  JournalEntryEntity,
 } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import type { JournalCorrectionTarget } from "@open-base/core/accounting/journal/domain/services/check-entry-correction.service"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
@@ -103,7 +103,7 @@ export class JournalEntryRepository {
       const posting = details.get(row.record_id)
       return {
         ...row,
-        approval_payload: journalEntryApprovalPayload(parsed),
+        approval_payload: JournalEntryEntity.approvalPayloadOf(parsed),
         posting: posting
           ? {
               number: posting.number,
@@ -253,14 +253,14 @@ export class JournalEntryRepository {
       if (prior)
         return prior.snapshot_json === JSON.stringify(snapshot)
           ? { id: prior.record_id, revision: prior.revision }
-          : ("idempotency_key_reused" as const)
+          : new ConflictError("idempotency_key_reused")
       const message = error instanceof Error ? error.message : ""
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
-      if (failure) return failure
+      if (failure) return new ConflictError(failure, undefined, { cause: error })
       if (references.length && /malformed JSON|integer overflow/i.test(message))
-        return "reference_unavailable" as const
+        return new ConflictError("reference_unavailable", undefined, { cause: error })
       if (/constraint|catalog_revision_conflict/i.test(message))
-        return "journal_entry_write_conflict" as const
+        return new ConflictError("journal_entry_write_conflict", undefined, { cause: error })
       throw error
     }
   }

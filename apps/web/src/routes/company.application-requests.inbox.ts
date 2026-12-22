@@ -7,14 +7,12 @@ import {
   MAX_LIST_OFFSET,
   toBoundedInt,
 } from "@/lib/http/to-bounded-int"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { InternalError, UnauthorizedError } from "@/lib/http/errors"
 import { zAppApplicationInboxList } from "@/api/http/company/response-schemas"
-import { systemProposalQuery } from "@/api/http/application-requests/lib/system-application-operation"
-import {
-  toApplicationCurrentStep,
-  toApplicationStatus,
-} from "@/api/http/application-requests/lib/system-application-view"
+import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
 
 // @authorization service - 固定済みSystem Task候補または有効な代理だけに限定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {

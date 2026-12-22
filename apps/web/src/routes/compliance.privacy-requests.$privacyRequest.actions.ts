@@ -1,10 +1,12 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { privacyFailure, PrivacyReferences } from "@/api/http/privacy-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { PrivacyReferences } from "@/api/http/compliance/privacy-references"
 import { privacyActionCommandSchema } from "@open-base/core/compliance/privacy/interface/privacy-action-command"
 import { RecordPrivacyAction } from "@open-base/core/compliance/privacy/application/record-privacy-action"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
@@ -61,7 +63,7 @@ export const POST = factory.createHandlers(
       checkCorrection: references.checkCorrection,
     })
     const result = await recordPrivacyAction.execute({ ...command, key: key.data })
-    if (typeof result === "string") privacyFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

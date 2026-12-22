@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { InquiryHarassmentEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-harassment.entity"
 import {
@@ -19,34 +20,60 @@ test("申し出を先に記録し、申し出た日は今日より後にしな�
   expect(InquiryHarassmentEntity.change(null, flag, today, null)).toBeInstanceOf(
     InquiryHarassmentEntity,
   )
-  expect(
-    InquiryHarassmentEntity.change(null, { ...flag, raised_on: "2027-04-11" }, today, null),
-  ).toBe("inquiry_harassment_raised_in_future")
-  expect(
-    InquiryHarassmentEntity.change(null, { ...escalation, expected_revision: 0 }, today, role),
-  ).toBe("inquiry_harassment_transition_invalid")
+  const inquiryHarassmentRaisedInFuture = InquiryHarassmentEntity.change(
+    null,
+    { ...flag, raised_on: "2027-04-11" },
+    today,
+    null,
+  )
+  expect(inquiryHarassmentRaisedInFuture).toBeInstanceOf(ConflictError)
+  expect(inquiryHarassmentRaisedInFuture).toMatchObject({
+    code: "inquiry_harassment_raised_in_future",
+  })
+  const inquiryHarassmentTransitionInvalid = InquiryHarassmentEntity.change(
+    null,
+    { ...escalation, expected_revision: 0 },
+    today,
+    role,
+  )
+  expect(inquiryHarassmentTransitionInvalid).toBeInstanceOf(ConflictError)
+  expect(inquiryHarassmentTransitionInvalid).toMatchObject({
+    code: "inquiry_harassment_transition_invalid",
+  })
 })
 
 test("引き上げは設定したロールにだけ一度でき、申し出の内容は変えない", () => {
   const escalated = InquiryHarassmentEntity.change(flag, escalation, today, role)
   expect(escalated).toMatchObject({ escalates: true })
-  expect(InquiryHarassmentEntity.change(flag, escalation, today, null)).toBe(
-    "inquiry_escalation_role_unset",
+  const inquiryEscalationRoleUnset = InquiryHarassmentEntity.change(flag, escalation, today, null)
+  expect(inquiryEscalationRoleUnset).toBeInstanceOf(ConflictError)
+  expect(inquiryEscalationRoleUnset).toMatchObject({ code: "inquiry_escalation_role_unset" })
+  const inquiryEscalationRoleMismatch = InquiryHarassmentEntity.change(
+    flag,
+    escalation,
+    today,
+    "custom:other",
   )
-  expect(InquiryHarassmentEntity.change(flag, escalation, today, "custom:other")).toBe(
-    "inquiry_escalation_role_mismatch",
+  expect(inquiryEscalationRoleMismatch).toBeInstanceOf(ConflictError)
+  expect(inquiryEscalationRoleMismatch).toMatchObject({ code: "inquiry_escalation_role_mismatch" })
+  const inquiryHarassmentSubjectFixed = InquiryHarassmentEntity.change(
+    flag,
+    { ...escalation, raised_on: "2027-04-01" },
+    today,
+    role,
   )
-  expect(
-    InquiryHarassmentEntity.change(flag, { ...escalation, raised_on: "2027-04-01" }, today, role),
-  ).toBe("inquiry_harassment_subject_fixed")
-  expect(
-    InquiryHarassmentEntity.change(
-      escalation,
-      { ...escalation, expected_revision: 2 },
-      today,
-      role,
-    ),
-  ).toBe("inquiry_harassment_transition_invalid")
+  expect(inquiryHarassmentSubjectFixed).toBeInstanceOf(ConflictError)
+  expect(inquiryHarassmentSubjectFixed).toMatchObject({ code: "inquiry_harassment_subject_fixed" })
+  const inquiryHarassmentTransitionInvalid = InquiryHarassmentEntity.change(
+    escalation,
+    { ...escalation, expected_revision: 2 },
+    today,
+    role,
+  )
+  expect(inquiryHarassmentTransitionInvalid).toBeInstanceOf(ConflictError)
+  expect(inquiryHarassmentTransitionInvalid).toMatchObject({
+    code: "inquiry_harassment_transition_invalid",
+  })
   expect(() => harassmentOf(nextId(), { action: "escalated" })).not.toThrow()
   expect(() =>
     InquiryHarassmentEntity.change(

@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 import {
@@ -9,23 +10,36 @@ import {
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
 import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
+
 test("負の在庫の扱いは既定で拒み、商品の識別子と単位は最初の版から変えない", () => {
   const item = itemOf()
   const { negative_on_hand: _, ...input } = item
   const created = InventoryItemEntity.change(null, input, { entries: [] })
-  if (typeof created === "string") throw new Error(created)
+  if (created instanceof ApplicationError) throw created
   expect(created.negativeOnHand).toBe("reject")
   const next = { ...item, expected_revision: 1, effective_on: "2027-02-01" }
-  expect(InventoryItemEntity.change(item, { ...next, unit: "gram" }, { entries: [] })).toBe(
+  expectFailure(
+    InventoryItemEntity.change(item, { ...next, unit: "gram" }, { entries: [] }),
+    ConflictError,
     "inventory_item_identity_fixed",
   )
-  expect(
+  expectFailure(
     InventoryItemEntity.change(
       item,
       { ...next, offering: { id: nextId(), revision: 1 } },
       { entries: [] },
     ),
-  ).toBe("inventory_item_identity_fixed")
+    ConflictError,
+    "inventory_item_identity_fixed",
+  )
   expect(
     InventoryItemEntity.change(
       item,
@@ -33,9 +47,11 @@ test("負の在庫の扱いは既定で拒み、商品の識別子と単位は�
       { entries: [] },
     ),
   ).toBeInstanceOf(InventoryItemEntity)
-  expect(
+  expectFailure(
     InventoryItemEntity.change(item, { ...next, effective_on: "2026-12-01" }, { entries: [] }),
-  ).toBe("inventory_item_effective_backward")
+    ConflictError,
+    "inventory_item_effective_backward",
+  )
 })
 
 test("負の在庫が記録されている品目は拒む扱いに戻せず、入庫のある日から後は取扱終了にできない", () => {
@@ -55,10 +71,14 @@ test("負の在庫が記録されている品目は拒む扱いに戻せず、�
     negative_on_hand: "reject" as const,
     effective_on: "2027-02-01",
   }
-  expect(InventoryItemEntity.change(item, next, { entries: negative })).toBe(
+  expectFailure(
+    InventoryItemEntity.change(item, next, { entries: negative }),
+    ConflictError,
     "inventory_on_hand_negative",
   )
-  expect(InventoryItemEntity.change(item, next, { entries: [...negative, ...refill] })).toBe(
+  expectFailure(
+    InventoryItemEntity.change(item, next, { entries: [...negative, ...refill] }),
+    ConflictError,
     "inventory_on_hand_negative",
   )
   const received = inventoryLedgerRules.entriesOf(
@@ -71,7 +91,9 @@ test("負の在庫が記録されている品目は拒む扱いに戻せず、�
     status: "discontinued" as const,
     effective_on: "2027-01-10",
   }
-  expect(InventoryItemEntity.change(item, ended, { entries: received })).toBe(
+  expectFailure(
+    InventoryItemEntity.change(item, ended, { entries: received }),
+    ConflictError,
     "inventory_item_received_after_discontinued",
   )
   expect(

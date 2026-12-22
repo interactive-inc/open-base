@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"

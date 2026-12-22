@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   InventoryStocktakeChangeValue,
   type InventoryStocktakeCommand,
@@ -6,19 +7,8 @@ import type { InventoryMovementCommand } from "@open-base/core/commerce/inventor
 import {
   InventoryMovementEntity,
   type InventoryMovementContext,
-  type InventoryMovementFailure,
 } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
-
-export type InventoryStocktakeFailure =
-  | InventoryMovementFailure
-  | "inventory_stocktake_revision_conflict"
-  | "inventory_stocktake_identity_fixed"
-  | "inventory_stocktake_fixed"
-  | "inventory_stocktake_duplicate"
-  | "inventory_stocktake_in_future"
-  | "inventory_stocktake_superseded"
-  | "inventory_stocktake_adjustment_reused"
 
 /** 棚卸を確かめるときに読む記録。`entries` は置き場の記録済みのすべての増減、`stocktakes` は置き場のすべての棚卸。 */
 export type InventoryStocktakeContext = InventoryMovementContext
@@ -69,16 +59,17 @@ export class InventoryStocktakeEntity {
     previous: InventoryStocktakeCommand | null,
     input: InventoryStocktakeCommand,
     context: InventoryStocktakeContext,
-  ): InventoryStocktakeEntity | InventoryStocktakeFailure {
+  ): InventoryStocktakeEntity | ConflictError {
     const next = new InventoryStocktakeChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "inventory_stocktake_revision_conflict"
+      return new ConflictError("inventory_stocktake_revision_conflict")
     if (
       previous &&
       (previous.location_id !== next.location_id || previous.counted_on !== next.counted_on)
     )
-      return "inventory_stocktake_identity_fixed"
-    if (previous?.status === "fixed" && next.status !== "fixed") return "inventory_stocktake_fixed"
+      return new ConflictError("inventory_stocktake_identity_fixed")
+    if (previous?.status === "fixed" && next.status !== "fixed")
+      return new ConflictError("inventory_stocktake_fixed")
     if (
       !previous &&
       [...context.stocktakes.values()].some((versions) =>
@@ -90,17 +81,17 @@ export class InventoryStocktakeEntity {
         ),
       )
     )
-      return "inventory_stocktake_duplicate"
+      return new ConflictError("inventory_stocktake_duplicate")
     const locations = context.locations.get(next.location_id)
-    if (!locations?.length) return "inventory_location_not_found"
+    if (!locations?.length) return new ConflictError("inventory_location_not_found")
     if (inventoryLedgerRules.versionOn(locations, next.counted_on)?.status !== "active")
-      return "inventory_location_not_active"
+      return new ConflictError("inventory_location_not_active")
     for (const line of next.lines) {
       const items = context.items.get(line.item_id)
-      if (!items?.length) return "inventory_item_not_found"
+      if (!items?.length) return new ConflictError("inventory_item_not_found")
       if (!inventoryLedgerRules.versionOn(items, next.counted_on))
-        return "inventory_item_not_effective"
-      if (items[0]?.unit !== line.unit) return "inventory_unit_mismatch"
+        return new ConflictError("inventory_item_not_effective")
+      if (items[0]?.unit !== line.unit) return new ConflictError("inventory_unit_mismatch")
     }
     if (next.status === "counting")
       return new InventoryStocktakeEntity({
@@ -115,13 +106,13 @@ export class InventoryStocktakeEntity {
         adjustment: null,
       })
 
-    if (next.counted_on > context.today) return "inventory_stocktake_in_future"
+    if (next.counted_on > context.today) return new ConflictError("inventory_stocktake_in_future")
     if (
       inventoryLedgerRules.countedBy(context.stocktakes, next.location_id, next.counted_on, next.id)
     )
-      return "inventory_stocktake_superseded"
+      return new ConflictError("inventory_stocktake_superseded")
     if (previous?.adjustment_id === next.adjustment_id)
-      return "inventory_stocktake_adjustment_reused"
+      return new ConflictError("inventory_stocktake_adjustment_reused")
     const book = inventoryLedgerRules.onHandOn(
       context.entries.filter((entry) => entry.location_id === next.location_id),
       next.counted_on,
@@ -159,7 +150,7 @@ export class InventoryStocktakeEntity {
       lines,
     }
     const adjustment = InventoryMovementEntity.fromStocktake(command, context)
-    if (typeof adjustment === "string") return adjustment
+    if (adjustment instanceof ApplicationError) return adjustment
     return new InventoryStocktakeEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

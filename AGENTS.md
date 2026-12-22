@@ -34,7 +34,7 @@
 ## 構成と実装規約
 
 - `apps/web` はHonoでAPI、リモートMCP、サインインと判断ページを提供する。`apps/cli` はHTTPクライアント。業務用GUIは置かない。
-- `packages/core` は業務処理とDB定義を所有する。migrationの正本は `packages/core/migrations` に置き、npmの配布物にも含める。配布の形は `packages/core/README.md` に従う。HTTPの入口は `apps/web/src/routes`、補助処理は `apps/web/src/lib`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
+- `packages/core` は業務処理とDB定義を所有する。migrationの正本は `packages/core/migrations` に置き、npmの配布物にも含める。配布の形は `packages/core/README.md` に従う。HTTPの入口は `apps/web/src/routes`、補助処理は `apps/web/src/lib`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ファイルの役割と失敗の返し方は `scripts/web/check-code-structure.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
 
 - contextの層はdomain / application / infrastructure / interface。編集前にルートから対象ディレクトリまでの各階層にある README.md を読み、該当する規約に従う。
 - 全層で実行環境には `@open-base/core/lib/database/execution-context` の `Context` を使い、再定義しない。Infrastructure は `constructor(private readonly c: Context)` だけを使う。Application で追加の依存を受け取る場合だけ、同じファイルに非公開の `type Deps` を定義し、第2引数を `private readonly deps: Deps` にする。
@@ -44,7 +44,10 @@
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置く。閲覧の監査だけを記録する処理も照会として扱う。
 - Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` を別名の変数に代入しない。
 - `packages/core/src/contexts` 配下の本番コードは全層で分割代入を使わない。
+- 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。`errors.ts` と `utils.ts` は例外。計算や変換が対象のクラスに属するなら、そのクラスのメソッドにする。
+- ユースケースの失敗は文字列で返さず、`@open-base/core/lib/errors` の派生（`new ConflictError("invalid_order_transition")`）か所有者の `errors.ts` のErrorで返す。ドメイン、Repository、公開操作の失敗も同じ型にし、文字列からの対応表を作らない。原因は `cause` に残す。HTTPでは `if (result instanceof ApplicationError) throw toHttpException(result)` に揃える。
 - HTTPルートは `apps/web/src/routes` に置く。`work.tasks.$task.ts` は `/api/work/tasks/:task` に対応する。動的部分は対象名を単数形で表す。HTTP methodをexportする。
+- 複数contextの合成は `apps/web/src/api/http/<分類>` に置き、直下には業務に属さない共通の部品だけを置く。
 - 生成、検査、運用のスクリプトは `scripts/web` に置く。
 - API route変更後は `pnpm --dir apps/web run gen:app`。生成されたapp、runtime-app を手で編集しない。
 - routeにはmethodごとに `@authorization` の方針を明記する。宣言の検査は実際の認可の代わりにならない。

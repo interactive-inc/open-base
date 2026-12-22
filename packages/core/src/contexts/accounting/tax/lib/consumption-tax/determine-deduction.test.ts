@@ -1,3 +1,4 @@
+import { ApplicationError, UnprocessableError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { TaxDeductionCalculator } from "@open-base/core/accounting/tax/lib/consumption-tax/determine-deduction"
 import {
@@ -18,7 +19,7 @@ const ratioOn = (taxed_on: string) => {
   const result = TaxDeductionCalculator.determineDeduction(
     purchase({ taxed_on, period: { starts_on: "2019-04-01", prior_inclusive_minor: 0 } }),
   )
-  if (typeof result === "string") return result
+  if (result instanceof ApplicationError) return result
   return [result.rule_version, result.portions[0]?.ratio.numerator]
 }
 
@@ -34,7 +35,10 @@ test("登録の無い相手からの仕入の割合を、各切替日の前日�
   expect(ratioOn("2030-10-01")).toEqual(["2030-10-01", 30])
   expect(ratioOn("2031-09-30")).toEqual(["2030-10-01", 30])
   expect(ratioOn("2031-10-01")).toEqual(["2031-10-01", 0])
-  expect(ratioOn("2019-09-30")).toBe("tax_rule_unavailable")
+  expect(ratioOn("2019-09-30")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_rule_unavailable",
+  })
 })
 
 test("登録のある相手は全額を控除し、課税期間の上限を当てない", () => {

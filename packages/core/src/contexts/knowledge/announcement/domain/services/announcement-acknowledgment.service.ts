@@ -1,11 +1,6 @@
+import { type ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AnnouncementSnapshot } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
 import type { AnnouncementRecipient } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
-
-export type AnnouncementDisplayFailure =
-  | "announcement_not_found"
-  | "announcement_not_on_display"
-  | "acknowledgment_not_required"
-  | "announcement_revision_conflict"
 
 export class AnnouncementAcknowledgmentService {
   /** 掲載の期間の中か。開始日と終了日を含む。 */
@@ -25,15 +20,17 @@ export class AnnouncementAcknowledgmentService {
   acknowledgmentFailure(
     latest: AnnouncementSnapshot | null,
     input: Readonly<{ revision: number; employeeId: string; today: string }>,
-  ): AnnouncementDisplayFailure | null {
+  ): ApplicationError | null {
     if (
       latest?.status !== "published" ||
       !latest.recipients?.some((recipient) => recipient.employee_id === input.employeeId)
     )
-      return "announcement_not_found"
-    if (!this.isOnDisplay(latest, input.today)) return "announcement_not_on_display"
-    if (!latest.requires_acknowledgment) return "acknowledgment_not_required"
-    if (latest.content_revision !== input.revision) return "announcement_revision_conflict"
+      return new NotFoundError("announcement_not_found")
+    if (!this.isOnDisplay(latest, input.today))
+      return new ConflictError("announcement_not_on_display")
+    if (!latest.requires_acknowledgment) return new ConflictError("acknowledgment_not_required")
+    if (latest.content_revision !== input.revision)
+      return new ConflictError("announcement_revision_conflict")
     return null
   }
 
@@ -43,15 +40,18 @@ export class AnnouncementAcknowledgmentService {
   pendingRecipients(
     latest: AnnouncementSnapshot | null,
     input: Readonly<{ revision: number; today: string; acknowledged: ReadonlySet<string> }>,
-  ): AnnouncementRecipient[] | AnnouncementDisplayFailure | "no_pending_acknowledgments" {
-    if (latest?.status !== "published" || !latest.recipients) return "announcement_not_found"
-    if (!this.isOnDisplay(latest, input.today)) return "announcement_not_on_display"
-    if (!latest.requires_acknowledgment) return "acknowledgment_not_required"
-    if (latest.content_revision !== input.revision) return "announcement_revision_conflict"
+  ): AnnouncementRecipient[] | ApplicationError {
+    if (latest?.status !== "published" || !latest.recipients)
+      return new NotFoundError("announcement_not_found")
+    if (!this.isOnDisplay(latest, input.today))
+      return new ConflictError("announcement_not_on_display")
+    if (!latest.requires_acknowledgment) return new ConflictError("acknowledgment_not_required")
+    if (latest.content_revision !== input.revision)
+      return new ConflictError("announcement_revision_conflict")
     const pending = latest.recipients.filter(
       (recipient) =>
         recipient.account_id !== null && !input.acknowledged.has(recipient.employee_id),
     )
-    return pending.length ? pending : "no_pending_acknowledgments"
+    return pending.length ? pending : new ConflictError("no_pending_acknowledgments")
   }
 }

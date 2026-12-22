@@ -1,12 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   PersonChangeValue,
   type PersonNoteCommand,
 } from "@open-base/core/external/person/domain/values/person-change.value"
-
-export type PersonNoteFailure =
-  | "person_note_revision_conflict"
-  | "person_note_subject_fixed"
-  | "person_note_retracted"
 
 type Props = Readonly<{
   id: string
@@ -39,13 +35,13 @@ export class PersonNoteEntity {
   static change(
     previous: PersonNoteCommand | null,
     input: PersonNoteCommand,
-  ): PersonNoteEntity | PersonNoteFailure {
+  ): PersonNoteEntity | ConflictError {
     const next = Object.freeze(PersonChangeValue.personNoteCommandSchema.parse(input))
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "person_note_revision_conflict"
-    if (previous?.status === "retracted") return "person_note_retracted"
+      return new ConflictError("person_note_revision_conflict")
+    if (previous?.status === "retracted") return new ConflictError("person_note_retracted")
     if (previous && (previous.id !== next.id || previous.person_id !== next.person_id))
-      return "person_note_subject_fixed"
+      return new ConflictError("person_note_subject_fixed")
     return new PersonNoteEntity({
       id: next.id,
       baseRevision: next.expected_revision,

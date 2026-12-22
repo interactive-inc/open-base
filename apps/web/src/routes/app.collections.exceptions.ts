@@ -1,3 +1,5 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { auditAppFailure } from "@/lib/collection/http/audit-app-failure"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -38,7 +40,7 @@ export const POST = factory.createHandlers(
       access,
     })
     const result = await recordHistoryExceptionAction.execute(command)
-    if (result === "forbidden") throw new HTTPException(403)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

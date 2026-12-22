@@ -1,14 +1,15 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
+import { readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { segment } from "@/mcp/lib/segment"
 import {
   companyCorrection,
   companyListQuery,
   companyResource,
   companyResourceType,
   evidenceReferences,
-  withIds,
 } from "@/mcp/lib/company-inputs"
+import { withIds } from "@/mcp/lib/with-ids"
 import {
   expectedRevision,
   idempotencyKey,

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -105,7 +106,7 @@ export class RegulationAcknowledgmentRepository {
   async save(
     input: Readonly<{ id: string; revision: number; employeeId: string }>,
     key: string,
-  ): Promise<RegulationAcknowledgment | "regulation_changed"> {
+  ): Promise<RegulationAcknowledgment | ConflictError> {
     const acknowledgedAt = this.c.var.revisions.access.now.toISOString()
     const names = [
       acknowledgments.regulationId,
@@ -149,7 +150,7 @@ export class RegulationAcknowledgmentRepository {
         error instanceof Error &&
         /malformed JSON|regulation_acknowledgment_rejected|constraint/i.test(error.message)
       )
-        return "regulation_changed"
+        return new ConflictError("regulation_changed")
       throw error
     }
   }

@@ -1,13 +1,6 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 import { AccidentReportDue } from "@open-base/core/safety/accident/lib/reporting/accident-report-due"
-
-export type AccidentFailure =
-  | "accident_first_revision_invalid"
-  | "accident_reason_required"
-  | "accident_voided"
-  | "accident_employee_fixed"
-  | "accident_in_future"
-  | "accident_date_invalid"
 
 type Props = Readonly<{
   id: string
@@ -62,15 +55,17 @@ export class AccidentEntity {
     previous: AccidentChangeValue | null,
     input: AccidentChangeValue,
     context: Readonly<{ today: string }>,
-  ): AccidentEntity | AccidentFailure {
+  ): AccidentEntity | ApplicationError {
     const next = new AccidentChangeValue(input)
     if (!previous && (next.status !== "recorded" || next.reason !== null))
-      return "accident_first_revision_invalid"
-    if (previous && next.reason === null) return "accident_reason_required"
-    if (previous?.status === "voided") return "accident_voided"
-    if (previous && previous.employee_id !== next.employee_id) return "accident_employee_fixed"
-    if (next.recorded_on !== context.today) return "accident_date_invalid"
-    if (AccidentReportDue.accidentOccurredOn(next) > context.today) return "accident_in_future"
+      return new ConflictError("accident_first_revision_invalid")
+    if (previous && next.reason === null) return new ConflictError("accident_reason_required")
+    if (previous?.status === "voided") return new ConflictError("accident_voided")
+    if (previous && previous.employee_id !== next.employee_id)
+      return new ConflictError("accident_employee_fixed")
+    if (next.recorded_on !== context.today) return new ConflictError("accident_date_invalid")
+    if (AccidentReportDue.accidentOccurredOn(next) > context.today)
+      return new ConflictError("accident_in_future")
     return new AccidentEntity({
       id: next.id,
       baseRevision: next.expected_revision,

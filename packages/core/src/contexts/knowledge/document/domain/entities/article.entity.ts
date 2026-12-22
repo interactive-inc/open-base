@@ -16,13 +16,6 @@ export const articleSnapshotSchema = z.strictObject({
 })
 export type ArticleSnapshot = z.infer<typeof articleSnapshotSchema>
 
-/**
- * 決定の記録（`decision`）か。権限者が確定した手順を指す記録なので、ほかの資料と違い、理由を省けず、撤回を戻せず、消せない。
- * 決定の記録は下書きを足しても別の種類に変えないので、最新の版で決まる。
- */
-export function isDecisionArticle(content: Readonly<{ kind: string }> | undefined) {
-  return content?.kind === "decision"
-}
 type ArticleContent = z.infer<typeof ArticleChangeValue.articleContentSchema>
 
 type Props = Readonly<{
@@ -66,6 +59,14 @@ export class ArticleEntity {
     this.reason = props.reason
     Object.freeze(this)
   }
+  /**
+   * 決定の記録（`decision`）か。権限者が確定した手順を指す記録なので、ほかの資料と違い、理由を省けず、撤回を戻せず、消せない。
+   * 決定の記録は下書きを足しても別の種類に変えないので、最新の版で決まる。
+   */
+  static isDecision(content: Readonly<{ kind: string }> | undefined) {
+    return content?.kind === "decision"
+  }
+
   private static fromVersion(fields: ArticleSnapshot) {
     const version = articleSnapshotSchema.parse(fields)
     return new ArticleEntity({
@@ -103,14 +104,14 @@ export class ArticleEntity {
           (previous.status === "withdrawn" &&
             (action !== "draft" ||
               previous.owner_id !== employeeId ||
-              isDecisionArticle(previous.content) ||
-              isDecisionArticle(content)))
+              ArticleEntity.isDecision(previous.content) ||
+              ArticleEntity.isDecision(content)))
         : expected_revision !== 0
     )
       return null
     if (
       reason === undefined &&
-      (isDecisionArticle(previous?.content) || isDecisionArticle(content))
+      (ArticleEntity.isDecision(previous?.content) || ArticleEntity.isDecision(content))
     )
       return null
     const change = { id, expected_revision, action, reason, editor_id: employeeId }
@@ -118,7 +119,8 @@ export class ArticleEntity {
       if ((previous && previous.owner_id !== employeeId) || content.readers.includes(employeeId))
         return null
       // 決定の記録は、下書きを足しても別の種類に変えない。
-      if (isDecisionArticle(previous?.content) && !isDecisionArticle(content)) return null
+      if (ArticleEntity.isDecision(previous?.content) && !ArticleEntity.isDecision(content))
+        return null
       if (
         previous?.content.sources.some(
           (prior) => !content.sources.some((source) => source.id === prior.id),

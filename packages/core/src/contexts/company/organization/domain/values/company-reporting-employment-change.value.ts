@@ -1,4 +1,4 @@
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -61,7 +61,8 @@ export class CompanyReportingEmploymentChangeValue {
       const active =
         source?.state === "active" &&
         source.contains(entry[1]) &&
-        (!involved || props.employments.some((period) => periodContainsDate(period, entry[1])))
+        (!involved ||
+          props.employments.some((period) => new HalfOpenPeriod(period).containsDate(entry[1])))
       const state = active ? "active" : "void"
       const previous = intervals.at(-1)
       const end = dates[entry[0] + 1] ?? null

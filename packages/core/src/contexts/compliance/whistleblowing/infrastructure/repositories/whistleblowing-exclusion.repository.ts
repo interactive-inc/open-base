@@ -1,21 +1,20 @@
+import { UnavailableError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingExclusionValue,
   type WhistleblowingExclusion,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql } from "drizzle-orm"
 import { whistleblowingExclusionRevisions as exclusions } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
-import {
-  revisionAccessOf,
-  type WhistleblowingReportAccess,
-} from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import type { WhistleblowingReportAccess } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import { toWhistleblowingRevisionAccess } from "@open-base/core/compliance/whistleblowing/lib/to-whistleblowing-revision-access"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
+import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { contentUnavailable } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
-import { openRecord, sealRecord } from "@open-base/core/lib/crypto/json-sealer"
+import { openRecord } from "@open-base/core/lib/crypto/open-record"
+import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 
 /** 平文で残す項目。外された通報を除く問い合わせと、取り消しの確かめに使う。理由は暗号化する。 */
 const PLAIN = ["id", "expected_revision", "report_id", "employee_id", "basis", "status"]
@@ -40,17 +39,25 @@ export class WhistleblowingExclusionRepository {
     access: WhistleblowingReportAccess,
   ) {
     const stored = JSON.parse(row.snapshot_json) as { id?: unknown }
-    if (typeof stored.id !== "string") return contentUnavailable()
+    if (typeof stored.id !== "string")
+      return new UnavailableError("whistleblowing_content_unavailable")
     const opened = await openRecord(access.contents, stored, bindingOf(stored.id, row.revision))
-    if (opened instanceof Error) return contentUnavailable(opened)
+    if (opened instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: opened,
+      })
     const parsed = WhistleblowingExclusionValue.schema.safeParse(opened)
-    return parsed.success ? parsed.data : contentUnavailable(parsed.error)
+    return parsed.success
+      ? parsed.data
+      : new UnavailableError("whistleblowing_content_unavailable", undefined, {
+          cause: parsed.error,
+        })
   }
 
   /** 同じ冪等キーで記録した版と、記録の最新の版を一度に読む。開けない版があれば失敗を返す。 */
   async load(id: string, key: string, access: WhistleblowingReportAccess) {
     const loaded = await this.c.var.revisions
-      .forActor(revisionAccessOf(access, []))
+      .forActor(toWhistleblowingRevisionAccess(access, []))
       .load(exclusions, {
         id,
         key,
@@ -74,7 +81,7 @@ export class WhistleblowingExclusionRepository {
       await this.c.env.DB.batch<{ open: number }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT 1 AS open WHERE ${reportId} IN (${excludedReportIds(employeeId)})`,
+          sql`SELECT 1 AS open WHERE ${reportId} IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(employeeId)})`,
         ),
         ...access.guards,
       ])
@@ -112,11 +119,14 @@ export class WhistleblowingExclusionRepository {
       PLAIN,
       bindingOf(id, revision),
     )
-    if (stored instanceof Error) return "whistleblowing_content_unavailable" as const
+    if (stored instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: stored,
+      })
     const expected = JSON.stringify(this.toRecord(exclusion))
     return this.c.var.revisions
       .forActor(
-        revisionAccessOf(access, [
+        toWhistleblowingRevisionAccess(access, [
           access.record(status === "excluded" ? "excluded" : "exclusion_lifted", reportId, [
             { type: "exclusion", id, revision },
             { type: "employee", id: employeeId, revision: 0 },

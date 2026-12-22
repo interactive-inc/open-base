@@ -5,13 +5,13 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from "@/lib/http/errors"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
 import { activeDelegations } from "@/api/http/approval-delegations/active-delegations"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { findEmployeeIdByCode } from "@/api/http/employees/find-employee-id-by-code"
-import { loadSystemProcedure } from "@/api/http/application-templates/lib/system-procedure-route"
+import { loadSystemProcedure } from "@/api/http/application-templates/lib/load-system-procedure"
 import { factory } from "@/api/http/factory"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"

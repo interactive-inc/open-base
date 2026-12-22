@@ -1,4 +1,10 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import type { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
@@ -7,7 +13,6 @@ import type {
   ReviewCommand,
   ReviewSession,
 } from "@open-base/core/talent/review/interface/ports/review-context"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 
 type Deps = Readonly<{
   reviewSheetRepository: ReviewSheetRepository
@@ -67,30 +72,36 @@ export class ChangeReviewSheet {
   ) {}
   async execute(props: Props) {
     const sheet = await this.deps.reviewSheetRepository.find(props.id)
-    if (sheet === null) throw new ReviewError(404, "sheet_not_found")
+    if (sheet instanceof ApplicationError) return sheet
+    if (sheet === null) return new NotFoundError("sheet_not_found")
     const access = await this.deps.reviewAccessAdapter.prepare(
       this.deps.session,
       props.operation === "decide" ? "review:decide" : "review:write",
     )
+    if (access instanceof ApplicationError) return access
     if (props.operation !== "decide" && sheet.ownerAccountId !== this.deps.session.actor.accountId)
-      throw new ReviewError(403, "sheet_owner_required")
+      return new ForbiddenError("sheet_owner_required")
     const replay = await this.deps.reviewSheetRepository.replay(
       this.deps.session.actor.accountId,
       props.command,
     )
+    if (replay instanceof ApplicationError) return replay
     if (replay !== null) {
       const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, sheet)
-      await this.deps.reviewSheetRepository.verify([
+      if (read instanceof ApplicationError) return read
+      const changed = await this.deps.reviewSheetRepository.verify([
         ...read.guards,
         this.deps.reviewSheetRepository.guard(sheet.id, sheet.revision),
       ])
-      return replay
+      return changed ?? replay
     }
     if (sheet.revision !== props.expected_revision)
-      throw new ReviewError(409, "review_revision_conflict")
+      return new ConflictError("review_revision_conflict")
     const reveal = async () => {
       const current = await this.deps.reviewSheetRepository.find(props.id)
+      if (current instanceof ApplicationError) return current
       const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, current)
+      if (read instanceof ApplicationError) return read
       return [
         ...read.guards,
         this.deps.reviewSheetRepository.guard(read.sheet.id, read.sheet.revision),
@@ -98,33 +109,42 @@ export class ChangeReviewSheet {
     }
     const at = this.deps.session.now().toISOString()
     switch (props.operation) {
-      case "revise_goals":
+      case "revise_goals": {
+        const next = sheet.reviseGoals(props.goals, at)
+        if (next instanceof ApplicationError) return next
         return this.deps.reviewSheetRepository.save(
           this.deps.session.actor.accountId,
-          sheet.reviseGoals(props.goals, at),
+          next,
           props.expected_revision,
           props.command,
           access.guards,
           reveal,
         )
-      case "reopen_goals":
+      }
+      case "reopen_goals": {
+        const next = sheet.reopenGoals(at)
+        if (next instanceof ApplicationError) return next
         return this.deps.reviewSheetRepository.save(
           this.deps.session.actor.accountId,
-          sheet.reopenGoals(at),
+          next,
           props.expected_revision,
           props.command,
           access.guards,
           reveal,
         )
-      case "self_evaluate":
+      }
+      case "self_evaluate": {
+        const next = sheet.selfEvaluate(props.assessments, at)
+        if (next instanceof ApplicationError) return next
         return this.deps.reviewSheetRepository.save(
           this.deps.session.actor.accountId,
-          sheet.selfEvaluate(props.assessments, at),
+          next,
           props.expected_revision,
           props.command,
           access.guards,
           reveal,
         )
+      }
       case "submit_goals":
         return this.deps.reviewWorkflowAdapter.submit(
           this.deps.session,

@@ -1,6 +1,6 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CompanyRevisionGuardAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-revision-guard.adapter"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { readCompanyOrganizationLifecycleRevision } from "@/lib/company/operations/read-company-organization-lifecycle-revision"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { expect, test } from "vitest"

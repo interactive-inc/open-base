@@ -1,3 +1,4 @@
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import type { OpenCompanyRevisionRepository } from "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
 import type { OfficerChangeRepository } from "@open-base/core/company/officer/infrastructure/repositories/officer-change.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -42,7 +43,7 @@ export class DeleteOfficerTerms {
 
   async execute(props: Props): Promise<Result> {
     const aggregate = OfficerChangeEntity.plan("void", this.deps.actor, props)
-    if (aggregate === "forbidden") return { kind: "forbidden" }
+    if (aggregate instanceof CompanyForbiddenError) return { kind: "forbidden" }
     if (aggregate instanceof Error) return { kind: "invalid", error: aggregate }
     try {
       return await this.deps.officerChangeRepository.save(

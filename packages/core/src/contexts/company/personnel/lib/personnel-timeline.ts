@@ -22,7 +22,7 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { applyLifecycleMutations } from "@open-base/core/company/personnel/lib/lifecycle-mutations"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
 export type PersonnelActionCommand = {
@@ -167,7 +167,8 @@ export class PersonnelTimeline {
     return (
       this.schedule.employments.find(
         (period) =>
-          period.employeeId === this.command.employeeId && periodContainsDate(period, date),
+          period.employeeId === this.command.employeeId &&
+          new HalfOpenPeriod(period).containsDate(date),
       ) ?? this.transitionError("対象日に有効な雇用期間がありません")
     )
   }
@@ -183,7 +184,7 @@ export class PersonnelTimeline {
           period.employeeId === this.command.employeeId &&
           period.organizationUnitId === organizationUnitId &&
           period.assignmentType === assignmentType &&
-          periodContainsDate(period, date),
+          new HalfOpenPeriod(period).containsDate(date),
       ) ?? this.transitionError("対象日に有効な所属期間がありません")
     )
   }

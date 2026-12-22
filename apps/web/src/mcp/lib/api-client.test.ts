@@ -4,7 +4,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { localClient } from "../tests/support/local-client"
-import { clients, apiRequest } from "./api-client"
+import { clients } from "./api-client"
+import { apiRequest } from "./api-request"
 
 let directory = ""
 let server: Awaited<ReturnType<typeof serveTestHttp>> | undefined

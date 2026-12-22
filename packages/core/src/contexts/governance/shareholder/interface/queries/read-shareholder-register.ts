@@ -2,7 +2,7 @@ import { ShareClassRepository } from "@open-base/core/governance/shareholder/inf
 import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { shareholderRegisterRules } from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
 import { shareholderViewRules } from "@open-base/core/governance/shareholder/lib/shareholder-view-rules"
 

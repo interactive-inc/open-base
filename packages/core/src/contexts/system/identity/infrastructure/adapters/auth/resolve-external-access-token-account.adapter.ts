@@ -1,4 +1,5 @@
-import type { Context, SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { hasExternalAccessTokenHeader } from "@open-base/core/system/identity/lib/auth/has-external-access-token-header"
 import type { SystemExternalIdentityContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import { ExternalAccessTokenVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/external-access-token-verification-key.adapter"

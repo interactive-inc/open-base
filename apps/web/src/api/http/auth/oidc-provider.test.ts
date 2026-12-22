@@ -1,11 +1,9 @@
 import { describe, expect, test } from "vitest"
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose"
-import {
-  discoverOidcProvider,
-  exchangeOidcCode,
-  verifyOidcIdToken,
-} from "@/api/http/auth/oidc-provider"
-import type { OidcConfiguration } from "@/api/http/auth/sign-in-method"
+import { discoverOidcProvider } from "@/api/http/auth/oidc-provider"
+import { exchangeOidcCode } from "@/api/http/auth/exchange-oidc-code"
+import { verifyOidcIdToken } from "@/api/http/auth/verify-oidc-id-token"
+import type { OidcConfiguration } from "@/api/http/auth/read-oidc-configuration"
 
 const issuer = "https://id.example.com"
 const configuration: OidcConfiguration = {

@@ -1,5 +1,6 @@
 import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
-import { type Context, createContext } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, vi, test } from "vitest"
 import { DeleteOrganizationUnit } from "@open-base/core/company/organization/application/organization/delete-organization-unit"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"

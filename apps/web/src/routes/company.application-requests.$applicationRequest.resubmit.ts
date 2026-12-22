@@ -1,14 +1,12 @@
-import { reviseSystemApplication } from "@/api/http/application-requests/lib/system-application-operation"
-import {
-  parseSystemApplicationBody,
-  toApplicationCurrentStep,
-  toApplicationStatus,
-} from "@/api/http/application-requests/lib/system-application-view"
+import { reviseSystemApplication } from "@/api/http/application-requests/lib/revise-system-application"
+import { parseSystemApplicationBody } from "@/api/http/application-requests/lib/parse-system-application-body"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
 import { InternalError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
 import { validateIntParam } from "@/lib/http/validate-int-param"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"

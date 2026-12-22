@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { apiRequest } from "@/mcp/lib/api-client"
+import { apiRequest } from "@/mcp/lib/api-request"
 import {
   definitionInput,
   definitionQuery,

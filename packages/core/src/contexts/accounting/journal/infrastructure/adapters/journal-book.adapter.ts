@@ -1,5 +1,6 @@
+import { NotFoundError, UnprocessableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import {
   journalAccountRevisions as accounts,
@@ -120,7 +121,7 @@ export class JournalBookAdapter {
     const totals = batch2[2]
     const rows = batch2[3]
     const found = (account?.results as AccountRow[] | undefined)?.[0]
-    if (!found) return "journal_account_not_found" as const
+    if (!found) return new NotFoundError("journal_account_not_found")
     const snapshot = AccountChangeValue.schema.parse(JSON.parse(found.snapshot_json))
     const normal = AccountChangeValue.normalSideOf(snapshot.category)
     const sign = normal === "debit" ? 1 : -1
@@ -131,7 +132,7 @@ export class JournalBookAdapter {
     const listed = (rows?.results ?? []) as LedgerRow[]
     const running = listed.map((row) => toMinor(row.running))
     if (base === null || debit === null || credit === null || running.includes(null))
-      return "journal_amount_out_of_range" as const
+      return new UnprocessableError("journal_amount_out_of_range")
     const unique = new Map(listed.map((row) => [row.entry_id, row.entry_revision]))
     await this.c.var.revisions.access.disclose(
       "journal_entry",
@@ -214,7 +215,7 @@ export class JournalBookAdapter {
       const debit = toMinor(row.debit)
       const credit = toMinor(row.credit)
       if (!account || opening === null || debit === null || credit === null)
-        return "journal_amount_out_of_range" as const
+        return new UnprocessableError("journal_amount_out_of_range")
       const normal = AccountChangeValue.normalSideOf(account.snapshot.category)
       const sign = normal === "debit" ? 1 : -1
       net += BigInt(opening) + BigInt(debit) - BigInt(credit)
@@ -235,7 +236,8 @@ export class JournalBookAdapter {
     }
     const debit = toMinor(String(debitTotal))
     const credit = toMinor(String(creditTotal))
-    if (debit === null || credit === null) return "journal_amount_out_of_range" as const
+    if (debit === null || credit === null)
+      return new UnprocessableError("journal_amount_out_of_range")
     await this.c.var.revisions.access.disclose(
       "journal_account",
       listed.map((account) => ({ id: account.id, revision: account.revision })),

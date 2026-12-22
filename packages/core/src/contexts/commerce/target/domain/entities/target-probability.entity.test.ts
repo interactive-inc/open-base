@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { expect, test } from "vitest"
 import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
@@ -5,6 +6,15 @@ import {
   type TargetProbabilityCommand,
   TargetChangeValue,
 } from "@open-base/core/commerce/target/domain/values/target-change.value"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const define: TargetProbabilityCommand = {
   id: crypto.randomUUID(),
@@ -18,7 +28,7 @@ const define: TargetProbabilityCommand = {
 
 test("確度は期間を変えずに改定の版で足す", () => {
   const first = TargetProbabilityEntity.change(null, define)
-  if (typeof first === "string") throw new Error(first)
+  if (first instanceof ApplicationError) throw first
   const revise = {
     ...define,
     expected_revision: 1,
@@ -28,27 +38,35 @@ test("確度は期間を変えずに改定の版で足す", () => {
   expect(
     TargetProbabilityEntity.change(TargetProbabilityRepository.revisionOf(first), revise),
   ).toBeInstanceOf(TargetProbabilityEntity)
-  expect(
+  expectFailure(
     TargetProbabilityEntity.change(TargetProbabilityRepository.revisionOf(first), {
       ...revise,
       ends_on: "2027-12-31",
     }),
-  ).toBe("invalid_target_probability_transition")
-  expect(
+    ConflictError,
+    "invalid_target_probability_transition",
+  )
+  expectFailure(
     TargetProbabilityEntity.change(TargetProbabilityRepository.revisionOf(first), {
       ...revise,
       action: "define",
     }),
-  ).toBe("invalid_target_probability_transition")
-  expect(TargetProbabilityEntity.change(null, { ...define, action: "revise" })).toBe(
+    ConflictError,
     "invalid_target_probability_transition",
   )
-  expect(
+  expectFailure(
+    TargetProbabilityEntity.change(null, { ...define, action: "revise" }),
+    ConflictError,
+    "invalid_target_probability_transition",
+  )
+  expectFailure(
     TargetProbabilityEntity.change(TargetProbabilityRepository.revisionOf(first), {
       ...revise,
       expected_revision: 2,
     }),
-  ).toBe("target_probability_revision_conflict")
+    ConflictError,
+    "target_probability_revision_conflict",
+  )
 })
 
 test("確度は0から100の整数の百分率に限る", () => {

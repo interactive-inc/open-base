@@ -1,3 +1,4 @@
+import { ForbiddenError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { ResolveHealthHandlerService } from "@open-base/core/safety/health/domain/services/resolve-health-handler.service"
 import { designationOf, today } from "@open-base/core/safety/health/test/health.test-support"
@@ -9,26 +10,26 @@ const handler = { human: true, machine: false, activeEmployee: true, designation
 
 test("受諾した指定を持つ在籍の人の本人だけを担当者とし、受け持つ範囲を返す", () => {
   const grant = resolveHealthHandlerService.resolveHealthHandler(handler)
-  expect(grant).not.toBe("health_handler_required")
-  if (typeof grant === "string") return
+  expect(grant).not.toMatchObject({ constructor: ForbiddenError, code: "health_handler_required" })
+  if (grant instanceof ForbiddenError) throw grant
   expect([...grant.scopes]).toEqual(["checkup", "interview"])
   expect(grant.designationIds).toEqual([effective.id])
 })
 
 test("AI、他のサービス、退職した人、指定の無い人、受諾前、案、解除後の指定は拒否する", () => {
-  const denied = "health_handler_required"
-  expect(resolveHealthHandlerService.resolveHealthHandler({ ...handler, human: false })).toBe(
-    denied,
-  )
-  expect(resolveHealthHandlerService.resolveHealthHandler({ ...handler, machine: true })).toBe(
-    denied,
-  )
+  const denied = { constructor: ForbiddenError, code: "health_handler_required" }
+  expect(
+    resolveHealthHandlerService.resolveHealthHandler({ ...handler, human: false }),
+  ).toMatchObject(denied)
+  expect(
+    resolveHealthHandlerService.resolveHealthHandler({ ...handler, machine: true }),
+  ).toMatchObject(denied)
   expect(
     resolveHealthHandlerService.resolveHealthHandler({ ...handler, activeEmployee: false }),
-  ).toBe(denied)
-  expect(resolveHealthHandlerService.resolveHealthHandler({ ...handler, designations: [] })).toBe(
-    denied,
-  )
+  ).toMatchObject(denied)
+  expect(
+    resolveHealthHandlerService.resolveHealthHandler({ ...handler, designations: [] }),
+  ).toMatchObject(denied)
   for (const patch of [
     { acknowledged_on: null },
     { status: "released" as const },
@@ -39,7 +40,7 @@ test("AI、他のサービス、退職した人、指定の無い人、受諾前
         ...handler,
         designations: [{ ...effective, ...patch }],
       }),
-    ).toBe(denied)
+    ).toMatchObject(denied)
 })
 
 test("判定は権限の一覧を受け取らず、管理者の権限を渡しても通らない", () => {
@@ -49,5 +50,5 @@ test("判定は権限の一覧を受け取らず、管理者の権限を渡し�
       designations: [],
       permissionKeys: new Set(["company:root"]),
     } as never),
-  ).toBe("health_handler_required")
+  ).toMatchObject({ constructor: ForbiddenError, code: "health_handler_required" })
 })

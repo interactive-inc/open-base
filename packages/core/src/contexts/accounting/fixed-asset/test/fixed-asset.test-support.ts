@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
@@ -70,7 +71,7 @@ export function snapshotOf(
   context: FixedAssetContext = contextOf(),
 ) {
   const entity = FixedAssetEntity.change(previous, command, context)
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return entity.toSnapshot()
 }
 

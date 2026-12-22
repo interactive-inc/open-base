@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { describe, expect, test } from "vitest"
 import {
   type DepreciationLine,
@@ -16,7 +17,7 @@ import {
 const contentOf = (extra: Partial<FixedAssetContent> = {}) => assetOf(extra) as FixedAssetContent
 const ruleFor = (content: FixedAssetContent) => {
   const rule = FixedAssetRuleResolver.resolveFixedAssetRule(content)
-  if (typeof rule === "string") throw new Error(rule)
+  if (rule instanceof ApplicationError) throw rule
   return rule as FixedAssetRule
 }
 const year = (start: number) => ({
@@ -147,7 +148,7 @@ describe("200%定率法", () => {
         fiscalYear: year(2028),
         through: "2029-03",
       }),
-    ).toBe("fixed_asset_year_unrecorded")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_year_unrecorded" })
   })
 })
 
@@ -214,7 +215,7 @@ describe("事業年度の続き", () => {
         fiscalYear: year(2028),
         through: "2028-04",
       }),
-    ).toBe("fixed_asset_year_unrecorded")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_year_unrecorded" })
     const september = DepreciationCalculator.computeDepreciation({
       content,
       rule,
@@ -230,7 +231,7 @@ describe("事業年度の続き", () => {
         fiscalYear: year(2028),
         through: "2028-04",
       }),
-    ).toBe("fixed_asset_year_unrecorded")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_year_unrecorded" })
     expect(
       DepreciationCalculator.computeDepreciation({
         content,
@@ -239,7 +240,7 @@ describe("事業年度の続き", () => {
         fiscalYear: { starts_on: "2027-04-01", ends_on: "2027-12-31" },
         through: "2027-10",
       }),
-    ).toBe("fixed_asset_year_mismatch")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_year_mismatch" })
     expect(
       DepreciationCalculator.computeDepreciation({
         content,
@@ -248,7 +249,7 @@ describe("事業年度の続き", () => {
         fiscalYear: fiscal2027,
         through: "2028-04",
       }),
-    ).toBe("fixed_asset_month_outside_year")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_month_outside_year" })
   })
 
   test("償却を終えた資産は記録しない", () => {

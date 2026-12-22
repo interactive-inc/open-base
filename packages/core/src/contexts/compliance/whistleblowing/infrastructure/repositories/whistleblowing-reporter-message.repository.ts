@@ -1,3 +1,4 @@
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { whistleblowingFollowUpRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-follow-up-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
@@ -28,23 +29,23 @@ const bindingOf = (reportId: string, sequence: number) => ({
   revision: sequence,
 })
 
-/** 保存した情報を開く。中身はすべて暗号化して持ち、開けなければ失敗を返す。 */
-export async function openWhistleblowingReporterMessage(
-  contents: WhistleblowingContentSealer,
-  reportId: string,
-  sequence: number,
-  contentJson: string,
-): Promise<z.infer<typeof contentSchema> | Error> {
-  const stored = JSON.parse(contentJson) as { sealed?: unknown }
-  const opened = await contents.open(stored.sealed, bindingOf(reportId, sequence))
-  if (opened instanceof Error) return opened
-  const parsed = contentSchema.safeParse(opened)
-  return parsed.success ? parsed.data : new Error("whistleblowing_reporter_message_invalid")
-}
-
 /** 通報者が確認の番号で足した情報。追記だけで、受け付けた日だけを持つ。 */
 export class WhistleblowingReporterMessageRepository {
   constructor(private readonly c: Context) {}
+
+  /** 保存した情報を開く。中身はすべて暗号化して持ち、開けなければ失敗を返す。 */
+  static async openMessage(
+    contents: WhistleblowingContentSealer,
+    reportId: string,
+    sequence: number,
+    contentJson: string,
+  ): Promise<z.infer<typeof contentSchema> | Error> {
+    const stored = JSON.parse(contentJson) as { sealed?: unknown }
+    const opened = await contents.open(stored.sealed, bindingOf(reportId, sequence))
+    if (opened instanceof Error) return opened
+    const parsed = contentSchema.safeParse(opened)
+    return parsed.success ? parsed.data : new Error("whistleblowing_reporter_message_invalid")
+  }
 
   /** 通報に次に足す情報の番号。 */
   async nextSequence(reportId: string) {
@@ -78,7 +79,10 @@ export class WhistleblowingReporterMessageRepository {
       { message: input.content.message, personnel_action_ids: input.content.personnel_action_ids },
       bindingOf(input.reportId, input.sequence),
     )
-    if (sealed instanceof Error) return "whistleblowing_content_unavailable" as const
+    if (sealed instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: sealed,
+      })
     try {
       await this.c.env.DB.batch([
         input.purge,
@@ -100,13 +104,13 @@ export class WhistleblowingReporterMessageRepository {
     } catch (error) {
       if (!(error instanceof Error)) throw error
       if (/UNIQUE constraint failed: whistleblowing_request_keys/i.test(error.message))
-        return "idempotency_conflict" as const
+        return new ConflictError("idempotency_conflict", undefined, { cause: error })
       if (
         /catalog_revision_conflict|UNIQUE constraint failed: whistleblowing_reporter_messages/i.test(
           error.message,
         )
       )
-        return "message_conflict" as const
+        return new ConflictError("message_conflict", undefined, { cause: error })
       throw error
     }
   }

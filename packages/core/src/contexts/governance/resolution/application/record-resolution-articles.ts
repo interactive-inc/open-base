@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ResolutionArticlesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-articles.repository"
 import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
 
@@ -37,9 +39,9 @@ export class RecordResolutionArticles {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const articles = ResolutionArticlesEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof articles === "string") return articles
+    if (articles instanceof ApplicationError) return articles
     return this.deps.articlesRepository.save(articles, props.key)
   }
 }

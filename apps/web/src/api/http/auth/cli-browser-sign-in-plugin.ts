@@ -6,7 +6,7 @@ import { z } from "zod"
 import { CLI_BROWSER_CALLBACK_PATH, CLI_BROWSER_CODE_PATH } from "./auth-session-method.ts"
 import { ensureAuthUser } from "./ensure-auth-user.ts"
 import { discoverOidcProvider, type OidcProviderMetadata } from "./oidc-provider.ts"
-import { isSecureOidcUrl } from "./sign-in-method.ts"
+import { isSecureOidcUrl } from "./is-secure-oidc-url.ts"
 
 const CODE_LIFETIME_SECONDS = 60
 const VERIFICATION_PREFIX = "cli-browser-sign-in:"

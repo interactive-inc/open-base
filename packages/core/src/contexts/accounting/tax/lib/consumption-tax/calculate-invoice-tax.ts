@@ -1,7 +1,7 @@
+import { ApplicationError, UnprocessableError } from "@open-base/core/lib/errors"
 import type { TaxCategory } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-rate.rule"
 import {
   type ResolvedTaxRate,
-  type TaxRateFailure,
   TaxRateResolver,
 } from "@open-base/core/accounting/tax/lib/consumption-tax/resolve-tax-rate"
 import type {
@@ -53,8 +53,6 @@ export type InvoiceTaxResult = Readonly<{
   rule_versions: readonly string[]
 }>
 
-export type InvoiceTaxFailure = TaxRateFailure | "tax_group_negative" | "tax_amount_out_of_range"
-
 type Group = { kind: GroupKind; resolved: ResolvedTaxRate; sum: bigint; lines: number[] }
 
 export class InvoiceTaxCalculator {
@@ -89,7 +87,7 @@ export class InvoiceTaxCalculator {
     const resolved: InvoiceTaxLine[] = []
     for (const entry of lines.entries()) {
       const rate = TaxRateResolver.resolveTaxRate(entry[1])
-      if (typeof rate === "string") return rate
+      if (rate instanceof ApplicationError) return rate
       const kind = InvoiceTaxCalculator.kindOf(entry[1].category)
       const key = InvoiceTaxCalculator.keyOf(kind, rate)
       const group = groups.get(key) ?? { kind, resolved: rate, sum: 0n, lines: [] }
@@ -143,13 +141,13 @@ export class InvoiceTaxCalculator {
   private static summarize(
     group: Group,
     input: InvoiceTaxInput,
-  ): InvoiceTaxGroup | InvoiceTaxFailure {
-    if (group.sum < 0n) return "tax_group_negative"
+  ): InvoiceTaxGroup | UnprocessableError {
+    if (group.sum < 0n) return new UnprocessableError("tax_group_negative")
     const source = InvoiceTaxCalculator.taxOf(group, input)
     const consideration = source.consideration
     const tax = source.tax
     const total = source.total
-    if (!InvoiceTaxCalculator.safe(total)) return "tax_amount_out_of_range"
+    if (!InvoiceTaxCalculator.safe(total)) return new UnprocessableError("tax_amount_out_of_range")
     const rate = group.resolved.rate
     return {
       kind: group.kind,
@@ -169,13 +167,13 @@ export class InvoiceTaxCalculator {
    * 一回だけ端数を処理する。明細ごとに丸めて足さない（消費税法施行令70条の10）。
    * 税率ごとの合計が負になる請求書は、返還の請求書に分けるよう拒否する。
    */
-  static calculateInvoiceTax(input: InvoiceTaxInput): InvoiceTaxResult | InvoiceTaxFailure {
+  static calculateInvoiceTax(input: InvoiceTaxInput): InvoiceTaxResult | UnprocessableError {
     const grouped = InvoiceTaxCalculator.groupLines(input.lines)
-    if (typeof grouped === "string") return grouped
+    if (grouped instanceof ApplicationError) return grouped
     const groups: InvoiceTaxGroup[] = []
     for (const group of grouped.groups.toSorted(InvoiceTaxCalculator.compareGroups)) {
       const summary = InvoiceTaxCalculator.summarize(group, input)
-      if (typeof summary === "string") return summary
+      if (summary instanceof ApplicationError) return summary
       groups.push(summary)
     }
     const sum = (pick: (group: InvoiceTaxGroup) => number) =>
@@ -185,7 +183,8 @@ export class InvoiceTaxCalculator {
       sum((g) => g.tax_minor),
       sum((g) => g.total_minor),
     ]
-    if (!totals.every(InvoiceTaxCalculator.safe)) return "tax_amount_out_of_range"
+    if (!totals.every(InvoiceTaxCalculator.safe))
+      return new UnprocessableError("tax_amount_out_of_range")
     const fields = totals.map(Number) as [number, number, number]
     const consideration = fields[0]
     const tax = fields[1]

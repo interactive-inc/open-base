@@ -1,8 +1,10 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
 import {
   entryOf,
   today,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const plain = { today, corrected: null, alreadyCorrected: false }
@@ -11,9 +13,9 @@ test("記録は今日までに行ったことだけを追記する", () => {
   expect(WhistleblowingEntryEntity.append(entryOf(), plain)).toBeInstanceOf(
     WhistleblowingEntryEntity,
   )
-  expect(WhistleblowingEntryEntity.append(entryOf({ occurred_on: "2027-04-11" }), plain)).toBe(
-    "whistleblowing_entry_in_future",
-  )
+  expect(
+    failureOf(WhistleblowingEntryEntity.append(entryOf({ occurred_on: "2027-04-11" }), plain)),
+  ).toEqual([ConflictError, "whistleblowing_entry_in_future"])
 })
 
 test("訂正は同じ通報の同じ種類の記録を一度だけ指す", () => {
@@ -22,26 +24,32 @@ test("訂正は同じ通報の同じ種類の記録を一度だけ指す", () =>
   expect(
     WhistleblowingEntryEntity.append(correction, { ...plain, corrected: original }),
   ).toBeInstanceOf(WhistleblowingEntryEntity)
-  expect(WhistleblowingEntryEntity.append(correction, { ...plain, corrected: undefined })).toBe(
-    "whistleblowing_correction_not_found",
-  )
   expect(
-    WhistleblowingEntryEntity.append(correction, {
-      ...plain,
-      corrected: { ...original, report_id: crypto.randomUUID() },
-    }),
-  ).toBe("whistleblowing_correction_not_found")
+    failureOf(WhistleblowingEntryEntity.append(correction, { ...plain, corrected: undefined })),
+  ).toEqual([NotFoundError, "whistleblowing_correction_not_found"])
   expect(
-    WhistleblowingEntryEntity.append(correction, {
-      ...plain,
-      corrected: { ...original, kind: "reporter_notice" },
-    }),
-  ).toBe("whistleblowing_correction_kind_mismatch")
+    failureOf(
+      WhistleblowingEntryEntity.append(correction, {
+        ...plain,
+        corrected: { ...original, report_id: crypto.randomUUID() },
+      }),
+    ),
+  ).toEqual([NotFoundError, "whistleblowing_correction_not_found"])
   expect(
-    WhistleblowingEntryEntity.append(correction, {
-      ...plain,
-      corrected: original,
-      alreadyCorrected: true,
-    }),
-  ).toBe("whistleblowing_already_corrected")
+    failureOf(
+      WhistleblowingEntryEntity.append(correction, {
+        ...plain,
+        corrected: { ...original, kind: "reporter_notice" },
+      }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_correction_kind_mismatch"])
+  expect(
+    failureOf(
+      WhistleblowingEntryEntity.append(correction, {
+        ...plain,
+        corrected: original,
+        alreadyCorrected: true,
+      }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_already_corrected"])
 })

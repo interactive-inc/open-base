@@ -1,12 +1,14 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { requestControls } from "@/lib/http/request-controls"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { PurchaseReferences } from "@/api/http/purchase-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { PurchaseReferences } from "@/api/http/commerce/purchase-references"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { purchaseInputSchema } from "@open-base/core/commerce/purchase/interface/purchase-input"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
@@ -60,9 +62,7 @@ export const POST = factory.createHandlers(
       ...command,
       key: key.data,
     })
-    if (result === "purchase_approval_unavailable")
-      throw new HTTPException(503, { message: result })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

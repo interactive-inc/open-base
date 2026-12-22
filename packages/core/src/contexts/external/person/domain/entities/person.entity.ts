@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   PersonChangeValue,
   type PersonRegistration,
@@ -6,12 +7,6 @@ import {
   MAX_EXTERNAL_LINKS,
   type ExternalLink,
 } from "@open-base/core/lib/validation/external-link.schema"
-
-export type PersonFailure =
-  | "person_revision_conflict"
-  | "invalid_person_transition"
-  | "person_registration_limit_exceeded"
-  | "person_internal_email"
 
 /** 別名と外部リンクを省いた版に、前の版の値を引き継ぐ。項目の並びは命令の形にそろえる。 */
 const carry = (command: PersonChangeValue, previous: PersonChangeValue | null) =>
@@ -72,11 +67,11 @@ export class PersonEntity {
   static change(
     previous: PersonChangeValue | null,
     input: PersonChangeValue,
-  ): PersonEntity | PersonFailure {
+  ): PersonEntity | ConflictError {
     const next = Object.freeze(carry(new PersonChangeValue(input), previous))
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "person_revision_conflict"
-    if (previous && previous.id !== next.id) return "invalid_person_transition"
+      return new ConflictError("person_revision_conflict")
+    if (previous && previous.id !== next.id) return new ConflictError("invalid_person_transition")
     return new PersonEntity({
       id: next.id,
       baseRevision: next.expected_revision,
@@ -126,7 +121,7 @@ export class PersonEntity {
   static absorb(
     current: PersonChangeValue,
     registration: PersonRegistration,
-  ): PersonEntity | PersonFailure | null {
+  ): PersonEntity | ConflictError | null {
     const heldAliases = current.aliases ?? []
     const known = new Set([current.name, ...heldAliases])
     const aliases = [
@@ -140,7 +135,7 @@ export class PersonEntity {
     ]
     if (aliases.length === heldAliases.length && links.length === heldLinks.length) return null
     if (aliases.length > PersonChangeValue.MAX_PERSON_ALIASES || links.length > MAX_EXTERNAL_LINKS)
-      return "person_registration_limit_exceeded"
+      return new ConflictError("person_registration_limit_exceeded")
     const fields = PersonChangeValue.schema.parse({
       id: current.id,
       name: current.name,
@@ -179,7 +174,7 @@ export class PersonEntity {
   }
 
   /** 社内の人のメールアドレスを持たせる版は、社外の人物として記録しない。 */
-  refuseInternalEmail(internal: boolean): PersonEntity | PersonFailure {
-    return internal ? "person_internal_email" : this
+  refuseInternalEmail(internal: boolean): PersonEntity | ConflictError {
+    return internal ? new ConflictError("person_internal_email") : this
   }
 }

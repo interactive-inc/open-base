@@ -1,10 +1,12 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { OrganizationReferences } from "@/api/http/organization-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { OrganizationReferences } from "@/api/http/external/organization-references"
 import { CheckDepartmentTreeService } from "@open-base/core/external/organization/domain/services/check-department-tree.service"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
@@ -30,8 +32,7 @@ export const GET = factory.createHandlers(
     if (!existing) throw new HTTPException(404, { message: "organization_not_found" })
     const organizationDepartmentRepository = new OrganizationDepartmentRepository(context)
     const tree = await organizationDepartmentRepository.readTree(organization)
-    if (tree === "overflow")
-      throw new HTTPException(409, { message: "organization_department_limit" })
+    if (tree instanceof ApplicationError) throw toHttpException(tree)
     const data = checkDepartmentTreeService.departmentChartOn(tree.departments, on)
     const revisions = new Map(tree.departments.map((item) => [item.id, item.expected_revision + 1]))
     await actor.disclose(

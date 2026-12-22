@@ -1,5 +1,5 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import type { CompanyHttpContext } from "@/lib/company/request-environment/company-request-environment"
 
 /** Company のルートだけを組み立てるテストでも、本番と同じ実行環境をリクエストごとに設定する。 */

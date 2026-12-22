@@ -1,6 +1,6 @@
 import { DrivingManagerChangeValue } from "@open-base/core/safety/driving/domain/values/driving-manager-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql } from "drizzle-orm"
 import { drivingManagerRevisions as records } from "@open-base/core/database/schema/safety/driving/driving"
 import type { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"

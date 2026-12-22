@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { VehicleChangeValue } from "@open-base/core/asset/vehicle/domain/values/vehicle-change.value"
 import {
   fakeWriteEffect,
@@ -83,7 +84,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
         today,
       },
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(
     await new RecordVehicle(unitContext, fake({ vehicle: vehicleOf() }).context).execute({
       ...vehicleOf(),
@@ -92,5 +93,5 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
         today,
       },
     }),
-  ).toBe("catalog_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })

@@ -362,7 +362,8 @@ export function inspectDependencies(sourcePath: string, source: string) {
       ? relative(root, resolve(root, dirname(sourcePath), fileName))
       : relative(root, resolve(root, fileName.replace(/^(@open-base\/core|@)\//, "")))
     const path = resolved.replace(/^contexts\//, "").replace(/\.[jt]sx?$/, "")
-    if (library && !path.startsWith(library)) {
+    // 失敗の型は何にも依存しないので、純粋な計算からも使える。
+    if (library && path !== "lib/errors" && !path.startsWith(library)) {
       errors.push(file + " → " + fileName)
       continue
     }

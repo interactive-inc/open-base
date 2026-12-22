@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -29,8 +30,10 @@ export class DeleteBooking {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.employeeId,
     )
-    if (result === "catalog_record_unavailable") return "booking_unavailable"
-    if (typeof result === "string") return "booking_revision_conflict"
+    if (result instanceof NotFoundError)
+      return new NotFoundError("booking_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("booking_revision_conflict", undefined, { cause: result })
     return result
   }
 }

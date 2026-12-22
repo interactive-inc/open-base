@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { DepreciableAsset } from "@open-base/core/accounting/fixed-asset/lib/depreciation/depreciation-input-rules"
 import type { FixedAssetRule } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
 import {
@@ -23,12 +24,6 @@ export type DepreciationState = Readonly<{
 /** 記録する一回の償却。`from_month` から `to_month` までの月の償却額と、記録した後の状態。 */
 export type DepreciationLine = DepreciationState &
   Readonly<{ from_month: string; amount_yen: number; cost_yen: number }>
-
-export type DepreciationFailure =
-  | "fixed_asset_year_unrecorded"
-  | "fixed_asset_year_mismatch"
-  | "fixed_asset_month_outside_year"
-  | "fixed_asset_amount_out_of_range"
 
 export type DepreciationInput = Readonly<{
   content: DepreciableAsset
@@ -66,7 +61,7 @@ export class DepreciationCalculator {
     input: DepreciationInput,
     first: string,
     last: string,
-  ): Start | DepreciationFailure | null {
+  ): Start | ConflictError | null {
     const content = input.content
     const rule = input.rule
     const year = input.fiscalYear
@@ -74,7 +69,8 @@ export class DepreciationCalculator {
     const previous = input.last
     if (previous) {
       if (previous.fiscal_year.starts_on === year.starts_on) {
-        if (previous.fiscal_year.ends_on !== year.ends_on) return "fixed_asset_year_mismatch"
+        if (previous.fiscal_year.ends_on !== year.ends_on)
+          return new ConflictError("fixed_asset_year_mismatch")
         if (previous.to_month >= through) return null
         return {
           before: previous.fy_accumulated_before_yen,
@@ -85,12 +81,13 @@ export class DepreciationCalculator {
           decides: false,
         }
       }
-      if (previous.fiscal_year.ends_on >= year.starts_on) return "fixed_asset_year_mismatch"
+      if (previous.fiscal_year.ends_on >= year.starts_on)
+        return new ConflictError("fixed_asset_year_mismatch")
       const finished = previous.book_after_yen <= rule.residual_yen
       const contiguous =
         previous.to_month === fixedAssetMonthRules.monthOf(previous.fiscal_year.ends_on) &&
         fixedAssetMonthRules.nextDay(previous.fiscal_year.ends_on) === year.starts_on
-      if (!finished && !contiguous) return "fixed_asset_year_unrecorded"
+      if (!finished && !contiguous) return new ConflictError("fixed_asset_year_unrecorded")
       return {
         before: previous.accumulated_yen,
         inYear: 0,
@@ -103,7 +100,7 @@ export class DepreciationCalculator {
     const opening = content.opening
     if (opening) {
       if (fixedAssetMonthRules.monthOf(opening.on) > last) return null
-      if (opening.on !== year.starts_on) return "fixed_asset_year_unrecorded"
+      if (opening.on !== year.starts_on) return new ConflictError("fixed_asset_year_unrecorded")
       return {
         before: opening.accumulated_yen,
         inYear: 0,
@@ -115,7 +112,7 @@ export class DepreciationCalculator {
     }
     const service = fixedAssetMonthRules.monthOf(content.service_started_on)
     if (service > through) return null
-    if (service < first) return "fixed_asset_year_unrecorded"
+    if (service < first) return new ConflictError("fixed_asset_year_unrecorded")
     return {
       before: 0,
       inYear: 0,
@@ -179,18 +176,16 @@ export class DepreciationCalculator {
    * - 帳簿価額は備忘価額を下回らない。1円未満は切り捨てる。
    * - 前の事業年度の最後の月まで記録していない資産は、償却を終えていなければ計算しない。記録する月が無ければ null。
    */
-  static computeDepreciation(
-    input: DepreciationInput,
-  ): DepreciationLine | DepreciationFailure | null {
+  static computeDepreciation(input: DepreciationInput): DepreciationLine | ConflictError | null {
     const content = input.content
     const rule = input.rule
     const year = input.fiscalYear
     const through = input.through
     const range = fixedAssetMonthRules.fiscalYearRange(year)
     if (!range || through < range.first || through > range.last)
-      return "fixed_asset_month_outside_year"
+      return new ConflictError("fixed_asset_month_outside_year")
     const start = DepreciationCalculator.startOf(input, range.first, range.last)
-    if (start === null || typeof start === "string") return start
+    if (start === null || start instanceof ApplicationError) return start
     const cost = BigInt(content.acquisition_cost_yen)
     const limit = cost - BigInt(rule.residual_yen)
     const accumulated = BigInt(start.before + start.inYear)
@@ -208,13 +203,14 @@ export class DepreciationCalculator {
       )
     } else {
       const computed = DepreciationCalculator.decliningOrStraight(input, start, range)
-      if (!computed) return "fixed_asset_amount_out_of_range"
+      if (!computed) return new ConflictError("fixed_asset_amount_out_of_range")
       amount = computed.amount
       revised = computed.revised
     }
     amount = DepreciationCalculator.min(amount, limit - accumulated)
     const after = accumulated + amount
-    if (after > BigInt(Number.MAX_SAFE_INTEGER)) return "fixed_asset_amount_out_of_range"
+    if (after > BigInt(Number.MAX_SAFE_INTEGER))
+      return new ConflictError("fixed_asset_amount_out_of_range")
     return {
       from_month: start.from,
       to_month: through,
@@ -254,20 +250,20 @@ export class DepreciationCalculator {
       first: FiscalYear
       years: number
     }>,
-  ): DepreciationLine[] | DepreciationFailure {
+  ): DepreciationLine[] | ConflictError {
     const lines: DepreciationLine[] = []
     let last = input.last
     let year = input.first
     for (let index = 0; index < input.years; index++) {
       const range = fixedAssetMonthRules.fiscalYearRange(year)
-      if (!range) return "fixed_asset_month_outside_year"
+      if (!range) return new ConflictError("fixed_asset_month_outside_year")
       const line = DepreciationCalculator.computeDepreciation({
         ...input,
         last,
         fiscalYear: year,
         through: range.last,
       })
-      if (typeof line === "string") return line
+      if (line instanceof ApplicationError) return line
       if (line) {
         lines.push(line)
         last = line

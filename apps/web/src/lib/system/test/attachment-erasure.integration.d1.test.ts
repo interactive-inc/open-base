@@ -1,5 +1,5 @@
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-support"
@@ -257,7 +257,7 @@ async function createFixture() {
       actorAccountId: rootAccountId,
       now,
     })
-    if (created instanceof Error || created === "conflict") throw new Error("preservation failed")
+    if (created instanceof Error) throw new Error("preservation failed")
   }
   return { context, bucket, store, request, start, decide, execute, row, audits, preserve }
 }

@@ -30,3 +30,9 @@ export const createReviewSheetSchema = z.strictObject({
   goals: z.array(goalSchema).max(20),
   reason: z.string().trim().min(1).max(3000),
 })
+export const cycleParams = z.strictObject({ cycle: z.uuid() })
+export const sheetParams = z.strictObject({ sheet: z.uuid() })
+export const reviewPaginationSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
+})

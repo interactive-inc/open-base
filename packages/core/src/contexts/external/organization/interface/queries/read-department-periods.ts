@@ -3,7 +3,7 @@ import { desc, eq } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { organizationDepartmentRevisions as departments } from "@open-base/core/database/schema/external/organization/organizations"
 import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
-import type { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
@@ -41,10 +41,9 @@ export class ReadDepartmentPeriods {
     if (department.organization_id !== organizationId) return null
     return {
       revision: row.revision,
-      periods: department.periods.map((period) => ({
-        startsOn: period.starts_on,
-        endsOn: period.ends_on,
-      })),
+      periods: department.periods.map(
+        (period) => new HalfOpenPeriod({ startsOn: period.starts_on, endsOn: period.ends_on }),
+      ),
     }
   }
 }

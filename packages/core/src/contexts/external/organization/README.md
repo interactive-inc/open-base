@@ -15,12 +15,12 @@
 
 - `organization_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の組織が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `organization_link_taken` を返し、競合はtriggerが止める。`0070_catalog_heads.sql` から、入れ替えは最新の版を進める同じtriggerが進めた後に行い、最新かどうかは `organization_heads` と比べる。
 - 一覧は `link_kind` と `link_id` を渡すと、最新の版がその外部リンクを持つ組織だけを返す。
-- `application/register-organization` は外部リンクで組織を探し、無ければ作る。照合は `findByLinks` の完全一致だけで、名称、別名、法人番号では照合しない。一つの組織が見つかれば `OrganizationEntity.absorb` が足りない外部リンクと、渡した名称を含む別名を足した次の版を作り、足すものが無ければ版を足さない。二つ以上なら `organization_ambiguous` と識別子を返し、何も書かない。組織を統合しない方針との関係は `.docs/decisions/011-external-links.md`。
+- `application/register-organization` は外部リンクで組織を探し、無ければ作る。照合は `findByLinks` の完全一致だけで、名称、別名、法人番号では照合しない。一つの組織が見つかれば `OrganizationEntity.absorb` が足りない外部リンクと、渡した名称を含む別名を足した次の版を作り、足すものが無ければ版を足さない。二つ以上なら識別子を持つ `OrganizationAmbiguousError`（`organization_ambiguous`）を返し、何も書かない。組織を統合しない方針との関係は `.docs/decisions/011-external-links.md`。
 - `organization_registration_receipts` に、依頼の要約（正規化した依頼の SHA-256）と結果を冪等キーごとに残す。版を足す登録は受付を版と同じバッチに並べ、版を足さない登録は照合した版が最新のままであることを `requireLatestRevision` で確かめて受付だけを残す。読んでから書くまでに別の要求が書けば、3回まで読み直す。
 
 ## 部署の木
 
-`domain/services/check-department-tree.service` が組織のすべての部署を受け取り、親と統合先が同じ組織にあること、子の期間が親の期間に隙間なく覆われること（`periodsContainPeriod`）、統合先が統合した日に存在すること、どの日にも循環しないこと（`parentMapHasCycle`）を確かめる。親の対応は期間の開始日でだけ変わるので、すべての開始日で循環を確かめる。深さに上限は置かない。
+`domain/services/check-department-tree.service` が組織のすべての部署を受け取り、親と統合先が同じ組織にあること、子の期間が親の期間に隙間なく覆われること（`HalfOpenPeriod.isCoveredBy`）、統合先が統合した日に存在すること、どの日にも循環しないこと（`parentMapHasCycle`）を確かめる。親の対応は期間の開始日でだけ変わるので、すべての開始日で循環を確かめる。深さに上限は置かない。
 
 `application/record-organization-department` は、組織の部署を一度に読み（上限は500）、保存する版に差し替えた木を確かめる。読んだ時点の組織の部署の版の数を `requireTreeUnchanged` で保存と同じバッチに並べ、別の要求が先に部署を変えていればバッチ全体を取り消す。
 
@@ -36,7 +36,7 @@
 
 ## 削除
 
-組織、部署、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-organization`、`delete-organization-department`、`delete-organization-note`）。`0069_loosen_commerce_external_records.sql`が、部署かメモが指す組織と、別の部署の親か統合先、メモが指す部署の削除をtriggerで拒否し、消した版の外部リンクの写しと登録の受付を版と一緒に消すtriggerを足した。部署とメモは経路の組織のものだけを消す。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、合成側（`apps/web/src/api/http/organization-references.ts`）が各所有者の `interface/queries/require-*-unreferenced` の文を削除と同じバッチに並べて確かめる。
+組織、部署、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-organization`、`delete-organization-department`、`delete-organization-note`）。`0069_loosen_commerce_external_records.sql`が、部署かメモが指す組織と、別の部署の親か統合先、メモが指す部署の削除をtriggerで拒否し、消した版の外部リンクの写しと登録の受付を版と一緒に消すtriggerを足した。部署とメモは経路の組織のものだけを消す。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、合成側（`apps/web/src/api/http/external/organization-references.ts`）が各所有者の `interface/queries/require-*-unreferenced` の文を削除と同じバッチに並べて確かめる。
 
 ## 他の所有者から指すこと
 

@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import {
   ObjectiveVisibilityService,
@@ -39,18 +41,22 @@ export class DeleteObjective {
     const viewer = this.deps.viewer
     const objective = await this.deps.objectivesRepository.latest(command.id)
     if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer))
-      return "objective_unavailable"
+      return new NotFoundError("objective_unavailable")
     if (!objectiveVisibilityService.canManageObjective(objective.snapshot, viewer.employeeId))
-      return "objective_manager_required"
-    if (objective.revision !== command.expected_revision) return "objective_revision_conflict"
+      return new ConflictError("objective_manager_required")
+    if (objective.revision !== command.expected_revision)
+      return new ConflictError("objective_revision_conflict")
     const result = await this.deps.objectivesRepository.delete(
       command,
       viewer.employeeId,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "objective_unavailable"
-    if (result === "catalog_revision_conflict") return "objective_revision_conflict"
-    if (typeof result === "string") return "objective_referenced"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("objective_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+      return new ConflictError("objective_revision_conflict", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("objective_referenced", undefined, { cause: result })
     return result
   }
 }

@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -25,8 +26,9 @@ export class DeleteAffiliationRole {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.affiliationId,
     )
-    if (result === "catalog_record_unavailable") return "affiliation_role_not_found"
-    if (typeof result === "string") return "affiliation_role_revision_conflict"
-    return result
+    if (!(result instanceof ApplicationError)) return result
+    if (result.code === "catalog_record_unavailable")
+      return new NotFoundError("affiliation_role_not_found", undefined, { cause: result })
+    return new ConflictError("affiliation_role_revision_conflict", undefined, { cause: result })
   }
 }

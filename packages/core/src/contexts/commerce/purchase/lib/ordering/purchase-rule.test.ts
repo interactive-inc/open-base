@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { PurchaseConditions } from "@open-base/core/commerce/purchase/lib/ordering/purchase-rule"
 import { type OrderingFacts } from "@open-base/core/commerce/purchase/lib/ordering/ordering-input-rules"
@@ -36,8 +37,8 @@ test("再受領しても初回受領日を含めて数え、上限当日まで�
   const purchase = order("2027-04-01")
   const rule = PurchaseConditions.determinePurchaseRule(purchase)
   expect(PurchaseConditions.paymentLimitOn(purchase, rule)).toBe("2027-05-31")
-  expect(PurchaseConditions.checkPurchaseRule(purchase, rule)).toBe(
-    "purchase_payment_due_exceeds_limit",
+  expect(PurchaseConditions.checkPurchaseRule(purchase, rule)).toEqual(
+    new ConflictError("purchase_payment_due_exceeds_limit"),
   )
   expect(
     PurchaseConditions.checkPurchaseRule(

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
+import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { segment } from "@/mcp/lib/segment"
 import { positiveIntText } from "@/lib/http/validate-int-param"
 import { intentNote, outputPath } from "@/mcp/lib/tool-inputs"
 import { preservedRecordSearchSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"

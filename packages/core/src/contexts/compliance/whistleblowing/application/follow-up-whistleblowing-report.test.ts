@@ -1,10 +1,16 @@
+import {
+  ConflictError,
+  NotFoundError,
+  UnavailableError,
+  TooManyRequestsError,
+  ValidationError,
+} from "@open-base/core/lib/errors"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
 import { WhistleblowingReporterMessageRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-reporter-message.repository"
 import { WhistleblowingFollowUpLimitAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-follow-up-limit.adapter"
 import { expect, test } from "vitest"
-import { UnavailableError } from "@open-base/core/lib/errors"
 import { FollowUpWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/follow-up-whistleblowing-report"
 import {
   testSealer,
@@ -15,6 +21,7 @@ import { FollowUpCodeValue } from "@open-base/core/compliance/whistleblowing/dom
 import {
   reportId,
   today,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 type WhistleblowingReplay = Readonly<{
@@ -67,7 +74,7 @@ async function fake(state: { limited?: boolean } = {}) {
   const message: Partial<WhistleblowingReporterMessageRepository> = {
     nextSequence: async () => messages.length + 1,
     append: async (input) => {
-      if (keys.has(input.keySha256)) return "idempotency_conflict"
+      if (keys.has(input.keySha256)) return new ConflictError("idempotency_conflict")
       messages.push(input)
       keys.set(input.keySha256, {
         reportId: input.reportId,
@@ -136,26 +143,33 @@ test("誤った番号は誤りの時刻だけを数え、上限に達してい�
   const { context, failures } = await fake()
   for (const input of [wrong, "short"])
     expect(
-      await new FollowUpWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
-        code: input,
+      failureOf(
+        await new FollowUpWhistleblowingReport(unitContext, {
+          ...context,
+          ...dependencies,
+        }).execute({
+          code: input,
+          message: null,
+          personnel_action_ids: [],
+          key: null,
+        }),
+      ),
+    ).toEqual([NotFoundError, "follow_up_code_invalid"])
+  expect(failures).toEqual([1, 1])
+  const limited = await fake({ limited: true })
+  expect(
+    failureOf(
+      await new FollowUpWhistleblowingReport(unitContext, {
+        ...limited.context,
+        ...dependencies,
+      }).execute({
+        code: code.display(),
         message: null,
         personnel_action_ids: [],
         key: null,
       }),
-    ).toBe("follow_up_code_invalid")
-  expect(failures).toEqual([1, 1])
-  const limited = await fake({ limited: true })
-  expect(
-    await new FollowUpWhistleblowingReport(unitContext, {
-      ...limited.context,
-      ...dependencies,
-    }).execute({
-      code: code.display(),
-      message: null,
-      personnel_action_ids: [],
-      key: null,
-    }),
-  ).toBe("follow_up_limited")
+    ),
+  ).toEqual([TooManyRequestsError, "follow_up_limited"])
   expect(limited.failures).toEqual([])
 })
 
@@ -163,11 +177,13 @@ test("情報を足すには冪等キーを求め、再送は同じ番号を返�
   const { context, messages } = await fake()
   const input = { code: code.display(), message: "More details.", personnel_action_ids: [] }
   expect(
-    await new FollowUpWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
-      ...input,
-      key: null,
-    }),
-  ).toBe("idempotency_key_required")
+    failureOf(
+      await new FollowUpWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+        ...input,
+        key: null,
+      }),
+    ),
+  ).toEqual([ValidationError, "idempotency_key_required"])
   const key = crypto.randomUUID()
   const first = await new FollowUpWhistleblowingReport(unitContext, {
     ...context,
@@ -189,12 +205,14 @@ test("情報を足すには冪等キーを求め、再送は同じ番号を返�
   })
   expect(messages).toHaveLength(1)
   expect(
-    await new FollowUpWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
-      ...input,
-      message: "Other details.",
-      key,
-    }),
-  ).toBe("idempotency_key_reused")
+    failureOf(
+      await new FollowUpWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+        ...input,
+        message: "Other details.",
+        key,
+      }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
 })
 
 test("情報を暗号化できないか通知の本文を開けなければ、失敗を返して中身を返さない", async () => {
@@ -202,27 +220,31 @@ test("情報を暗号化できないか通知の本文を開けなければ、�
   const { context } = await fake()
   const input = { code: code.display(), message: null, personnel_action_ids: [] }
   expect(
-    await new FollowUpWhistleblowingReport(unitContext, {
-      ...context,
-      reportsRepository: repositoryFake(
-        WhistleblowingReportRepository,
-        { reporterView: async () => unavailable },
-        context.reportsRepository,
-      ),
-      ...dependencies,
-    }).execute({ ...input, key: null }),
-  ).toBe("whistleblowing_content_unavailable")
+    failureOf(
+      await new FollowUpWhistleblowingReport(unitContext, {
+        ...context,
+        reportsRepository: repositoryFake(
+          WhistleblowingReportRepository,
+          { reporterView: async () => unavailable },
+          context.reportsRepository,
+        ),
+        ...dependencies,
+      }).execute({ ...input, key: null }),
+    ),
+  ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
   expect(
-    await new FollowUpWhistleblowingReport(unitContext, {
-      ...context,
-      messagesRepository: repositoryFake(
-        WhistleblowingReporterMessageRepository,
-        {
-          append: async () => "whistleblowing_content_unavailable" as const,
-        },
-        context.messagesRepository,
-      ),
-      ...dependencies,
-    }).execute({ ...input, message: "More details.", key: crypto.randomUUID() }),
-  ).toBe("whistleblowing_content_unavailable")
+    failureOf(
+      await new FollowUpWhistleblowingReport(unitContext, {
+        ...context,
+        messagesRepository: repositoryFake(
+          WhistleblowingReporterMessageRepository,
+          {
+            append: async () => new UnavailableError("whistleblowing_content_unavailable"),
+          },
+          context.messagesRepository,
+        ),
+        ...dependencies,
+      }).execute({ ...input, message: "More details.", key: crypto.randomUUID() }),
+    ),
+  ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
 })

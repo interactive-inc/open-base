@@ -1,8 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
 import type { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { ObjectiveMeasurementEntity } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import {
   ObjectiveVisibilityService,
@@ -58,18 +60,18 @@ export class RecordObjectiveMeasurement {
       const stored = omitKeys(replay.snapshot, ["objective_id", "recorded_by", "status"])
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const viewer = this.deps.viewer
     const definition = await this.deps.indicatorsRepository.definition(
       props.indicator_id,
       props.indicator_revision,
     )
-    if (!definition.indicator) return "objective_indicator_unavailable"
+    if (!definition.indicator) return new ConflictError("objective_indicator_unavailable")
     const objective = await this.deps.objectivesRepository.latest(definition.indicator.objective_id)
     if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer))
-      return "objective_unavailable"
-    if (objective.snapshot.status !== "active") return "objective_finalized"
+      return new ConflictError("objective_unavailable")
+    if (objective.snapshot.status !== "active") return new ConflictError("objective_finalized")
     const measurement = ObjectiveMeasurementEntity.change(
       latest,
       omitKeys(props, ["key"]),
@@ -79,7 +81,7 @@ export class RecordObjectiveMeasurement {
         employeeId: viewer.employeeId,
       },
     )
-    if (typeof measurement === "string") return measurement
+    if (measurement instanceof ApplicationError) return measurement
     return this.deps.measurementsRepository.save(measurement, props.key, [
       this.deps.objectivesRepository.requireVisible(
         { id: objective.snapshot.id, revision: objective.revision },

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { attachmentPreservationFields } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -123,7 +124,7 @@ export class AttachmentPreservationRepository {
     options: OperationOptions,
     entity: AttachmentPreservationEntity,
     audit: SystemAuditEventProps,
-  ): Promise<"written" | "conflict" | Error> {
+  ): Promise<"written" | Error> {
     try {
       const statements = [...this.prepareWrite(options, entity, audit)]
       const results = await this.c.env.DB.batch(statements)
@@ -137,7 +138,11 @@ export class AttachmentPreservationRepository {
           cause.message,
         )
       )
-        return "conflict"
+        return new ConflictError(
+          "保全の内容または対象の状態が変わっています",
+          "preservation_conflict",
+          { cause },
+        )
       return new Error("preservation write failed", { cause })
     }
   }

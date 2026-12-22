@@ -1,3 +1,5 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { OrganizationAmbiguousError } from "@open-base/core/external/organization/domain/errors"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -14,12 +16,6 @@ type Deps = Readonly<{
 }>
 
 type Request = Readonly<{ registration: OrganizationRegistration; key: string; digest: string }>
-
-/** 渡した外部リンクが別々の組織に付いている。どれかを選ばず、何も書かない。 */
-export type OrganizationAmbiguity = Readonly<{
-  failure: "organization_ambiguous"
-  organization_ids: string[]
-}>
 
 /** 読んでから書くまでに別の要求が書いたときに、読み直す回数。 */
 const ATTEMPTS = 3
@@ -61,12 +57,12 @@ export class RegisterOrganization {
       key: props.key,
       digest: await toSha256Hex(JSON.stringify(registration)),
     }
-    let failure = "catalog_write_conflict"
+    let failure: ApplicationError = new ConflictError("catalog_write_conflict")
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const prior = await this.deps.registrationsRepository.find(props.key)
       if (prior) return prior.replay(request.digest)
       const result = await this.attemptRegistration(request)
-      if (typeof result !== "string" || !RETRYABLE.has(result)) return result
+      if (!(result instanceof ApplicationError) || !RETRYABLE.has(result.code)) return result
       failure = result
     }
     return failure
@@ -78,19 +74,16 @@ export class RegisterOrganization {
       await this.deps.organizationsRepository.disclose(
         matches.map((match) => ({ id: match.id, revision: match.expected_revision + 1 })),
       )
-      return {
-        failure: "organization_ambiguous",
-        organization_ids: matches.map((match) => match.id),
-      } satisfies OrganizationAmbiguity
+      return new OrganizationAmbiguousError(matches.map((match) => match.id))
     }
     const existing = matches[0]
     const id = existing?.id ?? this.deps.newId()
     const replay = (await this.deps.organizationsRepository.load(id, request.key)).replay
-    if (replay) return "idempotency_key_reused"
+    if (replay) return new ConflictError("idempotency_key_reused")
     if (!existing)
       return this.save(request, OrganizationEntity.register(id, request.registration), "created")
     const absorbed = OrganizationEntity.absorb(existing, request.registration)
-    if (typeof absorbed === "string") return absorbed
+    if (absorbed instanceof ApplicationError) return absorbed
     if (absorbed) return this.save(request, absorbed, "updated")
     const revision = existing.expected_revision + 1
     await this.deps.organizationsRepository.disclose([{ id, revision }])
@@ -113,10 +106,10 @@ export class RegisterOrganization {
       [],
       [this.deps.registrationsRepository.prepareSave(receipt)],
     )
-    if (saved === "idempotency_key_reused")
+    if (saved instanceof ApplicationError && saved.code === "idempotency_key_reused")
       return (
         (await this.deps.registrationsRepository.find(request.key))?.replay(request.digest) ?? saved
       )
-    return typeof saved === "string" ? saved : receipt.result
+    return saved instanceof ApplicationError ? saved : receipt.result
   }
 }

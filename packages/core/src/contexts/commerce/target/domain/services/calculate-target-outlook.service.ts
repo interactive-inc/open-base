@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import type { TargetProbabilityRecord } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import type { TargetOutlook } from "@open-base/core/commerce/target/lib/target-outlook-rules"
@@ -32,11 +33,6 @@ export type TargetOutlookInput = Readonly<{
   orders: readonly OutlookOrder[]
 }>
 
-export type TargetOutlookFailure =
-  | "target_outlook_unattributed"
-  | "target_probability_mismatch"
-  | "target_outlook_overflow"
-
 export class CalculateTargetOutlookService {
   private static readonly safe = (value: bigint) =>
     value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= -BigInt(Number.MAX_SAFE_INTEGER)
@@ -46,12 +42,12 @@ export class CalculateTargetOutlookService {
    * 掛けて1円未満を切り捨てた額の合計。実績は、期間の日に確定した円の受注の合意した総額の合計。商談と受注に担当が無いため、
    * 会社全体の目標だけを計算し、組織と担当者の目標は計算しない。
    */
-  calculateTargetOutlook(input: TargetOutlookInput): TargetOutlook | TargetOutlookFailure {
+  calculateTargetOutlook(input: TargetOutlookInput): TargetOutlook | ConflictError {
     const target = input.target.record
     const probability = input.probability.record
-    if (target.scope.kind !== "company") return "target_outlook_unattributed"
+    if (target.scope.kind !== "company") return new ConflictError("target_outlook_unattributed")
     if (probability.starts_on !== target.starts_on || probability.ends_on !== target.ends_on)
-      return "target_probability_mismatch"
+      return new ConflictError("target_probability_mismatch")
     const within = (day: string) => target.starts_on <= day && day <= target.ends_on
 
     const candidates = input.opportunities.filter((item) => within(item.expected_close_on))
@@ -87,7 +83,7 @@ export class CalculateTargetOutlookService {
       !CalculateTargetOutlookService.safe(projected) ||
       !CalculateTargetOutlookService.safe(gap)
     )
-      return "target_outlook_overflow"
+      return new ConflictError("target_outlook_overflow")
 
     return {
       target: {

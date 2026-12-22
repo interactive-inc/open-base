@@ -1,9 +1,11 @@
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 import { expect, test } from "vitest"
 import { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
 import {
   reportId,
   submissionOf,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 test("匿名の通報は区分のほかに送った人を指す値を持たず、余分な項目は受け付けない", () => {
@@ -51,11 +53,17 @@ test("通報の版は人の本人だけが足し、同じ状態を続けて記�
     WhistleblowingReportRevisionEntity.change("received", revision, { decidedByHuman: true }),
   ).toBeInstanceOf(WhistleblowingReportRevisionEntity)
   expect(
-    WhistleblowingReportRevisionEntity.change("received", revision, { decidedByHuman: false }),
-  ).toBe("whistleblowing_human_handler_required")
+    failureOf(
+      WhistleblowingReportRevisionEntity.change("received", revision, { decidedByHuman: false }),
+    ),
+  ).toEqual([ForbiddenError, "whistleblowing_human_handler_required"])
   expect(
-    WhistleblowingReportRevisionEntity.change("investigating", revision, { decidedByHuman: true }),
-  ).toBe("whistleblowing_status_unchanged")
+    failureOf(
+      WhistleblowingReportRevisionEntity.change("investigating", revision, {
+        decidedByHuman: true,
+      }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_status_unchanged"])
   expect(() =>
     WhistleblowingReportRevisionEntity.change(
       "investigating",

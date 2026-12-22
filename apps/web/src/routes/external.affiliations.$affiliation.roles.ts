@@ -1,10 +1,12 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { affiliationFailure, AffiliationReferences } from "@/api/http/affiliation-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { AffiliationReferences } from "@/api/http/external/affiliation-references"
 import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import { RecordAffiliationRole } from "@open-base/core/external/affiliation/application/record-affiliation-role"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
@@ -77,7 +79,7 @@ export const POST = factory.createHandlers(
       key: key.data,
       today: references.today,
     })
-    if (typeof result === "string") affiliationFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

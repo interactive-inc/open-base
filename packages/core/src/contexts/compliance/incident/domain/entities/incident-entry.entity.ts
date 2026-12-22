@@ -1,17 +1,12 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
 import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 import {
   CheckIncidentCorrectionService,
   type IncidentCorrection,
-  type IncidentCorrectionFailure,
 } from "@open-base/core/compliance/incident/domain/services/check-incident-correction.service"
 
 const checkIncidentCorrectionService = new CheckIncidentCorrectionService()
-
-export type IncidentEntryFailure =
-  | "incident_closed"
-  | "incident_entry_in_future"
-  | IncidentCorrectionFailure
 
 export type IncidentEntryContext = IncidentCorrection<IncidentEntryChange> &
   Readonly<{ status: IncidentChange["status"]; now: Date }>
@@ -54,10 +49,11 @@ export class IncidentEntryEntity {
   static append(
     input: IncidentEntryChange,
     context: IncidentEntryContext,
-  ): IncidentEntryEntity | IncidentEntryFailure {
+  ): IncidentEntryEntity | ApplicationError {
     const next = new IncidentEntryChange(input)
-    if (context.status === "closed") return "incident_closed"
-    if (Date.parse(next.occurred_at) > context.now.getTime()) return "incident_entry_in_future"
+    if (context.status === "closed") return new ConflictError("incident_closed")
+    if (Date.parse(next.occurred_at) > context.now.getTime())
+      return new ConflictError("incident_entry_in_future")
     const correction = checkIncidentCorrectionService.checkIncidentCorrection(next, context)
     if (correction) return correction
     return new IncidentEntryEntity({

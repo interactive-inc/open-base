@@ -1,20 +1,12 @@
+import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
 import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 import {
   CheckIncidentCorrectionService,
   type IncidentCorrection,
-  type IncidentCorrectionFailure,
 } from "@open-base/core/compliance/incident/domain/services/check-incident-correction.service"
 
 const checkIncidentCorrectionService = new CheckIncidentCorrectionService()
-
-export type IncidentReportFailure =
-  | "incident_human_decision_required"
-  | "incident_closed"
-  | "incident_report_recipient_invalid"
-  | "incident_report_sent_in_future"
-  | "incident_report_sent_before_discovery"
-  | IncidentCorrectionFailure
 
 export type IncidentReportContext = IncidentCorrection<IncidentReportChange> &
   Readonly<{
@@ -82,19 +74,20 @@ export class IncidentReportEntity {
   static append(
     input: IncidentReportChange,
     context: IncidentReportContext,
-  ): IncidentReportEntity | IncidentReportFailure {
+  ): IncidentReportEntity | ApplicationError {
     const next = new IncidentReportChange(input)
-    if (!context.decidedByHuman) return "incident_human_decision_required"
-    if (context.status === "closed") return "incident_closed"
+    if (!context.decidedByHuman) return new ForbiddenError("incident_human_decision_required")
+    if (context.status === "closed") return new ConflictError("incident_closed")
     const recipient = next.recipient
     if (
       !RECIPIENTS[next.kind].includes(recipient.type) ||
       (recipient.type === "other" && recipient.description === null)
     )
-      return "incident_report_recipient_invalid"
+      return new ConflictError("incident_report_recipient_invalid")
     const sentAt = Date.parse(next.sent_at)
-    if (sentAt > context.now.getTime()) return "incident_report_sent_in_future"
-    if (sentAt < Date.parse(context.discoveredAt)) return "incident_report_sent_before_discovery"
+    if (sentAt > context.now.getTime()) return new ConflictError("incident_report_sent_in_future")
+    if (sentAt < Date.parse(context.discoveredAt))
+      return new ConflictError("incident_report_sent_before_discovery")
     const correction = checkIncidentCorrectionService.checkIncidentCorrection(next, context)
     if (correction) return correction
     return new IncidentReportEntity({

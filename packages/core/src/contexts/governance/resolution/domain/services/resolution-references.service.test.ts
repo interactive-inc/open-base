@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
 import { frozenOfficerOf } from "@open-base/core/governance/resolution/test/resolution.test-support"
@@ -11,13 +12,15 @@ test("取締役の任期を照合し、同じ人物の代表取締役の任期�
     officer_id: "representative-term",
     officer_revision: 4,
   }
-  expect(service.validateOfficerTerms([director], new Map())).toBe("resolution_officer_not_found")
-  expect(
-    service.validateOfficerTerms(
-      [{ ...director, officer_id: representative.officer_id }],
-      new Map([[representative.officer_id, representative]]),
-    ),
-  ).toBe("resolution_officer_kind_mismatch")
+  const resolutionOfficerNotFound = service.validateOfficerTerms([director], new Map())
+  expect(resolutionOfficerNotFound).toBeInstanceOf(NotFoundError)
+  expect(resolutionOfficerNotFound).toMatchObject({ code: "resolution_officer_not_found" })
+  const resolutionOfficerKindMismatch = service.validateOfficerTerms(
+    [{ ...director, officer_id: representative.officer_id }],
+    new Map([[representative.officer_id, representative]]),
+  )
+  expect(resolutionOfficerKindMismatch).toBeInstanceOf(ConflictError)
+  expect(resolutionOfficerKindMismatch).toMatchObject({ code: "resolution_officer_kind_mismatch" })
   const terms = new Map([[director.officer_id, director]])
   expect(service.validateOfficerTerms([director], terms)).toBeNull()
   expect(

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { sourceFreezeFields } from "@open-base/core/system/record/lib/preservation/record-source-freeze-fields"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -84,7 +85,7 @@ export class RecordSourceFreezeRepository {
     freeze: RecordSourceFreezeEntity,
     audit: SystemAuditEventProps,
     previous: RecordSourceFreezeEntity | null = null,
-  ): Promise<"written" | "conflict" | Error> {
+  ): Promise<"written" | Error> {
     const value = sourceFreezeFields(freeze)
     const db = this.c.env.DB
     const mutation =
@@ -122,7 +123,7 @@ export class RecordSourceFreezeRepository {
           cause.message,
         )
       )
-        return "conflict"
+        return new ConflictError("conflict", undefined, { cause })
       return new Error("record source freeze write failed", { cause })
     }
   }

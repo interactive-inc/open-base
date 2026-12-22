@@ -1,6 +1,7 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryHarassmentRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-harassment.repository"
 import { type InquiryHarassmentChange } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
@@ -62,7 +63,7 @@ function fake(
     escalationRole: role,
     checkEmployee: async (id) => {
       asked.push(`employee:${id}`)
-      return state.employeeMissing ? "employee_not_found" : [guardOf("employee")]
+      return state.employeeMissing ? new NotFoundError("employee_not_found") : [guardOf("employee")]
     },
   }
   return { context, preparation, saved, asked }
@@ -82,17 +83,17 @@ test("申し出は一つの問い合わせに一つで、申し出た従業員�
   })
   expect(asked).toEqual([`employee:${flag.raised_by_employee_id}`])
   expect(saved[0]?.references).toEqual([guardOf("employee")])
-  for (const [state, failure] of [
-    [{ otherCase: true }, "inquiry_harassment_exists"],
-    [{ employeeMissing: true }, "employee_not_found"],
+  for (const [state, kind, failure] of [
+    [{ otherCase: true }, ConflictError, "inquiry_harassment_exists"],
+    [{ employeeMissing: true }, NotFoundError, "employee_not_found"],
   ] as const) {
     const other = fake(state)
-    expect(
-      await new RecordInquiryHarassment(unitContext, {
-        ...other.context,
-        ...other.preparation,
-      }).execute({ ...flag, key: "key" }),
-    ).toBe(failure)
+    const result = await new RecordInquiryHarassment(unitContext, {
+      ...other.context,
+      ...other.preparation,
+    }).execute({ ...flag, key: "key" })
+    expect(result).toBeInstanceOf(kind)
+    expect(result).toMatchObject({ code: failure })
     expect(other.saved).toEqual([])
   }
 })
@@ -117,11 +118,11 @@ test("引き上げは従業員を確かめ直さず、引き上げ先のロー�
   })
   expect(asked).toEqual([`role:${role}`])
   const invalid = fake({ latest, roleValid: false })
-  expect(
-    await new RecordInquiryHarassment(unitContext, {
-      ...invalid.context,
-      ...invalid.preparation,
-    }).execute({ ...escalation, key: "key" }),
-  ).toBe("inquiry_escalation_role_invalid")
+  const inquiryEscalationRoleInvalid = await new RecordInquiryHarassment(unitContext, {
+    ...invalid.context,
+    ...invalid.preparation,
+  }).execute({ ...escalation, key: "key" })
+  expect(inquiryEscalationRoleInvalid).toBeInstanceOf(ConflictError)
+  expect(inquiryEscalationRoleInvalid).toMatchObject({ code: "inquiry_escalation_role_invalid" })
   expect(invalid.saved).toEqual([])
 })

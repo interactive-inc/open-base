@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   healthDesignationRules,
   type HealthDesignation,
@@ -6,15 +7,6 @@ import {
 } from "@open-base/core/safety/health/lib/health-designation-rules"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
-
-export type HealthDesignationFailure =
-  | "health_designation_human_required"
-  | "health_designation_transition_invalid"
-  | "health_designation_content_fixed"
-  | "health_designation_acknowledgment_invalid"
-  | "health_designation_acknowledger_mismatch"
-  | "health_designation_approval_required"
-  | "health_designation_approval_mismatch"
 
 /** 書き込みの前に読む、指定の最新の版。 */
 export type HealthDesignationState = Readonly<{
@@ -36,13 +28,6 @@ const TRANSITIONS: Readonly<Record<HealthDesignationChange["type"], Transition>>
   designated: { from: ["proposed"], to: "designated" },
   acknowledged: { from: ["designated"], to: "unchanged" },
   released: { from: ["designated"], to: "released" },
-}
-
-/** 担当者として健康の記録を読める指定か。指定を受けて本人が受諾し、まだ解除していない指定に限る。 */
-export function isEffectiveHealthDesignation(
-  designation: Pick<HealthDesignation, "status" | "acknowledged_on">,
-) {
-  return designation.status === "designated" && designation.acknowledged_on !== null
 }
 
 type Props = Readonly<{
@@ -86,6 +71,11 @@ export class HealthDesignationEntity {
     Object.freeze(this)
   }
 
+  /** 担当者として健康の記録を読める指定か。指定を受けて本人が受諾し、まだ解除していない指定に限る。 */
+  static isEffective(designation: Pick<HealthDesignation, "status" | "acknowledged_on">) {
+    return designation.status === "designated" && designation.acknowledged_on !== null
+  }
+
   static change(
     current: HealthDesignationState | null,
     input: HealthDesignation,
@@ -95,39 +85,40 @@ export class HealthDesignationEntity {
       decidedByHuman: boolean
       approval: ApprovedSubmission | null
     }>,
-  ): HealthDesignationEntity | HealthDesignationFailure {
+  ): HealthDesignationEntity | ApplicationError {
     const next = Object.freeze(healthDesignationRules.healthDesignationSchema.parse(input))
-    if (!context.decidedByHuman) return "health_designation_human_required"
+    if (!context.decidedByHuman) return new ForbiddenError("health_designation_human_required")
     const previous = current?.designation ?? null
     const transition = TRANSITIONS[next.change.type]
     if (!transition.from.includes(previous?.status ?? null))
-      return "health_designation_transition_invalid"
+      return new ConflictError("health_designation_transition_invalid")
     const expected = transition.to === "unchanged" ? previous?.status : transition.to
-    if (next.status !== expected) return "health_designation_transition_invalid"
+    if (next.status !== expected) return new ConflictError("health_designation_transition_invalid")
     if (
       previous &&
       (previous.employee_id !== next.employee_id ||
         previous.role !== next.role ||
         JSON.stringify(previous.scopes) !== JSON.stringify(next.scopes))
     )
-      return "health_designation_content_fixed"
+      return new ConflictError("health_designation_content_fixed")
     const acknowledging = next.change.type === "acknowledged"
     const acknowledgedOn = acknowledging ? context.today : (previous?.acknowledged_on ?? null)
     if (
       next.acknowledged_on !== acknowledgedOn ||
       (acknowledging && previous?.acknowledged_on !== null)
     )
-      return "health_designation_acknowledgment_invalid"
+      return new ConflictError("health_designation_acknowledgment_invalid")
     if (acknowledging && context.actorEmployeeId !== next.employee_id)
-      return "health_designation_acknowledger_mismatch"
+      return new ForbiddenError("health_designation_acknowledger_mismatch")
     if (next.change.type === "designated") {
       const payload =
         previous && current
           ? healthApprovalRules.healthApprovalPayloadOf(previous, current.revision)
           : null
-      if (!context.approval || !payload) return "health_designation_approval_required"
+      if (!context.approval || !payload)
+        return new ConflictError("health_designation_approval_required")
       if (!context.approval.matches(next.change.application_number, payload))
-        return "health_designation_approval_mismatch"
+        return new ConflictError("health_designation_approval_mismatch")
     }
     return new HealthDesignationEntity({
       id: next.id,

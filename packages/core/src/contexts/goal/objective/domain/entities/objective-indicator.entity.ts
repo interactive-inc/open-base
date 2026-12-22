@@ -1,9 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   ObjectiveIndicatorValue,
   type ObjectiveIndicatorCommand,
 } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { z } from "zod"
 
 export const objectiveIndicatorSnapshotSchema =
@@ -14,11 +15,6 @@ export const objectiveIndicatorSnapshotSchema =
       "target scale",
     )
 export type ObjectiveIndicatorSnapshot = z.infer<typeof objectiveIndicatorSnapshotSchema>
-
-export type ObjectiveIndicatorFailure =
-  | "objective_indicator_revision_conflict"
-  | "objective_indicator_retired"
-  | "invalid_objective_indicator_transition"
 
 type Props = Readonly<{
   id: string
@@ -72,25 +68,26 @@ export class ObjectiveIndicatorEntity {
   static change(
     previous: ObjectiveIndicatorSnapshot | null,
     input: ObjectiveIndicatorCommand,
-  ): ObjectiveIndicatorEntity | ObjectiveIndicatorFailure {
+  ): ObjectiveIndicatorEntity | ApplicationError {
     const next = new ObjectiveIndicatorValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "objective_indicator_revision_conflict"
-    if (previous?.status === "retired") return "objective_indicator_retired"
+      return new ConflictError("objective_indicator_revision_conflict")
+    if (previous?.status === "retired") return new ConflictError("objective_indicator_retired")
     if (!previous) {
-      if (next.action !== "define") return "invalid_objective_indicator_transition"
+      if (next.action !== "define")
+        return new ConflictError("invalid_objective_indicator_transition")
     } else {
       if (
         previous.id !== next.id ||
         previous.objective_id !== next.objective_id ||
         next.action === "define"
       )
-        return "invalid_objective_indicator_transition"
+        return new ConflictError("invalid_objective_indicator_transition")
       if (next.action === "retire") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
         const before = omitKeys(previous, ["action", "reason", "expected_revision", "status"])
         if (JSON.stringify(kept) !== JSON.stringify(before))
-          return "invalid_objective_indicator_transition"
+          return new ConflictError("invalid_objective_indicator_transition")
       }
     }
     return new ObjectiveIndicatorEntity({

@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
 
 type Deps = Readonly<{
@@ -10,9 +13,7 @@ type Deps = Readonly<{
    */
   checkReferences: (
     command: Omit<Props, "key">,
-  ) => Promise<
-    readonly WriteEffect[] | "person_not_found" | "organization_not_found" | "employee_not_found"
-  >
+  ) => Promise<readonly WriteEffect[] | ApplicationError>
   provisionsRepository: PrivacyProvisionRepository
 }>
 
@@ -63,18 +64,18 @@ export class RecordPrivacyProvision {
       const snapshot = omitKeys(replay.snapshot, ["retain_until"])
       return sameJson(snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision, retain_until: replay.snapshot.retain_until }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const provision = PrivacyProvisionEntity.change(
       latest,
       omitKeys(props, ["key"]),
       this.deps.today,
     )
-    if (typeof provision === "string") return provision
+    if (provision instanceof ApplicationError) return provision
     const references = await this.deps.checkReferences(props)
-    if (typeof references === "string") return references
+    if (references instanceof ApplicationError) return references
     const saved = await this.deps.provisionsRepository.save(provision, props.key, references)
-    if (typeof saved === "string") return saved
+    if (saved instanceof ApplicationError) return saved
     return { ...saved, retain_until: provision.retainUntil }
   }
 }

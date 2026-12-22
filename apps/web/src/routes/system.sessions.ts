@@ -1,6 +1,6 @@
 /** /system/sessions */
 import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import {
   SystemAuthenticationRateLimitedError,
   SystemCredentialsInvalidError,

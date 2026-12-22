@@ -1,7 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 import {
   ObjectiveVisibilityService,
@@ -53,17 +55,17 @@ export class RecordObjectiveIndicator {
       const stored = omitKeys(replay.snapshot, ["status"])
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const viewer = this.deps.viewer
     const objective = await this.deps.objectivesRepository.latest(props.objective_id)
     if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer))
-      return "objective_unavailable"
+      return new ConflictError("objective_unavailable")
     if (!objectiveVisibilityService.canManageObjective(objective.snapshot, viewer.employeeId))
-      return "objective_manager_required"
-    if (objective.snapshot.status !== "active") return "objective_finalized"
+      return new ConflictError("objective_manager_required")
+    if (objective.snapshot.status !== "active") return new ConflictError("objective_finalized")
     const indicator = ObjectiveIndicatorEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof indicator === "string") return indicator
+    if (indicator instanceof ApplicationError) return indicator
     return this.deps.indicatorsRepository.save(indicator, props.key, [
       this.deps.objectivesRepository.requireManageable(props.objective_id, viewer.employeeId),
     ])

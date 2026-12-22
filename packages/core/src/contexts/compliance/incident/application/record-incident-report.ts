@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentReportEntity } from "@open-base/core/compliance/incident/domain/entities/incident-report.entity"
 
@@ -45,10 +47,10 @@ export class RecordIncidentReport {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "now", "decidedByHuman"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "incident_report_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("incident_report_exists")
     const state = await this.deps.incidentsRepository.readState(props.incident_id)
-    if (!state) return "incident_not_found"
+    if (!state) return new NotFoundError("incident_not_found")
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
@@ -60,7 +62,7 @@ export class RecordIncidentReport {
       discoveredAt: state.incident.discovered_at,
       ...correction,
     })
-    if (typeof report === "string") return report
+    if (report instanceof ApplicationError) return report
     return this.deps.reportsRepository.save(report, props.key, [
       this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
     ])

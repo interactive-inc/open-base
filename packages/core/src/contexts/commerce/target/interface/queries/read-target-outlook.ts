@@ -1,7 +1,9 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import {
   buildTargetOutlook,
   type TargetSalesSource,
@@ -29,7 +31,7 @@ export class ReadTargetOutlook {
 
   async execute(props: Props) {
     const built = await buildTargetOutlook({ ...props, ...this.sources }, props.targetId, "view")
-    if (typeof built === "string") return built
+    if (built instanceof ApplicationError) return built
     const snapshots = await this.sources.targetSnapshotRepository.forTarget(props.targetId)
     return {
       outlook: built.outlook,

@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
 import type { AccidentRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
 
 type Deps = Readonly<{
@@ -13,7 +16,7 @@ type Deps = Readonly<{
    * 被災した従業員がCompanyの名簿にいることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。退職した人の記録も
    * 残すので、在籍は求めない。
    */
-  checkEmployee: (employeeId: string) => Promise<readonly WriteEffect[] | "employee_not_found">
+  checkEmployee: (employeeId: string) => Promise<readonly WriteEffect[] | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -51,18 +54,19 @@ export class RecordAccident {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if ((state?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if ((state?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const accident = AccidentEntity.change(state?.accident ?? null, omitKeys(props, ["key"]), {
       today: this.deps.today,
     })
-    if (typeof accident === "string") return accident
+    if (accident instanceof ApplicationError) return accident
     const references: WriteEffect[] = []
     if (state)
       references.push(this.deps.accidentsRepository.requireRevision(props.id, state.revision))
     else {
       const employee = await this.deps.checkEmployee(props.employee_id)
-      if (typeof employee === "string") return employee
+      if (employee instanceof ApplicationError) return employee
       references.push(...employee)
     }
     return this.deps.accidentsRepository.save(accident, props.key, references)

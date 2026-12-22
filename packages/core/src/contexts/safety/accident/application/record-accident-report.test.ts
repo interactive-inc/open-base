@@ -1,3 +1,4 @@
+import { NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -52,7 +53,7 @@ test("災害は最初の版で従業員を名簿で確かめ、同じバッチ�
       ...context,
       today,
       checkEmployee: async (id: string) =>
-        id === injured ? [guardOf("employee")] : ("employee_not_found" as const),
+        id === injured ? [guardOf("employee")] : new NotFoundError("employee_not_found"),
     }).execute({ ...accidentOf(), key: "key" }),
   ).toEqual({ id: accidentId, revision: 1 })
   expect(context.saved[0]).toEqual([guardOf("employee")])
@@ -60,9 +61,9 @@ test("災害は最初の版で従業員を名簿で確かめ、同じバッチ�
     await new RecordAccident(unitContext, {
       ...fake(),
       today,
-      checkEmployee: async () => "employee_not_found" as const,
+      checkEmployee: async () => new NotFoundError("employee_not_found"),
     }).execute({ ...accidentOf({ employee_id: crypto.randomUUID() }), key: "key" }),
-  ).toBe("employee_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "employee_not_found" })
 })
 
 test("報告を出した記録は指す災害の読んだ版を同じバッチで確かめる", async () => {
@@ -84,5 +85,5 @@ test("報告を出した記録は指す災害の読んだ版を同じバッチ�
       key: "key",
       context: { today },
     }),
-  ).toBe("accident_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "accident_not_found" })
 })

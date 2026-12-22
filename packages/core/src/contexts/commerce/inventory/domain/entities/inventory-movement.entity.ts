@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   InventoryMovementChangeValue,
   type InventoryMovementCommand,
@@ -9,18 +10,6 @@ import {
   type StoredInventoryStocktake,
   inventoryLedgerRules,
 } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
-
-export type InventoryMovementFailure =
-  | "inventory_movement_in_future"
-  | "inventory_stocktake_adjustment_reserved"
-  | "inventory_item_not_found"
-  | "inventory_item_not_effective"
-  | "inventory_item_discontinued"
-  | "inventory_unit_mismatch"
-  | "inventory_location_not_found"
-  | "inventory_location_not_active"
-  | "inventory_period_counted"
-  | "inventory_on_hand_negative"
 
 /** 入出庫を確かめるときに読む、記録済みの品目、置き場、棚卸と、触れる品目と置き場の組の増減。 */
 export type InventoryMovementContext = Readonly<{
@@ -100,10 +89,10 @@ export class InventoryMovementEntity {
   static record(
     input: InventoryMovementCommand,
     context: InventoryMovementContext,
-  ): InventoryMovementEntity | InventoryMovementFailure {
+  ): InventoryMovementEntity | ConflictError {
     const next = new InventoryMovementChangeValue(input)
     if (next.movement.kind === "adjustment" && next.movement.stocktake !== null)
-      return "inventory_stocktake_adjustment_reserved"
+      return new ConflictError("inventory_stocktake_adjustment_reserved")
     return InventoryMovementEntity.check(next, context)
   }
 
@@ -111,28 +100,30 @@ export class InventoryMovementEntity {
   static fromStocktake(
     input: InventoryMovementCommand,
     context: InventoryMovementContext,
-  ): InventoryMovementEntity | InventoryMovementFailure {
+  ): InventoryMovementEntity | ConflictError {
     return InventoryMovementEntity.check(new InventoryMovementChangeValue(input), context)
   }
 
   private static check(
     change: InventoryMovementChangeValue,
     context: InventoryMovementContext,
-  ): InventoryMovementEntity | InventoryMovementFailure {
+  ): InventoryMovementEntity | ConflictError {
     const next = change.movement
-    if (change.effective_on > context.today) return "inventory_movement_in_future"
+    if (change.effective_on > context.today)
+      return new ConflictError("inventory_movement_in_future")
     const entries = inventoryLedgerRules.entriesOf(next, "")
     for (const entry of entries) {
       const items = context.items.get(entry.item_id)
-      if (!items?.length) return "inventory_item_not_found"
+      if (!items?.length) return new ConflictError("inventory_item_not_found")
       const item = inventoryLedgerRules.versionOn(items, entry.effective_on)
-      if (!item) return "inventory_item_not_effective"
-      if (items[0]?.unit !== entry.unit) return "inventory_unit_mismatch"
-      if (entry.kind === "receipt" && item.status !== "active") return "inventory_item_discontinued"
+      if (!item) return new ConflictError("inventory_item_not_effective")
+      if (items[0]?.unit !== entry.unit) return new ConflictError("inventory_unit_mismatch")
+      if (entry.kind === "receipt" && item.status !== "active")
+        return new ConflictError("inventory_item_discontinued")
       const locations = context.locations.get(entry.location_id)
-      if (!locations?.length) return "inventory_location_not_found"
+      if (!locations?.length) return new ConflictError("inventory_location_not_found")
       if (inventoryLedgerRules.versionOn(locations, entry.effective_on)?.status !== "active")
-        return "inventory_location_not_active"
+        return new ConflictError("inventory_location_not_active")
       if (
         inventoryLedgerRules.countedBy(
           context.stocktakes,
@@ -141,7 +132,7 @@ export class InventoryMovementEntity {
           entry.stocktake_id,
         )
       )
-        return "inventory_period_counted"
+        return new ConflictError("inventory_period_counted")
     }
     const rejecting = new Set(
       entries
@@ -152,7 +143,7 @@ export class InventoryMovementEntity {
       inventoryLedgerRules.firstNegativeBalance([...context.entries, ...entries], rejecting) !==
       null
     )
-      return "inventory_on_hand_negative"
+      return new ConflictError("inventory_on_hand_negative")
     return new InventoryMovementEntity({
       id: change.id,
       expectedRevision: change.expected_revision,

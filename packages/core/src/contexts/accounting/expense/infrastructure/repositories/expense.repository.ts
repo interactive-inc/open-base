@@ -1,14 +1,14 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { expenseRevisions as expenses } from "@open-base/core/database/schema/accounting/expense/expenses"
 import {
-  expenseApprovalPayloadOf,
   expenseSnapshotSchema,
   type ExpenseCorrectedTarget,
-  type ExpenseEntity,
   type ExpenseSnapshot,
+  ExpenseEntity,
 } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -103,7 +103,7 @@ export class ExpenseRepository {
         "request_id",
       ])
       const parsed = expenseSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
-      return { ...row, approval_payload: expenseApprovalPayloadOf(parsed) }
+      return { ...row, approval_payload: ExpenseEntity.approvalPayloadOf(parsed) }
     })
   }
 
@@ -255,14 +255,14 @@ export class ExpenseRepository {
       if (prior)
         return prior.snapshot_json === JSON.stringify(snapshot)
           ? { id: prior.record_id, revision: prior.revision }
-          : ("idempotency_key_reused" as const)
+          : new ConflictError("idempotency_key_reused")
       const message = error instanceof Error ? error.message : ""
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
-      if (failure) return failure
+      if (failure) return new ConflictError(failure, undefined, { cause: error })
       if ((references.length || effects.length) && /malformed JSON|integer overflow/i.test(message))
-        return "reference_unavailable" as const
+        return new ConflictError("reference_unavailable", undefined, { cause: error })
       if (/constraint|catalog_revision_conflict/i.test(message))
-        return "expense_write_conflict" as const
+        return new ConflictError("expense_write_conflict", undefined, { cause: error })
       throw error
     }
   }

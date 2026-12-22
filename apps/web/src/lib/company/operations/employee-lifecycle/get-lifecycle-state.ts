@@ -1,4 +1,4 @@
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-workforce-state"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -147,7 +147,7 @@ export class GetLifecycleState {
     }
     const unitById = new Map(
       organization.snapshot.units
-        .filter((unit) => !unit.isVoid && periodContainsDate(unit, asOf))
+        .filter((unit) => !unit.isVoid && new HalfOpenPeriod(unit).containsDate(asOf))
         .map((unit) => [unit.organizationUnitId, unit]),
     )
 

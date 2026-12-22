@@ -1,3 +1,4 @@
+import { NotFoundError } from "@open-base/core/lib/errors"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PlanImpactService } from "@open-base/core/work/plan/domain/services/plan-impact.service"
@@ -20,7 +21,7 @@ export class ReadPlanImpact {
 
   async execute(props: Props) {
     const phase = await this.phasesRepository.latest(props.phaseId)
-    if (!phase) return "plan_phase_unavailable"
+    if (!phase) return new NotFoundError("plan_phase_unavailable")
     const graph = await this.phasesRepository.graph(phase.snapshot.project_id)
     const versions = new Map(graph.phases.map((item) => [item.snapshot.id, item]))
     const affected = planImpactService

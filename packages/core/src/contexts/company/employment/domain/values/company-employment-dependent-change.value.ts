@@ -1,4 +1,4 @@
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -86,7 +86,7 @@ export class CompanyEmploymentDependentChangeValue {
           !period.isVoid &&
           period.employeeId === props.employeeId &&
           (!employmentBound || period.employmentId === employmentId) &&
-          periodContainsDate(period, entry[1]),
+          new HalfOpenPeriod(period).containsDate(entry[1]),
       )
       const assigned =
         source?.type !== "organizational-authority" ||
@@ -95,7 +95,7 @@ export class CompanyEmploymentDependentChangeValue {
             !period.isVoid &&
             period.employeeId === props.employeeId &&
             period.employmentPeriodId === employmentId &&
-            periodContainsDate(period, entry[1]) &&
+            new HalfOpenPeriod(period).containsDate(entry[1]) &&
             (source.readText("scopeType") !== "organization-unit" ||
               period.organizationUnitId === source.readText("scopeId")),
         )

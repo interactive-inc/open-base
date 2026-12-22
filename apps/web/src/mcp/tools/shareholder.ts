@@ -5,8 +5,10 @@ import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/d
 import { ShareClassValue } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
-import { apiRequest } from "@/mcp/lib/api-client"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { readOnly, write } from "@/mcp/lib/api-tool"
+import { segment } from "@/mcp/lib/segment"
+import { apiRequest } from "@/mcp/lib/api-request"
 
 const root = "/governance"
 const range = {

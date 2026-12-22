@@ -1,3 +1,4 @@
+import { UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
 
@@ -41,7 +42,10 @@ export class AnnouncementNotificationAdapter {
         })),
       },
     ])
-    if (statements instanceof Error) return "announcement_notification_unavailable" as const
+    if (statements instanceof Error)
+      return new UnavailableError("announcement_notification_unavailable", undefined, {
+        cause: statements,
+      })
     return statements
   }
 }

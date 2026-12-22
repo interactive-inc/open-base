@@ -1,7 +1,7 @@
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { SystemRoleGrantGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-role-grant-guard.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { integer, sqliteTable } from "drizzle-orm/sqlite-core"

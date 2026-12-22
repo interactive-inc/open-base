@@ -3,8 +3,10 @@ import { ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/v
 import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
-import { apiRequest } from "@/mcp/lib/api-client"
+import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { segment } from "@/mcp/lib/segment"
+import { apiRequest } from "@/mcp/lib/api-request"
 
 const page = {
   id: z.uuid().optional(),

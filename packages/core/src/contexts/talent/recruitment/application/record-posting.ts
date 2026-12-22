@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
 
@@ -77,11 +79,11 @@ export class RecordPosting {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const posting = PostingEntity.change(latest, omitKeys(props, ["key"]), this.deps.employeeId)
-    if (typeof posting === "string") return posting
+    if (posting instanceof ApplicationError) return posting
     if (props.status === "open" && !(await this.deps.active(props.selectors)))
-      return "recruitment_selector_unavailable"
+      return new ConflictError("recruitment_selector_unavailable")
     return this.deps.postingRepository.save(posting, props.key)
   }
 }

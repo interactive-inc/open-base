@@ -1,3 +1,5 @@
+import { ConflictError } from "@open-base/core/lib/errors"
+
 /** 登録の結果。新しく作った（created）、版を足した（updated）、足すものが無く版を足さなかった（unchanged）。 */
 export type PersonRegistrationOutcome = "created" | "updated" | "unchanged"
 
@@ -42,7 +44,9 @@ export class PersonRegistrationEntity {
     return { id: person_id, revision, outcome }
   }
 
-  replay(requestDigest: string): PersonRegistrationResult | "idempotency_key_reused" {
-    return this.requestDigest === requestDigest ? this.result : "idempotency_key_reused"
+  replay(requestDigest: string): PersonRegistrationResult | ConflictError {
+    return this.requestDigest === requestDigest
+      ? this.result
+      : new ConflictError("idempotency_key_reused")
   }
 }

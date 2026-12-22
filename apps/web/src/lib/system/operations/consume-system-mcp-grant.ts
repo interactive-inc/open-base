@@ -1,4 +1,5 @@
-import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { RecordSystemIdentityLoginTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/record-system-identity-login-token.adapter"
 import type { McpGrantPayload } from "@open-base/core/system/identity/lib/auth/verify-mcp-grant-token"
 

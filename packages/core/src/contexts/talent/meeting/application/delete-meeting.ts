@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -22,8 +23,10 @@ export class DeleteMeeting {
 
   async execute(props: Props) {
     const result = await this.deps.meetingRepository.delete(new RevisionToDelete(props))
-    if (result === "catalog_record_unavailable") return "meeting_unavailable"
-    if (typeof result === "string") return "stale_meeting_revision"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("meeting_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("stale_meeting_revision", undefined, { cause: result })
     return result
   }
 }

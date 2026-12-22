@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
 import type { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 
@@ -70,10 +73,11 @@ export class RecordWhistleblowingDesignation {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if ((state?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if ((state?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     if (!state && (await this.deps.designationsRepository.hasOpenFor(props.employee_id)))
-      return "whistleblowing_designation_open"
+      return new ConflictError("whistleblowing_designation_open")
     const change = props.change
     const applicationNumber =
       change.type === "designated" || change.type === "released" ? change.application_number : null
@@ -87,7 +91,7 @@ export class RecordWhistleblowingDesignation {
       decidedByHuman: this.deps.decidedByHuman,
       approval: authorization?.approval ?? null,
     })
-    if (typeof designation === "string") return designation
+    if (designation instanceof ApplicationError) return designation
     const references: WriteEffect[] = []
     if (state)
       references.push(this.deps.designationsRepository.requireRevision(props.id, state.revision))
@@ -97,7 +101,7 @@ export class RecordWhistleblowingDesignation {
         props.employee_id,
         this.deps.today,
       )
-      if (typeof employee === "string") return employee
+      if (employee instanceof ApplicationError) return employee
       references.push(...employee)
     }
     return this.deps.designationsRepository.save(designation, props.key, references)

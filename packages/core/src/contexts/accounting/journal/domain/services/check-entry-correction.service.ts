@@ -1,4 +1,5 @@
-import { sameJson } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 
 type Entry = Pick<
@@ -29,23 +30,20 @@ export class CheckEntryCorrectionService {
    * 計上した仕訳の訂正を確かめる。取消の仕訳は計上した元の仕訳を一度だけ打ち消し、取消の仕訳そのものは
    * 取り消さない。新しい仕訳は、元の仕訳の取消を計上した後に計上できる。
    */
-  checkEntryCorrection(
-    entry: Entry,
-    target: JournalCorrectionTarget | null,
-  ): "journal_correction_invalid" | "journal_replacement_unreversed" | null {
+  checkEntryCorrection(entry: Entry, target: JournalCorrectionTarget | null): ConflictError | null {
     const corrects = entry.corrects
     if (corrects === null) return null
     const original = target?.snapshot
     if (!original || original.id === entry.id || original.status !== "posted")
-      return "journal_correction_invalid"
+      return new ConflictError("journal_correction_invalid")
     if (corrects.kind === "reversal")
       return original.corrects?.kind !== "reversal" &&
         !target.reversed &&
         CheckEntryCorrectionService.mirrors(original, entry)
         ? null
-        : "journal_correction_invalid"
+        : new ConflictError("journal_correction_invalid")
     return entry.change.type === "posted" && !target.reversed
-      ? "journal_replacement_unreversed"
+      ? new ConflictError("journal_replacement_unreversed")
       : null
   }
 }

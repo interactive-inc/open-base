@@ -1,11 +1,9 @@
 import { zApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import {
-  loadSystemProcedure,
-  parseSystemProcedureInputSchema,
-  parseSystemProcedurePolicy,
-  publishSystemProcedure,
-} from "@/api/http/application-templates/lib/system-procedure-route"
+import { loadSystemProcedure } from "@/api/http/application-templates/lib/load-system-procedure"
+import { parseSystemProcedureInputSchema } from "@/api/http/application-templates/lib/parse-system-procedure-input-schema"
+import { parseSystemProcedurePolicy } from "@/api/http/application-templates/lib/parse-system-procedure-policy"
+import { publishSystemProcedure } from "@/api/http/application-templates/lib/publish-system-procedure"
 import {
   ForbiddenError,
   InternalError,
@@ -14,7 +12,7 @@ import {
   UnprocessableEntityError,
 } from "@/lib/http/errors"
 import { validateCodeParam } from "@/lib/http/validate-code-param"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
@@ -108,11 +106,12 @@ export const PUT = factory.createHandlers(
       policy,
       completionOperationKey: definition.completionOperationKey,
     })
-    if (saved === "revision_conflict") {
+    if (saved instanceof ApplicationConflictError) {
       throw toHttpException(
         new ApplicationConflictError(
           "workflow definition was updated by another administrator",
           "workflow_revision_conflict",
+          { cause: saved },
         ),
       )
     }

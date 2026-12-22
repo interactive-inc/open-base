@@ -4,7 +4,7 @@ import {
   whistleblowingAccessEvents as events,
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
-import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
+import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
@@ -32,7 +32,7 @@ export class WhistleblowingIntakeNoticeAdapter {
         WHERE event.actor = 'reporter' AND event.action IN ('submitted', 'message_added')
           AND event.occurred_on >= ${input.from} AND event.occurred_on < ${input.before}
           AND json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${JSON.stringify(input.kinds)}))
-          AND report.id NOT IN (${excludedReportIds(input.employeeId)})
+          AND report.id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(input.employeeId)})
         ORDER BY event.occurred_on`,
       ).all<{ occurred_on: string }>()
     ).results

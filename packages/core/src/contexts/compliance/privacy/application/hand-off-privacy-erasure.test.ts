@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { type PrivacyErasureOutcome } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
@@ -12,6 +13,7 @@ import {
   nextId,
   personId,
   requestOf,
+  failureOf,
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 const erasureRequest = requestOf({
@@ -76,45 +78,53 @@ test("引き渡し先の無い記録、別の従業員、本人確認の無い�
   const { handOff, calls } = handOffOf({ type: "erased", revision: 1 })
   const other = actionStoreOf(stateOf(erasureRequest))
   expect(
-    await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
-      id: nextId(),
-      request_id: erasureRequest.id,
-      target: { type: "other", owner: "paper archive", description: "Signed forms" },
-      blocked: null,
-      key: "key",
-    }),
-  ).toBe("privacy_erasure_owner_unknown")
+    failureOf(
+      await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
+        id: nextId(),
+        request_id: erasureRequest.id,
+        target: { type: "other", owner: "paper archive", description: "Signed forms" },
+        blocked: null,
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "privacy_erasure_owner_unknown"])
   expect(
-    await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
-      id: nextId(),
-      request_id: erasureRequest.id,
-      target: { type: "employee", employee_id: nextId(), template_code: "erasure" },
-      blocked: null,
-      key: "key",
-    }),
-  ).toBe("privacy_erasure_target_mismatch")
+    failureOf(
+      await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
+        id: nextId(),
+        request_id: erasureRequest.id,
+        target: { type: "employee", employee_id: nextId(), template_code: "erasure" },
+        blocked: null,
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "privacy_erasure_target_mismatch"])
   // 株主名簿の記載は社外の人物の請求に限り、従業員の請求からは引き渡さない。
   expect(
-    await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
-      id: nextId(),
-      request_id: erasureRequest.id,
-      target: { type: "shareholder", shareholder_id: nextId() },
-      blocked: null,
-      key: "key",
-    }),
-  ).toBe("privacy_erasure_target_mismatch")
+    failureOf(
+      await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
+        id: nextId(),
+        request_id: erasureRequest.id,
+        target: { type: "shareholder", shareholder_id: nextId() },
+        blocked: null,
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "privacy_erasure_target_mismatch"])
   const unverified = actionStoreOf(
     stateOf(erasureRequest, { verification: { requester: "failed", agent: null } }),
   )
   expect(
-    await new HandOffPrivacyErasure(unitContext, { ...unverified.store, handOff }).execute({
-      id: nextId(),
-      request_id: erasureRequest.id,
-      target: { type: "inquiry", inquiry_id: nextId(), basis: "retention_expired" },
-      blocked: null,
-      key: "key",
-    }),
-  ).toBe("privacy_identity_unverified")
+    failureOf(
+      await new HandOffPrivacyErasure(unitContext, { ...unverified.store, handOff }).execute({
+        id: nextId(),
+        request_id: erasureRequest.id,
+        target: { type: "inquiry", inquiry_id: nextId(), basis: "retention_expired" },
+        blocked: null,
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "privacy_identity_unverified"])
   expect(calls).toEqual([])
 })
 

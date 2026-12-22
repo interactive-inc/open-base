@@ -12,13 +12,8 @@ import {
   type WorkforceSchedule,
 } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { employeeIdentity } from "@open-base/core/company/workforce/lib/employee-identity"
-import {
-  periodContainsPeriod,
-  periodsHaveOverlap,
-  periodsOverlap,
-} from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import { isValidOrgResponsibilityType } from "@open-base/core/company/kernel/lib/org-responsibility-type"
 import { type OrganizationUnitPeriod } from "@open-base/core/company/organization/lib/organization-unit"
 
@@ -123,7 +118,7 @@ function validateWorkforceEmploymentStatuses(
   schedule: WorkforceLifecycleSchedule,
 ): WorkforceInvariantViolation | null {
   const employments = workforcePeriod.activeWorkforcePeriods(schedule.employments)
-  if (periodsHaveOverlap(employments)) {
+  if (HalfOpenPeriod.haveOverlap(employments)) {
     return new WorkforceInvariantViolationValue({
       code: "employment_overlap",
       message: "employment periods overlap",
@@ -133,7 +128,7 @@ function validateWorkforceEmploymentStatuses(
   const statuses = workforcePeriod.activeWorkforcePeriods(schedule.statuses)
   for (const status of statuses) {
     const employment = workforcePeriod.findWorkforceEmployment(schedule, status.employmentId)
-    if (employment === undefined || !periodContainsPeriod(employment, status)) {
+    if (employment === undefined || !new HalfOpenPeriod(employment).contains(status)) {
       return new WorkforceInvariantViolationValue({
         code: "status_outside_employment",
         message: "status is outside its employment",
@@ -230,11 +225,10 @@ function validateWorkforceResponsibilities(
       })
     }
     if (
-      !periodsContainPeriod(
+      !new HalfOpenPeriod(responsibility).isCoveredBy(
         organizationUnitPeriods.filter(
           (unit) => !unit.isVoid && unit.organizationUnitId === responsibility.organizationUnitId,
         ),
-        responsibility,
       )
     ) {
       return new WorkforceInvariantViolationValue({
@@ -247,7 +241,7 @@ function validateWorkforceResponsibilities(
       (period) =>
         !period.isVoid &&
         period.employmentId === responsibility.employmentId &&
-        periodContainsPeriod(period, responsibility),
+        new HalfOpenPeriod(period).contains(responsibility),
     )
     if (employment === undefined) {
       return new WorkforceInvariantViolationValue({
@@ -263,7 +257,7 @@ function validateWorkforceResponsibilities(
           period.employmentId === responsibility.employmentId &&
           period.organizationUnitId === responsibility.organizationUnitId,
       ) ?? []
-    if (!periodsContainPeriod(assignments, responsibility)) {
+    if (!new HalfOpenPeriod(responsibility).isCoveredBy(assignments)) {
       return new WorkforceInvariantViolationValue({
         code: "responsibility_without_assignment",
         message: "responsibility holder is not assigned to the organization unit",
@@ -279,7 +273,7 @@ function validateWorkforceResponsibilities(
           candidate.employeeId === responsibility.employeeId &&
           candidate.organizationUnitId === responsibility.organizationUnitId &&
           candidate.responsibilityType === responsibility.responsibilityType &&
-          periodsOverlap(candidate, responsibility),
+          new HalfOpenPeriod(candidate).overlaps(responsibility),
       )
     ) {
       return new WorkforceInvariantViolationValue({
@@ -298,18 +292,17 @@ function validateWorkforceAssignments(
   const assignments = workforcePeriod.activeWorkforcePeriods(schedule.assignments)
   for (const assignment of assignments) {
     const employment = workforcePeriod.findWorkforceEmployment(schedule, assignment.employmentId)
-    if (employment === undefined || !periodContainsPeriod(employment, assignment)) {
+    if (employment === undefined || !new HalfOpenPeriod(employment).contains(assignment)) {
       return new WorkforceInvariantViolationValue({
         code: "assignment_outside_employment",
         message: "assignment is outside its employment",
       })
     }
     if (
-      !periodsContainPeriod(
+      !new HalfOpenPeriod(assignment).isCoveredBy(
         organizationUnitPeriods.filter(
           (unit) => !unit.isVoid && unit.organizationUnitId === assignment.organizationUnitId,
         ),
-        assignment,
       )
     ) {
       return new WorkforceInvariantViolationValue({
@@ -326,7 +319,9 @@ function validateWorkforceAssignments(
   }
 
   if (
-    periodsHaveOverlap(assignments.filter((assignment) => assignment.assignmentType === "PRIMARY"))
+    HalfOpenPeriod.haveOverlap(
+      assignments.filter((assignment) => assignment.assignmentType === "PRIMARY"),
+    )
   ) {
     return new WorkforceInvariantViolationValue({
       code: "primary_assignment_overlap",
@@ -341,7 +336,7 @@ function validateWorkforceAssignments(
           candidate.periodId !== assignment.periodId &&
           candidate.organizationUnitId === assignment.organizationUnitId &&
           candidate.assignmentType === assignment.assignmentType &&
-          periodsOverlap(candidate, assignment),
+          new HalfOpenPeriod(candidate).overlaps(assignment),
       )
     ) {
       return new WorkforceInvariantViolationValue({

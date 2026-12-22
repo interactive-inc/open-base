@@ -28,7 +28,7 @@
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存せず、合成側（`apps/web/src/api/http/plan-references.ts`）が案件とCompanyの公開操作を呼ぶ。applicationは `PlanPhaseReferences` と `PlanReportReferences` で受け取る。
+業務context同士は直接依存せず、合成側（`apps/web/src/api/http/work/plan-references.ts`）が案件とCompanyの公開操作を呼ぶ。applicationは `PlanPhaseReferences` と `PlanReportReferences` で受け取る。
 
 - 案件の状態は `work/project` の `interface/queries/read-open-project` で先に読み、`interface/queries/require-open-project` の文を工程と作業報告の保存と同じバッチに並べる。案件の最新の版が予定か進行中でなければ全体を取り消す。
 - 担当者の在籍はCompanyの `open-company-employee-directory` で今日の状態を読む。

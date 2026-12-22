@@ -1,3 +1,9 @@
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
 import { type HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
@@ -5,7 +11,6 @@ import { type HealthScope } from "@open-base/core/safety/health/lib/health-desig
 import { expect, test } from "vitest"
 import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
 import { handlerAccess, guardOf } from "@open-base/core/safety/health/test/application.test-support"
-import { UnavailableError } from "@open-base/core/lib/errors"
 import type { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
 import {
   checkupOf,
@@ -52,9 +57,9 @@ const preparation = {
   decidedByHuman: true,
   scopes: new Set<HealthScope>(["checkup", "interview", "stress_check"]),
   checkEmployee: async (employeeId: string) =>
-    employeeId === worker ? [guardOf("employee")] : ("employee_not_found" as const),
+    employeeId === worker ? [guardOf("employee")] : new NotFoundError("employee_not_found"),
   checkWorkingTime: async (_employeeId: string, ids: readonly string[]) =>
-    ids.length ? [guardOf("working_time")] : ("working_time_not_found" as const),
+    ids.length ? [guardOf("working_time")] : new NotFoundError("working_time_not_found"),
 }
 
 test("健康診断の結果を、版と従業員を確かめる文と同じバッチで残す", async () => {
@@ -78,13 +83,13 @@ test("受け持たない範囲の記録と無い記録は同じく見つから�
       ...preparation,
       scopes: new Set<HealthScope>(["stress_check"]),
     }).execute({ ...checkupOf(), key: "key" }),
-  ).toBe("health_record_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "health_record_not_found" })
   expect(
     await new RecordHealthRecord(unitContext, { ...fake().context, ...preparation }).execute({
       ...checkupOf({ expected_revision: 1, reason: "Corrected." }),
       key: "key",
     }),
-  ).toBe("health_record_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "health_record_not_found" })
 })
 
 test("AIの要求は読む前に拒否する", async () => {
@@ -94,7 +99,7 @@ test("AIの要求は読む前に拒否する", async () => {
       ...preparation,
       decidedByHuman: false,
     }).execute({ ...checkupOf(), key: "key" }),
-  ).toBe("health_human_handler_required")
+  ).toMatchObject({ constructor: ForbiddenError, code: "health_human_handler_required" })
 })
 
 test("面接指導は勤務の記録の参照を勤務の公開操作で確かめ、同じバッチに並べる", async () => {
@@ -126,7 +131,7 @@ test("同意を得た結果は実施の記録を確かめ、取り消されて�
       ...resultOf(),
       key: "key",
     }),
-  ).toBe("stress_check_round_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "stress_check_round_not_found" })
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、版の食い違いは競合", async () => {
@@ -151,13 +156,13 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...checkupOf({ abnormal_finding: false }),
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(
     await new RecordHealthRecord(unitContext, {
       ...fake({ current: checkupOf() }).context,
       ...preparation,
     }).execute({ ...checkupOf(), key: "key" }),
-  ).toBe("catalog_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })
 
 test("暗号化した項目を開けないか暗号化できなければ、書かずに失敗を返す", async () => {
@@ -173,18 +178,18 @@ test("暗号化した項目を開けないか暗号化できなければ、書�
       ...failing({ load: async () => unavailable }),
       ...preparation,
     }).execute({ ...checkupOf(), key: "key" }),
-  ).toBe("health_record_content_unavailable")
+  ).toMatchObject({ constructor: UnavailableError, code: "health_record_content_unavailable" })
   expect(
     await new RecordHealthRecord(unitContext, {
       ...failing({ readState: async () => unavailable }),
       ...preparation,
     }).execute({ ...checkupOf({ expected_revision: 1, reason: "Corrected." }), key: "key" }),
-  ).toBe("health_record_content_unavailable")
+  ).toMatchObject({ constructor: UnavailableError, code: "health_record_content_unavailable" })
   expect(saved).toEqual([])
   expect(
     await new RecordHealthRecord(unitContext, {
-      ...failing({ save: async () => "health_record_content_unavailable" as const }),
+      ...failing({ save: async () => new UnavailableError("health_record_content_unavailable") }),
       ...preparation,
     }).execute({ ...checkupOf(), key: "key" }),
-  ).toBe("health_record_content_unavailable")
+  ).toMatchObject({ constructor: UnavailableError, code: "health_record_content_unavailable" })
 })

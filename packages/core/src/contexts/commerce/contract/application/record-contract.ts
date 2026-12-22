@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
 
 type Deps = Readonly<{
@@ -94,10 +97,10 @@ export class RecordContract {
       const stored = omitKeys(replay.snapshot, ["deadline_on"])
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const contract = ContractEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof contract === "string") return contract
+    if (contract instanceof ApplicationError) return contract
     return this.deps.contractRepository.save(
       contract,
       props.key,

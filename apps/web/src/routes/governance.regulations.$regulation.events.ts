@@ -1,21 +1,18 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { RegulationRenewalAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-renewal.adapter"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { regulationEventCommandSchema } from "@open-base/core/governance/regulation/interface/regulation-event.schema"
 import { RecordRegulationEvent } from "@open-base/core/governance/regulation/application/record-regulation-event"
 import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
 
 const params = z.strictObject({ regulation: z.uuid().lowercase() })
-const NOT_FOUND = new Set([
-  "regulation_not_found",
-  "regulation_revision_not_found",
-  "regulation_event_not_found",
-])
 
 // @authorization permission - 在籍と規程の参照権限を検査し、規程の周知、届出、意見の聴取、知らせた記録と取消を返し、読んだ規程を監査に残す
 export const GET = factory.createHandlers(verifyBearer, zValidator("param", params), async (c) => {
@@ -61,13 +58,7 @@ export const POST = factory.createHandlers(
       ...c.req.valid("json"),
       key: key.data,
     })
-    if (
-      result === "regulation_notification_unavailable" ||
-      result === "employee_directory_unavailable"
-    )
-      throw new HTTPException(503, { message: result })
-    if (typeof result === "string")
-      throw new HTTPException(NOT_FOUND.has(result) ? 404 : 409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

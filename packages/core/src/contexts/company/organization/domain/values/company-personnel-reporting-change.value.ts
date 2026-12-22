@@ -1,4 +1,4 @@
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -132,7 +132,7 @@ export class CompanyPersonnelReportingChangeValue {
   }
 
   private static contains(period: Period, date: CalendarDate): boolean {
-    return periodContainsDate(period, date)
+    return new HalfOpenPeriod(period).containsDate(date)
   }
 
   private static at(history: ReadonlyArray<ResourceRevisionValue>, date: CalendarDate) {

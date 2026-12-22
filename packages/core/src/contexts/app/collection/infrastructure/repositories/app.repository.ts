@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError, UnprocessableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EmployeeReferencesService } from "@open-base/core/app/collection/domain/services/employee-references.service"
 import { CollectionMigrationRepository } from "@open-base/core/app/collection/infrastructure/repositories/collection-migration.repository"
@@ -55,7 +56,7 @@ export class AppRepository {
     ])
     const row = result.at(-1)?.results[0]
     if (!row) return null
-    if (row.fingerprint !== fingerprint) return "conflict" as const
+    if (row.fingerprint !== fingerprint) return new ConflictError("conflict")
     const audit = access.auditRead(command.appId, "replay", {
       operation: command.action,
       command_id: command.commandId,
@@ -114,7 +115,7 @@ export class AppRepository {
   }
   async save(access: AppWriteAccess, change: AppChangeEntity, fingerprint: string) {
     if (!(change instanceof AppChangeEntity) || change.actor !== access.actor)
-      return "forbidden" as const
+      return new ForbiddenError("forbidden")
     const actor = change.actor
     const definition = change.definition
     const row = change.row
@@ -159,7 +160,7 @@ export class AppRepository {
           db,
           sql`SELECT definition_json FROM ${collectionVersions} WHERE organization_id=${actor.organizationId} AND app_id=${change.appId} AND version=${change.expectedPublishedVersion}`,
         ).first<string>("definition_json")
-        if (!raw) return "conflict" as const
+        if (!raw) return new ConflictError("conflict")
         const previous = collectionRules.appDefinition.parse(JSON.parse(raw))
         if (change.migration) {
           const migrations = new CollectionMigrationRepository(this.c)
@@ -172,17 +173,18 @@ export class AppRepository {
             plan: change.migration,
             canReferenceEmployees: access.canReferenceEmployees,
           })
-          if (!migration) return "invalid" as const
+          if (!migration) return new UnprocessableError("invalid")
           statements.push(...migration)
         } else if (!definitionImpactService.isCompatible(previous, definition))
-          return "migration_required" as const
+          return new ConflictError("migration_required")
       }
     } else {
       const collection = definition.collections.find((c) => c.id === row?.collectionId)
-      if (!row || !collection) return "invalid" as const
+      if (!row || !collection) return new UnprocessableError("invalid")
       if (row.state === "active") {
         const ids = employeeReferencesService.collect(collection, row)
-        if (ids.length && !(await access.canReferenceEmployees(ids))) return "forbidden" as const
+        if (ids.length && !(await access.canReferenceEmployees(ids)))
+          return new ForbiddenError("forbidden")
       }
       statements.push(...projectRecord(db, scope, version, sequence, collection, row, now))
     }
@@ -201,7 +203,7 @@ export class AppRepository {
           error.message,
         )
       )
-        return "conflict" as const
+        return new ConflictError("conflict", undefined, { cause: error })
       throw error
     }
   }

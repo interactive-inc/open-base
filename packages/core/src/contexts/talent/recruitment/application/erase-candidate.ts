@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { CandidateErasureRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/candidate-erasure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CandidateErasureEntity } from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
@@ -34,10 +35,10 @@ export class EraseCandidate {
     if (replay)
       return replay.candidate_id === props.candidate_id && replay.basis === props.basis
         ? replay
-        : "idempotency_key_reused"
-    if (erased) return "recruitment_candidate_erased"
+        : new ConflictError("idempotency_key_reused")
+    if (erased) return new ConflictError("recruitment_candidate_erased")
     const erasure = CandidateErasureEntity.plan(omitKeys(props, ["key"]), targets, this.deps.today)
-    if (typeof erasure === "string") return erasure
+    if (erasure instanceof ApplicationError) return erasure
     return this.deps.candidateErasureRepository.save(erasure, props.key)
   }
 }

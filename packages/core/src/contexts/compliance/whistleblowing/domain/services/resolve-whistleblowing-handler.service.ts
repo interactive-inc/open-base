@@ -1,6 +1,7 @@
+import { ForbiddenError } from "@open-base/core/lib/errors"
 import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
 import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
-import { isEffectiveDesignation } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 
 /** 要求の主体について、合成側が認証の結果とCompanyの名簿から確かめた事実。 */
 export type WhistleblowingRequester = Readonly<{
@@ -30,11 +31,13 @@ export class ResolveWhistleblowingHandlerService {
    */
   resolveWhistleblowingHandler(
     requester: WhistleblowingRequester,
-  ): WhistleblowingHandlerGrant | "whistleblowing_handler_required" {
+  ): WhistleblowingHandlerGrant | ForbiddenError {
     if (!requester.human || requester.machine || !requester.activeEmployee)
-      return "whistleblowing_handler_required"
-    const effective = requester.designations.filter(isEffectiveDesignation)
-    if (effective.length === 0) return "whistleblowing_handler_required"
+      return new ForbiddenError("whistleblowing_handler_required")
+    const effective = requester.designations.filter((designation) =>
+      WhistleblowingDesignationEntity.isEffective(designation),
+    )
+    if (effective.length === 0) return new ForbiddenError("whistleblowing_handler_required")
     return {
       kinds: new Set(effective.flatMap((designation) => designation.kinds)),
       designationIds: effective.map((designation) => designation.id),

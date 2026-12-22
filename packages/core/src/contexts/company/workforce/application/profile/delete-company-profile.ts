@@ -3,7 +3,10 @@ import type { CompanyProfileChangeRepository } from "@open-base/core/company/wor
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyProfileChangeEntity } from "@open-base/core/company/workforce/domain/entities/company-profile-change.entity"
 import { type CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import {
+  CompanyResourceValidationError,
+  CompanyForbiddenError,
+} from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 
@@ -39,7 +42,7 @@ export class DeleteCompanyProfile {
 
   async execute(props: Props): Promise<Result> {
     const aggregate = CompanyProfileChangeEntity.plan("delete", this.deps.actor, props)
-    if (aggregate === "forbidden") return { kind: "forbidden" }
+    if (aggregate instanceof CompanyForbiddenError) return { kind: "forbidden" }
     if (aggregate instanceof Error) return { kind: "invalid", error: aggregate }
     try {
       return await this.deps.companyProfileChangeRepository.save(

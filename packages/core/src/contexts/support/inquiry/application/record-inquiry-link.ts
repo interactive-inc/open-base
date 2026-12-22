@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryLinkRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-link.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
@@ -25,9 +28,7 @@ export type InquiryLinkReferences<Effect extends object> = Readonly<{
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   confirmedByHuman: boolean
   /** 結び付け先が記録されていることを確かめ、組織なら法人番号を読む。 */
-  checkTarget: (
-    target: Props["target"],
-  ) => Promise<InquiryLinkTarget<Effect> | "person_not_found" | "organization_not_found">
+  checkTarget: (target: Props["target"]) => Promise<InquiryLinkTarget<Effect> | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -62,23 +63,23 @@ export class RecordInquiryLink {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
     if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated))
-      return "inquiry_not_found"
-    if (state.erased) return "inquiry_erased"
+      return new NotFoundError("inquiry_not_found")
+    if (state.erased) return new ConflictError("inquiry_erased")
     const target = await this.deps.checkTarget(props.target)
-    if (typeof target === "string") return target
+    if (target instanceof ApplicationError) return target
     const link = InquiryLinkEntity.change(latest, omitKeys(props, ["key"]), state.inquiry, {
       confirmedByHuman: this.deps.confirmedByHuman,
       organizationCorporateNumber: target.corporateNumber,
     })
-    if (typeof link === "string") return link
+    if (link instanceof ApplicationError) return link
     if (
       props.status === "confirmed" &&
       (await this.deps.linksRepository.hasOtherConfirmed(props.inquiry_id, props.id))
     )
-      return "inquiry_link_already_confirmed"
+      return new ConflictError("inquiry_link_already_confirmed")
     return this.deps.linksRepository.save(link, props.key, target.statements)
   }
 }

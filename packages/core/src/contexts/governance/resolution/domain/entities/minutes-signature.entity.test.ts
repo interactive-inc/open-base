@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
 import { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
@@ -20,7 +21,7 @@ function minutesVersion(form: "paper" | "electronic", status: "draft" | "confirm
     signatures: [],
     decidedByHuman: true,
   })
-  if (typeof draft === "string") throw new Error(draft)
+  if (draft instanceof ApplicationError) throw draft
   return { revision: 1, snapshot: { ...toMinutesRecord(draft), status } }
 }
 
@@ -30,30 +31,50 @@ test("署名は議事録の最新の下書きの版に、出席した取締役�
   expect(MinutesSignatureEntity.record(signatureOf(meeting, signer, 1), context)).toBeInstanceOf(
     MinutesSignatureEntity,
   )
-  expect(MinutesSignatureEntity.record(signatureOf(meeting, signer, 2), context)).toBe(
-    "resolution_signature_target_invalid",
+  const resolutionSignatureTargetInvalid = MinutesSignatureEntity.record(
+    signatureOf(meeting, signer, 2),
+    context,
   )
-  expect(
-    MinutesSignatureEntity.record(signatureOf(meeting, signer, 1), {
+  expect(resolutionSignatureTargetInvalid).toBeInstanceOf(ConflictError)
+  expect(resolutionSignatureTargetInvalid).toMatchObject({
+    code: "resolution_signature_target_invalid",
+  })
+  const resolutionSignatureTargetInvalid2 = MinutesSignatureEntity.record(
+    signatureOf(meeting, signer, 1),
+    {
       ...context,
       minutes: minutesVersion("electronic", "confirmed"),
-    }),
-  ).toBe("resolution_signature_target_invalid")
-  expect(MinutesSignatureEntity.record(signatureOf(meeting, meeting.id, 1), context)).toBe(
-    "resolution_signer_not_attendee",
+    },
   )
-  expect(
-    MinutesSignatureEntity.record(
-      signatureOf(meeting, signer, 1, { method: "name_and_seal" }),
-      context,
-    ),
-  ).toBe("resolution_signature_method_mismatch")
-  expect(
-    MinutesSignatureEntity.record(signatureOf(meeting, signer, 1), {
+  expect(resolutionSignatureTargetInvalid2).toBeInstanceOf(ConflictError)
+  expect(resolutionSignatureTargetInvalid2).toMatchObject({
+    code: "resolution_signature_target_invalid",
+  })
+  const resolutionSignerNotAttendee = MinutesSignatureEntity.record(
+    signatureOf(meeting, meeting.id, 1),
+    context,
+  )
+  expect(resolutionSignerNotAttendee).toBeInstanceOf(ConflictError)
+  expect(resolutionSignerNotAttendee).toMatchObject({ code: "resolution_signer_not_attendee" })
+  const resolutionSignatureMethodMismatch = MinutesSignatureEntity.record(
+    signatureOf(meeting, signer, 1, { method: "name_and_seal" }),
+    context,
+  )
+  expect(resolutionSignatureMethodMismatch).toBeInstanceOf(ConflictError)
+  expect(resolutionSignatureMethodMismatch).toMatchObject({
+    code: "resolution_signature_method_mismatch",
+  })
+  const resolutionSignatureMethodMismatch2 = MinutesSignatureEntity.record(
+    signatureOf(meeting, signer, 1),
+    {
       ...context,
       minutes: minutesVersion("paper"),
-    }),
-  ).toBe("resolution_signature_method_mismatch")
+    },
+  )
+  expect(resolutionSignatureMethodMismatch2).toBeInstanceOf(ConflictError)
+  expect(resolutionSignatureMethodMismatch2).toMatchObject({
+    code: "resolution_signature_method_mismatch",
+  })
   expect(
     MinutesSignatureEntity.record(signatureOf(meeting, signer, 1, { method: "name_and_seal" }), {
       ...context,
@@ -61,15 +82,20 @@ test("署名は議事録の最新の下書きの版に、出席した取締役�
     }),
   ).toBeInstanceOf(MinutesSignatureEntity)
   const late = signatureOf(meeting, signer, 1)
-  expect(
-    MinutesSignatureEntity.record(
-      { ...late, verification: { ...late.verification, verified_at: "2027-07-01T00:00:00+09:00" } },
-      context,
-    ),
-  ).toBe("resolution_signature_verified_in_future")
-  expect(
-    MinutesSignatureEntity.record(signatureOf(meeting, signer, 1), { ...context, minutes: null }),
-  ).toBe("resolution_minutes_not_found")
+  const resolutionSignatureVerifiedInFuture = MinutesSignatureEntity.record(
+    { ...late, verification: { ...late.verification, verified_at: "2027-07-01T00:00:00+09:00" } },
+    context,
+  )
+  expect(resolutionSignatureVerifiedInFuture).toBeInstanceOf(ConflictError)
+  expect(resolutionSignatureVerifiedInFuture).toMatchObject({
+    code: "resolution_signature_verified_in_future",
+  })
+  const resolutionMinutesNotFound = MinutesSignatureEntity.record(signatureOf(meeting, signer, 1), {
+    ...context,
+    minutes: null,
+  })
+  expect(resolutionMinutesNotFound).toBeInstanceOf(NotFoundError)
+  expect(resolutionMinutesNotFound).toMatchObject({ code: "resolution_minutes_not_found" })
 })
 
 test("監査役会の議事録には出席した監査役だけが署名し、報告のために出席した人は署名しない", () => {
@@ -81,7 +107,7 @@ test("監査役会の議事録には出席した監査役だけが署名し、�
     signatures: [],
     decidedByHuman: true,
   })
-  if (typeof draft === "string") throw new Error(draft)
+  if (draft instanceof ApplicationError) throw draft
   const context = {
     minutes: { revision: 1, snapshot: toMinutesRecord(draft) },
     meeting: auditVersion,
@@ -92,9 +118,12 @@ test("監査役会の議事録には出席した監査役だけが署名し、�
   expect(MinutesSignatureEntity.record(signatureOf(audit, auditor.id, 1), context)).toBeInstanceOf(
     MinutesSignatureEntity,
   )
-  expect(MinutesSignatureEntity.record(signatureOf(audit, reporter.id, 1), context)).toBe(
-    "resolution_signer_not_attendee",
+  const resolutionSignerNotAttendee = MinutesSignatureEntity.record(
+    signatureOf(audit, reporter.id, 1),
+    context,
   )
+  expect(resolutionSignerNotAttendee).toBeInstanceOf(ConflictError)
+  expect(resolutionSignerNotAttendee).toMatchObject({ code: "resolution_signer_not_attendee" })
 })
 
 function toMinutesRecord(value: MinutesEntity) {

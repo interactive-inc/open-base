@@ -1,10 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { describe, expect, test } from "vitest"
 import {
-  FixedAssetEntity,
-  disposalJournalDraft,
-  fixedAssetApprovalPayloadOf,
-  fixedAssetCommandOf,
   type FixedAssetSnapshot,
+  FixedAssetEntity,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
 import { DepreciationCalculator } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
 import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
@@ -25,7 +23,7 @@ const next = (
   snapshot: FixedAssetSnapshot,
   extra: Partial<FixedAssetChangeValue>,
 ): Readonly<FixedAssetChangeValue> => ({
-  ...fixedAssetCommandOf(snapshot),
+  ...FixedAssetEntity.commandOf(snapshot),
   expected_revision: snapshot.expected_revision + 1,
   ...extra,
 })
@@ -37,7 +35,7 @@ function registered(extra: Partial<FixedAssetChangeValue> = {}) {
     assetOf({ change: { type: "drafted" }, ...extra }),
     contextOf({ thresholdYen: 0 }),
   )
-  const payload = fixedAssetApprovalPayloadOf(draft)
+  const payload = FixedAssetEntity.approvalPayloadOf(draft)
   if (!payload) throw new Error("no payload")
   return snapshotOf(
     draft,
@@ -69,9 +67,9 @@ describe("登録", () => {
       rule_version: "straight_line:2007-04-01",
       residual_yen: 1,
     })
-    expect(FixedAssetEntity.change(null, assetOf(), contextOf({ thresholdYen: 1000000 }))).toBe(
-      "fixed_asset_approval_required",
-    )
+    expect(
+      FixedAssetEntity.change(null, assetOf(), contextOf({ thresholdYen: 1000000 })),
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_approval_required" })
   })
 
   test("下書きの版を本文にした本人以外の承認で登録し、本文の違う承認と最初の版の申請番号は拒否する", () => {
@@ -90,17 +88,17 @@ describe("登録", () => {
         command,
         contextOf({
           thresholdYen: 0,
-          approval: approvalFor(fixedAssetApprovalPayloadOf(other)!),
+          approval: approvalFor(FixedAssetEntity.approvalPayloadOf(other)!),
         }),
       ),
-    ).toBe("fixed_asset_approval_invalid")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_approval_invalid" })
     expect(
       FixedAssetEntity.change(
         null,
         assetOf({ change: { type: "registered", application_number: 7 } }),
         contextOf({ thresholdYen: 0 }),
       ),
-    ).toBe("fixed_asset_approval_invalid")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_approval_invalid" })
   })
 
   test("下書きは直せ、下書きと違う内容の登録と取り下げた下書きへの版は拒否する", () => {
@@ -113,7 +111,7 @@ describe("登録", () => {
         next(edited, { name: "Rack C", change: { type: "registered", application_number: null } }),
         contextOf(),
       ),
-    ).toBe("invalid_fixed_asset_transition")
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_fixed_asset_transition" })
     const withdrawn = snapshotOf(edited, next(edited, { change: { type: "withdrawn" } }))
     expect(withdrawn).toMatchObject({ status: "withdrawn", pending: null })
     expect(
@@ -122,7 +120,7 @@ describe("登録", () => {
         next(withdrawn, { change: { type: "drafted" } }),
         contextOf(),
       ),
-    ).toBe("fixed_asset_closed")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_closed" })
   })
 
   test("版の番号が直前の版の次でなければ競合にし、方法に合わない取得価額は登録しない", () => {
@@ -137,14 +135,14 @@ describe("登録", () => {
         },
         contextOf(),
       ),
-    ).toBe("fixed_asset_revision_conflict")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_revision_conflict" })
     expect(
       FixedAssetEntity.change(
         null,
         assetOf({ method: "immediate", useful_life_years: null, acquisition_cost_yen: 150000 }),
         contextOf(),
       ),
-    ).toBe("fixed_asset_cost_out_of_range")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_cost_out_of_range" })
   })
 
   test("主要な事業でない貸付けに使う資産は少額の資産にせず、申請の本文はその旨を持つときだけ載せる", () => {
@@ -154,23 +152,26 @@ describe("登録", () => {
       acquisition_cost_yen: 50000,
       non_core_lending: true,
     } as const
-    expect(FixedAssetEntity.change(null, assetOf(lent), contextOf())).toBe(
-      "fixed_asset_lending_excluded",
-    )
+    expect(FixedAssetEntity.change(null, assetOf(lent), contextOf())).toMatchObject({
+      constructor: ConflictError,
+      code: "fixed_asset_lending_excluded",
+    })
     const draft = snapshotOf(
       null,
       assetOf({ change: { type: "drafted" }, non_core_lending: true }),
       contextOf({ thresholdYen: 0 }),
     )
-    expect(JSON.parse(fixedAssetApprovalPayloadOf(draft)?.fixed_asset_terms ?? "{}")).toMatchObject(
-      { non_core_lending: true },
-    )
+    expect(
+      JSON.parse(FixedAssetEntity.approvalPayloadOf(draft)?.fixed_asset_terms ?? "{}"),
+    ).toMatchObject({ non_core_lending: true })
     const plain = snapshotOf(
       null,
       assetOf({ change: { type: "drafted" } }),
       contextOf({ thresholdYen: 0 }),
     )
-    expect(fixedAssetApprovalPayloadOf(plain)?.fixed_asset_terms).not.toContain("non_core_lending")
+    expect(FixedAssetEntity.approvalPayloadOf(plain)?.fixed_asset_terms).not.toContain(
+      "non_core_lending",
+    )
   })
 })
 
@@ -196,12 +197,12 @@ describe("訂正", () => {
         next(corrected, { change: { type: "corrected", application_number: null } }),
         contextOf(),
       ),
-    ).toBe("fixed_asset_unchanged")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_unchanged" })
   })
 
   test("取得価額の訂正は申請の版の承認を受け、償却を記録した後は取得日と方法を変えない", () => {
     const asset = registered()
-    const correction = { ...fixedAssetCommandOf(asset), acquisition_cost_yen: 1200000 }
+    const correction = { ...FixedAssetEntity.commandOf(asset), acquisition_cost_yen: 1200000 }
     const {
       id: _id,
       expected_revision: _r,
@@ -217,14 +218,14 @@ describe("訂正", () => {
         next(asset, { ...content, change: { type: "corrected", application_number: null } }),
         contextOf({ thresholdYen: 0 }),
       ),
-    ).toBe("fixed_asset_approval_required")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_approval_required" })
     const requested = snapshotOf(
       asset,
       next(asset, { correction: content, change: { type: "correction_requested" } }),
       contextOf({ thresholdYen: 0 }),
     )
     expect(requested).toMatchObject({ pending: "correct", acquisition_cost_yen: 1000000 })
-    const payload = fixedAssetApprovalPayloadOf(requested)!
+    const payload = FixedAssetEntity.approvalPayloadOf(requested)!
     expect(payload.fixed_asset_action).toBe("correct")
     const corrected = snapshotOf(
       requested,
@@ -254,7 +255,7 @@ describe("訂正", () => {
         }),
         contextOf({ thresholdYen: 0, last }),
       ),
-    ).toBe("fixed_asset_basis_fixed")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_basis_fixed" })
   })
 })
 
@@ -277,14 +278,14 @@ describe("除却と売却", () => {
         next(asset, { disposal, change: { type: "disposed", application_number: 9 } }),
         contextOf({ last }),
       ),
-    ).toBe("invalid_fixed_asset_transition")
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_fixed_asset_transition" })
     const requested = snapshotOf(
       asset,
       next(asset, { disposal, change: { type: "disposal_requested" } }),
       contextOf({ last }),
     )
     expect(requested).toMatchObject({ status: "in_service", pending: "dispose" })
-    const payload = fixedAssetApprovalPayloadOf(requested)!
+    const payload = FixedAssetEntity.approvalPayloadOf(requested)!
     const entry = crypto.randomUUID()
     const sold = snapshotOf(
       requested,
@@ -305,7 +306,7 @@ describe("除却と売却", () => {
       loss_yen: 0,
       journal_entry: { id: entry, revision: 1 },
     })
-    const draft = disposalJournalDraft(sold)
+    const draft = FixedAssetEntity.disposalJournalDraftOf(sold)
     expect(draft?.source).toEqual({
       context: "fixed_asset_disposal",
       record_id: sold.id,
@@ -324,7 +325,7 @@ describe("除却と売却", () => {
         next(sold, { disposal: null, change: { type: "withdrawn" } }),
         contextOf(),
       ),
-    ).toBe("fixed_asset_closed")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_closed" })
   })
 
   test("帳簿価額より安い除却は損にし、記録した月より前の除却と申請と違う内容は拒否する", () => {
@@ -336,7 +337,7 @@ describe("除却と売却", () => {
       next(asset, { disposal: scrapped, change: { type: "disposal_requested" } }),
       contextOf({ last }),
     )
-    const payload = fixedAssetApprovalPayloadOf(requested)!
+    const payload = FixedAssetEntity.approvalPayloadOf(requested)!
     const disposed = snapshotOf(
       requested,
       next(requested, { change: { type: "disposed", application_number: 9 } }),
@@ -369,10 +370,13 @@ describe("除却と売却", () => {
         next(earlyRequest, { change: { type: "disposed", application_number: 9 } }),
         contextOf({
           last,
-          approval: approvalFor(fixedAssetApprovalPayloadOf(earlyRequest)!, { number: 9 }),
+          approval: approvalFor(FixedAssetEntity.approvalPayloadOf(earlyRequest)!, { number: 9 }),
         }),
       ),
-    ).toBe("fixed_asset_disposal_before_depreciation")
+    ).toMatchObject({
+      constructor: ConflictError,
+      code: "fixed_asset_disposal_before_depreciation",
+    })
     expect(
       FixedAssetEntity.change(
         requested,
@@ -382,7 +386,7 @@ describe("除却と売却", () => {
         }),
         contextOf({ last, approval: approvalFor(payload, { number: 9 }) }),
       ),
-    ).toBe("invalid_fixed_asset_transition")
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_fixed_asset_transition" })
   })
 
   test("一括償却資産は除却しても償却を締めず、売却額を益にする", () => {
@@ -404,12 +408,12 @@ describe("除却と売却", () => {
       next(requested, { change: { type: "disposed", application_number: 9 } }),
       contextOf({
         accountId: approver,
-        approval: approvalFor(fixedAssetApprovalPayloadOf(requested)!, { number: 9 }),
+        approval: approvalFor(FixedAssetEntity.approvalPayloadOf(requested)!, { number: 9 }),
         journalEntryId: crypto.randomUUID(),
       }),
     )
     expect(sold.disposal_result).toMatchObject({ catch_up: null, gain_yen: 20000, loss_yen: 0 })
-    expect(disposalJournalDraft(sold)?.lines).toEqual([
+    expect(FixedAssetEntity.disposalJournalDraftOf(sold)?.lines).toEqual([
       { role: "proceeds", side: "debit", amount_yen: 20000 },
       { role: "gain", side: "credit", amount_yen: 20000 },
     ])
@@ -429,14 +433,14 @@ describe("除却と売却", () => {
       }),
     )
     const command = next(requested, { change: { type: "disposed", application_number: 9 } })
-    const approval = approvalFor(fixedAssetApprovalPayloadOf(requested)!, { number: 9 })
+    const approval = approvalFor(FixedAssetEntity.approvalPayloadOf(requested)!, { number: 9 })
     expect(
       FixedAssetEntity.change(
         requested,
         command,
         contextOf({ accountId: approver, approval, smeUsedYen: 2700000 }),
       ),
-    ).toBe("fixed_asset_sme_cap_exceeded")
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_sme_cap_exceeded" })
     const disposed = snapshotOf(
       requested,
       command,

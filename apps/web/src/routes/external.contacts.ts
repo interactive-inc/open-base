@@ -1,10 +1,12 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { contactFailure, ContactReferences } from "@/api/http/contact-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { ContactReferences } from "@/api/http/external/contact-references"
 import {
   ContactChangeValue,
   type ContactOwner,
@@ -102,7 +104,7 @@ export const POST = factory.createHandlers(
       ...references.owners,
     })
     const result = await recordContact.execute({ ...command, key: key.data })
-    if (typeof result === "string") contactFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

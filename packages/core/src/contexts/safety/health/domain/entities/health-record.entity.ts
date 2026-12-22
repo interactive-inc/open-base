@@ -1,4 +1,10 @@
 import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  type ApplicationError,
+} from "@open-base/core/lib/errors"
+import {
   healthRecordRules,
   type HealthRecord,
 } from "@open-base/core/safety/health/lib/health-record-rules"
@@ -8,21 +14,6 @@ import {
   type HealthOpinion,
 } from "@open-base/core/safety/health/lib/health-opinion-rules"
 import { HealthRetention } from "@open-base/core/safety/health/lib/retention/health-retention"
-
-export type HealthRecordFailure =
-  | "health_human_handler_required"
-  | "health_record_first_revision_invalid"
-  | "health_record_reason_required"
-  | "health_record_voided"
-  | "health_record_content_fixed"
-  | "health_record_in_future"
-  | "health_record_date_invalid"
-  | "health_checkup_submission_invalid"
-  | "health_measure_without_opinion"
-  | "health_interview_request_required"
-  | "health_working_time_required"
-  | "stress_check_round_not_found"
-  | "stress_check_consent_after_receipt"
 
 /** 書き込みの前に読む、記録の最新の版。 */
 export type HealthRecordState = Readonly<{ record: HealthRecord; revision: number }>
@@ -76,24 +67,26 @@ function checkFollowUp(
   startedOn: string,
   opinion: HealthOpinion | null,
   measure: HealthMeasure | null,
-): HealthRecordFailure | null {
-  if (measure && !opinion) return "health_measure_without_opinion"
-  if (opinion && opinion.heard_on < startedOn) return "health_record_date_invalid"
+): ApplicationError | null {
+  if (measure && !opinion) return new ConflictError("health_measure_without_opinion")
+  if (opinion && opinion.heard_on < startedOn)
+    return new ConflictError("health_record_date_invalid")
   if (measure && opinion && measure.decided_on < opinion.heard_on)
-    return "health_record_date_invalid"
+    return new ConflictError("health_record_date_invalid")
   return null
 }
 
 function checkType(
   record: HealthRecord,
   context: Readonly<{ roundExists: boolean }>,
-): HealthRecordFailure | null {
+): ApplicationError | null {
   switch (record.type) {
     case "checkup": {
       const submitted = HealthRetention.SUBMITTED_CHECKUP_KINDS.includes(record.kind)
-      if (submitted !== (record.submitted_on !== null)) return "health_checkup_submission_invalid"
+      if (submitted !== (record.submitted_on !== null))
+        return new ConflictError("health_checkup_submission_invalid")
       if (record.submitted_on !== null && record.submitted_on < record.examined_on)
-        return "health_record_date_invalid"
+        return new ConflictError("health_record_date_invalid")
       return checkFollowUp(record.examined_on, record.opinion, record.measure)
     }
     case "interview": {
@@ -101,26 +94,26 @@ function checkType(
         healthInterviewRules.REQUESTED_INTERVIEW_BASES.includes(record.basis) &&
         record.requested_on === null
       )
-        return "health_interview_request_required"
+        return new ConflictError("health_interview_request_required")
       if (record.requested_on !== null && record.requested_on > record.conducted_on)
-        return "health_record_date_invalid"
+        return new ConflictError("health_record_date_invalid")
       if (
         healthInterviewRules.WORKING_TIME_INTERVIEW_BASES.includes(record.basis) &&
         record.working_time === null
       )
-        return "health_working_time_required"
+        return new ConflictError("health_working_time_required")
       if (record.working_time && record.working_time.period_to > record.conducted_on)
-        return "health_record_date_invalid"
+        return new ConflictError("health_record_date_invalid")
       return checkFollowUp(record.conducted_on, record.opinion, record.measure)
     }
     case "stress_check_round":
       if (record.authority_report && record.authority_report.submitted_on < record.conducted_from)
-        return "health_record_date_invalid"
+        return new ConflictError("health_record_date_invalid")
       return null
     case "stress_check_result":
-      if (!context.roundExists) return "stress_check_round_not_found"
+      if (!context.roundExists) return new NotFoundError("stress_check_round_not_found")
       if (record.consent.obtained_on > record.received_on)
-        return "stress_check_consent_after_receipt"
+        return new ConflictError("stress_check_consent_after_receipt")
       return null
   }
 }
@@ -269,18 +262,19 @@ export class HealthRecordEntity {
     current: HealthRecordState | null,
     input: HealthRecord,
     context: Readonly<{ today: string; decidedByHuman: boolean; roundExists: boolean }>,
-  ): HealthRecordEntity | HealthRecordFailure {
+  ): HealthRecordEntity | ApplicationError {
     const next = Object.freeze(healthRecordRules.schema.parse(input))
-    if (!context.decidedByHuman) return "health_human_handler_required"
+    if (!context.decidedByHuman) return new ForbiddenError("health_human_handler_required")
     const previous = current?.record ?? null
     if (!previous && (next.status !== "recorded" || next.reason !== null))
-      return "health_record_first_revision_invalid"
-    if (previous && next.reason === null) return "health_record_reason_required"
-    if (previous?.status === "voided") return "health_record_voided"
+      return new ConflictError("health_record_first_revision_invalid")
+    if (previous && next.reason === null) return new ConflictError("health_record_reason_required")
+    if (previous?.status === "voided") return new ConflictError("health_record_voided")
     if (previous && JSON.stringify(fixedOf(previous)) !== JSON.stringify(fixedOf(next)))
-      return "health_record_content_fixed"
-    if (next.recorded_on !== context.today) return "health_record_date_invalid"
-    if (datesOf(next).some((day) => day > context.today)) return "health_record_in_future"
+      return new ConflictError("health_record_content_fixed")
+    if (next.recorded_on !== context.today) return new ConflictError("health_record_date_invalid")
+    if (datesOf(next).some((day) => day > context.today))
+      return new ConflictError("health_record_in_future")
     const failure = checkType(next, context)
     if (failure) return failure
     return new HealthRecordEntity({

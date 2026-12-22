@@ -1,13 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   ContactChangeValue,
   type MarketingEmail,
 } from "@open-base/core/external/contact/domain/values/contact-change.value"
-
-export type ContactFailure =
-  | "contact_revision_conflict"
-  | "contact_subject_fixed"
-  | "contact_voided"
-  | "contact_marketing_record_removed"
 
 type MarketingEvent = NonNullable<MarketingEmail["consent"]>
 
@@ -83,18 +78,18 @@ export class ContactEntity {
   static change(
     previous: ContactChangeValue | null,
     input: ContactChangeValue,
-  ): ContactEntity | ContactFailure {
+  ): ContactEntity | ConflictError {
     const next = new ContactChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "contact_revision_conflict"
-    if (previous?.status === "voided") return "contact_voided"
+      return new ConflictError("contact_revision_conflict")
+    if (previous?.status === "voided") return new ConflictError("contact_voided")
     if (
       previous &&
       (previous.id !== next.id ||
         JSON.stringify(previous.owner) !== JSON.stringify(next.owner) ||
         previous.channel.type !== next.channel.type)
     )
-      return "contact_subject_fixed"
+      return new ConflictError("contact_subject_fixed")
     const before = previous?.marketing_email ?? null
     const after = next.marketing_email
     if (
@@ -102,7 +97,7 @@ export class ContactEntity {
       (regresses(before.consent, after?.consent ?? null) ||
         regresses(before.refusal, after?.refusal ?? null))
     )
-      return "contact_marketing_record_removed"
+      return new ConflictError("contact_marketing_record_removed")
     return new ContactEntity({
       id: next.id,
       baseRevision: next.expected_revision,

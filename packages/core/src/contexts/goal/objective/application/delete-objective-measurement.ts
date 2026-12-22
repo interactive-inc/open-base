@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -47,17 +48,21 @@ export class DeleteObjectiveMeasurement {
       !objective ||
       !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
     )
-      return "objective_measurement_unavailable"
+      return new NotFoundError("objective_measurement_unavailable")
     if (
       measurement.snapshot.recorded_by !== props.viewer.employeeId &&
       !objectiveVisibilityService.canManageObjective(objective.snapshot, props.viewer.employeeId)
     )
-      return "objective_manager_required"
+      return new ConflictError("objective_manager_required")
     if (measurement.revision !== command.expected_revision)
-      return "objective_measurement_revision_conflict"
+      return new ConflictError("objective_measurement_revision_conflict")
     const result = await this.deps.measurementsRepository.delete(command, props.viewer.employeeId)
-    if (result === "catalog_record_unavailable") return "objective_measurement_unavailable"
-    if (typeof result === "string") return "objective_measurement_revision_conflict"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("objective_measurement_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("objective_measurement_revision_conflict", undefined, {
+        cause: result,
+      })
     return result
   }
 }

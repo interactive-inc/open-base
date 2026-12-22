@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
 import type { DrivingManagerRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-manager.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"
 
 type Deps = Readonly<{
@@ -15,7 +18,7 @@ type Deps = Readonly<{
    */
   checkEmployees: (
     employeeIds: readonly string[],
-  ) => Promise<readonly WriteEffect[] | "employee_not_found">
+  ) => Promise<readonly WriteEffect[] | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -52,18 +55,19 @@ export class RecordDrivingManager {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if ((state?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if ((state?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const manager = DrivingManagerEntity.change(state?.manager ?? null, omitKeys(props, ["key"]), {
       today: this.deps.today,
     })
-    if (typeof manager === "string") return manager
+    if (manager instanceof ApplicationError) return manager
     const references: WriteEffect[] = []
     if (state)
       references.push(this.deps.managersRepository.requireRevision(props.id, state.revision))
     else {
       const employees = await this.deps.checkEmployees([props.employee_id])
-      if (typeof employees === "string") return employees
+      if (employees instanceof ApplicationError) return employees
       references.push(...employees)
     }
     return this.deps.managersRepository.save(manager, props.key, references)

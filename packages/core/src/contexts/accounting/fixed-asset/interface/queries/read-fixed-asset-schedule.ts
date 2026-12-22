@@ -1,6 +1,7 @@
+import { ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ruleOf } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
+import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
 import {
   type DepreciationLine,
   DepreciationCalculator,
@@ -33,7 +34,7 @@ export class ReadFixedAssetSchedule {
 
   async execute(props: Props) {
     const history = await this.fixedAssetRepository.history(props.id)
-    if (!history) return "fixed_asset_unavailable" as const
+    if (!history) return new NotFoundError("fixed_asset_unavailable")
     const snapshot = history.snapshot
     const last = history.last
     const records = history.records
@@ -49,11 +50,11 @@ export class ReadFixedAssetSchedule {
           ? last.fiscal_year
           : DepreciationCalculator.followingFiscalYear(last.fiscal_year)
         : props.query.fiscalYear
-    const rule = ruleOf(snapshot)
+    const rule = FixedAssetRuleResolver.resolveFixedAssetRule(snapshot)
     let projection: DepreciationLine[] = []
     let failure: string | null = null
-    if (first && typeof rule === "string") failure = rule
-    else if (first && typeof rule !== "string") {
+    if (first && rule instanceof ApplicationError) failure = rule.code
+    else if (first && !(rule instanceof ApplicationError)) {
       const projected = DepreciationCalculator.projectDepreciation({
         content: snapshot,
         rule,
@@ -61,7 +62,7 @@ export class ReadFixedAssetSchedule {
         first,
         years: Math.min(props.query.years, MAX_SCHEDULE_YEARS),
       })
-      if (typeof projected === "string") failure = projected
+      if (projected instanceof ApplicationError) failure = projected.code
       else projection = projected
     }
     return {

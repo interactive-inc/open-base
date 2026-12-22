@@ -1,12 +1,5 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
-
-export type DrivingLogFailure =
-  | "driving_log_first_revision_invalid"
-  | "driving_log_reason_required"
-  | "driving_log_voided"
-  | "driving_log_driver_fixed"
-  | "driving_log_in_future"
-  | "driving_log_date_invalid"
 
 type Props = Readonly<{
   id: string
@@ -58,16 +51,17 @@ export class DrivingLogEntity {
     previous: DrivingLogChangeValue | null,
     input: DrivingLogChangeValue,
     context: Readonly<{ today: string; now: Date }>,
-  ): DrivingLogEntity | DrivingLogFailure {
+  ): DrivingLogEntity | ApplicationError {
     const next = new DrivingLogChangeValue(input)
     if (!previous && (next.status !== "recorded" || next.reason !== null))
-      return "driving_log_first_revision_invalid"
-    if (previous && next.reason === null) return "driving_log_reason_required"
-    if (previous?.status === "voided") return "driving_log_voided"
+      return new ConflictError("driving_log_first_revision_invalid")
+    if (previous && next.reason === null) return new ConflictError("driving_log_reason_required")
+    if (previous?.status === "voided") return new ConflictError("driving_log_voided")
     if (previous && previous.driver_employee_id !== next.driver_employee_id)
-      return "driving_log_driver_fixed"
-    if (next.recorded_on !== context.today) return "driving_log_date_invalid"
-    if (Date.parse(next.ended_at) > context.now.getTime()) return "driving_log_in_future"
+      return new ConflictError("driving_log_driver_fixed")
+    if (next.recorded_on !== context.today) return new ConflictError("driving_log_date_invalid")
+    if (Date.parse(next.ended_at) > context.now.getTime())
+      return new ConflictError("driving_log_in_future")
     return new DrivingLogEntity({
       id: next.id,
       baseRevision: next.expected_revision,

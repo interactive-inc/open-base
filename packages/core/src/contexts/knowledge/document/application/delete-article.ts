@@ -1,7 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { isDecisionArticle } from "@open-base/core/knowledge/document/domain/entities/article.entity"
+import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
 
 type Deps = Readonly<{
   articleRepository: ArticleRepository
@@ -26,13 +27,18 @@ export class DeleteArticle {
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
     const latest = await this.deps.articleRepository.latest(command.id)
-    if (!latest) return "article_unavailable"
-    if (isDecisionArticle(latest.snapshot.content)) return "decision_article_retained"
-    if (latest.revision !== command.expected_revision) return "stale_article_revision"
+    if (!latest) return new NotFoundError("article_unavailable")
+    if (ArticleEntity.isDecision(latest.snapshot.content))
+      return new ConflictError("decision_article_retained")
+    if (latest.revision !== command.expected_revision)
+      return new ConflictError("stale_article_revision")
     const result = await this.deps.articleRepository.delete(command)
-    if (result === "catalog_record_unavailable") return "article_unavailable"
-    if (result === "catalog_record_referenced") return "article_referenced"
-    if (typeof result === "string") return "stale_article_revision"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("article_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
+      return new ConflictError("article_referenced", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("stale_article_revision", undefined, { cause: result })
     return result
   }
 }

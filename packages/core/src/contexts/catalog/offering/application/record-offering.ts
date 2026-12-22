@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OfferingEntity } from "@open-base/core/catalog/offering/domain/entities/offering.entity"
@@ -42,9 +43,10 @@ export class RecordOffering {
 
   async execute(props: Props) {
     const previous = await this.deps.offeringRepository.load(props.id, props.expected_revision)
-    if (!previous && props.expected_revision !== 0) return "offering_revision_conflict"
+    if (!previous && props.expected_revision !== 0)
+      return new ConflictError("offering_revision_conflict")
     const entity = OfferingEntity.change(previous, omitKeys(props, ["key"]))
-    if (!entity) return "invalid_offering_transition"
+    if (!entity) return new ConflictError("invalid_offering_transition")
     return this.deps.offeringRepository.save(entity, props.key, [])
   }
 }

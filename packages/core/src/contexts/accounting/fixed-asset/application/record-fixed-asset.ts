@@ -1,12 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  FixedAssetEntity,
-  disposalJournalDraft,
-  fixedAssetCommandOf,
-} from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
+import { FixedAssetEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
 import type { FixedAssetJournalDraft } from "@open-base/core/accounting/fixed-asset/lib/depreciation-line-rules"
 import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/depreciation/check-sme-cap"
 
@@ -20,7 +19,10 @@ export type FixedAssetJournalWriter<Effect extends object> = Readonly<{
   /** この要求で作る下書きの仕訳の識別子。 */
   entryId: string
   /** 下書きを検証し、保存と同じバッチに並べる文を返す。 */
-  open: (draft: FixedAssetJournalDraft, key: string) => Promise<readonly Effect[] | string>
+  open: (
+    draft: FixedAssetJournalDraft,
+    key: string,
+  ) => Promise<readonly Effect[] | ApplicationError>
 }>
 
 /** 合成側がSystemの承認、Companyの組織、仕訳と帳簿の公開操作から用意する。 */
@@ -125,11 +127,11 @@ export class RecordFixedAsset {
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
     if (replay)
-      return sameJson(fixedAssetCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(FixedAssetEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
-      return "fixed_asset_revision_conflict"
+      return new ConflictError("fixed_asset_revision_conflict")
     const change = props.change
     const target =
       change.type === "correction_requested"
@@ -137,7 +139,8 @@ export class RecordFixedAsset {
         : omitKeys(props, ["key"])
     const unit = target.organization_unit_id
     if (unit !== null && unit !== latest?.organization_unit_id) {
-      if (!(await this.deps.organizationUnit(unit))) return "fixed_asset_organization_unavailable"
+      if (!(await this.deps.organizationUnit(unit)))
+        return new ConflictError("fixed_asset_organization_unavailable")
     }
     const number = "application_number" in change ? change.application_number : null
     const authorization =
@@ -161,11 +164,11 @@ export class RecordFixedAsset {
       smeUsedYen: smeUsed,
       journalEntryId: disposal ? (this.deps.journal?.entryId ?? null) : null,
     })
-    if (typeof asset === "string") return asset
+    if (asset instanceof ApplicationError) return asset
     const references = authorization ? [authorization.guard] : []
     if (disposal) {
       const period = await this.deps.openPeriod(disposal.on)
-      if (period === "closed") return "fixed_asset_period_closed"
+      if (period === "closed") return new ConflictError("fixed_asset_period_closed")
       references.push(period)
       const catchUp = asset.disposalResult?.catch_up
       const cap = asset.rule.sme_annual_cap_yen
@@ -177,10 +180,10 @@ export class RecordFixedAsset {
             SmallAssetCap.smeCapOf(cap, disposal.fiscal_year),
           ),
         )
-      const draft = disposalJournalDraft(asset.toSnapshot())
+      const draft = FixedAssetEntity.disposalJournalDraftOf(asset.toSnapshot())
       if (draft && this.deps.journal) {
         const statements = await this.deps.journal.open(draft, props.key)
-        if (typeof statements === "string") return statements
+        if (statements instanceof ApplicationError) return statements
         references.push(...statements)
       }
     }

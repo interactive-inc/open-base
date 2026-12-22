@@ -1,9 +1,10 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { definitionInput, definitionQuery } from "@open-base/core/work/routine/interface/work-input"
-import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
 import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
@@ -43,15 +44,10 @@ export const POST = factory.createHandlers(
       employees,
       workExecutionRepository,
     })
-    try {
-      const result = await recordRoutineDefinition.execute({ access, ...input })
-      if (result === "unavailable") throw new HTTPException(503)
-      if (result === "active_owner_required") throw new HTTPException(422, { message: result })
-      return c.json(result)
-    } catch (error) {
-      if (error instanceof WorkExecutionConflict)
-        throw new HTTPException(409, { message: error.message })
-      throw error
-    }
+    const result = await recordRoutineDefinition.execute({ access, ...input })
+    // 名簿を読めない失敗は、理由の文字列を応答の error に出さない。
+    if (result instanceof UnavailableError) throw new HTTPException(503, { cause: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
+    return c.json(result)
   },
 )

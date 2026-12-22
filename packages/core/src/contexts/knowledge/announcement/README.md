@@ -24,4 +24,4 @@ Companyの公開操作から候補者を読み、Systemに通知を依頼する�
 
 ## 検証
 
-版の遷移、対象者の選び方、確認と未確認の判定は `domain` の隣の単体試験、確認の順序と同じバッチに並べる文は `application` の型付きの偽物で、Companyからの対象者の解決は `apps/web/src/api/http/announcement-audience-directory.d1.test.ts`、保存、権限、閲覧の範囲、通知、trigger は `apps/web/src/routes/knowledge.announcements.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移、対象者の選び方、確認と未確認の判定は `domain` の隣の単体試験、確認の順序と同じバッチに並べる文は `application` の型付きの偽物で、Companyからの対象者の解決は `apps/web/src/api/http/knowledge/announcement-audience-directory.d1.test.ts`、保存、権限、閲覧の範囲、通知、trigger は `apps/web/src/routes/knowledge.announcements.d1.test.ts` でローカルD1に対して確かめる。

@@ -1,4 +1,5 @@
-import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import {
   SystemPasskeyEnrollmentAdapter,
   type SystemPasskeyEnrollmentTarget,

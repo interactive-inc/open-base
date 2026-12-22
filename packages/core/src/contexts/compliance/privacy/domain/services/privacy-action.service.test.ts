@@ -1,3 +1,5 @@
+import { ConflictError } from "@open-base/core/lib/errors"
+import { failureOf } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 import { expect, test } from "vitest"
 import { PrivacyActionService } from "@open-base/core/compliance/privacy/domain/services/privacy-action.service"
 import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
@@ -11,20 +13,25 @@ test("対応は本人確認を済ませた終えていない請求に、種類�
     privacyActionService.checkPrivacyAction(open, { kind: "disclosure", sources: ["inquiry"] }),
   ).toBeNull()
   expect(
-    privacyActionService.checkPrivacyAction(
-      { ...open, verified: false },
-      { kind: "disclosure", sources: ["inquiry"] },
+    failureOf(
+      privacyActionService.checkPrivacyAction(
+        { ...open, verified: false },
+        { kind: "disclosure", sources: ["inquiry"] },
+      ),
     ),
-  ).toBe("privacy_identity_unverified")
+  ).toEqual([ConflictError, "privacy_identity_unverified"])
   expect(
-    privacyActionService.checkPrivacyAction(
-      { ...open, status: "responded" },
-      { kind: "correction" },
+    failureOf(
+      privacyActionService.checkPrivacyAction(
+        { ...open, status: "responded" },
+        { kind: "correction" },
+      ),
     ),
-  ).toBe("privacy_request_closed")
-  expect(privacyActionService.checkPrivacyAction(open, { kind: "correction" })).toBe(
+  ).toEqual([ConflictError, "privacy_request_closed"])
+  expect(failureOf(privacyActionService.checkPrivacyAction(open, { kind: "correction" }))).toEqual([
+    ConflictError,
     "privacy_action_kind_mismatch",
-  )
+  ])
   const records = { ...open, kind: "provision_record_disclosure" as const }
   expect(
     privacyActionService.checkPrivacyAction(records, {
@@ -33,8 +40,13 @@ test("対応は本人確認を済ませた終えていない請求に、種類�
     }),
   ).toBeNull()
   expect(
-    privacyActionService.checkPrivacyAction(records, { kind: "disclosure", sources: ["inquiry"] }),
-  ).toBe("privacy_action_kind_mismatch")
+    failureOf(
+      privacyActionService.checkPrivacyAction(records, {
+        kind: "disclosure",
+        sources: ["inquiry"],
+      }),
+    ),
+  ).toEqual([ConflictError, "privacy_action_kind_mismatch"])
   const stop = { ...open, kind: "third_party_stop" as const }
   expect(
     privacyActionService.checkPrivacyAction(stop, {
@@ -42,9 +54,9 @@ test("対応は本人確認を済ませた終えていない請求に、種類�
       scope: "third_party_provision",
     }),
   ).toBeNull()
-  expect(privacyActionService.checkPrivacyAction(stop, { kind: "suspension", scope: "use" })).toBe(
-    "privacy_action_kind_mismatch",
-  )
+  expect(
+    failureOf(privacyActionService.checkPrivacyAction(stop, { kind: "suspension", scope: "use" })),
+  ).toEqual([ConflictError, "privacy_action_kind_mismatch"])
   const erasure = { ...open, kind: "erasure" as const }
   expect(privacyActionService.checkPrivacyAction(erasure, { kind: "erasure" })).toBeNull()
   expect(

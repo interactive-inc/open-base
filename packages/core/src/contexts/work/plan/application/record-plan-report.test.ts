@@ -1,10 +1,11 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import { expect, test } from "vitest"
@@ -57,7 +58,7 @@ function fake(
     phase?: PlanPhaseSnapshot | null
     recorded?: boolean
     open?: boolean
-    result?: { id: string; revision: number } | "reference_unavailable" | "catalog_write_conflict"
+    result?: { id: string; revision: number } | ConflictError
   } = {},
 ) {
   const saved: Array<{ report: PlanReportEntity; references: readonly unknown[] }> = []
@@ -108,7 +109,7 @@ test("記録には案件が開いていることと担当であることを確�
       ...duplicate.context,
       ...duplicate.preparation,
     }).execute({ ...command, key: crypto.randomUUID() }),
-  ).toBe("plan_report_duplicate")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_report_duplicate" })
   const closed = fake({ open: false })
   expect(
     await new RecordPlanReport(unitContext, {
@@ -118,7 +119,7 @@ test("記録には案件が開いていることと担当であることを確�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_project_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
   const missing = fake({ phase: null })
   expect(
     await new RecordPlanReport(unitContext, {
@@ -128,8 +129,8 @@ test("記録には案件が開いていることと担当であることを確�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_phase_unavailable")
-  const raced = fake({ result: "reference_unavailable" })
+  ).toMatchObject({ constructor: ConflictError, code: "plan_phase_unavailable" })
+  const raced = fake({ result: new ConflictError("reference_unavailable") })
   expect(
     await new RecordPlanReport(unitContext, {
       ...raced.context,
@@ -138,7 +139,7 @@ test("記録には案件が開いていることと担当であることを確�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_report_reference_changed")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_report_reference_changed" })
 })
 
 test("訂正は担当を確かめ直さず、案件が開いていることだけを確かめる", async () => {
@@ -167,7 +168,7 @@ test("訂正は担当を確かめ直さず、案件が開いていることだ�
       ...correction,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_report_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_report_revision_conflict" })
 })
 
 test("訂正で工程を移すときは、記録と同じく移す先の担当と同じ日の重複を確かめる", async () => {
@@ -203,12 +204,12 @@ test("訂正で工程を移すときは、記録と同じく移す先の担当�
       ...duplicate.context,
       ...duplicate.preparation,
     }).execute({ ...move, key: crypto.randomUUID() }),
-  ).toBe("plan_report_duplicate")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_report_duplicate" })
   const elsewhere = fake({ latest, phase: { ...target, project_id: crypto.randomUUID() } })
   expect(
     await new RecordPlanReport(unitContext, {
       ...elsewhere.context,
       ...elsewhere.preparation,
     }).execute({ ...move, key: crypto.randomUUID() }),
-  ).toBe("invalid_plan_report_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_plan_report_transition" })
 })

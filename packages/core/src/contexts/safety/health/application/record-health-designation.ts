@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
 import type { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 
@@ -17,7 +20,7 @@ type Deps = Readonly<{
   /**
    * 指定する従業員が今日在籍しアカウントと結び付いていることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。
    */
-  checkEmployee: (employeeId: string) => Promise<readonly WriteEffect[] | "employee_not_found">
+  checkEmployee: (employeeId: string) => Promise<readonly WriteEffect[] | NotFoundError>
   /** 申請番号の承認を、案を書いた版を記録した人とその時刻で確かめる。 */
   authorize: (
     number: number,
@@ -64,10 +67,11 @@ export class RecordHealthDesignation {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if ((state?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if ((state?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     if (!state && (await this.deps.designationsRepository.hasOpenFor(props.employee_id)))
-      return "health_designation_open"
+      return new ConflictError("health_designation_open")
     const change = props.change
     const authorization =
       state && change.type === "designated"
@@ -83,14 +87,14 @@ export class RecordHealthDesignation {
       decidedByHuman: this.deps.decidedByHuman,
       approval: authorization?.approval ?? null,
     })
-    if (typeof designation === "string") return designation
+    if (designation instanceof ApplicationError) return designation
     const references: WriteEffect[] = []
     if (state)
       references.push(this.deps.designationsRepository.requireRevision(props.id, state.revision))
     if (authorization) references.push(authorization.guard)
     if (["proposed", "designated", "acknowledged"].includes(change.type)) {
       const employee = await this.deps.checkEmployee(props.employee_id)
-      if (typeof employee === "string") return employee
+      if (employee instanceof ApplicationError) return employee
       references.push(...employee)
     }
     return this.deps.designationsRepository.save(designation, props.key, references)

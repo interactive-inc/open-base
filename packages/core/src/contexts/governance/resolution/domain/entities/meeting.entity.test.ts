@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import {
@@ -14,30 +15,45 @@ test("会議の版は固定した版を持ち、会議体を変えず、取り�
   const first = meetingOf({ status: "scheduled", closed_at: null })
   const created = MeetingEntity.change(null, first, { today, frozen: frozenOf(first) })
   expect(created).toBeInstanceOf(MeetingEntity)
-  if (typeof created === "string") return
+  if (created instanceof ApplicationError) return
   expect(created.frozen.officers.map((officer) => officer.attendee_id)).toEqual(
     first.attendees.map((attendee) => attendee.id),
   )
   const previous = meetingVersionOf(first)
   const next = { ...first, expected_revision: 1 }
   const context = { today, frozen: frozenOf(first) }
-  expect(MeetingEntity.change(previous, { ...next, body: "shareholders" }, context)).toBe(
-    "resolution_meeting_body_fixed",
+  const resolutionMeetingBodyFixed = MeetingEntity.change(
+    previous,
+    { ...next, body: "shareholders" },
+    context,
   )
-  expect(MeetingEntity.change(previous, first, context)).toBe(
-    "resolution_meeting_revision_conflict",
-  )
+  expect(resolutionMeetingBodyFixed).toBeInstanceOf(ConflictError)
+  expect(resolutionMeetingBodyFixed).toMatchObject({ code: "resolution_meeting_body_fixed" })
+  const resolutionMeetingRevisionConflict = MeetingEntity.change(previous, first, context)
+  expect(resolutionMeetingRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(resolutionMeetingRevisionConflict).toMatchObject({
+    code: "resolution_meeting_revision_conflict",
+  })
   const cancelled = meetingVersionOf({ ...first, status: "cancelled" })
-  expect(MeetingEntity.change(cancelled, next, context)).toBe("resolution_meeting_closed")
+  const resolutionMeetingClosed = MeetingEntity.change(cancelled, next, context)
+  expect(resolutionMeetingClosed).toBeInstanceOf(ConflictError)
+  expect(resolutionMeetingClosed).toMatchObject({ code: "resolution_meeting_closed" })
   const held = meetingVersionOf({ ...first, status: "held", closed_at: "11:00" })
-  expect(MeetingEntity.change(held, next, context)).toBe("resolution_meeting_status_invalid")
+  const resolutionMeetingStatusInvalid = MeetingEntity.change(held, next, context)
+  expect(resolutionMeetingStatusInvalid).toBeInstanceOf(ConflictError)
+  expect(resolutionMeetingStatusInvalid).toMatchObject({
+    code: "resolution_meeting_status_invalid",
+  })
 })
 
 test("開催した会議は今日より後の日にせず、固定した版が出席者と合わなければ例外にする", () => {
   const future = meetingOf({ held_on: "2027-07-01" })
-  expect(MeetingEntity.change(null, future, { today, frozen: frozenOf(future) })).toBe(
-    "resolution_meeting_held_in_future",
-  )
+  const resolutionMeetingHeldInFuture = MeetingEntity.change(null, future, {
+    today,
+    frozen: frozenOf(future),
+  })
+  expect(resolutionMeetingHeldInFuture).toBeInstanceOf(ConflictError)
+  expect(resolutionMeetingHeldInFuture).toMatchObject({ code: "resolution_meeting_held_in_future" })
   const meeting = meetingOf()
   expect(() =>
     MeetingEntity.change(null, meeting, { today, frozen: { officers: [], shareholders: [] } }),
@@ -110,7 +126,7 @@ test("従業員でない社外取締役と社外監査役、法人の会計参�
   }
   const saved = MeetingEntity.change(null, meeting, { today, frozen })
   expect(saved).toBeInstanceOf(MeetingEntity)
-  if (typeof saved === "string") return
+  if (saved instanceof ApplicationError) return
   expect(saved.frozen.officers.map((officer) => [officer.kind, officer.outside])).toEqual([
     ["director", true],
     ["auditor", true],
@@ -127,9 +143,14 @@ test("再任の日に前の任期と後の任期で同じ人を出席させる�
     ],
   })
   const holders = { "officer-ending": "person-same", "officer-starting": "person-same" }
-  expect(
-    MeetingEntity.change(null, meeting, { today, frozen: frozenOf(meeting, 1, holders) }),
-  ).toBe("resolution_officer_holder_duplicate")
+  const resolutionOfficerHolderDuplicate = MeetingEntity.change(null, meeting, {
+    today,
+    frozen: frozenOf(meeting, 1, holders),
+  })
+  expect(resolutionOfficerHolderDuplicate).toBeInstanceOf(ConflictError)
+  expect(resolutionOfficerHolderDuplicate).toMatchObject({
+    code: "resolution_officer_holder_duplicate",
+  })
 })
 
 test("任期の区分が出席者の区分と違う固定は合成側の誤りとして例外にする", () => {
@@ -146,7 +167,7 @@ test("監査役会の出席者として任期を指すのは監査役だけで�
   const meeting = auditBoardMeetingOf()
   const created = MeetingEntity.change(null, meeting, { today, frozen: frozenOf(meeting) })
   expect(created).toBeInstanceOf(MeetingEntity)
-  if (typeof created === "string") return
+  if (created instanceof ApplicationError) return
   expect(created.frozen.officers.map((officer) => officer.kind)).toEqual([
     "auditor",
     "auditor",
@@ -175,11 +196,11 @@ test("監査役会の出席者として任期を指すのは監査役だけで�
     ).toThrow()
   }
   const previous = meetingVersionOf(meeting)
-  expect(
-    MeetingEntity.change(
-      previous,
-      { ...meeting, expected_revision: 1, body: "board" },
-      { today, frozen: frozenOf(meeting) },
-    ),
-  ).toBe("resolution_meeting_body_fixed")
+  const resolutionMeetingBodyFixed = MeetingEntity.change(
+    previous,
+    { ...meeting, expected_revision: 1, body: "board" },
+    { today, frozen: frozenOf(meeting) },
+  )
+  expect(resolutionMeetingBodyFixed).toBeInstanceOf(ConflictError)
+  expect(resolutionMeetingBodyFixed).toMatchObject({ code: "resolution_meeting_body_fixed" })
 })

@@ -1,11 +1,5 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { DrivingManagerChangeValue } from "@open-base/core/safety/driving/domain/values/driving-manager-change.value"
-
-export type DrivingManagerFailure =
-  | "driving_manager_first_revision_invalid"
-  | "driving_manager_reason_required"
-  | "driving_manager_voided"
-  | "driving_manager_fixed"
-  | "driving_manager_in_future"
 
 type Props = Readonly<{
   id: string
@@ -58,24 +52,25 @@ export class DrivingManagerEntity {
     previous: DrivingManagerChangeValue | null,
     input: DrivingManagerChangeValue,
     context: Readonly<{ today: string }>,
-  ): DrivingManagerEntity | DrivingManagerFailure {
+  ): DrivingManagerEntity | ApplicationError {
     const next = new DrivingManagerChangeValue(input)
     if (!previous && (next.status !== "designated" || next.reason !== null))
-      return "driving_manager_first_revision_invalid"
-    if (previous && next.reason === null) return "driving_manager_reason_required"
-    if (previous?.status === "voided") return "driving_manager_voided"
+      return new ConflictError("driving_manager_first_revision_invalid")
+    if (previous && next.reason === null)
+      return new ConflictError("driving_manager_reason_required")
+    if (previous?.status === "voided") return new ConflictError("driving_manager_voided")
     if (
       previous &&
       (previous.role !== next.role ||
         previous.employee_id !== next.employee_id ||
         previous.home_base !== next.home_base)
     )
-      return "driving_manager_fixed"
+      return new ConflictError("driving_manager_fixed")
     const notices = [next.appointment_notice, next.dismissal_notice].flatMap((notice) =>
       notice ? [notice.notified_on] : [],
     )
     if (next.starts_on > context.today || notices.some((day) => day > context.today))
-      return "driving_manager_in_future"
+      return new ConflictError("driving_manager_in_future")
     return new DrivingManagerEntity({
       id: next.id,
       baseRevision: next.expected_revision,

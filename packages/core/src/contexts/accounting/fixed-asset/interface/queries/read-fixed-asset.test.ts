@@ -1,3 +1,4 @@
+import { ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import { expect, test } from "vitest"
@@ -24,7 +25,7 @@ test("記録が無ければ指定の事業年度から予定を作り、償却�
       years: 10,
     },
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   expect(result.projection_starts).toEqual(fiscal2027)
   expect(result.projection.map((line) => line.amount_yen)).toEqual([
     200000, 200000, 200000, 200000, 199999,
@@ -52,7 +53,7 @@ test("事業年度の途中まで記録していれば、その年度の残り�
       years: 2,
     },
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   expect(result.projection.map((line) => [line.from_month, line.amount_yen])).toEqual([
     ["2027-10", 100000],
     ["2028-04", 200000],
@@ -66,7 +67,7 @@ test("資産が無ければ読めず、事業年度を指定せず記録も無�
       id: "id",
       query: { fiscalYear: null, years: 1 },
     }),
-  ).toBe("fixed_asset_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "fixed_asset_unavailable" })
   const result = await new ReadFixedAssetSchedule(unitContext, history()).execute({
     id: "id",
     query: {
@@ -74,7 +75,7 @@ test("資産が無ければ読めず、事業年度を指定せず記録も無�
       years: 1,
     },
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   expect(result.projection).toEqual([])
 })
 

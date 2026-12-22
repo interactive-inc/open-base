@@ -1,11 +1,12 @@
-import { resolutionFailure } from "@/api/http/resolution-failure"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RecordResolutionArticles } from "@open-base/core/governance/resolution/application/record-resolution-articles"
 import { ResolutionArticlesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-articles.repository"
 
@@ -37,7 +38,7 @@ export const POST = factory.createHandlers(
       articlesRepository,
     })
     const result = await recordResolutionArticles.execute({ ...command, key: key.data })
-    if (typeof result === "string") resolutionFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

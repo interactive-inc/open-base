@@ -1,16 +1,8 @@
+import { type ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import {
   ResolutionInspectionValue,
   type ResolutionInspectionCommand,
 } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
-
-export type ResolutionInspectionFailure =
-  | "resolution_inspection_revision_conflict"
-  | "resolution_inspection_closed"
-  | "resolution_inspection_content_fixed"
-  | "resolution_inspection_received_in_future"
-  | "resolution_inspection_responded_before_received"
-  | "resolution_inspection_responded_in_future"
-  | "resolution_human_decision_required"
 
 /** 請求の版を記録するときに読む、会社の今日と要求の主体。 */
 export type ResolutionInspectionContext = Readonly<{ today: string; decidedByHuman: boolean }>
@@ -74,12 +66,12 @@ export class ResolutionInspectionEntity {
     previous: ResolutionInspectionCommand | null,
     input: ResolutionInspectionCommand,
     context: ResolutionInspectionContext,
-  ): ResolutionInspectionEntity | ResolutionInspectionFailure {
+  ): ResolutionInspectionEntity | ApplicationError {
     const next = new ResolutionInspectionValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "resolution_inspection_revision_conflict"
+      return new ConflictError("resolution_inspection_revision_conflict")
     if (previous) {
-      if (previous.status !== "received") return "resolution_inspection_closed"
+      if (previous.status !== "received") return new ConflictError("resolution_inspection_closed")
       const fixed = (value: ResolutionInspectionCommand) =>
         JSON.stringify([
           value.target,
@@ -89,16 +81,19 @@ export class ResolutionInspectionEntity {
           value.received_on,
           value.court_permission,
         ])
-      if (fixed(previous) !== fixed(next)) return "resolution_inspection_content_fixed"
+      if (fixed(previous) !== fixed(next))
+        return new ConflictError("resolution_inspection_content_fixed")
     }
-    if (next.received_on > context.today) return "resolution_inspection_received_in_future"
+    if (next.received_on > context.today)
+      return new ConflictError("resolution_inspection_received_in_future")
     if (next.responded_on !== null) {
       if (next.responded_on < next.received_on)
-        return "resolution_inspection_responded_before_received"
-      if (next.responded_on > context.today) return "resolution_inspection_responded_in_future"
+        return new ConflictError("resolution_inspection_responded_before_received")
+      if (next.responded_on > context.today)
+        return new ConflictError("resolution_inspection_responded_in_future")
     }
     if (next.status === "refused" && !context.decidedByHuman)
-      return "resolution_human_decision_required"
+      return new ForbiddenError("resolution_human_decision_required")
     return new ResolutionInspectionEntity({
       id: next.id,
       baseRevision: next.expected_revision,

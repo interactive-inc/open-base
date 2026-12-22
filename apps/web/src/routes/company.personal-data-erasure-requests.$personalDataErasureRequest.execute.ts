@@ -1,6 +1,6 @@
-import { executeSystemApplicationErasure } from "@/api/http/application-requests/lib/system-application-operation"
+import { executeSystemApplicationErasure } from "@/api/http/application-requests/lib/execute-system-application-erasure"
 import { factory } from "@/api/http/factory"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"

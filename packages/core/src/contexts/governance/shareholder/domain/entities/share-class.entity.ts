@@ -1,12 +1,8 @@
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   ShareClassValue,
   type ShareClassCommand,
 } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
-
-export type ShareClassFailure =
-  | "shareholder_class_revision_conflict"
-  | "shareholder_class_effective_backward"
-  | "shareholder_class_before_movement"
 
 type Props = Readonly<{
   id: string
@@ -43,14 +39,14 @@ export class ShareClassEntity {
     previous: ShareClassCommand | null,
     input: ShareClassCommand,
     context: Readonly<{ latestMovementOn: string | null }>,
-  ): ShareClassEntity | ShareClassFailure {
+  ): ShareClassEntity | ApplicationError {
     const next = new ShareClassValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "shareholder_class_revision_conflict"
+      return new ConflictError("shareholder_class_revision_conflict")
     if (previous && next.effective_on < previous.effective_on)
-      return "shareholder_class_effective_backward"
+      return new ConflictError("shareholder_class_effective_backward")
     if (context.latestMovementOn !== null && next.effective_on < context.latestMovementOn)
-      return "shareholder_class_before_movement"
+      return new ConflictError("shareholder_class_before_movement")
     return new ShareClassEntity({
       id: next.id,
       baseRevision: next.expected_revision,

@@ -1,11 +1,12 @@
-import { resolutionFailure } from "@/api/http/resolution-failure"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RecordWrittenConsent } from "@open-base/core/governance/resolution/application/record-written-consent"
 import { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
 import { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
@@ -37,7 +38,7 @@ export const POST = factory.createHandlers(
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
     })
     const result = await recordWrittenConsent.execute({ ...command, key: key.data })
-    if (typeof result === "string") resolutionFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

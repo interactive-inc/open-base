@@ -1,6 +1,6 @@
 import { logOperation } from "@/lib/http/operation-log"
 import { factory } from "@/api/http/factory"
-import { isAnonymousApiPath } from "@/api/http/anonymous-routes"
+import { isAnonymousApiPath } from "@/api/http/auth/anonymous-routes"
 
 const externalRequestIdPattern = /^[A-Za-z0-9._:/-]{1,128}$/
 

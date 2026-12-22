@@ -1,3 +1,9 @@
+import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
 import { type MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import { expect, test } from "vitest"
 import {
@@ -29,7 +35,7 @@ function save(
   context = base,
 ) {
   const next = MinutesEntity.change(previous, command, context)
-  if (typeof next === "string") throw new Error(next)
+  if (next instanceof ApplicationError) throw next
   return {
     revision: (previous?.revision ?? 0) + 1,
     snapshot: {
@@ -61,28 +67,53 @@ test("取締役会の議事録は、確定する下書きの版に出席した�
     expected_revision: 1,
     status: "confirmed" as const,
   }
-  expect(MinutesEntity.change(draft, confirm, base)).toBe("resolution_minutes_signatures_missing")
+  const resolutionMinutesSignaturesMissing = MinutesEntity.change(draft, confirm, base)
+  expect(resolutionMinutesSignaturesMissing).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesSignaturesMissing).toMatchObject({
+    code: "resolution_minutes_signatures_missing",
+  })
   const two = signed(1).slice(0, 2)
-  expect(MinutesEntity.change(draft, confirm, { ...base, signatures: two })).toBe(
-    "resolution_minutes_signatures_missing",
-  )
+  const resolutionMinutesSignaturesMissing2 = MinutesEntity.change(draft, confirm, {
+    ...base,
+    signatures: two,
+  })
+  expect(resolutionMinutesSignaturesMissing2).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesSignaturesMissing2).toMatchObject({
+    code: "resolution_minutes_signatures_missing",
+  })
   // 別の版への署名は数えない。
-  expect(MinutesEntity.change(draft, confirm, { ...base, signatures: signed(2) })).toBe(
-    "resolution_minutes_signatures_missing",
-  )
+  const resolutionMinutesSignaturesMissing3 = MinutesEntity.change(draft, confirm, {
+    ...base,
+    signatures: signed(2),
+  })
+  expect(resolutionMinutesSignaturesMissing3).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesSignaturesMissing3).toMatchObject({
+    code: "resolution_minutes_signatures_missing",
+  })
   // 同じ人の後の記録の検証が失敗なら、署名が無いものとして扱う。
   const failed = signatureOf(meeting, meeting.attendees[2]!.id, 1, {
     verification: { ...signed(1)[2]!.verification, outcome: "failed" },
   })
-  expect(
-    MinutesEntity.change(draft, confirm, { ...base, signatures: [...signed(1), failed] }),
-  ).toBe("resolution_minutes_signatures_missing")
-  expect(
-    MinutesEntity.change(draft, confirm, { ...base, signatures: signed(1), decidedByHuman: false }),
-  ).toBe("resolution_human_decision_required")
+  const resolutionMinutesSignaturesMissing4 = MinutesEntity.change(draft, confirm, {
+    ...base,
+    signatures: [...signed(1), failed],
+  })
+  expect(resolutionMinutesSignaturesMissing4).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesSignaturesMissing4).toMatchObject({
+    code: "resolution_minutes_signatures_missing",
+  })
+  const resolutionHumanDecisionRequired = MinutesEntity.change(draft, confirm, {
+    ...base,
+    signatures: signed(1),
+    decidedByHuman: false,
+  })
+  expect(resolutionHumanDecisionRequired).toBeInstanceOf(ForbiddenError)
+  expect(resolutionHumanDecisionRequired).toMatchObject({
+    code: "resolution_human_decision_required",
+  })
   const confirmed = MinutesEntity.change(draft, confirm, { ...base, signatures: signed(1) })
   expect(confirmed).toBeInstanceOf(MinutesEntity)
-  if (typeof confirmed === "string") return
+  if (confirmed instanceof ApplicationError) return
   expect(confirmed.resolutionRevisions).toHaveLength(2)
 })
 
@@ -96,30 +127,48 @@ test("確定は下書きと同じ内容で、会議の版と議題ごとの結�
   const command = minutesOf(shareholders)
   const draft = save(null, command, context)
   const confirm = { ...command, expected_revision: 1, status: "confirmed" as const }
-  expect(MinutesEntity.change(null, { ...confirm, expected_revision: 0 }, context)).toBe(
-    "resolution_minutes_draft_required",
+  const resolutionMinutesDraftRequired = MinutesEntity.change(
+    null,
+    { ...confirm, expected_revision: 0 },
+    context,
   )
-  expect(MinutesEntity.change(draft, { ...confirm, proceedings: "Changed" }, context)).toBe(
-    "resolution_minutes_content_changed",
+  expect(resolutionMinutesDraftRequired).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesDraftRequired).toMatchObject({
+    code: "resolution_minutes_draft_required",
+  })
+  const resolutionMinutesContentChanged = MinutesEntity.change(
+    draft,
+    { ...confirm, proceedings: "Changed" },
+    context,
   )
-  expect(
-    MinutesEntity.change(draft, confirm, {
-      ...context,
-      meeting: meetingVersionOf(shareholders, 2),
-    }),
-  ).toBe("resolution_minutes_meeting_changed")
-  expect(
-    MinutesEntity.change(draft, confirm, {
-      ...context,
-      resolutions: context.resolutions.slice(0, 1),
-    }),
-  ).toBe("resolution_minutes_results_missing")
-  expect(
-    MinutesEntity.change(draft, confirm, {
-      ...context,
-      resolutions: context.resolutions.map((item) => ({ ...item, revision: 2 })),
-    }),
-  ).toBe("resolution_minutes_results_changed")
+  expect(resolutionMinutesContentChanged).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesContentChanged).toMatchObject({
+    code: "resolution_minutes_content_changed",
+  })
+  const resolutionMinutesMeetingChanged = MinutesEntity.change(draft, confirm, {
+    ...context,
+    meeting: meetingVersionOf(shareholders, 2),
+  })
+  expect(resolutionMinutesMeetingChanged).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesMeetingChanged).toMatchObject({
+    code: "resolution_minutes_meeting_changed",
+  })
+  const resolutionMinutesResultsMissing = MinutesEntity.change(draft, confirm, {
+    ...context,
+    resolutions: context.resolutions.slice(0, 1),
+  })
+  expect(resolutionMinutesResultsMissing).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesResultsMissing).toMatchObject({
+    code: "resolution_minutes_results_missing",
+  })
+  const resolutionMinutesResultsChanged = MinutesEntity.change(draft, confirm, {
+    ...context,
+    resolutions: context.resolutions.map((item) => ({ ...item, revision: 2 })),
+  })
+  expect(resolutionMinutesResultsChanged).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesResultsChanged).toMatchObject({
+    code: "resolution_minutes_results_changed",
+  })
   // 株主総会の議事録は署名を求めない。
   expect(MinutesEntity.change(draft, confirm, context)).toBeInstanceOf(MinutesEntity)
 })
@@ -132,21 +181,35 @@ test("確定した版の後は理由を付けた訂正の下書きだけを足�
     resolutions: shareholders.agenda.map((item) => ({ agenda_item_id: item.id, revision: 1 })),
   }
   const command = minutesOf(shareholders)
-  expect(MinutesEntity.change(null, { ...command, correction_reason: "Typo" }, context)).toBe(
-    "resolution_minutes_correction_invalid",
+  const resolutionMinutesCorrectionInvalid = MinutesEntity.change(
+    null,
+    { ...command, correction_reason: "Typo" },
+    context,
   )
+  expect(resolutionMinutesCorrectionInvalid).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesCorrectionInvalid).toMatchObject({
+    code: "resolution_minutes_correction_invalid",
+  })
   const draft = save(null, command, context)
   const confirmed = save(draft, { ...command, expected_revision: 1, status: "confirmed" }, context)
-  expect(MinutesEntity.change(confirmed, { ...command, expected_revision: 2 }, context)).toBe(
-    "resolution_minutes_correction_invalid",
+  const resolutionMinutesCorrectionInvalid2 = MinutesEntity.change(
+    confirmed,
+    { ...command, expected_revision: 2 },
+    context,
   )
-  expect(
-    MinutesEntity.change(
-      confirmed,
-      { ...command, expected_revision: 2, status: "confirmed", correction_reason: "Typo" },
-      context,
-    ),
-  ).toBe("resolution_minutes_correction_invalid")
+  expect(resolutionMinutesCorrectionInvalid2).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesCorrectionInvalid2).toMatchObject({
+    code: "resolution_minutes_correction_invalid",
+  })
+  const resolutionMinutesCorrectionInvalid3 = MinutesEntity.change(
+    confirmed,
+    { ...command, expected_revision: 2, status: "confirmed", correction_reason: "Typo" },
+    context,
+  )
+  expect(resolutionMinutesCorrectionInvalid3).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesCorrectionInvalid3).toMatchObject({
+    code: "resolution_minutes_correction_invalid",
+  })
   const correction = {
     ...command,
     expected_revision: 2,
@@ -155,42 +218,55 @@ test("確定した版の後は理由を付けた訂正の下書きだけを足�
   }
   const corrected = save(confirmed, correction, context)
   expect(corrected.snapshot.corrects_revision).toBe(2)
-  expect(
-    MinutesEntity.change(
-      corrected,
-      { ...correction, expected_revision: 3, correction_reason: "Other" },
-      context,
-    ),
-  ).toBe("resolution_minutes_correction_invalid")
+  const resolutionMinutesCorrectionInvalid4 = MinutesEntity.change(
+    corrected,
+    { ...correction, expected_revision: 3, correction_reason: "Other" },
+    context,
+  )
+  expect(resolutionMinutesCorrectionInvalid4).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesCorrectionInvalid4).toMatchObject({
+    code: "resolution_minutes_correction_invalid",
+  })
   const again = MinutesEntity.change(
     corrected,
     { ...correction, expected_revision: 3, status: "confirmed" },
     context,
   )
-  if (typeof again === "string") throw new Error(again)
+  if (again instanceof ApplicationError) throw again
   expect(again.correctsRevision).toBe(2)
 })
 
 test("議事録の作成者は出席した取締役に限り、開催した会議にだけ議事録を作る", () => {
-  expect(
-    MinutesEntity.change(
-      null,
-      minutesOf(meeting, { author_attendee_id: meeting.attendees[2]!.id }),
-      base,
-    ),
-  ).toBe("resolution_minutes_author_invalid")
-  expect(
-    MinutesEntity.change(null, minutesOf(meeting), {
-      ...base,
-      meeting: meetingVersionOf({ ...meeting, status: "scheduled", closed_at: null }),
-    }),
-  ).toBe("resolution_meeting_not_held")
-  expect(MinutesEntity.change(null, minutesOf(meeting), { ...base, meeting: null })).toBe(
-    "resolution_meeting_not_found",
+  const resolutionMinutesAuthorInvalid = MinutesEntity.change(
+    null,
+    minutesOf(meeting, { author_attendee_id: meeting.attendees[2]!.id }),
+    base,
   )
-  expect(MinutesEntity.change(null, minutesOf(meeting, { expected_revision: 1 }), base)).toBe(
-    "resolution_minutes_revision_conflict",
+  expect(resolutionMinutesAuthorInvalid).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesAuthorInvalid).toMatchObject({
+    code: "resolution_minutes_author_invalid",
+  })
+  const resolutionMeetingNotHeld = MinutesEntity.change(null, minutesOf(meeting), {
+    ...base,
+    meeting: meetingVersionOf({ ...meeting, status: "scheduled", closed_at: null }),
+  })
+  expect(resolutionMeetingNotHeld).toBeInstanceOf(ConflictError)
+  expect(resolutionMeetingNotHeld).toMatchObject({ code: "resolution_meeting_not_held" })
+  const resolutionMeetingNotFound = MinutesEntity.change(null, minutesOf(meeting), {
+    ...base,
+    meeting: null,
+  })
+  expect(resolutionMeetingNotFound).toBeInstanceOf(NotFoundError)
+  expect(resolutionMeetingNotFound).toMatchObject({ code: "resolution_meeting_not_found" })
+  const resolutionMinutesRevisionConflict = MinutesEntity.change(
+    null,
+    minutesOf(meeting, { expected_revision: 1 }),
+    base,
   )
+  expect(resolutionMinutesRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesRevisionConflict).toMatchObject({
+    code: "resolution_minutes_revision_conflict",
+  })
 })
 
 test("監査役会の議事録は、確定する下書きの版に出席した監査役の全員の検証できた署名がそろうまで確定せず、作成した取締役を持たない", () => {
@@ -202,22 +278,41 @@ test("監査役会の議事録は、確定する下書きの版に出席した�
   }
   const auditors = audit.attendees.filter((attendee) => attendee.kind === "auditor")
   const reporter = audit.attendees.find((attendee) => attendee.kind === "other")!
-  expect(
-    MinutesEntity.change(null, minutesOf(audit, { author_attendee_id: auditors[0]!.id }), context),
-  ).toBe("resolution_minutes_author_invalid")
-  expect(
-    MinutesEntity.change(null, minutesOf(audit, { author_attendee_id: reporter.id }), context),
-  ).toBe("resolution_minutes_author_invalid")
+  const resolutionMinutesAuthorInvalid = MinutesEntity.change(
+    null,
+    minutesOf(audit, { author_attendee_id: auditors[0]!.id }),
+    context,
+  )
+  expect(resolutionMinutesAuthorInvalid).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesAuthorInvalid).toMatchObject({
+    code: "resolution_minutes_author_invalid",
+  })
+  const resolutionMinutesAuthorInvalid2 = MinutesEntity.change(
+    null,
+    minutesOf(audit, { author_attendee_id: reporter.id }),
+    context,
+  )
+  expect(resolutionMinutesAuthorInvalid2).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesAuthorInvalid2).toMatchObject({
+    code: "resolution_minutes_author_invalid",
+  })
   const command = minutesOf(audit, { author_attendee_id: null })
   const draft = save(null, command, context)
   const confirm = { ...command, expected_revision: 1, status: "confirmed" as const }
   const signatures = auditors.map((auditor) => signatureOf(audit, auditor.id, 1))
-  expect(MinutesEntity.change(draft, confirm, context)).toBe(
-    "resolution_minutes_signatures_missing",
-  )
-  expect(
-    MinutesEntity.change(draft, confirm, { ...context, signatures: signatures.slice(0, 2) }),
-  ).toBe("resolution_minutes_signatures_missing")
+  const resolutionMinutesSignaturesMissing = MinutesEntity.change(draft, confirm, context)
+  expect(resolutionMinutesSignaturesMissing).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesSignaturesMissing).toMatchObject({
+    code: "resolution_minutes_signatures_missing",
+  })
+  const resolutionMinutesSignaturesMissing2 = MinutesEntity.change(draft, confirm, {
+    ...context,
+    signatures: signatures.slice(0, 2),
+  })
+  expect(resolutionMinutesSignaturesMissing2).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesSignaturesMissing2).toMatchObject({
+    code: "resolution_minutes_signatures_missing",
+  })
   // 報告のために出席した台帳の外の人は署名を求めない。
   expect(MinutesEntity.change(draft, confirm, { ...context, signatures })).toBeInstanceOf(
     MinutesEntity,

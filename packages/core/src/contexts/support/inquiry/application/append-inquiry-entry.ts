@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryEntryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-entry.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-entry.entity"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
@@ -44,12 +46,12 @@ export class AppendInquiryEntry {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "canReadEscalated"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "inquiry_entry_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("inquiry_entry_exists")
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
     if (!state || !isInquiryVisibleService.isInquiryVisible(state, props.canReadEscalated))
-      return "inquiry_not_found"
-    if (state.erased) return "inquiry_erased"
+      return new NotFoundError("inquiry_not_found")
+    if (state.erased) return new ConflictError("inquiry_erased")
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
@@ -58,7 +60,7 @@ export class AppendInquiryEntry {
       status: state.inquiry.status,
       ...correction,
     })
-    if (typeof entry === "string") return entry
+    if (entry instanceof ApplicationError) return entry
     return this.deps.entriesRepository.save(entry, props.key, [
       this.deps.inquiriesRepository.requireRevision(props.inquiry_id, state.revision),
     ])

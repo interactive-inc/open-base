@@ -1,10 +1,12 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordOffering } from "@open-base/core/catalog/offering/application/record-offering"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { offeringInputSchema } from "@open-base/core/catalog/offering/interface/offering-input"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -42,7 +44,7 @@ export const POST = factory.createHandlers(
       ...command,
       key: key.data,
     })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

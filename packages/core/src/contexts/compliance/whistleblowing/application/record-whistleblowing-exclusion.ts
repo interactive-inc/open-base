@@ -1,9 +1,12 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import type { WhistleblowingExclusionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-exclusion.repository"
 import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
 
 type WhistleblowingRecordReference = Readonly<{
@@ -91,20 +94,21 @@ export class RecordWhistleblowingExclusion {
 
   async execute(props: Props) {
     const loaded = await this.deps.exclusionsRepository.load(props.id, props.key, this.deps.access)
-    if (loaded instanceof Error) return "whistleblowing_content_unavailable"
+    if (loaded instanceof ApplicationError) return loaded
     const replay = loaded.replay
     const current = loaded.current
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const state = await this.deps.reportsRepository.readState(props.report_id, this.deps.access)
-    if (state instanceof Error) return "whistleblowing_content_unavailable"
-    if (!state) return "whistleblowing_report_not_found"
+    if (state instanceof ApplicationError) return state
+    if (!state) return new NotFoundError("whistleblowing_report_not_found")
     // 記録の通報は、要求の通報（合成側が外されていないことを確かめた通報）と同じでなければならない。
     if (current && current.snapshot.report_id !== props.report_id)
-      return "whistleblowing_exclusion_content_fixed"
-    if ((current?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+      return new ConflictError("whistleblowing_exclusion_content_fixed")
+    if ((current?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const fresh = current === null
     const exclusion = WhistleblowingExclusionEntity.change(
       current?.snapshot ?? null,
@@ -130,7 +134,7 @@ export class RecordWhistleblowingExclusion {
           : false,
       },
     )
-    if (typeof exclusion === "string") return exclusion
+    if (exclusion instanceof ApplicationError) return exclusion
     return this.deps.exclusionsRepository.save(
       exclusion,
       props.key,

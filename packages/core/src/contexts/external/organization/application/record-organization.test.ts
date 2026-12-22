@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -65,12 +66,17 @@ test("新しい法人番号は読んで確かめ、保存と同じバッチで�
 
 test("別の組織が使う法人番号は持てない", async () => {
   const { context, saved } = fake({ taken: true })
-  expect(
-    await new RecordOrganization(unitContext, context).execute({
-      ...organizationOf(),
-      key: "key",
-    }),
-  ).toBe("organization_corporate_number_taken")
+  const organizationCorporateNumberTaken = await new RecordOrganization(
+    unitContext,
+    context,
+  ).execute({
+    ...organizationOf(),
+    key: "key",
+  })
+  expect(organizationCorporateNumberTaken).toBeInstanceOf(ConflictError)
+  expect(organizationCorporateNumberTaken).toMatchObject({
+    code: "organization_corporate_number_taken",
+  })
   expect(saved).toEqual([])
 })
 
@@ -101,35 +107,35 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     id: organizationOf().id,
     revision: 1,
   })
-  expect(
-    await new RecordOrganization(unitContext, context).execute({
-      ...organizationOf({ name: "Other" }),
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordOrganization(unitContext, context).execute({
+    ...organizationOf({ name: "Other" }),
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(saved).toEqual([])
 })
 
 test("読んだ版と違う版の上には足さない", async () => {
   const { context } = fake({ latest: organizationOf() })
-  expect(
-    await new RecordOrganization(unitContext, context).execute({
-      ...organizationOf(),
-      key: "key",
-    }),
-  ).toBe("organization_revision_conflict")
+  const organizationRevisionConflict = await new RecordOrganization(unitContext, context).execute({
+    ...organizationOf(),
+    key: "key",
+  })
+  expect(organizationRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(organizationRevisionConflict).toMatchObject({ code: "organization_revision_conflict" })
 })
 
 test("別の組織の最新の版が持つ外部リンクは持てず、前の版から引き継いだ外部リンクは確かめ直さない", async () => {
   const link = { kind: "crm-account", id: "A-1" }
   const other = organizationOf({ id: otherOrganizationId, links: [link] })
   const taken = fake({ holders: [other] })
-  expect(
-    await new RecordOrganization(unitContext, taken.context).execute({
-      ...organizationOf({ links: [link] }),
-      key: "key",
-    }),
-  ).toBe("organization_link_taken")
+  const organizationLinkTaken = await new RecordOrganization(unitContext, taken.context).execute({
+    ...organizationOf({ links: [link] }),
+    key: "key",
+  })
+  expect(organizationLinkTaken).toBeInstanceOf(ConflictError)
+  expect(organizationLinkTaken).toMatchObject({ code: "organization_link_taken" })
   expect(taken.saved).toEqual([])
   const own = fake({ latest: organizationOf({ links: [link] }), holders: [other] })
   await new RecordOrganization(unitContext, own.context).execute({
@@ -152,10 +158,10 @@ test("外部リンクを省いた再送は、保存した版が引き継いだ�
     id: organizationOf().id,
     revision: 1,
   })
-  expect(
-    await new RecordOrganization(unitContext, context).execute({
-      ...organizationOf({ links: [] }),
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordOrganization(unitContext, context).execute({
+    ...organizationOf({ links: [] }),
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
 })

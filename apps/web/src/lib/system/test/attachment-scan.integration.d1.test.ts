@@ -1,6 +1,7 @@
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
-import { type Context, createContext } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId } from "@system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"

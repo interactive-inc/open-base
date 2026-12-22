@@ -1,4 +1,4 @@
-import type { Context, SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
@@ -16,9 +16,7 @@ import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { recordPreservationIntentSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 
-type OperationOptions = RecordPreservationDecisionContext &
-  SystemDatabaseContext &
-  SystemAttachmentStorageContext
+type OperationOptions = RecordPreservationDecisionContext & SystemAttachmentStorageContext
 type Command = Readonly<{
   authentication: SystemReadAuthentication
   number: number

@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -41,10 +42,7 @@ function fake(
     others?: PlanPhaseSnapshot[]
     reports?: boolean
     open?: boolean
-    result?:
-      | { id: string; deleted_revisions: number }
-      | "reference_unavailable"
-      | "plan_phase_referenced"
+    result?: { id: string; deleted_revisions: number } | ConflictError
   } = {},
 ) {
   const deleted: Array<{ phase: PlanPhaseVersion; references: readonly unknown[] }> = []
@@ -89,7 +87,7 @@ test("読んだ最新の版の工程を、案件が開いていることを同�
       ...missing.context,
       ...missing.preparation,
     }).execute(command),
-  ).toBe("plan_phase_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "plan_phase_unavailable" })
   const stale = fake()
   expect(
     await new DeletePlanPhase(unitContext, {
@@ -99,21 +97,21 @@ test("読んだ最新の版の工程を、案件が開いていることを同�
       ...command,
       expected_revision: 1,
     }),
-  ).toBe("plan_phase_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_phase_revision_conflict" })
   const closed = fake({ open: false })
   expect(
     await new DeletePlanPhase(unitContext, {
       ...closed.context,
       ...closed.preparation,
     }).execute(command),
-  ).toBe("plan_project_unavailable")
-  const raced = fake({ result: "reference_unavailable" })
+  ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
+  const raced = fake({ result: new ConflictError("reference_unavailable") })
   expect(
     await new DeletePlanPhase(unitContext, {
       ...raced.context,
       ...raced.preparation,
     }).execute(command),
-  ).toBe("plan_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_write_conflict" })
   for (const item of [stale, closed, missing]) expect(item.deleted).toEqual([])
 })
 
@@ -125,28 +123,28 @@ test("子、後の工程、作業報告の残る工程は消さない", async ()
       ...child.context,
       ...child.preparation,
     }).execute(command),
-  ).toBe("plan_phase_has_children")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_phase_has_children" })
   const dependent = fake({ others: [{ ...other, depth: 1, depends_on: [phase.id] }] })
   expect(
     await new DeletePlanPhase(unitContext, {
       ...dependent.context,
       ...dependent.preparation,
     }).execute(command),
-  ).toBe("plan_phase_has_dependents")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_phase_has_dependents" })
   const reported = fake({ reports: true })
   expect(
     await new DeletePlanPhase(unitContext, {
       ...reported.context,
       ...reported.preparation,
     }).execute(command),
-  ).toBe("plan_phase_has_reports")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_phase_has_reports" })
   for (const item of [child, dependent, reported]) expect(item.deleted).toEqual([])
   // 読んだ後に足された参照を trigger が拒否したら、読み直して理由を返す。
-  const raced = fake({ result: "plan_phase_referenced" })
+  const raced = fake({ result: new ConflictError("plan_phase_referenced") })
   expect(
     await new DeletePlanPhase(unitContext, {
       ...raced.context,
       ...raced.preparation,
     }).execute(command),
-  ).toBe("plan_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_write_conflict" })
 })

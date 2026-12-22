@@ -1,10 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { expect, test } from "vitest"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
   PurchaseEntity,
-  purchaseApprovalPayload,
-  purchaseCommandOf,
   type PurchaseSnapshot,
 } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import {
@@ -19,6 +18,15 @@ import {
   requested,
   requester,
 } from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const digest = "d".repeat(64)
 
@@ -41,13 +49,13 @@ function apply(
   approval: ApprovedSubmission | null = null,
 ) {
   const result = change(previous, command, approval, previous ? approver : requester)
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   return PurchaseRepository.revisionOf(result)
 }
 
 function next(previous: PurchaseSnapshot, patch: Partial<PurchaseCommand>): PurchaseCommand {
   return {
-    ...purchaseCommandOf(previous),
+    ...PurchaseEntity.commandOf(previous),
     expected_revision: previous.expected_revision + 1,
     reason: "Record",
     ...patch,
@@ -56,51 +64,73 @@ function next(previous: PurchaseSnapshot, patch: Partial<PurchaseCommand>): Purc
 
 function orderedSnapshot() {
   const request = apply(null, requested)
-  const payload = purchaseApprovalPayload(request)!
+  const payload = PurchaseEntity.approvalPayload(request)!
   return apply(request, ordered(), approvalFor(payload))
 }
 
 test("依頼は最初の版だけで、依頼した人を残して取引先と契約の照合を求める", () => {
   const entity = change(null, requested)
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   expect(PurchaseRepository.revisionOf(entity)).toMatchObject({
     requested_by: requester,
     approval: null,
     rule: null,
   })
   expect(entity.checksReferences).toBe(true)
-  expect(change(null, { ...requested, expected_revision: 1 })).toBe("purchase_revision_conflict")
-  expect(change(null, { ...ordered(), expected_revision: 0 })).toBe("invalid_purchase_transition")
-  const request = apply(null, requested)
-  expect(change(request, next(request, { change: { type: "revised" } }))).toBe(
+  expectFailure(
+    change(null, { ...requested, expected_revision: 1 }),
+    ConflictError,
+    "purchase_revision_conflict",
+  )
+  expectFailure(
+    change(null, { ...ordered(), expected_revision: 0 }),
+    ConflictError,
     "invalid_purchase_transition",
   )
-  expect(
+  const request = apply(null, requested)
+  expectFailure(
+    change(request, next(request, { change: { type: "revised" } })),
+    ConflictError,
+    "invalid_purchase_transition",
+  )
+  expectFailure(
     change(
       request,
       next(request, { change: { type: "revised" }, counterparty_id: crypto.randomUUID() }),
     ),
-  ).toBe("invalid_purchase_transition")
+    ConflictError,
+    "invalid_purchase_transition",
+  )
   const revised = apply(request, next(request, { change: { type: "revised" }, name: "Rebuild" }))
   expect(revised.requested_by).toBe(approver)
 })
 
 test("発注には直前の依頼の版を本文にした承認が要り、承認した総額を残す", () => {
   const request = apply(null, requested)
-  const payload = purchaseApprovalPayload(request)!
+  const payload = PurchaseEntity.approvalPayload(request)!
   expect(payload).toMatchObject({ purchase_id: requested.id, purchase_revision: 1 })
-  expect(change(request, ordered())).toBe("purchase_approval_invalid")
-  expect(change(request, ordered(8), approvalFor(payload))).toBe("purchase_approval_invalid")
-  expect(change(request, ordered(), approvalFor({ ...payload, total_minor: 1 }))).toBe(
+  expectFailure(change(request, ordered()), ConflictError, "purchase_approval_invalid")
+  expectFailure(
+    change(request, ordered(8), approvalFor(payload)),
+    ConflictError,
     "purchase_approval_invalid",
   )
-  expect(change(request, ordered(), approvalFor({ ...payload, purchase_revision: 2 }))).toBe(
+  expectFailure(
+    change(request, ordered(), approvalFor({ ...payload, total_minor: 1 })),
+    ConflictError,
+    "purchase_approval_invalid",
+  )
+  expectFailure(
+    change(request, ordered(), approvalFor({ ...payload, purchase_revision: 2 })),
+    ConflictError,
     "purchase_approval_invalid",
   )
   expect(() => approvalFor(payload, { decider: requester })).toThrow("approval rejected")
-  expect(
+  expectFailure(
     change(request, { ...ordered(), lines: requested.lines.slice(0, 1), total_minor: 500000 }),
-  ).toBe("invalid_purchase_transition")
+    ConflictError,
+    "invalid_purchase_transition",
+  )
   const order = apply(request, ordered(), approvalFor(payload))
   expect(order).toMatchObject({
     status: "ordered",
@@ -110,14 +140,14 @@ test("発注には直前の依頼の版を本文にした承認が要り、承�
     notice_digest: digest,
     payment_deadline_on: "2026-07-31",
   })
-  expect(purchaseApprovalPayload(order)).toBeNull()
+  expect(PurchaseEntity.approvalPayload(order)).toBeNull()
 })
 
 test("明示事項は値か未定の理由と予定の日が要り、手形は選べない", () => {
   const request = apply(null, requested)
-  const approval = approvalFor(purchaseApprovalPayload(request)!)
+  const approval = approvalFor(PurchaseEntity.approvalPayload(request)!)
   const missing = { ...ordered(), notice: { ...notice, delivery_place: null } }
-  expect(change(request, missing, approval)).toBe("purchase_notice_incomplete")
+  expectFailure(change(request, missing, approval), ConflictError, "purchase_notice_incomplete")
   const pending = {
     ...ordered(),
     notice: {
@@ -141,10 +171,12 @@ test("明示事項は値か未定の理由と予定の日が要り、手形は�
       notice: { ...pending.notice, delivery_place: "Office" },
     }).success,
   ).toBe(false)
-  expect(change(request, { ...ordered(), notice: { ...notice, ordered_on: "2025-12-31" } })).toBe(
+  expectFailure(
+    change(request, { ...ordered(), notice: { ...notice, ordered_on: "2025-12-31" } }),
+    ConflictError,
     "purchase_approval_invalid",
   )
-  expect(
+  expectFailure(
     change(
       request,
       {
@@ -157,14 +189,20 @@ test("明示事項は値か未定の理由と予定の日が要り、手形は�
       },
       approval,
     ),
-  ).toBe("purchase_rule_unavailable")
+    ConflictError,
+    "purchase_rule_unavailable",
+  )
 })
 
 test("支払期日は受領した日を1日目として60日以内で、受領では期日を早めることだけができる", () => {
   const request = apply(null, requested)
-  const approval = approvalFor(purchaseApprovalPayload(request)!)
+  const approval = approvalFor(PurchaseEntity.approvalPayload(request)!)
   const late = { ...ordered(), notice: { ...notice, payment_due_on: "2026-08-29" } }
-  expect(change(request, late, approval)).toBe("purchase_payment_due_exceeds_limit")
+  expectFailure(
+    change(request, late, approval),
+    ConflictError,
+    "purchase_payment_due_exceeds_limit",
+  )
   const due = { ...notice, payment_due_on: "2026-08-20" }
   const order = apply(request, { ...ordered(), notice: due }, approval)
   const receive = (payment_due_on: string) =>
@@ -174,9 +212,17 @@ test("支払期日は受領した日を1日目として60日以内で、受領�
       receipts: [{ received_on: "2026-06-10", note: null }],
       notice: { ...due, payment_due_on },
     })
-  expect(change(order, receive("2026-08-20"))).toBe("purchase_payment_due_exceeds_limit")
-  expect(change(order, receive("2026-08-09"))).toBe("purchase_payment_due_exceeds_limit")
-  expect(change(order, receive("2026-08-21"))).toBe("invalid_purchase_transition")
+  expectFailure(
+    change(order, receive("2026-08-20")),
+    ConflictError,
+    "purchase_payment_due_exceeds_limit",
+  )
+  expectFailure(
+    change(order, receive("2026-08-09")),
+    ConflictError,
+    "purchase_payment_due_exceeds_limit",
+  )
+  expectFailure(change(order, receive("2026-08-21")), ConflictError, "invalid_purchase_transition")
   expect(apply(order, receive("2026-08-08"))).toMatchObject({
     payment_limit_on: "2026-08-08",
     payment_deadline_on: "2026-08-08",
@@ -186,7 +232,7 @@ test("支払期日は受領した日を1日目として60日以内で、受領�
 test("委託でない物品の購入には支払期日の上限と明示事項の必須を当てず、判定できない規模は対象として扱う", () => {
   const goods = { ...requested, kind: "goods" as const }
   const request = apply(null, goods)
-  const approval = approvalFor(purchaseApprovalPayload(request)!)
+  const approval = approvalFor(PurchaseEntity.approvalPayload(request)!)
   const bare = {
     ...notice,
     delivery_place: null,
@@ -213,9 +259,11 @@ test("委託でない物品の購入には支払期日の上限と明示事項�
     },
   }
   const unknownRequest = apply(null, unknown)
-  const unknownApproval = approvalFor(purchaseApprovalPayload(unknownRequest)!)
+  const unknownApproval = approvalFor(PurchaseEntity.approvalPayload(unknownRequest)!)
   const unknownOrder = { ...ordered(), id: unknown.id, scale: unknown.scale }
-  expect(change(unknownRequest, { ...unknownOrder, notice: bare }, unknownApproval)).toBe(
+  expectFailure(
+    change(unknownRequest, { ...unknownOrder, notice: bare }, unknownApproval),
+    ConflictError,
     "purchase_notice_incomplete",
   )
   expect(apply(unknownRequest, unknownOrder, unknownApproval).rule).toMatchObject({
@@ -263,7 +311,7 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
       inspections: [rejected, { inspected_on: "2026-06-21", result: "accepted", note: null }],
     }),
   )
-  expect(
+  expectFailure(
     change(
       accepted,
       next(accepted, {
@@ -271,7 +319,9 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
         nonconformities: [{ notified_on: "2026-06-01", description: "Defect" }],
       }),
     ),
-  ).toBe("invalid_purchase_transition")
+    ConflictError,
+    "invalid_purchase_transition",
+  )
   const notified = apply(
     accepted,
     next(accepted, {
@@ -280,7 +330,7 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
     }),
   )
   expect(notified.nonconformities).toHaveLength(1)
-  expect(
+  expectFailure(
     change(
       accepted,
       next(accepted, {
@@ -290,7 +340,9 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
         inspections: [],
       }),
     ),
-  ).toBe("invalid_purchase_transition")
+    ConflictError,
+    "invalid_purchase_transition",
+  )
 })
 
 test("価格の協議は申し出と応答を順に記録し、支払いの事実を一度だけ記録する", () => {
@@ -316,7 +368,7 @@ test("価格の協議は申し出と応答を順に記録し、支払いの事�
     asked,
     next(asked, { change: { type: "negotiation_responded" }, negotiations: [answer] }),
   )
-  expect(
+  expectFailure(
     change(
       answered,
       next(answered, {
@@ -324,7 +376,9 @@ test("価格の協議は申し出と応答を順に記録し、支払いの事�
         negotiations: [{ ...answer, response: "Other" }],
       }),
     ),
-  ).toBe("invalid_purchase_transition")
+    ConflictError,
+    "invalid_purchase_transition",
+  )
   const payment = {
     paid_on: "2026-07-31",
     amount_minor: 520000,
@@ -333,13 +387,19 @@ test("価格の協議は申し出と応答を順に記録し、支払いの事�
   }
   const paid = apply(answered, next(answered, { change: { type: "paid" }, payment }))
   expect(paid.payment_deadline_on).toBeNull()
-  expect(change(paid, next(paid, { change: { type: "paid" } }))).toBe("invalid_purchase_transition")
-  expect(
+  expectFailure(
+    change(paid, next(paid, { change: { type: "paid" } })),
+    ConflictError,
+    "invalid_purchase_transition",
+  )
+  expectFailure(
     change(
       paid,
       next(paid, { change: { type: "amended", agreed_on: "2026-08-01" }, name: "Changed" }),
     ),
-  ).toBe("invalid_purchase_transition")
+    ConflictError,
+    "invalid_purchase_transition",
+  )
 })
 
 test("変更は承認した総額を超えられず、訂正は記録の形を変えず、取消は受領の前だけ", () => {
@@ -350,24 +410,28 @@ test("変更は承認した総額を超えられず、訂正は記録の形を�
     ],
     total_minor: 530000,
   }
-  expect(
+  expectFailure(
     change(order, next(order, { change: { type: "amended", agreed_on: "2026-06-02" }, ...raise })),
-  ).toBe("invalid_purchase_transition")
+    ConflictError,
+    "invalid_purchase_transition",
+  )
   const cut = {
     lines: [
       { description: "Build", quantity: 1, unit: null, unit_minor: 480000, amount_minor: 480000 },
     ],
     total_minor: 480000,
   }
-  expect(
+  expectFailure(
     change(order, next(order, { change: { type: "amended", agreed_on: "2026-05-01" }, ...cut })),
-  ).toBe("invalid_purchase_transition")
+    ConflictError,
+    "invalid_purchase_transition",
+  )
   const amended = apply(
     order,
     next(order, { change: { type: "amended", agreed_on: "2026-06-02" }, ...cut }),
   )
   expect(amended).toMatchObject({ total_minor: 480000, approval: { total_minor: 520000 } })
-  expect(
+  expectFailure(
     change(
       amended,
       next(amended, {
@@ -375,8 +439,12 @@ test("変更は承認した総額を超えられず、訂正は記録の形を�
         lines: [{ ...cut.lines[0]!, description: "Other" }],
       }),
     ),
-  ).toBe("invalid_purchase_transition")
-  expect(change(amended, next(amended, { change: { type: "corrected" } }))).toBe(
+    ConflictError,
+    "invalid_purchase_transition",
+  )
+  expectFailure(
+    change(amended, next(amended, { change: { type: "corrected" } })),
+    ConflictError,
     "invalid_purchase_transition",
   )
   const corrected = apply(
@@ -392,5 +460,9 @@ test("変更は承認した総額を超えられず、訂正は記録の形を�
     next(corrected, { change: { type: "cancelled" }, status: "cancelled" }),
   )
   expect(cancelled.payment_deadline_on).toBeNull()
-  expect(change(cancelled, next(cancelled, { name: "Again" }))).toBe("purchase_cancelled")
+  expectFailure(
+    change(cancelled, next(cancelled, { name: "Again" })),
+    ConflictError,
+    "purchase_cancelled",
+  )
 })

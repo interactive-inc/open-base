@@ -1,9 +1,9 @@
+import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
   ApplicationEntity,
-  applicationApprovalPayload,
   type ApplicationContext,
   type ApplicationSnapshot,
 } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
@@ -32,7 +32,7 @@ function apply(
   overrides: Partial<ApplicationContext> = {},
 ) {
   const result = ApplicationEntity.change(previous, command, { ...context, ...overrides })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   return {
     id: result.id,
     expected_revision: result.baseRevision,
@@ -104,21 +104,25 @@ test("受付は開いた求人の最新の版と最初の段階で、選考に�
     command: Readonly<ApplicationChangeValue>,
     overrides: Partial<ApplicationContext> = {},
   ) => ApplicationEntity.change(null, command, { ...context, ...overrides })
-  expect(failure(applied, { employeeId: crypto.randomUUID() })).toBe(
-    "recruitment_selector_required",
-  )
+  expect(failure(applied, { employeeId: crypto.randomUUID() })).toMatchObject({
+    constructor: ForbiddenError,
+    code: "recruitment_selector_required",
+  })
   expect(
     failure(applied, { posting: { snapshot: { ...posting, status: "closed" }, revision: 2 } }),
-  ).toBe("recruitment_posting_closed")
-  expect(failure({ ...applied, stage: "Interview" })).toBe(
-    "invalid_recruitment_application_transition",
-  )
-  expect(failure(applied, { posting: { snapshot: posting, revision: 2 } })).toBe(
-    "invalid_recruitment_application_transition",
-  )
-  expect(failure({ ...applied, expected_revision: 1 })).toBe(
-    "recruitment_application_revision_conflict",
-  )
+  ).toMatchObject({ constructor: ConflictError, code: "recruitment_posting_closed" })
+  expect(failure({ ...applied, stage: "Interview" })).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_application_transition",
+  })
+  expect(failure(applied, { posting: { snapshot: posting, revision: 2 } })).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_application_transition",
+  })
+  expect(failure({ ...applied, expected_revision: 1 })).toMatchObject({
+    constructor: ConflictError,
+    code: "recruitment_application_revision_conflict",
+  })
 })
 
 test("法令が収集を禁じる項目の欄を持たず、自由記述の個人番号を拒否する", () => {
@@ -167,14 +171,20 @@ test("評価は今の段階に評価した本人の名前で一件ずつ足し�
           employeeId,
         },
       ),
-    ).toBe("invalid_recruitment_application_transition")
+    ).toMatchObject({
+      constructor: ConflictError,
+      code: "invalid_recruitment_application_transition",
+    })
   expect(
     ApplicationEntity.change(
       evaluated,
       next(evaluated, { type: "advanced" }, { stage: "Final interview" }),
       context,
     ),
-  ).toBe("invalid_recruitment_application_transition")
+  ).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_application_transition",
+  })
   const advanced = apply(evaluated, next(evaluated, { type: "advanced" }, { stage: "Interview" }))
   expect(advanced.evaluations).toEqual([evaluation])
 })
@@ -202,10 +212,16 @@ test("不採用は選考を終えた日から求人の日数で消去の期限�
       next(moved, { type: "corrected" }, { stage: "Interview" }),
       context,
     ),
-  ).toBe("invalid_recruitment_application_transition")
-  expect(ApplicationEntity.change(moved, next(moved, { type: "corrected" }), context)).toBe(
-    "invalid_recruitment_application_transition",
-  )
+  ).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_application_transition",
+  })
+  expect(
+    ApplicationEntity.change(moved, next(moved, { type: "corrected" }), context),
+  ).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_application_transition",
+  })
 })
 
 test("内定は最後の段階の案を承認した申請でだけ出し、条件の差を版に残す", () => {
@@ -216,7 +232,10 @@ test("内定は最後の段階の案を承認した申請でだけ出し、条�
       next(first, { type: "offer_proposed" }, { status: "offer_proposed", offer }),
       context,
     ),
-  ).toBe("invalid_recruitment_application_transition")
+  ).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_application_transition",
+  })
   const ready = finalStage()
   const changed = { ...offer, conditions: { ...conditions, wages: "Monthly salary of 260000 yen" } }
   const proposed = apply(
@@ -225,19 +244,20 @@ test("内定は最後の段階の案を承認した申請でだけ出し、条�
   )
   expect(proposed.proposed_by).toBe(proposer)
   expect(proposed.condition_differences).toEqual(["wages"])
-  const payload = applicationApprovalPayload(proposed)!
+  const payload = ApplicationEntity.approvalPayload(proposed)!
   expect(payload).toMatchObject({ application_id: applied.id, application_revision: 4 })
   expect(payload.offer_terms).not.toContain(applied.candidate.name)
   const offered = next(proposed, { type: "offered", application_number: 9 }, { status: "offered" })
-  expect(ApplicationEntity.change(proposed, offered, context)).toBe(
-    "recruitment_offer_approval_invalid",
-  )
+  expect(ApplicationEntity.change(proposed, offered, context)).toMatchObject({
+    constructor: ConflictError,
+    code: "recruitment_offer_approval_invalid",
+  })
   expect(
     ApplicationEntity.change(proposed, offered, {
       ...context,
       approval: approvalFor({ ...payload, application_revision: 3 }),
     }),
-  ).toBe("recruitment_offer_approval_invalid")
+  ).toMatchObject({ constructor: ConflictError, code: "recruitment_offer_approval_invalid" })
   const made = apply(proposed, offered, { approval: approvalFor(payload) })
   expect(made.approval).toEqual({ application_number: 9, offer_revision: 4 })
   const accepted = apply(
@@ -264,7 +284,10 @@ test("内定は最後の段階の案を承認した申請でだけ出し、条�
       next(handed, { type: "handed_over" }, { candidate: { ...applied.candidate, name: "Other" } }),
       context,
     ),
-  ).toBe("invalid_recruitment_application_transition")
+  ).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_application_transition",
+  })
 })
 
 test("内定を辞退した候補者は辞退の日を選考を終えた日にし、承諾の前の取下げも記録できる", () => {
@@ -276,7 +299,7 @@ test("内定を辞退した候補者は辞退の日を選考を終えた日に�
   const made = apply(
     proposed,
     next(proposed, { type: "offered", application_number: 9 }, { status: "offered" }),
-    { approval: approvalFor(applicationApprovalPayload(proposed)!) },
+    { approval: approvalFor(ApplicationEntity.approvalPayload(proposed)!) },
   )
   const response = { answer: "declined", responded_on: "2026-07-12" } as const
   expect(

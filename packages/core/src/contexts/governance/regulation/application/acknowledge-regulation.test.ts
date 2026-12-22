@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
@@ -100,34 +101,39 @@ test("周知を記録した確定の版を、本人の確認として一度だ�
   ).toEqual(existing)
   expect(again.saved).toEqual([])
   const reused = fake({ replay: { ...existing, revision: 1 } })
-  expect(
-    await new AcknowledgeRegulation(unitContext, reused.context).execute({
+  const idempotencyKeyReused = await new AcknowledgeRegulation(unitContext, reused.context).execute(
+    {
       regulationId: established.id,
       revision: 2,
       key: "key",
       employeeId: employee,
-    }),
-  ).toBe("idempotency_key_reused")
+    },
+  )
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
 })
 
 test("確定していない版と、周知を取り消した版は規程が無いときと同じに扱う", async () => {
   const draft = fake({ target: drafted })
-  expect(
-    await new AcknowledgeRegulation(unitContext, draft.context).execute({
-      regulationId: established.id,
-      revision: 1,
-      key: "key",
-      employeeId: employee,
-    }),
-  ).toBe("regulation_not_found")
+  const regulationNotFound = await new AcknowledgeRegulation(unitContext, draft.context).execute({
+    regulationId: established.id,
+    revision: 1,
+    key: "key",
+    employeeId: employee,
+  })
+  expect(regulationNotFound).toBeInstanceOf(NotFoundError)
+  expect(regulationNotFound).toMatchObject({ code: "regulation_not_found" })
   const retracted = fake({ events: [notice, retraction] })
-  expect(
-    await new AcknowledgeRegulation(unitContext, retracted.context).execute({
-      regulationId: established.id,
-      revision: 2,
-      key: "key",
-      employeeId: employee,
-    }),
-  ).toBe("regulation_not_found")
+  const regulationNotFound2 = await new AcknowledgeRegulation(
+    unitContext,
+    retracted.context,
+  ).execute({
+    regulationId: established.id,
+    revision: 2,
+    key: "key",
+    employeeId: employee,
+  })
+  expect(regulationNotFound2).toBeInstanceOf(NotFoundError)
+  expect(regulationNotFound2).toMatchObject({ code: "regulation_not_found" })
   expect([...draft.saved, ...retracted.saved]).toEqual([])
 })

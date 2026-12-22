@@ -1,9 +1,10 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { affiliationFailure } from "@/api/http/affiliation-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { DeleteAffiliationRole } from "@open-base/core/external/affiliation/application/delete-affiliation-role"
 import { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
 
@@ -36,7 +37,7 @@ export const DELETE = factory.createHandlers(
       ...c.req.valid("query"),
       affiliationId: affiliation,
     })
-    if (typeof result === "string") affiliationFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

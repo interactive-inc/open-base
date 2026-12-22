@@ -3,7 +3,10 @@ import type { AccountLinkChangeRepository } from "@open-base/core/company/profil
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountLinkChangeEntity } from "@open-base/core/company/profile/domain/entities/account-link-change.entity"
 import { type CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import {
+  CompanyResourceValidationError,
+  CompanyForbiddenError,
+} from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 
@@ -39,7 +42,7 @@ export class DeleteAccountEmployeeLinks {
 
   async execute(props: Props): Promise<Result> {
     const aggregate = AccountLinkChangeEntity.plan("delete", this.deps.actor, props)
-    if (aggregate === "forbidden") return { kind: "forbidden" }
+    if (aggregate instanceof CompanyForbiddenError) return { kind: "forbidden" }
     if (aggregate instanceof Error) return { kind: "invalid", error: aggregate }
     try {
       return await this.deps.accountLinkChangeRepository.save(

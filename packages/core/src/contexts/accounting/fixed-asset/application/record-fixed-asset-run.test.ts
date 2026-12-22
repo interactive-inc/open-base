@@ -1,10 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 import { expect, test } from "vitest"
 import {
@@ -124,7 +125,7 @@ test("締めた期間と記録する資産の無い期間は記録しない", as
       ...runOf(),
       key: "key",
     }),
-  ).toBe("fixed_asset_period_closed")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_period_closed" })
   const empty = fake({})
   expect(
     await new RecordFixedAssetRun(unitContext, {
@@ -134,7 +135,7 @@ test("締めた期間と記録する資産の無い期間は記録しない", as
       ...runOf(),
       key: "key",
     }),
-  ).toBe("fixed_asset_run_empty")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_run_empty" })
   expect([...closed.saved, ...empty.saved]).toEqual([])
 })
 
@@ -145,7 +146,7 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
     smeUsedYen: 0,
     remaining: false,
   })
-  if (typeof planned === "string") throw new Error(planned)
+  if (planned instanceof ApplicationError) throw planned
   const replay = fake({
     replay: { snapshot: planned.toSnapshot(), revision: 1 },
   })
@@ -171,13 +172,13 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
       through_month: "2027-10",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   const conflict = fake({ latest: planned.toSnapshot() })
   expect(
     await new RecordFixedAssetRun(unitContext, {
       ...conflict.context,
       ...conflict.preparation,
     }).execute({ ...command, key: "other" }),
-  ).toBe("fixed_asset_run_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_run_revision_conflict" })
   expect(replay.calls).toEqual([])
 })

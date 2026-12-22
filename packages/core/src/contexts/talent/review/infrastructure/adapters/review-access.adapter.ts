@@ -1,7 +1,12 @@
+import {
+  ApplicationError,
+  ForbiddenError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ReviewSession } from "@open-base/core/talent/review/interface/ports/review-context"
 import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
@@ -24,17 +29,18 @@ export class ReviewAccessAdapter {
       actor.authentication.machineCredentialId !== null ||
       actor.authentication.accountId !== actor.accountId
     )
-      throw new ReviewError(403, "human_session_required")
+      return new ForbiddenError("human_session_required")
     const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: actor.authentication,
       at: now,
     })
-    if (proof instanceof Error) throw new ReviewError(503, "authorization_unavailable")
+    if (proof instanceof Error)
+      return new UnavailableError("authorization_unavailable", undefined, { cause: proof })
     if (
       proof === null ||
       (!proof.permissionKeys.has(permission) && !proof.permissionKeys.has("system:admin"))
     )
-      throw new ReviewError(403, "permission_required")
+      return new ForbiddenError("permission_required")
     const human = await new AuthorizeHumanOperation(this.c).execute({
       accountId: actor.accountId,
       tokenVersion: actor.authentication.tokenVersion,
@@ -42,22 +48,26 @@ export class ReviewAccessAdapter {
       permissions: [permission],
       now,
     })
-    if (human instanceof Error) throw new ReviewError(503, "authorization_unavailable")
-    if (human === "forbidden") throw new ReviewError(403, "human_session_required")
+    if (human instanceof Error)
+      return new UnavailableError("authorization_unavailable", undefined, { cause: human })
+    if (human === "forbidden") return new ForbiddenError("human_session_required")
     const before = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [actor.accountId],
       employeeCodes: [],
     })
-    if (before instanceof Error) throw new ReviewError(503, "company_authority_unavailable")
+    if (before instanceof Error)
+      return new UnavailableError("company_authority_unavailable", undefined, { cause: before })
     const people = await new OpenCompanyEmployeeDirectory(this.c).findForAccountIds([
       actor.accountId,
     ])
-    if (people instanceof Error) throw new ReviewError(503, "employment_unavailable")
+    if (people instanceof Error)
+      return new UnavailableError("employment_unavailable", undefined, { cause: people })
     const employee = people.find((person) => person.accountId === actor.accountId)?.employee
     if (employee?.id !== actor.employeeId || employee.employment?.status !== "ACTIVE")
-      throw new ReviewError(403, "active_employment_required")
+      return new ForbiddenError("active_employment_required")
     const assertions = proof.assertions(session.now())
-    if (assertions instanceof Error) throw new ReviewError(403, "authorization_changed")
+    if (assertions instanceof Error)
+      return new ForbiddenError("authorization_changed", undefined, { cause: assertions })
     return {
       permissions: proof.permissionKeys,
       guards: [...assertions, ...human.assertions, before],
@@ -65,6 +75,7 @@ export class ReviewAccessAdapter {
   }
   async read(session: ReviewSession, sheet: ReviewSheetEntity) {
     const access = await this.prepare(session, "review:read")
+    if (access instanceof ApplicationError) return access
     const guards = [...access.guards]
     if (sheet.approval !== null) {
       const guard = await new RequireSystemCaseAccess(this.c).prepare({
@@ -72,7 +83,8 @@ export class ReviewAccessAdapter {
         accountId: session.actor.accountId,
         at: session.now(),
       })
-      if (guard instanceof Error) throw new ReviewError(503, "review_authority_unavailable")
+      if (guard instanceof Error)
+        return new UnavailableError("review_authority_unavailable", undefined, { cause: guard })
       guards.push(guard(session.now()))
     }
     if (
@@ -82,6 +94,7 @@ export class ReviewAccessAdapter {
     )
       return { ...access, guards }
     const authority = await new ReviewReadAuthorityAdapter(this.c).prepare(session, sheet)
+    if (authority instanceof ApplicationError) return authority
     return { ...access, guards: [...guards, ...authority] }
   }
   /**
@@ -90,13 +103,11 @@ export class ReviewAccessAdapter {
    * 渡さない。返すのは読めたシートと、結果を返すのと同じ時点で確かめる文。
    */
   async revealReplay(session: ReviewSession, sheet: ReviewSheetEntity | null) {
-    if (sheet === null) throw new ReviewError(404, "sheet_not_found")
-    try {
-      return { sheet, guards: (await this.read(session, sheet)).guards }
-    } catch (error) {
-      if (error instanceof ReviewError && error.status === 403)
-        throw new ReviewError(404, "sheet_not_found", { cause: error })
-      throw error
-    }
+    if (sheet === null) return new NotFoundError("sheet_not_found")
+    const read = await this.read(session, sheet)
+    if (read instanceof ForbiddenError)
+      return new NotFoundError("sheet_not_found", undefined, { cause: read })
+    if (read instanceof ApplicationError) return read
+    return { sheet, guards: read.guards }
   }
 }

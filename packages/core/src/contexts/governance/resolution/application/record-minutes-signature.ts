@@ -1,7 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { MinutesSignatureRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes-signature.repository"
 import type { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
 
@@ -50,8 +52,8 @@ export class RecordMinutesSignature {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "now"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "resolution_signature_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("resolution_signature_exists")
     const minutes = await this.deps.minutesRepository.readLatest(props.meeting_id)
     const meeting = minutes
       ? await this.deps.meetingsRepository.readRevision(
@@ -64,7 +66,7 @@ export class RecordMinutesSignature {
       meeting,
       now: props.now,
     })
-    if (typeof signature === "string") return signature
+    if (signature instanceof ApplicationError) return signature
     return this.deps.signaturesRepository.save(signature, props.key)
   }
 }

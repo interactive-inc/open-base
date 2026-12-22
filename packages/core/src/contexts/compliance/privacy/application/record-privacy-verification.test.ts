@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { PrivacyVerificationRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-verification.repository"
@@ -9,6 +10,7 @@ import {
   now,
   requestOf,
   verificationOf,
+  failureOf,
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 test("本人確認は読んだ請求の版を同じバッチで確かめ、同じ識別子の記録を二度足さない", async () => {
@@ -46,19 +48,23 @@ test("本人確認は読んだ請求の版を同じバッチで確かめ、同�
   })
   expect(saved).toEqual([[guardOf("revision:1")]])
   expect(
-    await new RecordPrivacyVerification(unitContext, {
-      ...context(existing),
-      ...dependencies,
-    }).execute({
-      ...existing,
-      key: "key",
-    }),
-  ).toBe("privacy_verification_exists")
+    failureOf(
+      await new RecordPrivacyVerification(unitContext, {
+        ...context(existing),
+        ...dependencies,
+      }).execute({
+        ...existing,
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "privacy_verification_exists"])
   expect(
-    await new RecordPrivacyVerification(unitContext, {
-      ...context(null),
-      now,
-      recordedByHuman: false,
-    }).execute({ ...existing, key: "key" }),
-  ).toBe("privacy_human_verification_required")
+    failureOf(
+      await new RecordPrivacyVerification(unitContext, {
+        ...context(null),
+        now,
+        recordedByHuman: false,
+      }).execute({ ...existing, key: "key" }),
+    ),
+  ).toEqual([ForbiddenError, "privacy_human_verification_required"])
 })

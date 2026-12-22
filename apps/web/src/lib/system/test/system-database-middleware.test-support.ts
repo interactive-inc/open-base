@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 
 /** System ルートを単独で検証するときにも、本番と同じ D1 接続から要求ごとの保存先を作る。 */

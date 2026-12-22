@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ResponseRepository } from "@open-base/core/talent/survey/infrastructure/repositories/response.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -23,8 +24,10 @@ export class DeleteResponse {
 
   async execute(props: Props) {
     const result = await this.deps.responseRepository.delete(new RevisionToDelete(props))
-    if (result === "catalog_record_unavailable") return "response_unavailable"
-    if (typeof result === "string") return "stale_response_revision"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("response_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("stale_response_revision", undefined, { cause: result })
     return result
   }
 }

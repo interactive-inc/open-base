@@ -1,4 +1,6 @@
-import { createContext, withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
@@ -855,14 +857,15 @@ test("他のcontextは公開操作で仕訳の下書きを自分のバッチに�
   const draft = sale(3000, { source: { context: "expense", record_id: "EXP-1", revision: 2 } })
   const key = crypto.randomUUID()
   const prepared = await drafts.prepare(draft, key)
-  if (typeof prepared === "string") throw new Error(prepared)
+  if (prepared instanceof ApplicationError) throw prepared
   expect(prepared).toMatchObject({ id: draft.id, revision: 1 })
   await db.batch([...prepared.statements])
   expect(audits).toEqual(["journal_entry"])
   expect(await drafts.prepare(draft, key)).toEqual({ id: draft.id, revision: 1, statements: [] })
-  expect(await drafts.prepare({ ...draft, source: null }, crypto.randomUUID())).toBe(
-    "journal_draft_invalid",
-  )
+  expect(await drafts.prepare({ ...draft, source: null }, crypto.randomUUID())).toMatchObject({
+    constructor: ConflictError,
+    code: "journal_draft_invalid",
+  })
   expect(
     await drafts.prepare(
       {
@@ -873,10 +876,13 @@ test("他のcontextは公開操作で仕訳の下書きを自分のバッチに�
       },
       crypto.randomUUID(),
     ),
-  ).toBe("journal_draft_invalid")
-  expect(await drafts.save(sale(3000, { source: draft.source }), crypto.randomUUID())).toBe(
-    "journal_source_taken",
-  )
+  ).toMatchObject({ constructor: ConflictError, code: "journal_draft_invalid" })
+  expect(
+    await drafts.save(sale(3000, { source: draft.source }), crypto.randomUUID()),
+  ).toMatchObject({
+    constructor: ConflictError,
+    code: "journal_source_taken",
+  })
   const [saved] = (await read<{ data: Json[] }>("entries", `?id=${draft.id}`)).data
   expect(saved).toMatchObject({
     status: "draft",

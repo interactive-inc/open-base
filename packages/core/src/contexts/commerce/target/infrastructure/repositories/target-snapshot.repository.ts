@@ -6,10 +6,7 @@ import {
   type TargetSnapshotEntity,
   type TargetSnapshotRecord,
 } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
-import {
-  managedTargetSql,
-  visibleTargetSql,
-} from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
+import { TargetScopeSql } from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -41,7 +38,7 @@ export class TargetSnapshotRepository {
   /** 読む人が閲覧の範囲に入る目標の写しだけを返す。範囲は目標の最新の版で決める。 */
   list(query: TargetSnapshotQuery, employeeId: string) {
     const conditions = [
-      visibleTargetSql(sql`json_extract(current.snapshot_json, '$.target_id')`, employeeId),
+      TargetScopeSql.visible(sql`json_extract(current.snapshot_json, '$.target_id')`, employeeId),
     ]
     if (query.target_id !== undefined)
       conditions.push(sql`json_extract(current.snapshot_json, '$.target_id') = ${query.target_id}`)
@@ -100,7 +97,7 @@ export class TargetSnapshotRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: managedTargetSql(
+      owner: TargetScopeSql.managed(
         sql`json_extract(${snapshots.snapshotJson}, '$.target_id')`,
         employeeId,
       ),

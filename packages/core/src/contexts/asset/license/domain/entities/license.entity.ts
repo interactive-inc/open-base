@@ -1,19 +1,13 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
 import { licenseChange } from "@open-base/core/asset/license/lib/license-constraints"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { z } from "zod"
 
 export const licenseSnapshotSchema = licenseChange.extend({
   status: z.enum(["active", "ended"]),
 })
 export type LicenseSnapshot = z.infer<typeof licenseSnapshotSchema>
-
-export type LicenseFailure =
-  | "license_revision_conflict"
-  | "license_ended"
-  | "invalid_license_transition"
-  | "license_seats_below_assigned"
-  | "license_assignments_remaining"
 
 /** 版を足す時点の割当の状況。合成側が読み、データベースのtriggerも同じ条件で確かめる。 */
 export type LicenseUsage = Readonly<{ assigned: number }>
@@ -78,23 +72,25 @@ export class LicenseEntity {
     previous: LicenseSnapshot | null,
     input: LicenseChangeValue,
     usage: LicenseUsage,
-  ): LicenseEntity | LicenseFailure {
+  ): LicenseEntity | ApplicationError {
     const next = new LicenseChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "license_revision_conflict"
-    if (previous?.status === "ended") return "license_ended"
+      return new ConflictError("license_revision_conflict")
+    if (previous?.status === "ended") return new ConflictError("license_ended")
     if (!previous) {
-      if (next.action !== "register") return "invalid_license_transition"
+      if (next.action !== "register") return new ConflictError("invalid_license_transition")
     } else {
-      if (previous.id !== next.id || next.action === "register") return "invalid_license_transition"
+      if (previous.id !== next.id || next.action === "register")
+        return new ConflictError("invalid_license_transition")
       if (next.action === "end") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
         const before = omitKeys(previous, ["action", "reason", "expected_revision", "status"])
-        if (JSON.stringify(kept) !== JSON.stringify(before)) return "invalid_license_transition"
-        if (usage.assigned > 0) return "license_assignments_remaining"
+        if (JSON.stringify(kept) !== JSON.stringify(before))
+          return new ConflictError("invalid_license_transition")
+        if (usage.assigned > 0) return new ConflictError("license_assignments_remaining")
       }
     }
-    if (next.seats < usage.assigned) return "license_seats_below_assigned"
+    if (next.seats < usage.assigned) return new ConflictError("license_seats_below_assigned")
     const checksContract =
       next.action !== "end" &&
       next.contract !== null &&

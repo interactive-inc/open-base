@@ -1,3 +1,4 @@
+import { projectFields } from "@open-base/core/app/collection/infrastructure/repositories/project-fields"
 import type { AppRow } from "@open-base/core/app/collection/domain/entities/app-change.entity"
 import type { CollectionDefinition } from "@open-base/core/app/collection/lib/collection-fields"
 import {
@@ -8,31 +9,6 @@ import {
 } from "@open-base/core/database/schema/app/collection/collections"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-
-export function projectFields(collection: CollectionDefinition, row: AppRow) {
-  const values = [],
-    employees = [],
-    links = []
-  for (const field of collection.fields) {
-    const value = row.values[field.id]
-    if (value === undefined) continue
-    if (value === null) {
-      values.push([field.id, "null", null, null])
-      continue
-    }
-    const claim =
-      field.unique === "permanent" || (field.unique === "active" && row.state === "active")
-        ? JSON.stringify(value)
-        : null
-    values.push([field.id, JSON.stringify(value), typeof value === "number" ? value : null, claim])
-    const list = Array.isArray(value) ? value : [value]
-    for (const entry of list.entries()) {
-      if (field.kind === "employee") employees.push([field.id, entry[0], entry[1]])
-      if (field.kind === "record") links.push([field.id, entry[0], field.target, entry[1]])
-    }
-  }
-  return { values, employees, links }
-}
 
 export function projectRecord(
   db: D1Database,

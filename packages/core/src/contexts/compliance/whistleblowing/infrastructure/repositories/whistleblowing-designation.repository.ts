@@ -4,7 +4,7 @@ import {
   type WhistleblowingDesignationStatus,
 } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type {

@@ -1,11 +1,12 @@
-import { shareholderFailure } from "@/api/http/shareholder-failure"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { ShareClassValue } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RecordShareClass } from "@open-base/core/governance/shareholder/application/record-share-class"
 import { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
@@ -58,7 +59,7 @@ export const POST = factory.createHandlers(
       movementsRepository,
     })
     const result = await recordShareClass.execute({ ...command, key: key.data })
-    if (typeof result === "string") shareholderFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

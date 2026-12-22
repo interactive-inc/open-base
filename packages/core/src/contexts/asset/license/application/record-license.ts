@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { LicenseEntity } from "@open-base/core/asset/license/domain/entities/license.entity"
 
 type Deps = Readonly<{
@@ -55,15 +58,15 @@ export class RecordLicense {
       const stored = omitKeys(replay.snapshot, ["status"])
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const assigned = latest
       ? ((await this.deps.assignments.countActive([latest.id])).get(latest.id) ?? 0)
       : 0
     const license = LicenseEntity.change(latest, omitKeys(props, ["key"]), { assigned })
-    if (typeof license === "string") return license
+    if (license instanceof ApplicationError) return license
     if (license.checksOwner && !(await this.deps.isActiveEmployee(license.ownerId)))
-      return "license_owner_unavailable"
+      return new ConflictError("license_owner_unavailable")
     const contract = license.contract
     return this.deps.licenseRepository.save(
       license,

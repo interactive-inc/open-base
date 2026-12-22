@@ -53,7 +53,7 @@ export const POST = systemFactory.createHandlers(
       actorAccountId: context.var.userId,
       now,
     })
-    if (result instanceof Error || typeof result === "string")
+    if (result instanceof Error)
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(result))
     return context.json(
       attachmentPreservationResponseSchema.parse({

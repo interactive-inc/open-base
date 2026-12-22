@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { BudgetSnapshot } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import { draftOf, drafter } from "@open-base/core/accounting/budget/test/budget.test-support"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
@@ -48,9 +49,9 @@ const id = crypto.randomUUID()
 
 test("一度も確定していない予算は読んだ版で消し、確定した予算は補正の下書きでも消さない", async () => {
   const draft = budgets({ revision: 2, status: "draft", confirmation: null })
-  expect(await new DeleteBudget(unitContext, draft).execute({ id, expected_revision: 1 })).toBe(
-    "budget_revision_conflict",
-  )
+  expect(
+    await new DeleteBudget(unitContext, draft).execute({ id, expected_revision: 1 }),
+  ).toMatchObject({ constructor: ConflictError, code: "budget_revision_conflict" })
   expect(draft.calls).toEqual([])
   expect(await new DeleteBudget(unitContext, draft).execute({ id, expected_revision: 2 })).toEqual({
     id: "x",
@@ -67,20 +68,29 @@ test("一度も確定していない予算は読んだ版で消し、確定し�
     status: "draft",
     confirmation: { revision: 3, application_number: 7, organization_unit: null },
   })
-  expect(await new DeleteBudget(unitContext, amended).execute({ id, expected_revision: 4 })).toBe(
-    "budget_confirmed_retained",
-  )
+  expect(
+    await new DeleteBudget(unitContext, amended).execute({ id, expected_revision: 4 }),
+  ).toMatchObject({ constructor: ConflictError, code: "budget_confirmed_retained" })
   expect(amended.calls).toEqual([])
   expect(
     await new DeleteBudget(unitContext, budgets(null)).execute({ id, expected_revision: 1 }),
-  ).toBe("budget_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "budget_unavailable" })
 })
 
 test("消す文が断った理由を予算の言葉に直す", async () => {
   const draft: Latest = { revision: 1, status: "draft", confirmation: null }
   const run = (outcome: Outcome) =>
     new DeleteBudget(unitContext, budgets(draft, outcome)).execute({ id, expected_revision: 1 })
-  expect(await run("catalog_record_unavailable")).toBe("budget_unavailable")
-  expect(await run("catalog_record_referenced")).toBe("budget_confirmed_retained")
-  expect(await run("catalog_revision_conflict")).toBe("budget_revision_conflict")
+  expect(await run(new NotFoundError("catalog_record_unavailable"))).toMatchObject({
+    constructor: NotFoundError,
+    code: "budget_unavailable",
+  })
+  expect(await run(new ConflictError("catalog_record_referenced"))).toMatchObject({
+    constructor: ConflictError,
+    code: "budget_confirmed_retained",
+  })
+  expect(await run(new ConflictError("catalog_revision_conflict"))).toMatchObject({
+    constructor: ConflictError,
+    code: "budget_revision_conflict",
+  })
 })

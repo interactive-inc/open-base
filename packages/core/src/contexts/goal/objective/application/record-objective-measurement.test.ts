@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -139,7 +140,7 @@ test("担当の組織を範囲に含めた目標は、その組織の人が実�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_unavailable" })
   const closed = fake({ objective: { ...objective, status: "closed" } })
   expect(
     await new RecordObjectiveMeasurement(unitContext, {
@@ -149,7 +150,7 @@ test("担当の組織を範囲に含めた目標は、その組織の人が実�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_finalized")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_finalized" })
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
@@ -175,6 +176,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       value: "25.0",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(saved).toEqual([])
 })

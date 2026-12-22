@@ -1,8 +1,10 @@
+import { ForbiddenError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { ResolveWhistleblowingHandlerService } from "@open-base/core/compliance/whistleblowing/domain/services/resolve-whistleblowing-handler.service"
 import {
   designationOf,
   today,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const resolveWhistleblowingHandlerService = new ResolveWhistleblowingHandlerService()
@@ -12,58 +14,79 @@ const handler = { human: true, machine: false, activeEmployee: true, designation
 
 test("受諾した指定を持つ在籍の人の本人だけを担当者とし、受け持つ種類を返す", () => {
   const grant = resolveWhistleblowingHandlerService.resolveWhistleblowingHandler(handler)
-  expect(grant).not.toBe("whistleblowing_handler_required")
-  if (typeof grant === "string") return
+  if (grant instanceof ForbiddenError) throw grant
   expect([...grant.kinds]).toEqual(["public_interest", "power_harassment"])
   expect(grant.designationIds).toEqual([effective.id])
 })
 
 test("AI、他のサービス、退職した人、指定の無い人、受諾前、解除後の指定は拒否する", () => {
-  const denied = "whistleblowing_handler_required"
+  const denied = [ForbiddenError, "whistleblowing_handler_required"]
   expect(
-    resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({ ...handler, human: false }),
-  ).toBe(denied)
+    failureOf(
+      resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
+        ...handler,
+        human: false,
+      }),
+    ),
+  ).toEqual(denied)
   expect(
-    resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({ ...handler, machine: true }),
-  ).toBe(denied)
+    failureOf(
+      resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
+        ...handler,
+        machine: true,
+      }),
+    ),
+  ).toEqual(denied)
   expect(
-    resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
-      ...handler,
-      activeEmployee: false,
-    }),
-  ).toBe(denied)
+    failureOf(
+      resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
+        ...handler,
+        activeEmployee: false,
+      }),
+    ),
+  ).toEqual(denied)
   expect(
-    resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
-      ...handler,
-      designations: [],
-    }),
-  ).toBe(denied)
+    failureOf(
+      resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
+        ...handler,
+        designations: [],
+      }),
+    ),
+  ).toEqual(denied)
   expect(
-    resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
-      ...handler,
-      designations: [{ ...effective, acknowledged_on: null }],
-    }),
-  ).toBe(denied)
+    failureOf(
+      resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
+        ...handler,
+        designations: [{ ...effective, acknowledged_on: null }],
+      }),
+    ),
+  ).toEqual(denied)
   expect(
-    resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
-      ...handler,
-      designations: [{ ...effective, status: "released" }],
-    }),
-  ).toBe(denied)
+    failureOf(
+      resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
+        ...handler,
+        designations: [{ ...effective, status: "released" }],
+      }),
+    ),
+  ).toEqual(denied)
   expect(
-    resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
-      ...handler,
-      designations: [{ ...effective, status: "proposed" }],
-    }),
-  ).toBe(denied)
+    failureOf(
+      resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
+        ...handler,
+        designations: [{ ...effective, status: "proposed" }],
+      }),
+    ),
+  ).toEqual(denied)
 })
 
 test("判定は権限の一覧を受け取らず、管理者の権限を渡しても通らない", () => {
   expect(
-    resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
-      ...handler,
-      designations: [],
-      permissionKeys: new Set(["company:root"]),
-    } as never),
-  ).toBe("whistleblowing_handler_required")
+    failureOf(
+      resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
+        ...handler,
+        designations: [],
+        permissionKeys: new Set(["company:root"]),
+      } as never),
+    ),
+  ).toEqual([ForbiddenError, "whistleblowing_handler_required"])
 })

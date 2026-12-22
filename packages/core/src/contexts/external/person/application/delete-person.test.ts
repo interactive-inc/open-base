@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -12,12 +13,10 @@ const command = { id, expected_revision: 2 }
 const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 
 function fake(
-  result:
-    | { id: string; deleted_revisions: number }
-    | "catalog_record_unavailable"
-    | "catalog_revision_conflict"
-    | "catalog_record_referenced"
-    | "reference_unavailable" = { id, deleted_revisions: 2 },
+  result: { id: string; deleted_revisions: number } | NotFoundError | ConflictError = {
+    id,
+    deleted_revisions: 2,
+  },
 ) {
   const deleted: unknown[] = []
   const context = {
@@ -46,30 +45,30 @@ test("理由も参照の確かめも削除と同じバッチに並べて、全�
 })
 
 test("無い記録、古い版、参照が残る記録を符号で分ける", async () => {
-  expect(
-    await new DeletePerson(unitContext, {
-      ...fake("catalog_record_unavailable").context,
-      unreferenced: () => [unreferenced],
-    }).execute(command),
-  ).toBe("person_not_found")
-  expect(
-    await new DeletePerson(unitContext, {
-      ...fake("catalog_revision_conflict").context,
-      unreferenced: () => [unreferenced],
-    }).execute(command),
-  ).toBe("person_revision_conflict")
-  expect(
-    await new DeletePerson(unitContext, {
-      ...fake("catalog_record_referenced").context,
-      unreferenced: () => [unreferenced],
-    }).execute(command),
-  ).toBe("person_referenced")
-  expect(
-    await new DeletePerson(unitContext, {
-      ...fake("reference_unavailable").context,
-      unreferenced: () => [unreferenced],
-    }).execute(command),
-  ).toBe("person_referenced")
+  const personNotFound = await new DeletePerson(unitContext, {
+    ...fake(new NotFoundError("catalog_record_unavailable")).context,
+    unreferenced: () => [unreferenced],
+  }).execute(command)
+  expect(personNotFound).toBeInstanceOf(NotFoundError)
+  expect(personNotFound).toMatchObject({ code: "person_not_found" })
+  const personRevisionConflict = await new DeletePerson(unitContext, {
+    ...fake(new ConflictError("catalog_revision_conflict")).context,
+    unreferenced: () => [unreferenced],
+  }).execute(command)
+  expect(personRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(personRevisionConflict).toMatchObject({ code: "person_revision_conflict" })
+  const personReferenced = await new DeletePerson(unitContext, {
+    ...fake(new ConflictError("catalog_record_referenced")).context,
+    unreferenced: () => [unreferenced],
+  }).execute(command)
+  expect(personReferenced).toBeInstanceOf(ConflictError)
+  expect(personReferenced).toMatchObject({ code: "person_referenced" })
+  const personReferenced2 = await new DeletePerson(unitContext, {
+    ...fake(new ConflictError("reference_unavailable")).context,
+    unreferenced: () => [unreferenced],
+  }).execute(command)
+  expect(personReferenced2).toBeInstanceOf(ConflictError)
+  expect(personReferenced2).toMatchObject({ code: "person_referenced" })
   await expect(
     new DeletePerson(unitContext, {
       ...fake().context,

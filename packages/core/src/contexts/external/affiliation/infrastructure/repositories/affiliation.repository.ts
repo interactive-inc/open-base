@@ -1,5 +1,6 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation/affiliations"
@@ -61,7 +62,7 @@ export class AffiliationRepository {
     }
   }
 
-  /** 人物のすべての所属の最新の版を読む。上限を超える人物では `overflow` を返す。 */
+  /** 人物のすべての所属の最新の版を読む。上限を超える人物では `affiliation_limit` の失敗を返す。 */
   async readOfPerson(personId: string) {
     const latest = alias(affiliations, "latest")
     const newest = new QueryBuilder()
@@ -87,7 +88,8 @@ export class AffiliationRepository {
       ])
     )[0]
     const rows = result?.results ?? []
-    if (rows.length > AffiliationChangeValue.MAX_PERSON_AFFILIATIONS) return "overflow" as const
+    if (rows.length > AffiliationChangeValue.MAX_PERSON_AFFILIATIONS)
+      return new ConflictError("affiliation_limit")
     return rows.map(parse)
   }
 

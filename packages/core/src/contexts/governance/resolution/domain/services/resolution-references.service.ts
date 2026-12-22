@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   WrittenResolutionValue,
   type WrittenResolutionCommand,
@@ -30,8 +31,7 @@ export type ShareholderFreeze<Effect> = (
   references: ResolutionReferences["shareholders"],
   on: string,
 ) => Promise<
-  | "shareholder_not_found"
-  | Readonly<{ shareholders: FrozenShareholder[]; statements: readonly Effect[] }>
+  NotFoundError | Readonly<{ shareholders: FrozenShareholder[]; statements: readonly Effect[] }>
 >
 
 type Term = Readonly<{
@@ -52,9 +52,9 @@ export class ResolutionReferencesService {
   validateOfficerTerms(references: readonly OfficerReference[], terms: ReadonlyMap<string, Term>) {
     for (const officer of references) {
       const term = terms.get(officer.officer_id)
-      if (!term) return "resolution_officer_not_found" as const
+      if (!term) return new NotFoundError("resolution_officer_not_found")
       const kind = officer.kind === "accounting_advisor" ? "accounting-advisor" : officer.kind
-      if (term.kind !== kind) return "resolution_officer_kind_mismatch" as const
+      if (term.kind !== kind) return new ConflictError("resolution_officer_kind_mismatch")
     }
     return null
   }

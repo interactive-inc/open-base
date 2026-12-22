@@ -1,6 +1,6 @@
 import { toEnabledPermissionEntries } from "@/api/http/permissions/to-enabled-permission-entries"
 import { factory } from "@/api/http/factory"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ForbiddenError, UnauthorizedError } from "@/lib/http/errors"
 import { zAppPermissionList } from "@/api/http/system/response-schemas"
 

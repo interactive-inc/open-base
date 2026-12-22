@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { isEnabledAuthPath, requiresCurrentSession } from "./auth-path-policy"
+import { isEnabledAuthPath } from "./auth-path-policy"
+import { requiresCurrentSession } from "./requires-current-session"
 
 describe("認証方式の公開範囲", () => {
   const paths = {

@@ -6,8 +6,10 @@ import { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/value
 import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
-import { apiRequest } from "@/mcp/lib/api-client"
+import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { segment } from "@/mcp/lib/segment"
+import { apiRequest } from "@/mcp/lib/api-request"
 
 const root = "/support/inquiries"
 const path = (id: string, resource: string) => `${root}/${segment(id)}/${resource}`

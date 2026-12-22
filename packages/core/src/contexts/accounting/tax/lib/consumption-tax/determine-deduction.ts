@@ -1,3 +1,4 @@
+import { UnprocessableError } from "@open-base/core/lib/errors"
 import {
   type TaxDeductionVersion,
   type TaxUnregisteredCapVersion,
@@ -50,9 +51,9 @@ export class TaxDeductionCalculator {
    * 課税期間の上限の中だけに当て、上限を超えた部分と、帳簿と請求書等を保存しない仕入は控除しない。
    * どの特例を使うか、税額をどう積み上げるかは導入先が決める。
    */
-  static determineDeduction(input: TaxDeductionInput): TaxDeductionResult | "tax_rule_unavailable" {
+  static determineDeduction(input: TaxDeductionInput): TaxDeductionResult | UnprocessableError {
     const version = TaxDeductionCalculator.selectDeductionVersion(input.taxed_on)
-    if (!version) return "tax_rule_unavailable"
+    if (!version) return new UnprocessableError("tax_rule_unavailable")
     const base = { rule_version: version.id, cap_version: null }
     const all = (ratio: TaxRatio) => [{ inclusive_minor: input.inclusive_minor, ratio }]
     if (

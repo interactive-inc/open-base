@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
 import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
@@ -103,7 +104,7 @@ test("対象者を解決できなければ保存しない", async () => {
     announcementRepository: repositoryFake(AnnouncementRepository, store),
     ...deps,
     audienceAdapter: repositoryFake(AnnouncementAudienceAdapter, {
-      resolve: async () => "announcement_audience_empty" as const,
+      resolve: async () => new ConflictError("announcement_audience_empty"),
     }),
   }).execute({
     ...command,
@@ -111,7 +112,8 @@ test("対象者を解決できなければ保存しない", async () => {
     change: { type: "published" },
     key: "key",
   })
-  expect(result).toBe("announcement_audience_empty")
+  expect(result).toBeInstanceOf(ConflictError)
+  expect(result).toMatchObject({ code: "announcement_audience_empty" })
   expect(saved).toEqual([])
 })
 
@@ -129,16 +131,16 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
     id: command.id,
     revision: 1,
   })
-  expect(
-    await new RecordAnnouncement(unitContext, {
-      announcementRepository: repositoryFake(AnnouncementRepository, store),
-      ...deps,
-    }).execute({
-      ...command,
-      body: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordAnnouncement(unitContext, {
+    announcementRepository: repositoryFake(AnnouncementRepository, store),
+    ...deps,
+  }).execute({
+    ...command,
+    body: "Other",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(saved).toEqual([])
   expect(resolved).toEqual([])
 })
@@ -154,6 +156,7 @@ test("古い版を前提にした変更は対象者を解決する前に競合�
     change: { type: "published" },
     key: "key",
   })
-  expect(result).toBe("announcement_revision_conflict")
+  expect(result).toBeInstanceOf(ConflictError)
+  expect(result).toMatchObject({ code: "announcement_revision_conflict" })
   expect(resolved).toEqual([])
 })

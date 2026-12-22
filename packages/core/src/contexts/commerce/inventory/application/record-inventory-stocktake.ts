@@ -1,9 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"
 
@@ -50,7 +52,7 @@ export class RecordInventoryStocktake {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const filter = { location_id: props.location_id }
     const results = await Promise.all([
       this.deps.inventoryItemRepository.readVersions(props.lines.map((line) => line.item_id)),
@@ -69,7 +71,7 @@ export class RecordInventoryStocktake {
       stocktakes,
       entries,
     })
-    if (typeof stocktake === "string") return stocktake
+    if (stocktake instanceof ApplicationError) return stocktake
     return this.deps.inventoryStocktakeRepository.save(stocktake, props.key, [
       this.deps.inventoryEntryAdapter.requireCount(filter, entries.length),
       ...(stocktake.adjustment

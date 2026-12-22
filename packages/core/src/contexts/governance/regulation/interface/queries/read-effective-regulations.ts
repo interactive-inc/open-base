@@ -1,3 +1,4 @@
+import { UnprocessableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
@@ -53,7 +54,7 @@ export class ReadEffectiveRegulations {
       }>([statement])
     )[0]
     const rows = result?.results ?? []
-    if (rows.length > MAX_VERSIONS) return "regulation_versions_too_many" as const
+    if (rows.length > MAX_VERSIONS) return new UnprocessableError("regulation_versions_too_many")
     return selectEffectiveRegulationsService.selectEffectiveRegulations(
       rows.map((row) => ({
         revision: row.revision,

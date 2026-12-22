@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -30,8 +31,10 @@ export class DeleteTargetSnapshot {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.employeeId,
     )
-    if (result === "catalog_record_unavailable") return "target_snapshot_unavailable"
-    if (typeof result === "string") return "target_snapshot_revision_conflict"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("target_snapshot_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("target_snapshot_revision_conflict", undefined, { cause: result })
     return result
   }
 }

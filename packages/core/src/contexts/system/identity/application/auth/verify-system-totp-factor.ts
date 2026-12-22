@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { matchSystemTotpFactor } from "@open-base/core/system/identity/lib/auth/match-system-totp-factor"
@@ -79,10 +80,10 @@ export class VerifySystemTotpFactor {
       { kind: "update", previous: credential, credential: matched.credential },
       [],
     )
-    if (written instanceof Error) return written
-    if (written === "conflict") {
+    if (written instanceof ConflictError) {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid_code" as const })
     }
+    if (written instanceof Error) return written
 
     await this.deps.rateLimit.resetSecondFactor({ accountId: props.accountId })
 

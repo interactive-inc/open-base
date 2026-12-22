@@ -1,8 +1,6 @@
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
-import {
-  isEffectiveDesignation,
-  WhistleblowingDesignationEntity,
-} from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
 import {
   approvalOf,
@@ -10,6 +8,7 @@ import {
   designee,
   stateOf,
   today,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const human = { today, actorEmployeeId: crypto.randomUUID(), decidedByHuman: true, approval: null }
@@ -31,19 +30,23 @@ test("案は人の本人だけが書き、最初の版は案に限る", () => {
     WhistleblowingDesignationEntity,
   )
   expect(
-    WhistleblowingDesignationEntity.change(null, proposed, { ...human, decidedByHuman: false }),
-  ).toBe("whistleblowing_designation_human_required")
-  expect(WhistleblowingDesignationEntity.change(null, designated, human)).toBe(
+    failureOf(
+      WhistleblowingDesignationEntity.change(null, proposed, { ...human, decidedByHuman: false }),
+    ),
+  ).toEqual([ForbiddenError, "whistleblowing_designation_human_required"])
+  expect(failureOf(WhistleblowingDesignationEntity.change(null, designated, human))).toEqual([
+    ConflictError,
     "whistleblowing_designation_transition_invalid",
-  )
+  ])
 })
 
 test("指定は案を書いた版を本文に持つ申請の承認を求め、本文が違えば拒否する", () => {
   const payload = whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(proposed, 1)!
   const state = stateOf(proposed)
-  expect(WhistleblowingDesignationEntity.change(state, designated, human)).toBe(
+  expect(failureOf(WhistleblowingDesignationEntity.change(state, designated, human))).toEqual([
+    ConflictError,
     "whistleblowing_designation_approval_required",
-  )
+  ])
   expect(
     WhistleblowingDesignationEntity.change(state, designated, {
       ...human,
@@ -51,56 +54,67 @@ test("指定は案を書いた版を本文に持つ申請の承認を求め、�
     }),
   ).toBeInstanceOf(WhistleblowingDesignationEntity)
   expect(
-    WhistleblowingDesignationEntity.change(state, designated, {
-      ...human,
-      approval: approvalOf({ ...payload, whistleblowing_designation_revision: 2 }),
-    }),
-  ).toBe("whistleblowing_designation_approval_mismatch")
+    failureOf(
+      WhistleblowingDesignationEntity.change(state, designated, {
+        ...human,
+        approval: approvalOf({ ...payload, whistleblowing_designation_revision: 2 }),
+      }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_designation_approval_mismatch"])
   expect(
-    WhistleblowingDesignationEntity.change(state, designated, {
-      ...human,
-      approval: approvalOf(payload, 8),
-    }),
-  ).toBe("whistleblowing_designation_approval_mismatch")
+    failureOf(
+      WhistleblowingDesignationEntity.change(state, designated, {
+        ...human,
+        approval: approvalOf(payload, 8),
+      }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_designation_approval_mismatch"])
 })
 
 test("受諾は指定された本人が一度だけ行い、受諾するまで中身を読めない", () => {
   const state = stateOf(designated)
-  expect(isEffectiveDesignation(designated)).toBe(false)
-  expect(WhistleblowingDesignationEntity.change(state, acknowledged, human)).toBe(
+  expect(WhistleblowingDesignationEntity.isEffective(designated)).toBe(false)
+  expect(failureOf(WhistleblowingDesignationEntity.change(state, acknowledged, human))).toEqual([
+    ForbiddenError,
     "whistleblowing_designation_acknowledger_mismatch",
-  )
+  ])
   expect(
     WhistleblowingDesignationEntity.change(state, acknowledged, {
       ...human,
       actorEmployeeId: designee,
     }),
   ).toBeInstanceOf(WhistleblowingDesignationEntity)
-  expect(isEffectiveDesignation(acknowledged)).toBe(true)
+  expect(WhistleblowingDesignationEntity.isEffective(acknowledged)).toBe(true)
   expect(
-    WhistleblowingDesignationEntity.change(
-      stateOf(acknowledged),
-      { ...acknowledged, expected_revision: 3 },
-      { ...human, actorEmployeeId: designee },
+    failureOf(
+      WhistleblowingDesignationEntity.change(
+        stateOf(acknowledged),
+        { ...acknowledged, expected_revision: 3 },
+        { ...human, actorEmployeeId: designee },
+      ),
     ),
-  ).toBe("whistleblowing_designation_acknowledgment_invalid")
+  ).toEqual([ConflictError, "whistleblowing_designation_acknowledgment_invalid"])
   expect(
-    WhistleblowingDesignationEntity.change(
-      state,
-      { ...acknowledged, acknowledged_on: "2027-04-09" },
-      { ...human, actorEmployeeId: designee },
+    failureOf(
+      WhistleblowingDesignationEntity.change(
+        state,
+        { ...acknowledged, acknowledged_on: "2027-04-09" },
+        { ...human, actorEmployeeId: designee },
+      ),
     ),
-  ).toBe("whistleblowing_designation_acknowledgment_invalid")
+  ).toEqual([ConflictError, "whistleblowing_designation_acknowledgment_invalid"])
 })
 
 test("指定する従業員と受け持つ種類は最初の版から変えない", () => {
   expect(
-    WhistleblowingDesignationEntity.change(
-      stateOf(designated),
-      { ...acknowledged, kinds: ["other"] },
-      { ...human, actorEmployeeId: designee },
+    failureOf(
+      WhistleblowingDesignationEntity.change(
+        stateOf(designated),
+        { ...acknowledged, kinds: ["other"] },
+        { ...human, actorEmployeeId: designee },
+      ),
     ),
-  ).toBe("whistleblowing_designation_content_fixed")
+  ).toEqual([ConflictError, "whistleblowing_designation_content_fixed"])
 })
 
 test("解除も案と承認で行い、解除の案の間は受諾した担当者のまま、解除した後は中身を読めない", () => {
@@ -113,7 +127,7 @@ test("解除も案と承認で行い、解除の案の間は受諾した担当�
   expect(
     WhistleblowingDesignationEntity.change(stateOf(acknowledged), releaseProposed, human),
   ).toBeInstanceOf(WhistleblowingDesignationEntity)
-  expect(isEffectiveDesignation(releaseProposed)).toBe(true)
+  expect(WhistleblowingDesignationEntity.isEffective(releaseProposed)).toBe(true)
   const released = designationOf({
     expected_revision: 4,
     status: "released",
@@ -128,12 +142,14 @@ test("解除も案と承認で行い、解除の案の間は受諾した担当�
       approval: approvalOf(payload),
     }),
   ).toBeInstanceOf(WhistleblowingDesignationEntity)
-  expect(isEffectiveDesignation(released)).toBe(false)
+  expect(WhistleblowingDesignationEntity.isEffective(released)).toBe(false)
   expect(
-    WhistleblowingDesignationEntity.change(
-      stateOf(released),
-      { ...releaseProposed, expected_revision: 5 },
-      human,
+    failureOf(
+      WhistleblowingDesignationEntity.change(
+        stateOf(released),
+        { ...releaseProposed, expected_revision: 5 },
+        human,
+      ),
     ),
-  ).toBe("whistleblowing_designation_transition_invalid")
+  ).toEqual([ConflictError, "whistleblowing_designation_transition_invalid"])
 })

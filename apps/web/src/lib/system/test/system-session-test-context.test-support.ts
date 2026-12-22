@@ -1,4 +1,4 @@
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 

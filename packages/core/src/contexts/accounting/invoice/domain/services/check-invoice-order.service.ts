@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 
 /** 受注で合意した条件のうち、請求書と照合する項目。合成側が受注の公開操作で読んで渡す。 */
@@ -22,7 +23,7 @@ export class CheckInvoiceOrderService {
   checkInvoiceOrder(invoice: InvoiceChangeValue, order: InvoiceOrderAgreement | null) {
     if (invoice.basis?.type !== "order") return null
     if (!order || order.customer_id !== invoice.counterparty.id || order.currency !== "JPY")
-      return "invoice_order_mismatch" as const
+      return new ConflictError("invoice_order_mismatch")
     const copied = invoice.lines.every((line) => {
       if (line.order_line === null) return true
       const agreed = order.lines[line.order_line - 1]
@@ -34,6 +35,6 @@ export class CheckInvoiceOrderService {
         agreed.discount_minor === line.discount_minor
       )
     })
-    return copied ? null : ("invoice_order_mismatch" as const)
+    return copied ? null : new ConflictError("invoice_order_mismatch")
   }
 }

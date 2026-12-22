@@ -1,3 +1,4 @@
+import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import { afterEach, expect, test, vi } from "vitest"
 import { AuthorizeRoutine } from "@open-base/core/work/routine/interface/queries/authorize-routine"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
@@ -31,7 +32,7 @@ test("管理権限のある機械でも業務定義の管理は許可しない",
     permission: "routine:manage",
     requestId: "request",
   })
-  expect(result).toBe("forbidden")
+  expect(result).toMatchObject({ constructor: ForbiddenError, code: "routine_forbidden" })
 })
 
 test("記録を許可した機械の権限ガードを保存し、認証アカウントと要求IDを監査する", async () => {
@@ -52,7 +53,7 @@ test("記録を許可した機械の権限ガードを保存し、認証アカ�
     permission: "routine:record",
     requestId: "request",
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   expect(result.guards).toEqual([guard])
   expect(result.machine).toBe(true)
   expect(result.audit("work_execution", crypto.randomUUID(), 2)).toHaveLength(2)

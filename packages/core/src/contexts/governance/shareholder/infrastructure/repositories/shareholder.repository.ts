@@ -21,7 +21,7 @@ const PAGE = 500
  * 監査に残す対象の名前。個人の株主の氏名と住所を返しうる読み取りは `shareholder_personal` に分け、誰がいつ個人の
  * 情報を読んだかを後から絞り込めるようにする。
  */
-export const shareholderDisclosureTarget = (personal: boolean) =>
+const shareholderDisclosureTarget = (personal: boolean) =>
   personal ? "shareholder_personal" : "shareholder"
 
 export class ShareholderRepository {

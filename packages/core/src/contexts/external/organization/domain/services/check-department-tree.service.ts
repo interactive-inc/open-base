@@ -1,33 +1,22 @@
-import {
-  periodContainsDate,
-  type HalfOpenPeriod,
-} from "@open-base/core/lib/period/half-open-period"
-import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { parentMapHasCycle } from "@open-base/core/lib/period/parent-map-has-cycle"
 import type {
   DepartmentCommand,
   DepartmentPeriod,
 } from "@open-base/core/external/organization/domain/values/organization-change.value"
 
-export type DepartmentTreeFailure =
-  | "department_parent_outside_organization"
-  | "department_parent_period_uncovered"
-  | "department_merge_target_invalid"
-  | "department_cycle"
-
 type Department = Pick<DepartmentCommand, "id" | "organization_id" | "periods" | "ending">
 
 export class CheckDepartmentTreeService {
-  private static readonly halfOpen = (period: DepartmentPeriod): HalfOpenPeriod => ({
-    startsOn: period.starts_on,
-    endsOn: period.ends_on,
-  })
+  private static readonly halfOpen = (period: DepartmentPeriod): HalfOpenPeriod =>
+    new HalfOpenPeriod({ startsOn: period.starts_on, endsOn: period.ends_on })
 
   /** ある日の部署の期間。その日に部署が無ければ無い。 */
   departmentPeriodOn(department: Pick<Department, "periods">, date: string) {
     return (
       department.periods.find((period) =>
-        periodContainsDate(CheckDepartmentTreeService.halfOpen(period), date),
+        CheckDepartmentTreeService.halfOpen(period).containsDate(date),
       ) ?? null
     )
   }
@@ -40,31 +29,30 @@ export class CheckDepartmentTreeService {
   checkDepartmentTree(
     organizationId: string,
     departments: readonly Department[],
-  ): DepartmentTreeFailure | null {
+  ): ConflictError | null {
     const byId = new Map(departments.map((department) => [department.id, department]))
     for (const department of departments) {
       if (department.organization_id !== organizationId)
-        return "department_parent_outside_organization"
+        return new ConflictError("department_parent_outside_organization")
       for (const period of department.periods) {
         if (period.parent_id === null) continue
         const parent = byId.get(period.parent_id)
-        if (!parent) return "department_parent_outside_organization"
+        if (!parent) return new ConflictError("department_parent_outside_organization")
         if (
-          !periodsContainPeriod(
+          !CheckDepartmentTreeService.halfOpen(period).isCoveredBy(
             parent.periods.map(CheckDepartmentTreeService.halfOpen),
-            CheckDepartmentTreeService.halfOpen(period),
           )
         )
-          return "department_parent_period_uncovered"
+          return new ConflictError("department_parent_period_uncovered")
       }
       const ending = department.ending
       if (ending?.type === "merged") {
         const target = byId.get(ending.into_id)
         const endedOn = department.periods.at(-1)?.ends_on ?? null
         if (!target || target.id === department.id || endedOn === null)
-          return "department_merge_target_invalid"
+          return new ConflictError("department_merge_target_invalid")
         if (this.departmentPeriodOn(target, endedOn) === null)
-          return "department_merge_target_invalid"
+          return new ConflictError("department_merge_target_invalid")
       }
     }
     const dates = new Set(
@@ -76,7 +64,7 @@ export class CheckDepartmentTreeService {
         const parent = this.departmentPeriodOn(department, date)?.parent_id
         if (parent) parents.set(department.id, parent)
       }
-      if (parentMapHasCycle(parents)) return "department_cycle"
+      if (parentMapHasCycle(parents)) return new ConflictError("department_cycle")
     }
     return null
   }

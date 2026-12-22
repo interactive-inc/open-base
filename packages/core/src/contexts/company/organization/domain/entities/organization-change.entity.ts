@@ -2,7 +2,10 @@ import {
   CompanyChangeValue,
   type CompanyChangeInput,
 } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import {
+  CompanyResourceValidationError,
+  CompanyForbiddenError,
+} from "@open-base/core/company/kernel/domain/errors"
 import { basicWorkforceResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { OrganizationChangeValue } from "@open-base/core/company/organization/domain/values/organization-change.value"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -83,7 +86,7 @@ export class OrganizationChangeEntity {
       !actor.canAccessOrganization(organizationId) ||
       (!targets.canBeAppliedBy(actor) && !(basicWorkforceUpdateOnly && actor.canUpdateWorkforce()))
     ) {
-      return "forbidden" as const
+      return new CompanyForbiddenError()
     }
 
     return new OrganizationChangeEntity({ entry: command })

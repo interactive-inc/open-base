@@ -1,3 +1,4 @@
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   AnnouncementChangeValue,
   type AnnouncementAudience,
@@ -9,11 +10,6 @@ export type AnnouncementCandidate = Readonly<{
   organizationUnitId: string | null
 }>
 
-export type AnnouncementAudienceFailure =
-  | "announcement_audience_empty"
-  | "announcement_audience_unavailable"
-  | "announcement_audience_too_large"
-
 export class SelectAnnouncementRecipientsService {
   /**
    * 対象の指定から対象者の従業員を選び、識別子の順に並べる。指定した従業員が一人でも在籍していなければ、その人を黙って外さずに拒否する。
@@ -22,7 +18,7 @@ export class SelectAnnouncementRecipientsService {
   selectAnnouncementRecipients(
     audience: AnnouncementAudience,
     candidates: ReadonlyArray<AnnouncementCandidate>,
-  ): string[] | AnnouncementAudienceFailure {
+  ): string[] | ApplicationError {
     const selected = (() => {
       switch (audience.type) {
         case "all":
@@ -42,10 +38,10 @@ export class SelectAnnouncementRecipientsService {
         }
       }
     })()
-    if (selected === null) return "announcement_audience_unavailable"
-    if (selected.length === 0) return "announcement_audience_empty"
+    if (selected === null) return new ConflictError("announcement_audience_unavailable")
+    if (selected.length === 0) return new ConflictError("announcement_audience_empty")
     if (selected.length > AnnouncementChangeValue.MAX_ANNOUNCEMENT_RECIPIENTS)
-      return "announcement_audience_too_large"
+      return new ConflictError("announcement_audience_too_large")
     return [...new Set(selected.map((candidate) => candidate.employeeId))].sort()
   }
 }

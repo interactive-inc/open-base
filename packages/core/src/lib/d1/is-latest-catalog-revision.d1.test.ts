@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { RevisionStore } from "@open-base/core/lib/d1/revision-store"
 import { sql } from "drizzle-orm"
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
@@ -7,6 +8,15 @@ import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { catalogHeadTable } from "@open-base/core/lib/d1/catalog-head-table"
 import type { CatalogStorage } from "@open-base/core/lib/d1/catalog-storage"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
+
+const expectFailure = (
+  result: unknown,
+  kind: typeof ConflictError | typeof NotFoundError,
+  code: string,
+) => {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const notes = sqliteTable("note_revisions", {
   recordId: text("record_id").notNull(),
@@ -91,9 +101,13 @@ test("版を足すと最新の版の表が一つ進み、隙間と同じ版の�
   expect(await save(id, 0, "first")).toEqual({ id, revision: 1 })
   expect(await save(id, 1, "second")).toEqual({ id, revision: 2 })
   expect(await head(id)).toBe(2)
-  expect(await save(id, 3, "gap")).toBe("catalog_write_conflict")
-  expect(await save(id, 1, "again")).toBe("catalog_write_conflict")
-  expect(await save(crypto.randomUUID(), 1, "no first")).toBe("catalog_write_conflict")
+  expectFailure(await save(id, 3, "gap"), ConflictError, "catalog_write_conflict")
+  expectFailure(await save(id, 1, "again"), ConflictError, "catalog_write_conflict")
+  expectFailure(
+    await save(crypto.randomUUID(), 1, "no first"),
+    ConflictError,
+    "catalog_write_conflict",
+  )
   expect(await head(id)).toBe(2)
 })
 
@@ -132,7 +146,9 @@ test("記録を消すと最新の版の行も消え、読んだ後に版が足�
   const id = crypto.randomUUID()
   await save(id, 0, "first")
   await save(id, 1, "second")
-  expect(await revisions.delete(headed, { id, expected_revision: 1 })).toBe(
+  expectFailure(
+    await revisions.delete(headed, { id, expected_revision: 1 }),
+    ConflictError,
     "catalog_revision_conflict",
   )
   expect(await head(id)).toBe(2)
@@ -141,7 +157,9 @@ test("記録を消すと最新の版の行も消え、読んだ後に版が足�
     deleted_revisions: 2,
   })
   expect(await head(id)).toBeNull()
-  expect(await revisions.delete(headed, { id, expected_revision: 2 })).toBe(
+  expectFailure(
+    await revisions.delete(headed, { id, expected_revision: 2 }),
+    NotFoundError,
     "catalog_record_unavailable",
   )
   expect(await save(id, 0, "again")).toEqual({ id, revision: 1 })

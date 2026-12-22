@@ -1,11 +1,13 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
 import { InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { inquiryFailure, InquiryReferences } from "@/api/http/inquiry-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { InquiryReferences } from "@/api/http/support/inquiry-references"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 import { RecordInquiryLink } from "@open-base/core/support/inquiry/application/record-inquiry-link"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
@@ -72,7 +74,7 @@ export const POST = factory.createHandlers(
       ...references.link,
     })
     const result = await recordInquiryLink.execute({ ...command, key: key.data })
-    if (typeof result === "string") inquiryFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

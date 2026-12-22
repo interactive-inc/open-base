@@ -1,9 +1,17 @@
+import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
 import type { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
 import { healthRecordRules } from "@open-base/core/safety/health/lib/health-record-rules"
 import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
 import type { HealthRecordSealContext } from "@open-base/core/safety/health/interface/ports/health-record-sealer"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
 
 type HealthAccessAction =
@@ -58,7 +66,7 @@ type Deps = Readonly<{
    * 記録の従業員がCompanyの名簿にいることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。退職した人の記録も
    * 残すので、在籍は求めない。
    */
-  checkEmployee: (employeeId: string) => Promise<readonly WriteEffect[] | "employee_not_found">
+  checkEmployee: (employeeId: string) => Promise<readonly WriteEffect[] | NotFoundError>
   /**
    * 労働時間の状況として参照する勤務の記録の識別子が、その従業員の記録を指すことを勤務の公開操作で確かめ、同じバッチで
    * 確かめる文を返す。時間は受け取らない。
@@ -66,7 +74,7 @@ type Deps = Readonly<{
   checkWorkingTime: (
     employeeId: string,
     recordIds: readonly string[],
-  ) => Promise<readonly WriteEffect[] | "working_time_not_found">
+  ) => Promise<readonly WriteEffect[] | NotFoundError>
 }>
 
 type Props = Readonly<
@@ -191,19 +199,20 @@ export class RecordHealthRecord {
   }
 
   async execute(props: Props) {
-    if (!this.deps.decidedByHuman) return "health_human_handler_required"
+    if (!this.deps.decidedByHuman) return new ForbiddenError("health_human_handler_required")
     if (!this.deps.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[props.type]))
-      return "health_record_not_found"
+      return new NotFoundError("health_record_not_found")
     const replay = await this.deps.recordsRepository.load(props.id, props.key, this.deps.access)
-    if (replay instanceof Error) return "health_record_content_unavailable"
+    if (replay instanceof ApplicationError) return replay
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const state = await this.deps.recordsRepository.readState(props.id, this.deps.access)
-    if (state instanceof Error) return "health_record_content_unavailable"
-    if (props.expected_revision > 0 && !state) return "health_record_not_found"
-    if ((state?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+    if (state instanceof ApplicationError) return state
+    if (props.expected_revision > 0 && !state) return new NotFoundError("health_record_not_found")
+    if ((state?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const roundId = props.type === "stress_check_result" ? props.round_id : null
     const roundExists =
       roundId === null
@@ -214,14 +223,14 @@ export class RecordHealthRecord {
       decidedByHuman: this.deps.decidedByHuman,
       roundExists,
     })
-    if (typeof record === "string") return record
+    if (record instanceof ApplicationError) return record
     const references: WriteEffect[] = [
       this.deps.recordsRepository.requireRevision(props.id, state?.revision ?? 0),
     ]
     if (roundId !== null) references.push(this.deps.recordsRepository.requireOpenRound(roundId))
     if (props.type !== "stress_check_round") {
       const employee = await this.deps.checkEmployee(props.employee_id)
-      if (typeof employee === "string") return employee
+      if (employee instanceof ApplicationError) return employee
       references.push(...employee)
     }
     if (props.type === "interview" && props.working_time) {
@@ -229,7 +238,7 @@ export class RecordHealthRecord {
         props.employee_id,
         props.working_time.record_ids,
       )
-      if (typeof workingTime === "string") return workingTime
+      if (workingTime instanceof ApplicationError) return workingTime
       references.push(...workingTime)
     }
     return this.deps.recordsRepository.save(record, props.key, references, this.deps.access)

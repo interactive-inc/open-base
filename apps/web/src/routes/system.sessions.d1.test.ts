@@ -1,7 +1,7 @@
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@system/test/require-issued-system-session.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"

@@ -1,9 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
@@ -11,10 +12,8 @@ import { expect, test } from "vitest"
 import { type JournalEntryChecks } from "@open-base/core/accounting/journal/lib/plan-journal-entry"
 import { RecordJournalEntry } from "@open-base/core/accounting/journal/application/record-journal-entry"
 import {
-  JournalEntryEntity,
-  journalEntryApprovalPayload,
-  journalEntryCommandOf,
   type JournalEntrySnapshot,
+  JournalEntryEntity,
 } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import type { JournalPeriodSnapshot } from "@open-base/core/accounting/journal/domain/entities/journal-period.entity"
@@ -99,13 +98,13 @@ function draftSnapshot(command: Readonly<EntryChangeValue> = draftOf()) {
     closed: false,
     original: null,
   })
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return entity.toSnapshot()
 }
 
 function postingOf(draft: JournalEntrySnapshot): Readonly<EntryChangeValue> {
   return {
-    ...journalEntryCommandOf(draft),
+    ...JournalEntryEntity.commandOf(draft),
     expected_revision: 1,
     status: "posted",
     change: { type: "posted", application_number: 7 },
@@ -138,7 +137,7 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
   const key = crypto.randomUUID()
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
-      ...journalEntryCommandOf(draft),
+      ...JournalEntryEntity.commandOf(draft),
       key,
     }),
   ).toEqual({
@@ -147,11 +146,11 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
   })
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
-      ...journalEntryCommandOf(draft),
+      ...JournalEntryEntity.commandOf(draft),
       description: "Other",
       key,
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(saved).toEqual([])
   expect(calls).toEqual([])
 })
@@ -160,26 +159,26 @@ test("古い版を前提にした変更は外部の確認より先に競合と�
   const draft = draftSnapshot()
   const { store, saved, reads } = fake({ latest: draft })
   const { prepare, calls } = preparation()
-  const stale = { ...journalEntryCommandOf(draft), change: { type: "revised" as const } }
+  const stale = { ...JournalEntryEntity.commandOf(draft), change: { type: "revised" as const } }
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...stale,
       key: crypto.randomUUID(),
     }),
-  ).toBe("journal_entry_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "journal_entry_revision_conflict" })
   expect([saved, reads, calls]).toEqual([[], [], []])
 })
 
 test("税額を計算できない下書きは保存しない", async () => {
   for (const failure of ["journal_tax_rounding_unset", "journal_tax_invalid"] as const) {
     const { store, saved } = fake()
-    const { prepare } = preparation({ tax: async () => failure })
+    const { prepare } = preparation({ tax: async () => new ConflictError(failure) })
     expect(
       await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
         ...draftOf(),
         key: crypto.randomUUID(),
       }),
-    ).toBe(failure)
+    ).toMatchObject({ constructor: ConflictError, code: failure })
     expect(saved).toEqual([])
   }
 })
@@ -191,7 +190,7 @@ test("計上は下書きを記録した人と時刻で承認を確かめ、承�
     accountId: approver,
     authorize: async (...args) => {
       calls.push(["authorize", ...args])
-      return { approval: approvalFor(journalEntryApprovalPayload(draft)!), guard }
+      return { approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!), guard }
     },
   })
   expect(
@@ -217,14 +216,17 @@ test("締めた期間の日付の仕訳は計上しない", async () => {
   const closed = { status: "closed" } as JournalPeriodSnapshot
   const { store, saved } = fake({ latest: draft, periods: [closed] })
   const { prepare } = preparation({
-    authorize: async () => ({ approval: approvalFor(journalEntryApprovalPayload(draft)!), guard }),
+    authorize: async () => ({
+      approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!),
+      guard,
+    }),
   })
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...postingOf(draft),
       key: crypto.randomUUID(),
     }),
-  ).toBe("journal_period_closed")
+  ).toMatchObject({ constructor: ConflictError, code: "journal_period_closed" })
   expect(saved).toEqual([])
 })
 
@@ -233,7 +235,7 @@ test("取消の下書きは科目、税額、元の仕訳を読まずに保存�
   const { store, saved, reads } = fake({ latest: draft })
   const { prepare, calls } = preparation()
   const discard: Readonly<EntryChangeValue> = {
-    ...journalEntryCommandOf(draft),
+    ...JournalEntryEntity.commandOf(draft),
     expected_revision: 1,
     status: "discarded",
     change: { type: "discarded" },
@@ -259,7 +261,7 @@ test("訂正の仕訳は元の仕訳が見つからなければ拒否する", as
       ...reversal,
       key: crypto.randomUUID(),
     }),
-  ).toBe("journal_correction_invalid")
+  ).toMatchObject({ constructor: ConflictError, code: "journal_correction_invalid" })
   expect(reads).toEqual(["accounts", "correction"])
   expect(saved).toEqual([])
 })

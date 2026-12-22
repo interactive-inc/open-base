@@ -1,6 +1,6 @@
 import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/attachments/store-attachment"

@@ -2,8 +2,10 @@ import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/p
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
-import { apiRequest } from "@/mcp/lib/api-client"
+import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { segment } from "@/mcp/lib/segment"
+import { apiRequest } from "@/mcp/lib/api-request"
 
 const page = {
   id: z.uuid().optional(),

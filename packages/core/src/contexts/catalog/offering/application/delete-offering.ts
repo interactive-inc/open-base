@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
@@ -28,9 +30,12 @@ export class DeleteOffering {
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "offering_unavailable"
-    if (result === "catalog_revision_conflict") return "offering_revision_conflict"
-    if (typeof result === "string") return "offering_referenced"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("offering_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+      return new ConflictError("offering_revision_conflict", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("offering_referenced", undefined, { cause: result })
     return result
   }
 }

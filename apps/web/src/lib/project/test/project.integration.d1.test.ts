@@ -1,14 +1,16 @@
-import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { RecordCustomer } from "@open-base/core/external/counterparty/application/record-customer"
 import { RecordOffering } from "@open-base/core/catalog/offering/application/record-offering"
 import { DeleteOffering } from "@open-base/core/catalog/offering/application/delete-offering"
-import { offeringDeletionGuards } from "@/api/http/offering-deletion-guards"
+import { offeringDeletionGuards } from "@/api/http/catalog/offering-deletion-guards"
 import { RecordClientProject } from "@open-base/core/work/project/application/record-client-project"
 import type { ClientProjectChange } from "@open-base/core/work/project/domain/values/client-project-change.value"
-import { readOrderAllocation } from "@/api/http/read-order-allocation"
+import { readOrderAllocation } from "@/api/http/commerce/read-order-allocation"
 import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { offeringInputSchema } from "@open-base/core/catalog/offering/interface/offering-input"
-import { projectReferences } from "@/api/http/project-references"
+import { projectReferences } from "@/api/http/work/project-references"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import { expect, test } from "vitest"
@@ -128,7 +130,10 @@ test("records project effort, computes forecasts, and retains corrected revision
     reason: "Create",
   } as const
   const unavailable = "client_project_reference_unavailable"
-  await expect(primary.save(project, key)).rejects.toThrow(unavailable)
+  expect(await primary.save(project, key)).toMatchObject({
+    constructor: ConflictError,
+    code: unavailable,
+  })
   const supplier = { role: "supplier", starts_on: null, ends_on: null }
   const expired = { role: "customer", starts_on: null, ends_on: "2026-11-03" }
   await new RecordCustomer(createContext(catalogActor.db), {
@@ -142,7 +147,10 @@ test("records project effort, computes forecasts, and retains corrected revision
     key: crypto.randomUUID(),
   })
   const withoutOffering = { ...project, offering_id: null }
-  await expect(primary.save(withoutOffering, key)).rejects.toThrow(unavailable)
+  expect(await primary.save(withoutOffering, key)).toMatchObject({
+    constructor: ConflictError,
+    code: unavailable,
+  })
   const current = { role: "customer", starts_on: "2026-11-04", ends_on: "2026-11-04" }
   expect(
     CustomerChangeValue.schema.safeParse({
@@ -161,7 +169,10 @@ test("records project effort, computes forecasts, and retains corrected revision
     }),
     key: crypto.randomUUID(),
   })
-  await expect(primary.save(project, key)).rejects.toThrow(unavailable)
+  expect(await primary.save(project, key)).toMatchObject({
+    constructor: ConflictError,
+    code: unavailable,
+  })
   await new RecordOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
   }).execute({
@@ -169,7 +180,10 @@ test("records project effort, computes forecasts, and retains corrected revision
     available_from: "2026-11-05",
     key: crypto.randomUUID(),
   })
-  await expect(primary.save(project, key)).rejects.toThrow(unavailable)
+  expect(await primary.save(project, key)).toMatchObject({
+    constructor: ConflictError,
+    code: unavailable,
+  })
   await new RecordOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
   }).execute({
@@ -180,9 +194,10 @@ test("records project effort, computes forecasts, and retains corrected revision
   })
   expect(await primary.save(project, key)).toEqual({ id: projectId, revision: 1 })
   expect(await primary.save(project, key)).toEqual({ id: projectId, revision: 1 })
-  await expect(primary.save({ ...project, reason: "Different command" }, key)).rejects.toThrow(
-    "idempotency_key_reused",
-  )
+  expect(await primary.save({ ...project, reason: "Different command" }, key)).toMatchObject({
+    constructor: ConflictError,
+    code: "idempotency_key_reused",
+  })
   await new RecordOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
   }).execute({
@@ -191,23 +206,23 @@ test("records project effort, computes forecasts, and retains corrected revision
     status: "inactive",
     key: crypto.randomUUID(),
   })
-  await expect(
-    primary.save({ ...project, id: crypto.randomUUID() }, crypto.randomUUID()),
-  ).rejects.toThrow(unavailable)
-  // 案件が指す商品・サービスは、提供を止めた後も消さない。
   expect(
-    await new DeleteOffering(createContext(catalogActor.db), {
-      offeringRepository: offerings,
-      unreferenced: offeringDeletionGuards(createContext(fixture.database)),
-    }).execute({ id: offeringId, expected_revision: 3 }),
-  ).toBe("offering_referenced")
+    await primary.save({ ...project, id: crypto.randomUUID() }, crypto.randomUUID()),
+  ).toMatchObject({ constructor: ConflictError, code: unavailable })
+  // 案件が指す商品・サービスは、提供を止めた後も消さない。
+  const referenced = await new DeleteOffering(createContext(catalogActor.db), {
+    offeringRepository: offerings,
+    unreferenced: offeringDeletionGuards(createContext(fixture.database)),
+  }).execute({ id: offeringId, expected_revision: 3 })
+  expect(referenced).toBeInstanceOf(ConflictError)
+  expect(referenced).toMatchObject({ code: "offering_referenced" })
   expect(await primary.save(project, key)).toMatchObject({ revision: 1 })
-  await expect(
-    primary.save(
+  expect(
+    await primary.save(
       { ...project, expected_revision: 1, customer_id: crypto.randomUUID() },
       crypto.randomUUID(),
     ),
-  ).rejects.toThrow(unavailable)
+  ).toMatchObject({ constructor: ConflictError, code: unavailable })
   expect(
     await primary.save({ ...project, expected_revision: 1 }, crypto.randomUUID()),
   ).toMatchObject({ revision: 2 })
@@ -235,14 +250,15 @@ test("records project effort, computes forecasts, and retains corrected revision
     status: "void",
     reason: "Remove duplicate work",
   })
-  await expect(repository(other).save(correction, crypto.randomUUID())).rejects.toThrow(
-    "client_project_write_conflict",
-  )
-  const attempts = await Promise.allSettled([
+  expect(await repository(other).save(correction, crypto.randomUUID())).toMatchObject({
+    constructor: ConflictError,
+    code: "client_project_write_conflict",
+  })
+  const attempts = await Promise.all([
     primary.save(correction, crypto.randomUUID()),
     primary.save(correction, crypto.randomUUID()),
   ])
-  expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1)
+  expect(attempts.filter((attempt) => !(attempt instanceof ApplicationError))).toHaveLength(1)
   expect((await primary.list(query))[0]).toMatchObject({ actual_minutes: 0, forecast_minutes: 90 })
   expect(
     await primary.list({ ...query, id: effortId, kind: "effort", history: true }),

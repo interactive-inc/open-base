@@ -1,9 +1,10 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { expect, test } from "vitest"
 import {
@@ -61,25 +62,25 @@ test("最初の版は主体が記録され、別の取引先が指していな�
     saved[0]?.references.map((reference) => (reference as unknown as { name: string }).name),
   ).toEqual(["known", "free"])
   const unknown = fake({ known: false })
-  expect(
-    await new RecordCustomer(unitContext, {
-      ...unknown.context,
-      ...unknown.preparation,
-    }).execute({
-      ...customer,
-      key: "key",
-    }),
-  ).toBe("counterparty_subject_not_found")
+  const counterpartySubjectNotFound = await new RecordCustomer(unitContext, {
+    ...unknown.context,
+    ...unknown.preparation,
+  }).execute({
+    ...customer,
+    key: "key",
+  })
+  expect(counterpartySubjectNotFound).toBeInstanceOf(NotFoundError)
+  expect(counterpartySubjectNotFound).toMatchObject({ code: "counterparty_subject_not_found" })
   const taken = fake({ taken: true })
-  expect(
-    await new RecordCustomer(unitContext, {
-      ...taken.context,
-      ...taken.preparation,
-    }).execute({
-      ...customer,
-      key: "key",
-    }),
-  ).toBe("counterparty_subject_taken")
+  const counterpartySubjectTaken = await new RecordCustomer(unitContext, {
+    ...taken.context,
+    ...taken.preparation,
+  }).execute({
+    ...customer,
+    key: "key",
+  })
+  expect(counterpartySubjectTaken).toBeInstanceOf(ConflictError)
+  expect(counterpartySubjectTaken).toMatchObject({ code: "counterparty_subject_taken" })
   expect([...unknown.saved, ...taken.saved]).toEqual([])
 })
 
@@ -96,11 +97,14 @@ test("後の版は主体を確かめ直さず、主体を変える版を拒否�
     revision: 2,
   })
   expect(saved[0]?.references).toEqual([])
-  expect(
-    await new RecordCustomer(unitContext, { ...context, ...preparation }).execute({
-      ...next,
-      subject: { type: "person", id: customer.id },
-      key: "key",
-    }),
-  ).toBe("invalid_customer_transition")
+  const invalidCustomerTransition = await new RecordCustomer(unitContext, {
+    ...context,
+    ...preparation,
+  }).execute({
+    ...next,
+    subject: { type: "person", id: customer.id },
+    key: "key",
+  })
+  expect(invalidCustomerTransition).toBeInstanceOf(ConflictError)
+  expect(invalidCustomerTransition).toMatchObject({ code: "invalid_customer_transition" })
 })

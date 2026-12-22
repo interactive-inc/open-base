@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employments } from "@open-base/core/database/schema/company/employment/employment"
 import { employmentPeriodVersions } from "@open-base/core/database/schema/company/employment/employment-periods"
@@ -260,7 +260,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
     const statusPeriod =
       businessDate === undefined
         ? timeline.periods.at(-1)
-        : timeline.periods.find((period) => periodContainsDate(period, businessDate))
+        : timeline.periods.find((period) => new HalfOpenPeriod(period).containsDate(businessDate))
     // 基準日を含む期間が無い発令は、新しい雇用を在籍で作り、既存の雇用の状態は変えない。
     const status =
       isVoid || endsOn !== null

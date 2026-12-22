@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ClientProjectChange } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
 /** 合成側が他の業務の公開操作から用意する。 */
@@ -43,10 +45,15 @@ export class DeleteClientProject {
       command,
       props.kind === "project" ? this.deps.unreferenced(command.id) : [],
     )
-    if (result === "catalog_record_unavailable") return "client_project_unavailable"
-    if (result === "catalog_record_referenced" || result === "reference_unavailable")
-      return "client_project_referenced"
-    if (typeof result === "string") return "client_project_write_conflict"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("client_project_unavailable", undefined, { cause: result })
+    if (
+      result instanceof ApplicationError &&
+      (result.code === "catalog_record_referenced" || result.code === "reference_unavailable")
+    )
+      return new ConflictError("client_project_referenced", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("client_project_write_conflict", undefined, { cause: result })
     return result
   }
 }

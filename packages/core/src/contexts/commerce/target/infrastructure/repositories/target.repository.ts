@@ -6,10 +6,7 @@ import {
   type TargetEntity,
   type TargetRecord,
 } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import {
-  manageableTargetSql,
-  visibleTargetSql,
-} from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
+import { TargetScopeSql } from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
@@ -57,7 +54,7 @@ export class TargetRepository {
    * `active_on` はその日を期間に含む目標に絞る。
    */
   list(query: TargetQuery, employeeId: string) {
-    const conditions: SQL[] = [visibleTargetSql(sql`current.record_id`, employeeId)]
+    const conditions: SQL[] = [TargetScopeSql.visible(sql`current.record_id`, employeeId)]
     if (query.scope !== undefined)
       conditions.push(sql`json_extract(current.snapshot_json, '$.scope.kind') = ${query.scope}`)
     if (query.organization_id !== undefined)
@@ -114,7 +111,7 @@ export class TargetRepository {
 
   /** 目標の最新の版が指定の版のまま有効で、記録する人が管理できることを、保存と同じバッチで確かめる文。 */
   requireManageable(id: string, revision: number, employeeId: string) {
-    return batchGuard(this.c.env.DB, manageableTargetSql(id, revision, employeeId))
+    return batchGuard(this.c.env.DB, TargetScopeSql.manageable(id, revision, employeeId))
   }
 
   save(target: TargetEntity, key: string, references: readonly D1PreparedStatement[]) {

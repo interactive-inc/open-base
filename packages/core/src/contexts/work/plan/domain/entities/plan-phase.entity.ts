@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import { z } from "zod"
 
@@ -9,13 +10,6 @@ export const planPhaseSnapshotSchema = PlanPhaseChangeValue.planPhaseFieldsSchem
   })
   .refine(PlanPhaseChangeValue.isWellFormedPlanPhase, "invalid plan phase")
 export type PlanPhaseSnapshot = z.infer<typeof planPhaseSnapshotSchema>
-
-export type PlanPhaseFailure =
-  | "plan_phase_revision_conflict"
-  | "plan_phase_cancelled"
-  | "invalid_plan_phase_transition"
-  | "plan_parent_unavailable"
-  | "plan_hierarchy_too_deep"
 
 /** 取消で変えてはいけない内容。版の番号、操作、理由、段、状態を除く。 */
 const content = (value: PlanPhaseChangeValue | PlanPhaseSnapshot) => {
@@ -105,14 +99,14 @@ export class PlanPhaseEntity {
     previous: PlanPhaseSnapshot | null,
     input: PlanPhaseChangeValue,
     parent: PlanPhaseSnapshot | null,
-  ): PlanPhaseEntity | PlanPhaseFailure {
+  ): PlanPhaseEntity | ApplicationError {
     const next = new PlanPhaseChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "plan_phase_revision_conflict"
-    if (previous && previous.status !== "active") return "plan_phase_cancelled"
+      return new ConflictError("plan_phase_revision_conflict")
+    if (previous && previous.status !== "active") return new ConflictError("plan_phase_cancelled")
     let depth = 1
     if (!previous) {
-      if (next.action !== "register") return "invalid_plan_phase_transition"
+      if (next.action !== "register") return new ConflictError("invalid_plan_phase_transition")
       if (next.parent_id !== null) {
         if (
           !parent ||
@@ -121,8 +115,9 @@ export class PlanPhaseEntity {
           parent.status !== "active" ||
           parent.kind !== "phase"
         )
-          return "plan_parent_unavailable"
-        if (parent.depth >= PlanPhaseChangeValue.MAX_PLAN_DEPTH) return "plan_hierarchy_too_deep"
+          return new ConflictError("plan_parent_unavailable")
+        if (parent.depth >= PlanPhaseChangeValue.MAX_PLAN_DEPTH)
+          return new ConflictError("plan_hierarchy_too_deep")
         depth = parent.depth + 1
       }
     } else {
@@ -133,9 +128,9 @@ export class PlanPhaseEntity {
         previous.parent_id !== next.parent_id ||
         previous.kind !== next.kind
       )
-        return "invalid_plan_phase_transition"
+        return new ConflictError("invalid_plan_phase_transition")
       if (next.action === "cancel" && content(next) !== content(previous))
-        return "invalid_plan_phase_transition"
+        return new ConflictError("invalid_plan_phase_transition")
       depth = previous.depth
     }
     const before = new Set(previous?.depends_on ?? [])

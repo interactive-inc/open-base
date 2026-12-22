@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentEntryRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-entry.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
 
@@ -42,10 +44,10 @@ export class AppendIncidentEntry {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "now"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "incident_entry_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("incident_entry_exists")
     const state = await this.deps.incidentsRepository.readState(props.incident_id)
-    if (!state) return "incident_not_found"
+    if (!state) return new NotFoundError("incident_not_found")
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
@@ -55,7 +57,7 @@ export class AppendIncidentEntry {
       now: props.now,
       ...correction,
     })
-    if (typeof entry === "string") return entry
+    if (entry instanceof ApplicationError) return entry
     return this.deps.entriesRepository.save(entry, props.key, [
       this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
     ])

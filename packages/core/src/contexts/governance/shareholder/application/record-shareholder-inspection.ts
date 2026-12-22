@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ShareholderInspectionRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-inspection.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ShareholderInspectionEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-inspection.entity"
 
@@ -47,12 +49,12 @@ export class RecordShareholderInspection {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const inspection = ShareholderInspectionEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       decidedByHuman: this.deps.decidedByHuman,
     })
-    if (typeof inspection === "string") return inspection
+    if (inspection instanceof ApplicationError) return inspection
     return this.deps.inspectionsRepository.save(inspection, props.key)
   }
 }

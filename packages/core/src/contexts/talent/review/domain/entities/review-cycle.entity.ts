@@ -1,5 +1,5 @@
+import { ApplicationError, UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import { ReviewEvaluationPolicyValue } from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
 const date = z.iso.date()
@@ -58,13 +58,13 @@ export class ReviewCycleEntity {
     this.createdAt = props.createdAt
     Object.freeze(this)
   }
-  static create(input: unknown) {
+  static create(input: unknown): ReviewCycleEntity | UnprocessableError {
     const parsed = cycleSchema.safeParse(input)
     if (!parsed.success || parsed.data.starts_on > parsed.data.ends_on)
-      throw new ReviewError(422, "invalid_review_period")
-    parsed.data.evaluation_policy = ReviewEvaluationPolicyValue.create(
-      parsed.data.evaluation_policy,
-    ).terms()
+      return new UnprocessableError("invalid_review_period")
+    const policy = ReviewEvaluationPolicyValue.create(parsed.data.evaluation_policy)
+    if (policy instanceof ApplicationError) return policy
+    parsed.data.evaluation_policy = policy.terms()
     return new ReviewCycleEntity({
       id: parsed.data.id,
       name: parsed.data.name,

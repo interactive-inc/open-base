@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
 import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/depreciation/check-sme-cap"
@@ -56,22 +57,40 @@ test("版より前に取得した資産には率を当てない", () => {
         service_started_on: "2012-04-01",
       }),
     ),
-  ).toBe("fixed_asset_rule_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_rule_unavailable" })
 })
 
 test("少額の資産と一括償却資産は取得価額の上限未満に限り、備忘価額を残さない", () => {
   expect(small("immediate", 99999)).toMatchObject({ version: "small:2022-04-01", residual_yen: 0 })
-  expect(small("immediate", 100000)).toBe("fixed_asset_cost_out_of_range")
+  expect(small("immediate", 100000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
   expect(small("lump_sum", 199999)).toMatchObject({ residual_yen: 0 })
-  expect(small("lump_sum", 200000)).toBe("fixed_asset_cost_out_of_range")
+  expect(small("lump_sum", 200000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
 })
 
 test("2022年4月1日以後に取得し主要な事業でない貸付けに使う資産は、少額の資産、一括償却資産、特例にしない", () => {
   const lent = { non_core_lending: true } as const
-  expect(small("immediate", 50000, "2022-04-01", lent)).toBe("fixed_asset_lending_excluded")
-  expect(small("lump_sum", 150000, "2027-05-01", lent)).toBe("fixed_asset_lending_excluded")
-  expect(small("immediate_sme", 350000, "2027-05-01", lent)).toBe("fixed_asset_lending_excluded")
-  expect(small("immediate_sme", 250000, "2022-04-01", lent)).toBe("fixed_asset_lending_excluded")
+  expect(small("immediate", 50000, "2022-04-01", lent)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_lending_excluded",
+  })
+  expect(small("lump_sum", 150000, "2027-05-01", lent)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_lending_excluded",
+  })
+  expect(small("immediate_sme", 350000, "2027-05-01", lent)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_lending_excluded",
+  })
+  expect(small("immediate_sme", 250000, "2022-04-01", lent)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_lending_excluded",
+  })
   expect(small("immediate", 50000, "2022-03-31", lent)).toMatchObject({
     version: "small:1998-04-01",
   })
@@ -94,10 +113,22 @@ test("特例は少額の資産の上限以上で版の上限未満に限り、�
     version: "sme:2026-04-01",
     sme_annual_cap_yen: 3000000,
   })
-  expect(small("immediate_sme", 400000)).toBe("fixed_asset_cost_out_of_range")
-  expect(small("immediate_sme", 99999)).toBe("fixed_asset_cost_out_of_range")
-  expect(small("immediate_sme", 350000, "2025-05-01")).toBe("fixed_asset_cost_out_of_range")
-  expect(small("immediate_sme", 350000, "2029-04-01")).toBe("fixed_asset_rule_unavailable")
+  expect(small("immediate_sme", 400000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
+  expect(small("immediate_sme", 99999)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
+  expect(small("immediate_sme", 350000, "2025-05-01")).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
+  expect(small("immediate_sme", 350000, "2029-04-01")).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_rule_unavailable",
+  })
   expect(
     FixedAssetRuleResolver.resolveFixedAssetRule(
       contentOf({
@@ -108,7 +139,7 @@ test("特例は少額の資産の上限以上で版の上限未満に限り、�
         service_started_on: "2029-04-02",
       }),
     ),
-  ).toBe("fixed_asset_rule_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_rule_unavailable" })
 })
 
 test("特例の上限は事業年度が1年未満なら月割りにし、記録済みと合わせて超えれば拒否する", () => {
@@ -117,13 +148,16 @@ test("特例の上限は事業年度が1年未満なら月割りにし、記録�
   expect(SmallAssetCap.smeCapOf(3000000, short)).toBe(1250000)
   const rule = { sme_annual_cap_yen: 3000000 }
   expect(SmallAssetCap.checkSmeCap(rule, year, 2700000, 300000)).toBeNull()
-  expect(SmallAssetCap.checkSmeCap(rule, year, 2700001, 300000)).toBe(
-    "fixed_asset_sme_cap_exceeded",
-  )
-  expect(SmallAssetCap.checkSmeCap(rule, short, 1000000, 300000)).toBe(
-    "fixed_asset_sme_cap_exceeded",
-  )
-  expect(SmallAssetCap.checkSmeCap({ sme_annual_cap_yen: null }, year, 0, 1)).toBe(
-    "fixed_asset_rule_unavailable",
-  )
+  expect(SmallAssetCap.checkSmeCap(rule, year, 2700001, 300000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_sme_cap_exceeded",
+  })
+  expect(SmallAssetCap.checkSmeCap(rule, short, 1000000, 300000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_sme_cap_exceeded",
+  })
+  expect(SmallAssetCap.checkSmeCap({ sme_annual_cap_yen: null }, year, 0, 1)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_rule_unavailable",
+  })
 })

@@ -297,7 +297,8 @@ export function renderApp(registrations: readonly RouteRegistration[]): string {
 
   return `${HEADER}
 import { hc } from "hono/client"
-import { createAppBase, createRouteApp } from "@/api/app-base"
+import { createAppBase } from "@/api/app-base"
+import { createRouteApp } from "@/api/http/create-route-app"
 ${imports}
 
 ${partDefinitions}

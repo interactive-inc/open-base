@@ -1,11 +1,13 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { IncidentNotificationAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
 import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { incidentFailure, incidentCalendar } from "@/api/http/incident-http"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
 import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting/reporting-input-rules"
 import { RemindIncidentDeadline } from "@open-base/core/compliance/incident/application/remind-incident-deadline"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
@@ -40,7 +42,7 @@ export const POST = factory.createHandlers(
       incidentId: c.req.valid("param").incident,
       deadline: c.req.valid("json").deadline,
     })
-    if (typeof result === "string") incidentFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

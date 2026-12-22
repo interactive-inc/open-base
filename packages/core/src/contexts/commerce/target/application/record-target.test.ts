@@ -1,9 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { expect, test } from "vitest"
 import {
@@ -15,6 +16,15 @@ import type {
   TargetRecord,
 } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import type { TargetCommand } from "@open-base/core/commerce/target/domain/values/target-change.value"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const employeeId = crypto.randomUUID()
 const unit = crypto.randomUUID()
@@ -85,14 +95,16 @@ test("対象の組織、責任者、閲覧者を確かめ、会社目標の検�
 
 test("今日ない組織と在籍しない人は保存しない", async () => {
   const inactiveUnit = fake({ organization: false })
-  expect(
+  expectFailure(
     await new RecordTarget(unitContext, {
       ...inactiveUnit.context,
       ...inactiveUnit.preparation,
     }).execute({ ...command, key: crypto.randomUUID() }),
-  ).toBe("target_organization_unavailable")
+    ConflictError,
+    "target_organization_unavailable",
+  )
   const inactive = fake({ employees: false })
-  expect(
+  expectFailure(
     await new RecordTarget(unitContext, {
       ...inactive.context,
       ...inactive.preparation,
@@ -101,8 +113,10 @@ test("今日ない組織と在籍しない人は保存しない", async () => {
       scope: { kind: "employee", employee_id: crypto.randomUUID() },
       key: crypto.randomUUID(),
     }),
-  ).toBe("target_employee_unavailable")
-  expect(
+    ConflictError,
+    "target_employee_unavailable",
+  )
+  expectFailure(
     await new RecordTarget(unitContext, {
       ...inactive.context,
       ...inactive.preparation,
@@ -110,7 +124,9 @@ test("今日ない組織と在籍しない人は保存しない", async () => {
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("target_owner_unavailable")
+    ConflictError,
+    "target_owner_unavailable",
+  )
   expect(inactive.saved).toEqual([])
 })
 
@@ -126,12 +142,14 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     id: command.id,
     revision: 1,
   })
-  expect(
+  expectFailure(
     await new RecordTarget(unitContext, { ...context, ...preparation }).execute({
       ...command,
       amount_yen: 1,
       key: crypto.randomUUID(),
     }),
-  ).toBe("idempotency_key_reused")
+    ConflictError,
+    "idempotency_key_reused",
+  )
   expect(saved).toEqual([])
 })

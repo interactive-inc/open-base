@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { type ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { expect, test } from "vitest"
 import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
@@ -22,7 +23,7 @@ const registered: Readonly<ObjectiveChangeValue> = {
 
 function saved(command: Readonly<ObjectiveChangeValue> = registered) {
   const entity = ObjectiveEntity.change(null, command, { employeeId: creator })
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return toObjectiveRecord(entity)
 }
 
@@ -45,10 +46,10 @@ test("登録は版0の register だけで、登録した人を固定し、組織
   })
   expect(
     ObjectiveEntity.change(null, { ...registered, action: "amend" }, { employeeId: creator }),
-  ).toBe("invalid_objective_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_transition" })
   expect(
     ObjectiveEntity.change(null, { ...registered, expected_revision: 1 }, { employeeId: creator }),
-  ).toBe("objective_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_revision_conflict" })
 })
 
 test("期間の前後、会社の目標の上位、自分を上位にする指定はスキーマが拒否する", () => {
@@ -74,9 +75,9 @@ test("期間の前後、会社の目標の上位、自分を上位にする指�
 test("変更は登録した人か今の責任者だけで、変えない組織や責任者は確かめ直さない", () => {
   const previous = saved()
   const amend = { ...registered, expected_revision: 1, action: "amend" as const, title: "New" }
-  expect(ObjectiveEntity.change(previous, amend, { employeeId: crypto.randomUUID() })).toBe(
-    "objective_manager_required",
-  )
+  expect(
+    ObjectiveEntity.change(previous, amend, { employeeId: crypto.randomUUID() }),
+  ).toMatchObject({ constructor: ConflictError, code: "objective_manager_required" })
   expect(ObjectiveEntity.change(previous, amend, { employeeId: owner })).toMatchObject({
     createdBy: creator,
     title: "New",
@@ -91,7 +92,7 @@ test("変更は登録した人か今の責任者だけで、変えない組織�
       { ...amend, level: "company" as const },
       { employeeId: creator },
     ),
-  ).toBe("invalid_objective_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_transition" })
 })
 
 test("閉じると取り消すは内容を変えず、閉じた目標には版を足さない", () => {
@@ -99,9 +100,9 @@ test("閉じると取り消すは内容を変えず、閉じた目標には版�
   const close = { ...registered, expected_revision: 1, action: "close" as const, reason: "Done" }
   expect(
     ObjectiveEntity.change(previous, { ...close, title: "Other" }, { employeeId: creator }),
-  ).toBe("invalid_objective_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_transition" })
   const closed = ObjectiveEntity.change(previous, close, { employeeId: creator })
-  if (typeof closed === "string") throw new Error(closed)
+  if (closed instanceof ApplicationError) throw closed
   expect(closed).toMatchObject({ status: "closed", checksOwner: false })
   expect(
     ObjectiveEntity.change(
@@ -109,7 +110,7 @@ test("閉じると取り消すは内容を変えず、閉じた目標には版�
       { ...registered, expected_revision: 2, action: "amend" },
       { employeeId: creator },
     ),
-  ).toBe("objective_finalized")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_finalized" })
   const cancel = { ...close, action: "cancel" as const }
   expect(ObjectiveEntity.change(previous, cancel, { employeeId: owner })).toMatchObject({
     status: "cancelled",

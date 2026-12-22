@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -87,7 +88,7 @@ export class PersonRegistrationRepository {
     } catch (error) {
       const stale = references.length > 0 && /malformed JSON/i.test(String(error))
       if (stale || (error instanceof Error && /constraint/i.test(error.message)))
-        return "catalog_write_conflict" as const
+        return new ConflictError("catalog_write_conflict", undefined, { cause: error })
       throw error
     }
   }

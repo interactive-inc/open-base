@@ -1,5 +1,6 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { z } from "zod"
 import { ObjectiveVisibilityService } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
 
@@ -13,12 +14,6 @@ export const objectiveSnapshotSchema = ObjectiveChangeValue.objectiveFieldsSchem
   })
   .refine(ObjectiveChangeValue.isWellFormedObjective, "invalid objective")
 export type ObjectiveSnapshot = z.infer<typeof objectiveSnapshotSchema>
-
-export type ObjectiveFailure =
-  | "objective_revision_conflict"
-  | "objective_finalized"
-  | "invalid_objective_transition"
-  | "objective_manager_required"
 
 export type ObjectiveChangeContext = Readonly<{
   /** 記録する人の従業員。 */
@@ -104,18 +99,18 @@ export class ObjectiveEntity {
     previous: ObjectiveSnapshot | null,
     input: ObjectiveChangeValue,
     context: ObjectiveChangeContext,
-  ): ObjectiveEntity | ObjectiveFailure {
+  ): ObjectiveEntity | ApplicationError {
     const next = new ObjectiveChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "objective_revision_conflict"
-    if (previous && previous.status !== "active") return "objective_finalized"
+      return new ConflictError("objective_revision_conflict")
+    if (previous && previous.status !== "active") return new ConflictError("objective_finalized")
     if (!previous) {
-      if (next.action !== "register") return "invalid_objective_transition"
+      if (next.action !== "register") return new ConflictError("invalid_objective_transition")
     } else {
       if (previous.id !== next.id || next.action === "register" || previous.level !== next.level)
-        return "invalid_objective_transition"
+        return new ConflictError("invalid_objective_transition")
       if (!objectiveVisibilityService.canManageObjective(previous, context.employeeId))
-        return "objective_manager_required"
+        return new ConflictError("objective_manager_required")
       if (next.action === "close" || next.action === "cancel") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
         const before = omitKeys(previous, [
@@ -125,7 +120,8 @@ export class ObjectiveEntity {
           "status",
           "created_by",
         ])
-        if (JSON.stringify(kept) !== JSON.stringify(before)) return "invalid_objective_transition"
+        if (JSON.stringify(kept) !== JSON.stringify(before))
+          return new ConflictError("invalid_objective_transition")
       }
     }
     const changing = next.action === "register" || next.action === "amend"

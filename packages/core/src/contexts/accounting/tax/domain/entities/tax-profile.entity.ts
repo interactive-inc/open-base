@@ -1,4 +1,6 @@
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { z } from "zod"
 import {
   type TaxRegistration,
@@ -9,13 +11,8 @@ export const taxProfileSnapshotSchema = TaxProfileChangeValue.fieldsSchema
   .extend({ subject_key: z.string().regex(/^(?:self|counterparty:[0-9a-f-]{36})$/) })
   .refine(TaxProfileChangeValue.isConsistent, "inconsistent tax profile")
 export type TaxProfileSnapshot = TaxProfileChangeValue & { subject_key: string }
-export type TaxProfileFailure =
-  | "tax_profile_revision_conflict"
-  | "tax_profile_voided"
-  | "invalid_tax_profile_transition"
-
 /** 自社か取引先かを一つの文字列にする。同じ相手の有効な登録情報は一つに限る。 */
-export function taxSubjectKey(subject: TaxProfileChangeValue["subject"]) {
+function taxSubjectKey(subject: TaxProfileChangeValue["subject"]) {
   return subject.type === "self" ? "self" : `counterparty:${subject.counterparty_id}`
 }
 
@@ -142,14 +139,15 @@ export class TaxProfileEntity {
   static change(
     previous: TaxProfileSnapshot | null,
     input: TaxProfileChangeValue,
-  ): TaxProfileEntity | TaxProfileFailure {
+  ): TaxProfileEntity | ConflictError {
     const next = new TaxProfileChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "tax_profile_revision_conflict"
-    if (previous?.status === "voided") return "tax_profile_voided"
-    if (previous && previous.id !== next.id) return "invalid_tax_profile_transition"
+      return new ConflictError("tax_profile_revision_conflict")
+    if (previous?.status === "voided") return new ConflictError("tax_profile_voided")
+    if (previous && previous.id !== next.id)
+      return new ConflictError("invalid_tax_profile_transition")
     const allowed = previous ? allowsTransition(previous, next) : next.change.type === "registered"
-    if (!allowed) return "invalid_tax_profile_transition"
+    if (!allowed) return new ConflictError("invalid_tax_profile_transition")
     const snapshot = taxProfileSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,

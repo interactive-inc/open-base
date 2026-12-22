@@ -1,4 +1,10 @@
 import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
+import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
@@ -70,7 +76,7 @@ function snapshotOf(
     shown: posting,
     approval: null,
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   return toApplicationRecord(result)
 }
 
@@ -96,7 +102,7 @@ test("選考に関わらない人と、無い求人の応募を保存しない",
       ...applied,
       key: crypto.randomUUID(),
     }),
-  ).toBe("recruitment_selector_required")
+  ).toMatchObject({ constructor: ForbiddenError, code: "recruitment_selector_required" })
   const missing = fake({})
   expect(
     await new RecordApplication(unitContext, missing.context).execute({
@@ -104,7 +110,7 @@ test("選考に関わらない人と、無い求人の応募を保存しない",
       posting_id: crypto.randomUUID(),
       key: crypto.randomUUID(),
     }),
-  ).toBe("recruitment_posting_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "recruitment_posting_not_found" })
   expect([...outsider.saved, ...missing.saved]).toEqual([])
 })
 
@@ -123,14 +129,14 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
       candidate: { ...applied.candidate, name: "Other" },
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   const stale = fake({ latest: { ...snapshot, expected_revision: 1 } })
   expect(
     await new RecordApplication(unitContext, stale.context).execute({
       ...next(applied, { type: "advanced" }, { stage: "Interview" }),
       key: "k",
     }),
-  ).toBe("recruitment_application_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "recruitment_application_revision_conflict" })
   expect([...saved, ...stale.saved]).toEqual([])
 })
 
@@ -161,7 +167,7 @@ test("引き渡しは従業員台帳にいる従業員だけを指せる", async
       ...handover,
       key: crypto.randomUUID(),
     }),
-  ).toBe("recruitment_handover_employee_not_found")
+  ).toMatchObject({ constructor: ConflictError, code: "recruitment_handover_employee_not_found" })
   const found = fake({ latest: accepted })
   expect(
     await new RecordApplication(unitContext, found.context).execute({

@@ -1,14 +1,6 @@
+import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
 import { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
 import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
-
-export type DetectorMaintenanceFailure =
-  | "detector_maintenance_first_revision_invalid"
-  | "detector_maintenance_reason_required"
-  | "detector_maintenance_voided"
-  | "detector_maintenance_detector_fixed"
-  | "detector_maintenance_in_future"
-  | "detector_maintenance_date_invalid"
-  | "alcohol_detector_not_found"
 
 type Props = Readonly<{
   id: string
@@ -60,17 +52,21 @@ export class DetectorMaintenanceEntity {
     previous: DetectorMaintenanceChangeValue | null,
     input: DetectorMaintenanceChangeValue,
     context: Readonly<{ today: string; detector: AlcoholDetectorChangeValue | null }>,
-  ): DetectorMaintenanceEntity | DetectorMaintenanceFailure {
+  ): DetectorMaintenanceEntity | ApplicationError {
     const next = new DetectorMaintenanceChangeValue(input)
     if (!previous && (next.status !== "recorded" || next.reason !== null))
-      return "detector_maintenance_first_revision_invalid"
-    if (previous && next.reason === null) return "detector_maintenance_reason_required"
-    if (previous?.status === "voided") return "detector_maintenance_voided"
+      return new ConflictError("detector_maintenance_first_revision_invalid")
+    if (previous && next.reason === null)
+      return new ConflictError("detector_maintenance_reason_required")
+    if (previous?.status === "voided") return new ConflictError("detector_maintenance_voided")
     if (previous && previous.detector_id !== next.detector_id)
-      return "detector_maintenance_detector_fixed"
-    if (context.detector?.id !== next.detector_id) return "alcohol_detector_not_found"
-    if (next.recorded_on !== context.today) return "detector_maintenance_date_invalid"
-    if (next.performed_on > context.today) return "detector_maintenance_in_future"
+      return new ConflictError("detector_maintenance_detector_fixed")
+    if (context.detector?.id !== next.detector_id)
+      return new NotFoundError("alcohol_detector_not_found")
+    if (next.recorded_on !== context.today)
+      return new ConflictError("detector_maintenance_date_invalid")
+    if (next.performed_on > context.today)
+      return new ConflictError("detector_maintenance_in_future")
     return new DetectorMaintenanceEntity({
       id: next.id,
       baseRevision: next.expected_revision,

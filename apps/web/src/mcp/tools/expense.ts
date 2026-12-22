@@ -1,7 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
-import { apiRequest } from "@/mcp/lib/api-client"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { readOnly, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-request"
 import { expenseInputSchema } from "@open-base/core/accounting/expense/interface/expense-input"
 
 /** 立て替えた経費と証憑。承認と取消は承認を受けてから確定し、このツールは承認も送金もしない。 */

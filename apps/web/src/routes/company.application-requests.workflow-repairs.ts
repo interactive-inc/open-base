@@ -4,7 +4,7 @@ import {
 } from "@/api/http/accounts/resolve-company-account-participants"
 import { factory } from "@/api/http/factory"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import {
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
@@ -12,7 +12,7 @@ import {
   toBoundedInt,
 } from "@/lib/http/to-bounded-int"
 import { canRepairWorkflow } from "@/api/http/application-requests/lib/can-repair-workflow"
-import { systemProposalQuery } from "@/api/http/application-requests/lib/system-application-operation"
+import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"

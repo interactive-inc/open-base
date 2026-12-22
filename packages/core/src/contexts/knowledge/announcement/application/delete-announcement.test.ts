@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -13,12 +14,7 @@ const id = crypto.randomUUID()
 const acknowledgments = fakeWriteEffect({ name: "acknowledgments" })
 const reminders = fakeWriteEffect({ name: "reminders" })
 
-function fake(
-  result:
-    | { id: string; deleted_revisions: number }
-    | "catalog_record_unavailable"
-    | "catalog_revision_conflict",
-) {
+function fake(result: { id: string; deleted_revisions: number } | NotFoundError | ConflictError) {
   const calls: Array<{ command: unknown; dependents: readonly unknown[] }> = []
   const store = {
     announcementsRepository: repositoryFake(AnnouncementRepository, {
@@ -51,16 +47,22 @@ test("確認と通知の記録を同じバッチで消してから告知を全�
 })
 
 test("無い告知と再送は404、読んだ後に版が足されていれば競合にする", async () => {
-  expect(
-    await new DeleteAnnouncement(unitContext, fake("catalog_record_unavailable").store).execute({
-      id,
-      expected_revision: 1,
-    }),
-  ).toBe("announcement_not_found")
-  expect(
-    await new DeleteAnnouncement(unitContext, fake("catalog_revision_conflict").store).execute({
-      id,
-      expected_revision: 1,
-    }),
-  ).toBe("announcement_revision_conflict")
+  const announcementNotFound = await new DeleteAnnouncement(
+    unitContext,
+    fake(new NotFoundError("catalog_record_unavailable")).store,
+  ).execute({
+    id,
+    expected_revision: 1,
+  })
+  expect(announcementNotFound).toBeInstanceOf(NotFoundError)
+  expect(announcementNotFound).toMatchObject({ code: "announcement_not_found" })
+  const announcementRevisionConflict = await new DeleteAnnouncement(
+    unitContext,
+    fake(new ConflictError("catalog_revision_conflict")).store,
+  ).execute({
+    id,
+    expected_revision: 1,
+  })
+  expect(announcementRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(announcementRevisionConflict).toMatchObject({ code: "announcement_revision_conflict" })
 })

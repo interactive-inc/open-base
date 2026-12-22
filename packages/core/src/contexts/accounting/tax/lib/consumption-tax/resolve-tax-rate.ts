@@ -1,3 +1,4 @@
+import { UnprocessableError } from "@open-base/core/lib/errors"
 import {
   type TaxCategory,
   type TaxRate,
@@ -14,8 +15,6 @@ export type ResolvedTaxRate = Readonly<{
   rate: TaxRate | null
   transitional: NonNullable<TaxLine["transitional"]>["type"] | null
 }>
-
-export type TaxRateFailure = "tax_rule_unavailable" | "tax_transitional_not_applicable"
 
 export class TaxRateResolver {
   private constructor() {}
@@ -45,15 +44,15 @@ export class TaxRateResolver {
    * 明細の取引の日付で版を選び、区分の税率を当てる。経過措置を申告した明細は、その版に経過措置があり、
    * 区分と判定の日付が要件に合うときだけ経過措置の税率にする。合わなければ黙って通常の税率にせず拒否する。
    */
-  static resolveTaxRate(line: TaxLine): ResolvedTaxRate | TaxRateFailure {
+  static resolveTaxRate(line: TaxLine): ResolvedTaxRate | UnprocessableError {
     const version = TaxRateResolver.selectTaxRateVersion(line.taxed_on)
-    if (!version) return "tax_rule_unavailable"
+    if (!version) return new UnprocessableError("tax_rule_unavailable")
     const category = line.category
     const transitional = line.transitional
     if (transitional) {
       const rule = version.transitional
       if (!rule || rule.category !== category || !TaxRateResolver.qualifies(rule, transitional))
-        return "tax_transitional_not_applicable"
+        return new UnprocessableError("tax_transitional_not_applicable")
       return { version: version.id, category, rate: rule.rate, transitional: transitional.type }
     }
     const rate =

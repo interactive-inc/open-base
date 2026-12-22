@@ -4,7 +4,7 @@ import {
   type HealthDesignationStatus,
 } from "@open-base/core/safety/health/lib/health-designation-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import { healthDesignationRevisions as designations } from "@open-base/core/database/schema/safety/health/health"
 import type {

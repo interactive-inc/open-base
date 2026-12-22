@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
 import type { JournalTaxResult } from "@open-base/core/accounting/journal/lib/journal-tax-rules"
@@ -12,8 +13,9 @@ export class ReconcileEntryTaxService {
   reconcileEntryTax(
     entry: EntryChangeValue,
     result: JournalTaxResult | null,
-  ): "journal_tax_mismatch" | null {
-    if (entry.tax === null) return result === null ? null : "journal_tax_mismatch"
+  ): ConflictError | null {
+    if (entry.tax === null)
+      return result === null ? null : new ConflictError("journal_tax_mismatch")
     if (
       result === null ||
       result.price_basis !== entry.tax.price_basis ||
@@ -21,7 +23,7 @@ export class ReconcileEntryTaxService {
       (result.rounding_source === "profile") !== (result.profile !== null) ||
       (entry.tax.rounding !== null && entry.tax.rounding !== result.rounding)
     )
-      return "journal_tax_mismatch"
+      return new ConflictError("journal_tax_mismatch")
     for (const name of ReconcileEntryTaxService.SIDES) {
       const taxed = entry.lines.flatMap((line, index) =>
         line.side === name && line.tax !== null ? [index] : [],
@@ -29,10 +31,10 @@ export class ReconcileEntryTaxService {
       const taxLines = entry.lines.filter((line) => line.side === name && line.role === "tax")
       const side = result[name]
       if (taxed.length === 0) {
-        if (side !== null || taxLines.length > 0) return "journal_tax_mismatch"
+        if (side !== null || taxLines.length > 0) return new ConflictError("journal_tax_mismatch")
         continue
       }
-      if (side === null) return "journal_tax_mismatch"
+      if (side === null) return new ConflictError("journal_tax_mismatch")
       const matched =
         side.lines.length === taxed.length &&
         side.lines.every((line, position) => {
@@ -44,7 +46,7 @@ export class ReconcileEntryTaxService {
             source.tax.date_basis === line.date_basis
           )
         })
-      if (!matched) return "journal_tax_mismatch"
+      if (!matched) return new ConflictError("journal_tax_mismatch")
       const base = journalFieldRules.sumMinor(
         taxed.map((index) => entry.lines[index]?.amount_minor ?? 0),
       )
@@ -53,7 +55,7 @@ export class ReconcileEntryTaxService {
         entry.tax.price_basis === "exclusive"
           ? base === BigInt(side.consideration_minor) && recorded === BigInt(side.tax_minor)
           : base === BigInt(side.total_minor) && recorded === 0n
-      if (!balanced) return "journal_tax_mismatch"
+      if (!balanced) return new ConflictError("journal_tax_mismatch")
     }
     return null
   }

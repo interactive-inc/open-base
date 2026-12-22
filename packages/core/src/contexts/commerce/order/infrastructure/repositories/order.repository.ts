@@ -3,8 +3,8 @@ import { sql } from "drizzle-orm"
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order/orders"
 import { type OrderCommand } from "@open-base/core/commerce/order/domain/values/order-change.value"
 import {
-  orderSnapshotSchema,
   type OrderSnapshot,
+  orderSnapshotSchema,
   type OrderEntity,
 } from "@open-base/core/commerce/order/domain/entities/order.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"

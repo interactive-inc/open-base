@@ -1,4 +1,5 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, vi, test } from "vitest"
 import { rejects } from "node:assert/strict"
 import { reviewHttpFixture } from "@/lib/review/test/review-http.test-support"
@@ -105,6 +106,7 @@ async function delegatedFixture() {
     ...input,
     command: await fixture.command("create_cycle", input, input.id),
   })
+  if (cycle instanceof ApplicationError) throw cycle
   const context = fixture.context(0)
   const sheetInput = { id: crypto.randomUUID(), cycle_id: cycle.id, goals: [fixture.goal] }
   const sheet = await new CreateReviewSheet(context, {
@@ -116,8 +118,9 @@ async function delegatedFixture() {
     ...sheetInput,
     command: await fixture.command("create_sheet", sheetInput, sheetInput.id),
   })
+  if (sheet instanceof ApplicationError) throw sheet
   const submit = { operation: "submit_goals" as const, expected_revision: 1, reason: "提出" }
-  await new ChangeReviewSheet(context, {
+  const submitted = await new ChangeReviewSheet(context, {
     reviewSheetRepository: new ReviewSheetRepository(context),
     reviewAccessAdapter: new ReviewAccessAdapter(context),
     reviewWorkflowAdapter: new ReviewWorkflowAdapter(context),
@@ -127,6 +130,7 @@ async function delegatedFixture() {
     ...submit,
     command: await fixture.command(submit.operation, submit, sheet.id),
   })
+  if (submitted instanceof ApplicationError) throw submitted
   const delegations = new SystemD1ProcedureDelegationAdapter(context)
   const delegation = await delegations.create({
     delegatorAccountId: fixture.people[1]!.accountId,
@@ -312,10 +316,10 @@ test("評価者の判断権限だけでは他人の目標を変更できず、�
       authentication: { ...context.actor.authentication, machineCredentialId: crypto.randomUUID() },
     },
   }
-  await rejects(
-    new ReviewAccessAdapter(machine).prepare(machine, "review:read"),
-    /human_session_required/,
-  )
+  expect(await new ReviewAccessAdapter(machine).prepare(machine, "review:read")).toMatchObject({
+    constructor: ForbiddenError,
+    code: "human_session_required",
+  })
   const response = await fixture.call(1, `/talent/reviews/sheets/${fixture.sheet.id}/commands`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
@@ -337,13 +341,12 @@ test("人のPrincipalを確認できない主体は、閲覧権限と従業員�
     .prepare("DELETE FROM system_principals WHERE account_id = ?")
     .bind(fixture.people[0]!.accountId)
     .run()
-  await rejects(
-    new ReviewAccessAdapter(createContext(fixture.env.DB)).prepare(
+  expect(
+    await new ReviewAccessAdapter(createContext(fixture.env.DB)).prepare(
       fixture.context(0),
       "review:read",
     ),
-    /human_session_required/,
-  )
+  ).toMatchObject({ constructor: ForbiddenError, code: "human_session_required" })
 })
 
 test("期間作成が確定して応答だけ失敗しても、資格喪失後に成功済み内容を再送しない", async () => {
@@ -356,12 +359,15 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
     goals_procedure_key: `review_${id.replaceAll("-", "")}_goals`,
     evaluation_procedure_key: `review_${id.replaceAll("-", "")}_evaluation`,
   })
+  if (cycle instanceof ApplicationError) throw cycle
   const context = fixture.context(0)
   const access = await new ReviewAccessAdapter(context).prepare(context, "review:manage")
+  if (access instanceof ApplicationError) throw access
   const statements = new ReviewWorkflowAdapter(context).prepareCycle(context, cycle, {
     goals: input.goal_workflow,
     evaluation: input.evaluation_workflow,
   })
+  if (statements instanceof ApplicationError) throw statements
   const command = await fixture.command("create_cycle", input, id)
   const repository = new ReviewCycleRepository(context)
   const batch = fixture.database.batch.bind(fixture.database)
@@ -377,7 +383,7 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
       repository.save(context.actor.accountId, cycle, command, statements, access.guards),
       /system_read_authorization_changed/,
     )
-    expect((await repository.find(id))?.id).toBe(id)
+    expect(await repository.find(id)).toMatchObject({ id })
   } finally {
     spy.mockRestore()
   }
@@ -402,13 +408,13 @@ test("同じ冪等キーの再送は今もシートを読める人にだけ前�
   // 判断の権限は残っても、シートを読めなくなった判断者には前の結果を返さない。
   await permissions(fixture, 1, ["review:decide"])
   await expect(fixture.change(1, decision, decisionKey)).rejects.toMatchObject({
-    status: 404,
+    constructor: NotFoundError,
     code: "sheet_not_found",
   })
   // 本人も、変更の権限だけが残って読めなくなれば同じく答える。
   await permissions(fixture, 0, ["review:write"])
   await expect(fixture.change(0, submit, submitKey)).rejects.toMatchObject({
-    status: 404,
+    constructor: NotFoundError,
     code: "sheet_not_found",
   })
   await permissions(fixture, 0, ["review:read", "review:write"])
@@ -429,7 +435,11 @@ test("シートを作った要求の再送も、今もシートを読めると�
       session: context,
     }).execute({ ...input, command })
   const created = await create()
+  expect(created).not.toBeInstanceOf(ApplicationError)
   expect(await create()).toEqual(created)
   await permissions(fixture, 3, ["review:write"])
-  await expect(create()).rejects.toMatchObject({ status: 404, code: "sheet_not_found" })
+  expect(await create()).toMatchObject({
+    constructor: NotFoundError,
+    code: "sheet_not_found",
+  })
 })

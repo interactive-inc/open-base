@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
 import type { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
 
@@ -49,8 +51,8 @@ export class RecordWrittenConsent {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "resolution_consent_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("resolution_consent_exists")
     const results = await Promise.all([
       this.deps.proposalsRepository.readLatest(props.written_resolution_id),
       this.deps.consentsRepository.readFor(props.written_resolution_id),
@@ -64,7 +66,7 @@ export class RecordWrittenConsent {
       proposal,
       consents,
     })
-    if (typeof consent === "string") return consent
+    if (consent instanceof ApplicationError) return consent
     return this.deps.consentsRepository.save(consent, props.key)
   }
 }

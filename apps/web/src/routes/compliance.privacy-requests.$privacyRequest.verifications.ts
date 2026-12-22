@@ -1,11 +1,12 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { PrivacyVerificationValue } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { privacyFailure } from "@/api/http/privacy-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RecordPrivacyVerification } from "@open-base/core/compliance/privacy/application/record-privacy-verification"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { PrivacyVerificationRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-verification.repository"
@@ -60,7 +61,7 @@ export const POST = factory.createHandlers(
       recordedByHuman: c.var.resolveOperationPrincipal() === "human",
     })
     const result = await recordPrivacyVerification.execute({ ...command, key: key.data })
-    if (typeof result === "string") privacyFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

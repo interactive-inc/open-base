@@ -1,7 +1,9 @@
-import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import {
   ClientProjectEntity,
   type ReferenceSource,
@@ -87,10 +89,11 @@ export class RecordClientProject {
       command.allocation &&
       this.deps.checks.usesExternalReferences
     )
-      throw new ClientProjectError(409, "project_allocation_local_only")
+      return new ConflictError("project_allocation_local_only")
     const replay = await this.deps.clientProjectRepository.replay(props.key, command)
     if (replay) return replay
     const previous = await this.deps.clientProjectRepository.load(command)
+    if (previous instanceof ApplicationError) return previous
     const prior = previous
     const references: WriteEffect[] = []
     const sources: { customer?: ReferenceSource; offering?: ReferenceSource } = {}
@@ -110,6 +113,7 @@ export class RecordClientProject {
         references.push(await this.deps.checks.requireObjective(command.objective))
     }
     const entity = ClientProjectEntity.change(previous, command, sources)
+    if (entity instanceof ApplicationError) return entity
     if (command.kind === "project" && command.allocation && !previous) {
       const order_id = command.allocation.order_id
       const line_number = command.allocation.line_number
@@ -119,7 +123,7 @@ export class RecordClientProject {
         check.customerId !== command.customer_id ||
         check.offeringId !== command.offering_id
       )
-        throw new ClientProjectError(409, "order_reference_invalid")
+        return new ConflictError("order_reference_invalid")
       references.push(
         check.guard,
         this.deps.clientProjectRepository.requireCapacity(command.allocation, check.quantity),

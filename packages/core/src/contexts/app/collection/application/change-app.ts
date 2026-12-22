@@ -1,3 +1,4 @@
+import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type {
   AppRepository,
   AppWriteAccess,
@@ -56,7 +57,7 @@ export class ChangeApp {
   ) {}
   async execute(props: Props) {
     const command = AppChangeEntity.prepare(props, this.deps.access.actor)
-    if (typeof command === "string") return command
+    if (command instanceof ApplicationError) return command
     const identity = [
       this.deps.access.actor.organizationId,
       this.deps.access.actor.channel,
@@ -97,14 +98,14 @@ export class ChangeApp {
       await this.deps.appRepository.load(this.deps.access, command),
       this.deps.now,
     )
-    if (change === "forbidden") return change
+    if (change instanceof ForbiddenError) return change
     const replay = await this.deps.appRepository.receipt(
       this.deps.access,
       { appId: command.appId, commandId: command.commandId, action: command.operation.action },
       fingerprint,
     )
     if (replay) return replay
-    if (typeof change === "string") return change
+    if (change instanceof ApplicationError) return change
     return this.deps.appRepository.save(this.deps.access, change, fingerprint)
   }
 }

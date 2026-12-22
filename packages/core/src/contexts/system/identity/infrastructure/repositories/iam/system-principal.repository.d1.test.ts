@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
 import { expect, test } from "vitest"

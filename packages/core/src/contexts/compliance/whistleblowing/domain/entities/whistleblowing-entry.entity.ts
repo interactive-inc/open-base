@@ -1,13 +1,8 @@
+import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingEntryValue,
   type WhistleblowingEntry,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
-
-export type WhistleblowingEntryFailure =
-  | "whistleblowing_entry_in_future"
-  | "whistleblowing_correction_not_found"
-  | "whistleblowing_correction_kind_mismatch"
-  | "whistleblowing_already_corrected"
 
 /** 訂正する記録を読んだ結果。 */
 export type WhistleblowingCorrection = Readonly<{
@@ -51,15 +46,16 @@ export class WhistleblowingEntryEntity {
   static append(
     input: WhistleblowingEntry,
     context: WhistleblowingCorrection & Readonly<{ today: string }>,
-  ): WhistleblowingEntryEntity | WhistleblowingEntryFailure {
+  ): WhistleblowingEntryEntity | ApplicationError {
     const next = new WhistleblowingEntryValue(input)
-    if (next.occurred_on > context.today) return "whistleblowing_entry_in_future"
+    if (next.occurred_on > context.today) return new ConflictError("whistleblowing_entry_in_future")
     if (next.corrects_id !== null) {
       const corrected = context.corrected
       if (!corrected || corrected.report_id !== next.report_id || corrected.id === next.id)
-        return "whistleblowing_correction_not_found"
-      if (corrected.kind !== next.kind) return "whistleblowing_correction_kind_mismatch"
-      if (context.alreadyCorrected) return "whistleblowing_already_corrected"
+        return new NotFoundError("whistleblowing_correction_not_found")
+      if (corrected.kind !== next.kind)
+        return new ConflictError("whistleblowing_correction_kind_mismatch")
+      if (context.alreadyCorrected) return new ConflictError("whistleblowing_already_corrected")
     }
     return new WhistleblowingEntryEntity({
       id: next.id,

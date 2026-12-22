@@ -1,4 +1,5 @@
-import type { Context, SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemDatabase } from "@open-base/core/lib/database/system-database"
 import { systemAuthenticationAttempts } from "@open-base/core/database/schema/system/identity/system-core"
 import { LoginRateLimitKeyValue } from "@open-base/core/system/identity/domain/values/auth/login-rate-limit-key.value"
 import { and, count, eq, gt, isNull, lte } from "drizzle-orm"

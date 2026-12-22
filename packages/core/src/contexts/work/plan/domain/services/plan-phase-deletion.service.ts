@@ -1,14 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+
 /** 削除の判定に使う工程の形。最新の版の親と前の工程。 */
 export type PlanDeletionNode = Readonly<{
   id: string
   parent_id: string | null
   depends_on: readonly string[]
 }>
-
-export type PlanPhaseDeletionFailure =
-  | "plan_phase_has_children"
-  | "plan_phase_has_dependents"
-  | "plan_phase_has_reports"
 
 export class PlanPhaseDeletionService {
   /**
@@ -20,12 +17,13 @@ export class PlanPhaseDeletionService {
     phases: ReadonlyArray<PlanDeletionNode>,
     phaseId: string,
     hasReports: boolean,
-  ): PlanPhaseDeletionFailure | null {
+  ): ApplicationError | null {
     const others = phases.filter((phase) => phase.id !== phaseId)
-    if (others.some((phase) => phase.parent_id === phaseId)) return "plan_phase_has_children"
+    if (others.some((phase) => phase.parent_id === phaseId))
+      return new ConflictError("plan_phase_has_children")
     if (others.some((phase) => phase.depends_on.includes(phaseId)))
-      return "plan_phase_has_dependents"
-    if (hasReports) return "plan_phase_has_reports"
+      return new ConflictError("plan_phase_has_dependents")
+    if (hasReports) return new ConflictError("plan_phase_has_reports")
     return null
   }
 }

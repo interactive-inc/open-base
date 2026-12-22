@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
@@ -28,9 +30,12 @@ export class DeleteAsset {
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "asset_unavailable"
-    if (result === "catalog_revision_conflict") return "asset_revision_conflict"
-    if (typeof result === "string") return "asset_referenced"
+    if (result instanceof NotFoundError)
+      return new NotFoundError("asset_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+      return new ConflictError("asset_revision_conflict", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("asset_referenced", undefined, { cause: result })
     return result
   }
 }

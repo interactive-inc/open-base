@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -106,7 +107,7 @@ export class SystemD1WorkflowAdapter {
   async cancel(
     options: OperationOptions,
     input: Parameters<SystemWorkflowWriter["cancel"]>[0],
-  ): Promise<true | "not_found" | "not_pending" | Error> {
+  ): Promise<true | Error> {
     const database = this.c.env.DB
     try {
       const current = await toD1Statement(
@@ -121,8 +122,10 @@ export class SystemD1WorkflowAdapter {
          ORDER BY proposal.version DESC
          LIMIT 1`,
       ).first<{ id: string; status: string }>()
-      if (current === null) return "not_found"
-      if (current.status !== "pending") return "not_pending"
+      if (current === null)
+        return new NotFoundError("application not found", "application_not_found")
+      if (current.status !== "pending")
+        return new ConflictError("application is already decided", "not_pending")
 
       await database.batch([
         ...(options.cancelGuards ?? []),
@@ -150,9 +153,7 @@ export class SystemD1WorkflowAdapter {
     }
   }
 
-  async reassign(
-    input: Parameters<SystemWorkflowWriter["reassign"]>[0],
-  ): Promise<true | "not_pending" | Error> {
+  async reassign(input: Parameters<SystemWorkflowWriter["reassign"]>[0]): Promise<true | Error> {
     const database = this.c.env.DB
     try {
       await database.batch([
@@ -176,7 +177,7 @@ export class SystemD1WorkflowAdapter {
       return true
     } catch (cause) {
       return isAbortedByGuard(cause)
-        ? "not_pending"
+        ? new ConflictError("workflow is not repairable", "workflow_not_repairable", { cause })
         : cause instanceof Error
           ? cause
           : new Error("failed to reassign System task", { cause })

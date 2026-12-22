@@ -1,7 +1,7 @@
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { TaxDeductionRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-deduction.rule"
 import { TaxRateRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-rate.rule"
 import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/open-tax-calculator"

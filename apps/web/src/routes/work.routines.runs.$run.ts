@@ -1,9 +1,10 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
 import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
@@ -17,15 +18,10 @@ export const DELETE = factory.createHandlers(
     const access = c.var.routineAccess
     const run = c.req.valid("param").run
     const reporterAccountId = c.req.valid("query").reporter_account_id
-    try {
-      const workExecutionRepository = new WorkExecutionRepository(c)
-      const deleted = await workExecutionRepository.deleteRun(access, reporterAccountId, run)
-      if (deleted === null) throw new HTTPException(404)
-      return c.json(deleted)
-    } catch (error) {
-      if (error instanceof WorkExecutionConflict)
-        throw new HTTPException(409, { message: error.message })
-      throw error
-    }
+    const workExecutionRepository = new WorkExecutionRepository(c)
+    const deleted = await workExecutionRepository.deleteRun(access, reporterAccountId, run)
+    if (deleted instanceof ApplicationError) throw toHttpException(deleted)
+    if (deleted === null) throw new HTTPException(404)
+    return c.json(deleted)
   },
 )

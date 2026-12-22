@@ -1,5 +1,7 @@
+import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { HealthRetention } from "@open-base/core/safety/health/lib/retention/health-retention"
 
 type HealthErasureAccess<Effect> = Readonly<{
@@ -42,10 +44,8 @@ export class EraseExpiredHealthRecords {
     Object.freeze(this)
   }
 
-  async execute(
-    props: Props,
-  ): Promise<HealthErasureResult | "health_human_required" | "catalog_write_conflict"> {
-    if (!props.context.decidedByHuman) return "health_human_required"
+  async execute(props: Props): Promise<HealthErasureResult | ApplicationError> {
+    if (!props.context.decidedByHuman) return new ForbiddenError("health_human_required")
     const candidates = await this.deps.erasuresRepository.readCandidates(
       props.employee_id,
       this.deps.access,
@@ -68,7 +68,7 @@ export class EraseExpiredHealthRecords {
         },
         this.deps.access,
       )
-      if (typeof erased === "string") return erased
+      if (erased instanceof ApplicationError) return erased
     }
     return {
       erased: expired.length,

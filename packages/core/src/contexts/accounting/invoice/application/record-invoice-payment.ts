@@ -1,11 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
 import type { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import {
-  InvoicePaymentEntity,
-  invoicePaymentCommandOf,
-} from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 
 type Deps = Readonly<{
   invoicePaymentRepository: InvoicePaymentRepository
@@ -14,7 +14,10 @@ type Deps = Readonly<{
   /** 取引先の版と名称を、版の追記と同じバッチで確かめる文。 */
   references: (payment: InvoicePaymentEntity) => Promise<readonly WriteEffect[]>
   /** 記録の版と同じバッチに並べる、他のcontextへの引き渡し（仕訳の下書きなど）の文。 */
-  effects: (payment: InvoicePaymentEntity, key: string) => Promise<readonly WriteEffect[] | string>
+  effects: (
+    payment: InvoicePaymentEntity,
+    key: string,
+  ) => Promise<readonly WriteEffect[] | ApplicationError>
 }>
 
 type Props = Readonly<{
@@ -49,19 +52,19 @@ export class RecordInvoicePayment {
     const replay = loaded.replay
     const latest = loaded.latest
     if (replay)
-      return sameJson(invoicePaymentCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(InvoicePaymentEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : ("idempotency_key_reused" as const)
+        : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
-      return "invoice_payment_revision_conflict" as const
+      return new ConflictError("invoice_payment_revision_conflict")
     const targets = await this.deps.invoiceReceivableAdapter.findTargets(
       props.allocations.map((allocation) => allocation.invoice_id),
       props.id,
     )
     const payment = InvoicePaymentEntity.change(latest, omitKeys(props, ["key"]), targets)
-    if (typeof payment === "string") return payment
+    if (payment instanceof ApplicationError) return payment
     const effects = await this.deps.effects(payment, props.key)
-    if (typeof effects === "string") return effects
+    if (effects instanceof ApplicationError) return effects
     return this.deps.invoicePaymentRepository.save(
       payment,
       props.key,

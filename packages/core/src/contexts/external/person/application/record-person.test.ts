@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -58,7 +59,7 @@ function people(state: {
       ) => {
         if (references.includes(guard)) {
           guarded.push(checked[checked.length - 1]!)
-          if (state.raced) return "reference_unavailable" as const
+          if (state.raced) return new ConflictError("reference_unavailable")
         }
         saved.push(entity)
         return { id: entity.id, revision: entity.baseRevision + 1 }
@@ -82,19 +83,22 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
     id: person.id,
     revision: 1,
   })
-  expect(
-    await new RecordPerson(unitContext, replayed.context).execute({
-      ...person,
-      name: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
-  expect(
-    await new RecordPerson(unitContext, people({ latest: person }).context).execute({
-      ...person,
-      key: "key",
-    }),
-  ).toBe("person_revision_conflict")
+  const idempotencyKeyReused = await new RecordPerson(unitContext, replayed.context).execute({
+    ...person,
+    name: "Other",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
+  const personRevisionConflict = await new RecordPerson(
+    unitContext,
+    people({ latest: person }).context,
+  ).execute({
+    ...person,
+    key: "key",
+  })
+  expect(personRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(personRevisionConflict).toMatchObject({ code: "person_revision_conflict" })
 })
 
 test("メモの最初の版では人物の記録を確かめ、訂正では確かめ直さない", async () => {
@@ -115,12 +119,12 @@ test("メモの最初の版では人物の記録を確かめ、訂正では確�
       },
     }),
   })
-  expect(
-    await new RecordPersonNote(unitContext, context(false, null)).execute({
-      ...note,
-      key: "key",
-    }),
-  ).toBe("person_not_found")
+  const personNotFound = await new RecordPersonNote(unitContext, context(false, null)).execute({
+    ...note,
+    key: "key",
+  })
+  expect(personNotFound).toBeInstanceOf(NotFoundError)
+  expect(personNotFound).toMatchObject({ code: "person_not_found" })
   expect(
     await new RecordPersonNote(unitContext, context(true, null)).execute({
       ...note,
@@ -146,13 +150,13 @@ test("別の人物の最新の版が持つ外部リンクは持てず、省い�
   const mail = { kind: "email", id: "you@example.com" }
   const other = { ...person, id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", links: [mail] }
   const taken = people({ holders: [other] })
-  expect(
-    await new RecordPerson(unitContext, taken.context).execute({
-      ...person,
-      links: [mail],
-      key: "key",
-    }),
-  ).toBe("person_link_taken")
+  const personLinkTaken = await new RecordPerson(unitContext, taken.context).execute({
+    ...person,
+    links: [mail],
+    key: "key",
+  })
+  expect(personLinkTaken).toBeInstanceOf(ConflictError)
+  expect(personLinkTaken).toMatchObject({ code: "person_link_taken" })
   expect(taken.saved).toEqual([])
   const own = people({ latest: { ...person, aliases: ["A. Example"], links: [mail] } })
   await new RecordPerson(unitContext, own.context).execute({
@@ -168,13 +172,13 @@ test("新しく持たせるメールアドレスが社内の人のものなら�
   const staff = { kind: "email", id: "staff@example.com" }
   const crm = { kind: "crm-contact", id: "C-1" }
   const refused = people({ internal: ["staff@example.com"] })
-  expect(
-    await new RecordPerson(unitContext, refused.context).execute({
-      ...person,
-      links: [staff],
-      key: "key",
-    }),
-  ).toBe("person_internal_email")
+  const personInternalEmail = await new RecordPerson(unitContext, refused.context).execute({
+    ...person,
+    links: [staff],
+    key: "key",
+  })
+  expect(personInternalEmail).toBeInstanceOf(ConflictError)
+  expect(personInternalEmail).toMatchObject({ code: "person_internal_email" })
   expect(refused.saved).toEqual([])
   const allowed = people({ internal: ["staff@example.com"] })
   const outside = { kind: "email", id: "you@example.com" }
@@ -210,11 +214,11 @@ test("新しく持たせるメールアドレスが社内の人のものなら�
   // 読んだ後に社内の人のものになれば、同じバッチの確かめが拒否する。
   const raced = people({ raced: true })
 
-  expect(
-    await new RecordPerson(unitContext, raced.context).execute({
-      ...person,
-      links: [outside],
-      key: "key",
-    }),
-  ).toBe("person_internal_email")
+  const personInternalEmail2 = await new RecordPerson(unitContext, raced.context).execute({
+    ...person,
+    links: [outside],
+    key: "key",
+  })
+  expect(personInternalEmail2).toBeInstanceOf(ConflictError)
+  expect(personInternalEmail2).toMatchObject({ code: "person_internal_email" })
 })

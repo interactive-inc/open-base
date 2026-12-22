@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
@@ -38,9 +40,11 @@ export class DeleteCustomer {
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "counterparty_not_found"
-    if (result === "catalog_revision_conflict") return "counterparty_revision_conflict"
-    if (typeof result === "string") return "counterparty_referenced"
-    return result
+    if (!(result instanceof ApplicationError)) return result
+    if (result.code === "catalog_record_unavailable")
+      return new NotFoundError("counterparty_not_found", undefined, { cause: result })
+    if (result.code === "catalog_revision_conflict")
+      return new ConflictError("counterparty_revision_conflict", undefined, { cause: result })
+    return new ConflictError("counterparty_referenced", undefined, { cause: result })
   }
 }

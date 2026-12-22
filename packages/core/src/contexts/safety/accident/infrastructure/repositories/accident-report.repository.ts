@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql } from "drizzle-orm"
 import { accidentReportRevisions as reports } from "@open-base/core/database/schema/safety/accident/accidents"
 import {

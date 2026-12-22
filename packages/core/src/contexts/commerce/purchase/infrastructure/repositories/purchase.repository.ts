@@ -1,12 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql } from "drizzle-orm"
 import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase/purchases"
 import {
-  purchaseApprovalPayload,
-  purchaseCommandOf,
   purchaseSnapshotSchema,
-  type PurchaseEntity,
+  PurchaseEntity,
   type PurchaseSnapshot,
 } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
@@ -77,10 +75,10 @@ export class PurchaseRepository {
         "recorded_at",
         "request_id",
       ])
-      const command = purchaseCommandOf(
+      const command = PurchaseEntity.commandOf(
         purchaseSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 }),
       )
-      return { ...row, approval_payload: purchaseApprovalPayload(command) }
+      return { ...row, approval_payload: PurchaseEntity.approvalPayload(command) }
     })
   }
 

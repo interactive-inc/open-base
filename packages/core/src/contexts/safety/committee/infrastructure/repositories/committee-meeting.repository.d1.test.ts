@@ -1,5 +1,7 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { RecordCommittee } from "@open-base/core/safety/committee/application/record-committee"
@@ -93,7 +95,7 @@ test("読んだ委員会の版が保存の前に変わっていれば、開催�
       key: crypto.randomUUID(),
       context: { today },
     }),
-  ).toBe("reference_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "reference_unavailable" })
 })
 
 test("triggerは議長の無い構成、解散した委員会への開催、更新と削除を拒否する", async () => {

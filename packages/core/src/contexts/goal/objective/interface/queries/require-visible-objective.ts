@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type ObjectiveReference } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { referencedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-scope-sql"
+import { referencedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/referenced-objective-sql"
 
 /**
  * 他の業務が上位の目標を参照するときに、保存と同じバッチで目標を検査する。指定の版があり、最新の版が有効で、

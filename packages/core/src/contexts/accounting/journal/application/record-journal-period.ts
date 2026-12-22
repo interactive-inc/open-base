@@ -1,11 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  JournalPeriodEntity,
-  journalPeriodCommandOf,
-} from "@open-base/core/accounting/journal/domain/entities/journal-period.entity"
+import { JournalPeriodEntity } from "@open-base/core/accounting/journal/domain/entities/journal-period.entity"
 import { journalPeriodRules } from "@open-base/core/accounting/journal/lib/journal-period-rules"
 
 type Deps = Readonly<{
@@ -54,13 +54,13 @@ export class RecordJournalPeriod {
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
     if (replay)
-      return sameJson(journalPeriodCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(JournalPeriodEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
-      return "journal_period_revision_conflict"
+      return new ConflictError("journal_period_revision_conflict")
     const range = journalPeriodRules.range(props.period)
-    if (!range) return "invalid_journal_period_transition"
+    if (!range) return new ConflictError("invalid_journal_period_transition")
     const confirming = props.change.type === "closed" || props.change.type === "reopened"
     const authorization =
       confirming && "application_number" in props.change && latest && recordedAt
@@ -79,7 +79,7 @@ export class RecordJournalPeriod {
       approval: authorization?.approval ?? null,
       others,
     })
-    if (typeof period === "string") return period
+    if (period instanceof ApplicationError) return period
     return this.deps.journalPeriodRepository.save(
       period,
       props.key,

@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 
 type Deps = Readonly<{
   reportsRepository: PlanReportRepository
@@ -32,14 +34,17 @@ export class DeletePlanReport {
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
     const report = await this.deps.reportsRepository.latest(command.id, this.deps.employeeId)
-    if (!report) return "plan_report_unavailable"
-    if (report.revision !== command.expected_revision) return "plan_report_revision_conflict"
+    if (!report) return new NotFoundError("plan_report_unavailable")
+    if (report.revision !== command.expected_revision)
+      return new ConflictError("plan_report_revision_conflict")
     const projectId = report.snapshot.project_id
-    if (!(await this.deps.isOpenProject(projectId))) return "plan_project_unavailable"
+    if (!(await this.deps.isOpenProject(projectId)))
+      return new ConflictError("plan_project_unavailable")
     const result = await this.deps.reportsRepository.delete(report, [
       this.deps.requireOpenProject(projectId),
     ])
-    if (result === "reference_unavailable") return "plan_write_conflict"
+    if (result instanceof ApplicationError && result.code === "reference_unavailable")
+      return new ConflictError("plan_write_conflict", undefined, { cause: result })
     return result
   }
 }

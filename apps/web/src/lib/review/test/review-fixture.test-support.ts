@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
@@ -136,6 +137,7 @@ export async function reviewFixture() {
   })
   const cycleCommand = await command("create_cycle", input, input.id)
   const cycle = await cycleService.execute({ ...input, command: cycleCommand })
+  if (cycle instanceof ApplicationError) throw cycle
   const goal = { id: crypto.randomUUID(), title: "目標", success_criteria: "完了条件", weight: 100 }
   const sheetInput = { id: crypto.randomUUID(), cycle_id: cycle.id, goals: [goal] }
   const sheet = await new CreateReviewSheet(actor, {
@@ -147,13 +149,14 @@ export async function reviewFixture() {
     ...sheetInput,
     command: await command("create_sheet", sheetInput, sheetInput.id),
   })
+  if (sheet instanceof ApplicationError) throw sheet
   const change = async (
     index: number,
     input: ReviewSheetCommandInput,
     key = crypto.randomUUID(),
   ) => {
     const actor = context(index)
-    return new ChangeReviewSheet(actor, {
+    const changed = await new ChangeReviewSheet(actor, {
       reviewSheetRepository: new ReviewSheetRepository(actor),
       reviewAccessAdapter: new ReviewAccessAdapter(actor),
       reviewWorkflowAdapter: new ReviewWorkflowAdapter(actor),
@@ -163,9 +166,12 @@ export async function reviewFixture() {
       ...input,
       command: await command(input.operation, input, sheet.id, key),
     })
+    if (changed instanceof ApplicationError) throw changed
+    return changed
   }
   const target = async () => {
     const current = await new ReviewSheetRepository(actor).find(sheet.id)
+    if (current instanceof ApplicationError) throw current
     if (!current?.approval) throw new Error("approval missing")
     const proposal = await new OpenSystemProposals(actor)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })

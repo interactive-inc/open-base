@@ -1,6 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
 import type { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { ActivityEntity } from "@open-base/core/commerce/activity/domain/entities/activity.entity"
 
 type Deps = Readonly<{
@@ -42,9 +44,10 @@ export class RecordActivity {
       reason: props.reason,
     })
     const previous = await this.deps.activityRepository.load(change.id, change.expectedRevision)
-    if (!previous && change.expectedRevision !== 0) return "activity_revision_conflict"
+    if (!previous && change.expectedRevision !== 0)
+      return new ConflictError("activity_revision_conflict")
     const entity = ActivityEntity.change(previous, change)
-    if (!entity) return "invalid_activity_transition"
+    if (!entity) return new ConflictError("invalid_activity_transition")
     return this.deps.activityRepository.save(
       entity,
       props.key,

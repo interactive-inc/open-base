@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql, type SQLWrapper } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -138,10 +139,10 @@ export class InquiryErasureRepository {
       if (replay)
         return replay.inquiry_id === inquiryId && replay.basis === erasure.basis
           ? replay
-          : ("idempotency_key_reused" as const)
-      if (erased) return "inquiry_erased" as const
+          : new ConflictError("idempotency_key_reused")
+      if (erased) return new ConflictError("inquiry_erased")
       if (error instanceof Error && /malformed JSON|constraint/i.test(error.message))
-        return "inquiry_erasure_conflict" as const
+        return new ConflictError("inquiry_erasure_conflict", undefined, { cause: error })
       throw error
     }
   }

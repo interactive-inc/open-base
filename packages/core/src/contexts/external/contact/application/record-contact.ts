@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { type ContactOwner } from "@open-base/core/external/contact/domain/values/contact-change.value"
 import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
 
@@ -72,11 +75,12 @@ export class RecordContact {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const contact = ContactEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof contact === "string") return contact
+    if (contact instanceof ApplicationError) return contact
     if (latest) return this.deps.contactsRepository.save(contact, props.key, [])
-    if (!(await this.deps.isKnownOwner(props.owner))) return "contact_owner_not_found"
+    if (!(await this.deps.isKnownOwner(props.owner)))
+      return new NotFoundError("contact_owner_not_found")
     return this.deps.contactsRepository.save(contact, props.key, [
       this.deps.requireKnownOwner(props.owner),
     ])

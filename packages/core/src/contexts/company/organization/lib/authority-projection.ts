@@ -2,7 +2,7 @@ import {
   type WorkforceStateProps,
   WorkforceStateValue,
 } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import { workforcePeriod } from "@open-base/core/company/workforce/lib/workforce-period"
 import { isValidOrgResponsibilityType } from "@open-base/core/company/kernel/lib/org-responsibility-type"
@@ -61,7 +61,7 @@ function validateOrganizationalAuthorityProjection(
         assignment.employmentId !== state.employmentId ||
         !workforcePeriod.isCanonicalWorkforcePeriod(assignment) ||
         assignment.isVoid ||
-        !periodContainsDate(assignment, projection.snapshot.asOf) ||
+        !new HalfOpenPeriod(assignment).containsDate(projection.snapshot.asOf) ||
         (assignment === state.primaryAssignment && assignment.assignmentType !== "PRIMARY") ||
         (assignment !== state.primaryAssignment && assignment.assignmentType !== "CONCURRENT")
       ) {
@@ -81,7 +81,7 @@ function validateOrganizationalAuthorityProjection(
         !isValidOrgResponsibilityType(responsibility.responsibilityType) ||
         !workforcePeriod.isCanonicalWorkforcePeriod(responsibility) ||
         responsibility.isVoid ||
-        !periodContainsDate(responsibility, projection.snapshot.asOf) ||
+        !new HalfOpenPeriod(responsibility).containsDate(projection.snapshot.asOf) ||
         !WorkforceStateValue.assignments(state).some(
           (assignment) => assignment.organizationUnitId === responsibility.organizationUnitId,
         )

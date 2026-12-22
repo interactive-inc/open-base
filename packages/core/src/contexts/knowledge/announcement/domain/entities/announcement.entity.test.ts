@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import {
   AnnouncementEntity,
@@ -31,7 +32,7 @@ function apply(
     today: context.today ?? today,
     recipients: context.recipients ?? null,
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   return result
 }
 
@@ -48,16 +49,20 @@ test("下書きは最初の版だけで、掲載するまで対象者を持た�
   const draft = apply(null, drafted)
   expect(recordOf(draft)).toMatchObject({ status: "draft", published_on: null, recipients: null })
   expect(draft.notification).toBeNull()
-  expect(
-    AnnouncementEntity.change(
-      null,
-      { ...drafted, change: { type: "published" } },
-      { today, recipients },
-    ),
-  ).toBe("invalid_announcement_transition")
-  expect(
-    AnnouncementEntity.change(null, { ...drafted, expected_revision: 1 }, { today, recipients }),
-  ).toBe("announcement_revision_conflict")
+  const invalidAnnouncementTransition = AnnouncementEntity.change(
+    null,
+    { ...drafted, change: { type: "published" } },
+    { today, recipients },
+  )
+  expect(invalidAnnouncementTransition).toBeInstanceOf(ConflictError)
+  expect(invalidAnnouncementTransition).toMatchObject({ code: "invalid_announcement_transition" })
+  const announcementRevisionConflict = AnnouncementEntity.change(
+    null,
+    { ...drafted, expected_revision: 1 },
+    { today, recipients },
+  )
+  expect(announcementRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(announcementRevisionConflict).toMatchObject({ code: "announcement_revision_conflict" })
   const revised = apply(recordOf(draft), {
     ...drafted,
     expected_revision: 1,
@@ -84,12 +89,18 @@ test("掲載は今日を開始日にし、対象者と本文の版を固定し�
   })
   expect(result.notification).toBe("published")
   expect(result.publication([])?.accountIds).toEqual([recipients[0]!.account_id])
-  expect(AnnouncementEntity.change(draft, command, { today, recipients: [] })).toBe(
-    "invalid_announcement_transition",
-  )
-  expect(AnnouncementEntity.change(draft, command, { today: "2027-05-01", recipients })).toBe(
-    "announcement_ended",
-  )
+  const invalidAnnouncementTransition = AnnouncementEntity.change(draft, command, {
+    today,
+    recipients: [],
+  })
+  expect(invalidAnnouncementTransition).toBeInstanceOf(ConflictError)
+  expect(invalidAnnouncementTransition).toMatchObject({ code: "invalid_announcement_transition" })
+  const announcementEnded = AnnouncementEntity.change(draft, command, {
+    today: "2027-05-01",
+    recipients,
+  })
+  expect(announcementEnded).toBeInstanceOf(ConflictError)
+  expect(announcementEnded).toMatchObject({ code: "announcement_ended" })
 })
 
 test("掲載した後は題名、本文、終了日だけを訂正し、本文を変えたときだけ確認の版を改める", () => {
@@ -135,23 +146,28 @@ test("掲載した後は題名、本文、終了日だけを訂正し、本文�
     { requires_acknowledgment: false },
     { body: drafted.body, title: drafted.title },
     { change: { type: "revised" } },
-  ])
-    expect(
-      AnnouncementEntity.change(first, { ...amended, ...invalid } as AnnouncementChangeValue, {
-        today,
-        recipients: null,
-      }),
-    ).toBe("invalid_announcement_transition")
-  expect(
-    AnnouncementEntity.change(
+  ]) {
+    const invalidAnnouncementTransition = AnnouncementEntity.change(
       first,
-      { ...amended, ends_on: "2027-03-31" },
+      { ...amended, ...invalid } as AnnouncementChangeValue,
       {
         today,
         recipients: null,
       },
-    ),
-  ).toBe("announcement_ended")
+    )
+    expect(invalidAnnouncementTransition).toBeInstanceOf(ConflictError)
+    expect(invalidAnnouncementTransition).toMatchObject({ code: "invalid_announcement_transition" })
+  }
+  const announcementEnded = AnnouncementEntity.change(
+    first,
+    { ...amended, ends_on: "2027-03-31" },
+    {
+      today,
+      recipients: null,
+    },
+  )
+  expect(announcementEnded).toBeInstanceOf(ConflictError)
+  expect(announcementEnded).toMatchObject({ code: "announcement_ended" })
 })
 
 test("取り下げは内容を変えずに行い、取り下げた告知には版を足せない", () => {
@@ -167,20 +183,20 @@ test("取り下げは内容を変えずに行い、取り下げた告知には�
     recipients,
     content_revision: 2,
   })
-  expect(
-    AnnouncementEntity.change(
-      first,
-      { ...drafted, expected_revision: 2, title: "Other", change: { type: "withdrawn" } },
-      { today, recipients: null },
-    ),
-  ).toBe("invalid_announcement_transition")
-  expect(
-    AnnouncementEntity.change(
-      recordOf(withdrawn),
-      { ...drafted, expected_revision: 3, change: { type: "amended" }, body: "Again" },
-      { today, recipients: null },
-    ),
-  ).toBe("announcement_withdrawn")
+  const invalidAnnouncementTransition = AnnouncementEntity.change(
+    first,
+    { ...drafted, expected_revision: 2, title: "Other", change: { type: "withdrawn" } },
+    { today, recipients: null },
+  )
+  expect(invalidAnnouncementTransition).toBeInstanceOf(ConflictError)
+  expect(invalidAnnouncementTransition).toMatchObject({ code: "invalid_announcement_transition" })
+  const announcementWithdrawn = AnnouncementEntity.change(
+    recordOf(withdrawn),
+    { ...drafted, expected_revision: 3, change: { type: "amended" }, body: "Again" },
+    { today, recipients: null },
+  )
+  expect(announcementWithdrawn).toBeInstanceOf(ConflictError)
+  expect(announcementWithdrawn).toMatchObject({ code: "announcement_withdrawn" })
   const discarded = apply(recordOf(apply(null, drafted)), {
     ...drafted,
     expected_revision: 1,

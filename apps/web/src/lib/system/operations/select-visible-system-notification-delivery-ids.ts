@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemNotificationReferenceAdapter } from "@open-base/core/system/notification/infrastructure/adapters/notifications/system-notification-reference.adapter"
 import type { SystemNotificationVisibility } from "@/lib/system/ports/system-notification-visibility"

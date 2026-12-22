@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
@@ -37,9 +38,9 @@ export class RemindAnnouncement {
         prior.revision === props.revision &&
         prior.reason === (props.reason ?? null)
         ? prior
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const latest = await this.deps.announcementsRepository.latest(props.id)
-    if (!latest) return "announcement_not_found"
+    if (!latest) return new NotFoundError("announcement_not_found")
     const acknowledged = new Set(
       (await this.deps.acknowledgmentsRepository.list(props.id))
         .filter((item) => item.revision === props.revision)
@@ -50,7 +51,7 @@ export class RemindAnnouncement {
       today: this.deps.today,
       acknowledged,
     })
-    if (typeof recipients === "string") return recipients
+    if (recipients instanceof ApplicationError) return recipients
     const reminderId = this.c.var.uuid()
     const notifications = this.deps.notificationAdapter.notify(this.deps.at, {
       kind: "reminded",
@@ -59,7 +60,7 @@ export class RemindAnnouncement {
       publicationKey: `${latest.snapshot.id}:reminder:${reminderId}`,
       accountIds: recipients.flatMap((recipient) => recipient.account_id ?? []),
     })
-    if (typeof notifications === "string") return notifications
+    if (notifications instanceof ApplicationError) return notifications
     return this.deps.remindersRepository.save(
       {
         id: reminderId,

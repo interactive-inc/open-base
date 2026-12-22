@@ -1,3 +1,4 @@
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { type WhistleblowingStatus } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import {
   WhistleblowingSubmissionValue,
@@ -6,7 +7,7 @@ import {
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql } from "drizzle-orm"
 import {
   whistleblowingEntries as entries,
@@ -16,8 +17,7 @@ import {
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
 import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
-import { openWhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
-import { contentUnavailable } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 通報の暗号文を結び付ける行。通報は版を持たないので版は0。 */
@@ -37,28 +37,6 @@ async function sealSubmission(
   const sealed = await contents.seal(secret, bindingOf(id))
   if (sealed instanceof Error) return sealed
   return JSON.stringify({ kind, identity_type: submission.identity.type, sealed })
-}
-
-/** 保存した通報の中身を開く。平文の項目と暗号化した項目が食い違えば、書き換えられたとして失敗を返す。 */
-export async function openWhistleblowingSubmission(
-  contents: WhistleblowingContentSealer,
-  id: string,
-  contentJson: string,
-): Promise<WhistleblowingSubmission | Error> {
-  const stored = JSON.parse(contentJson) as {
-    kind?: unknown
-    identity_type?: unknown
-    sealed?: unknown
-  }
-  const secret = await contents.open(stored.sealed, bindingOf(id))
-  if (secret instanceof Error) return secret
-  const parsed = WhistleblowingSubmissionValue.schema.safeParse({
-    ...(typeof secret === "object" && secret !== null ? secret : {}),
-    kind: stored.kind,
-  })
-  if (!parsed.success || parsed.data.identity.type !== stored.identity_type)
-    return new Error("whistleblowing_submission_invalid")
-  return parsed.data
 }
 
 /** 同じ冪等キーで受け付けた要求。 */
@@ -85,6 +63,28 @@ export type WhistleblowingReportHandle = Readonly<{
  */
 export class WhistleblowingReportRepository {
   constructor(private readonly c: Context) {}
+
+  /** 保存した通報の中身を開く。平文の項目と暗号化した項目が食い違えば、書き換えられたとして失敗を返す。 */
+  static async openSubmission(
+    contents: WhistleblowingContentSealer,
+    id: string,
+    contentJson: string,
+  ): Promise<WhistleblowingSubmission | Error> {
+    const stored = JSON.parse(contentJson) as {
+      kind?: unknown
+      identity_type?: unknown
+      sealed?: unknown
+    }
+    const secret = await contents.open(stored.sealed, bindingOf(id))
+    if (secret instanceof Error) return secret
+    const parsed = WhistleblowingSubmissionValue.schema.safeParse({
+      ...(typeof secret === "object" && secret !== null ? secret : {}),
+      kind: stored.kind,
+    })
+    if (!parsed.success || parsed.data.identity.type !== stored.identity_type)
+      return new Error("whistleblowing_submission_invalid")
+    return parsed.data
+  }
 
   /** 冪等キーのハッシュで受け付け済みの要求を探す。期限を過ぎた鍵は無いものとみなす。 */
   async findReplay(keySha256: string, today: string): Promise<WhistleblowingReplay | null> {
@@ -143,7 +143,10 @@ export class WhistleblowingReportRepository {
       personnel_action_ids: input.report.personnelActionIds,
       sensitive_information_consent: input.report.sensitiveInformationConsent,
     })
-    if (content instanceof Error) return "whistleblowing_content_unavailable" as const
+    if (content instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: content,
+      })
     try {
       await this.c.env.DB.batch([
         this.purgeExpiredKeys(input.receivedOn),
@@ -167,7 +170,7 @@ export class WhistleblowingReportRepository {
         error instanceof Error &&
         /UNIQUE constraint failed: whistleblowing_request_keys/i.test(error.message)
       )
-        return "idempotency_conflict" as const
+        return new ConflictError("idempotency_conflict", undefined, { cause: error })
       throw error
     }
   }
@@ -222,16 +225,26 @@ export class WhistleblowingReportRepository {
     const status = batch2[1]
     const notices = batch2[2]
     const source = content?.results[0] as { content_json: string } | undefined
-    if (!source) return contentUnavailable()
-    const submission = await openWhistleblowingSubmission(sealer, reportId, source.content_json)
-    if (submission instanceof Error) return contentUnavailable(submission)
+    if (!source) return new UnavailableError("whistleblowing_content_unavailable")
+    const submission = await WhistleblowingReportRepository.openSubmission(
+      sealer,
+      reportId,
+      source.content_json,
+    )
+    if (submission instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: submission,
+      })
     const opened = await Promise.all(
       ((notices?.results ?? []) as Array<{ record_id: string; snapshot_json: string }>).map((row) =>
-        openWhistleblowingEntry(sealer, row),
+        WhistleblowingEntryRepository.openEntry(sealer, row),
       ),
     )
     const failed = opened.find((notice) => notice instanceof Error)
-    if (failed) return contentUnavailable(failed)
+    if (failed)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: failed,
+      })
     return {
       status: ((status?.results[0] as { status?: WhistleblowingStatus } | undefined)?.status ??
         "received") as WhistleblowingStatus,

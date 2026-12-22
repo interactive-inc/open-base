@@ -1,10 +1,11 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import { expect, test } from "vitest"
 import {
@@ -87,7 +88,7 @@ test("在籍していない担当者と、割当より少ない席数は保存�
       ...command,
       key: "key",
     }),
-  ).toBe("license_owner_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "license_owner_unavailable" })
   expect(absent.saved).toEqual([])
   const crowded = fake({ latest: stored, assigned: 2 })
   const amend = { ...command, expected_revision: 1, action: "amend" as const, seats: 1 }
@@ -99,7 +100,7 @@ test("在籍していない担当者と、割当より少ない席数は保存�
       ...amend,
       key: "key",
     }),
-  ).toBe("license_seats_below_assigned")
+  ).toMatchObject({ constructor: ConflictError, code: "license_seats_below_assigned" })
   expect(crowded.saved).toEqual([])
 })
 
@@ -142,6 +143,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       seats: 9,
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(replayed.saved).toEqual([])
 })

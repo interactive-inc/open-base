@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -20,6 +21,15 @@ import {
   receiptOf,
   today,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 type InventoryEntryFilter = Readonly<{
   pairs?: ReadonlyArray<
@@ -117,7 +127,7 @@ test("同じ冪等キーの再送は記録済みの入出庫を返し、内容�
     id: receipt.id,
     revision: 1,
   })
-  expect(
+  expectFailure(
     await new RecordInventoryMovement(unitContext, { ...replayed.context, ...preparation }).execute(
       {
         ...receipt,
@@ -125,16 +135,20 @@ test("同じ冪等キーの再送は記録済みの入出庫を返し、内容�
         key: "key",
       },
     ),
-  ).toBe("idempotency_key_reused")
+    ConflictError,
+    "idempotency_key_reused",
+  )
   const existing = fake(ledger, { existing: receipt })
-  expect(
+  expectFailure(
     await new RecordInventoryMovement(unitContext, { ...existing.context, ...preparation }).execute(
       {
         ...receipt,
         key: "other",
       },
     ),
-  ).toBe("inventory_movement_exists")
+    ConflictError,
+    "inventory_movement_exists",
+  )
   expect([...replayed.saved, ...existing.saved]).toEqual([])
 })
 
@@ -142,11 +156,13 @@ test("負の在庫になる出庫は保存しない", async () => {
   const item = itemOf()
   const main = locationOf()
   const { context, saved } = fake(ledgerOf({ items: [item], locations: [main] }))
-  expect(
+  expectFailure(
     await new RecordInventoryMovement(unitContext, { ...context, ...preparation }).execute({
       ...issueOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
       key: "key",
     }),
-  ).toBe("inventory_on_hand_negative")
+    ConflictError,
+    "inventory_on_hand_negative",
+  )
   expect(saved).toEqual([])
 })

@@ -1,9 +1,19 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { RevisionStore } from "@open-base/core/lib/d1/revision-store"
 import { sql } from "drizzle-orm"
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+
+const expectFailure = (
+  result: unknown,
+  kind: typeof ConflictError | typeof NotFoundError,
+  code: string,
+) => {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const notes = sqliteTable("note_revisions", {
   recordId: text("record_id").notNull(),
@@ -69,7 +79,7 @@ test("最新の版を前提に全ての版を消し、同じバッチで監査�
   expect(await revisions.delete(storage, input)).toEqual({ id, deleted_revisions: 2 })
   expect(await count(id)).toBe(0)
   expect(await audits()).toEqual([{ action: "note.record.deleted", target_id: id, revision: 2 }])
-  expect(await revisions.delete(storage, input)).toBe("catalog_record_unavailable")
+  expectFailure(await revisions.delete(storage, input), NotFoundError, "catalog_record_unavailable")
   expect(await audits()).toHaveLength(1)
 })
 
@@ -78,7 +88,9 @@ test("読んだ後に版が足されていれば消さない", async () => {
   const id = crypto.randomUUID()
   await write(id, 1, {})
   await write(id, 2, {})
-  expect(await revisions.delete(storage, { id, expected_revision: 1 })).toBe(
+  expectFailure(
+    await revisions.delete(storage, { id, expected_revision: 1 }),
+    ConflictError,
     "catalog_revision_conflict",
   )
   expect(await count(id)).toBe(2)
@@ -90,7 +102,9 @@ test("持ち主でない人には無い記録として返す", async () => {
   const id = crypto.randomUUID()
   await write(id, 1, { owner: "a" })
   const owner = sql`json_extract(${notes.snapshotJson}, '$.owner') = ${"b"}`
-  expect(await revisions.delete(storage, { id, expected_revision: 1, owner })).toBe(
+  expectFailure(
+    await revisions.delete(storage, { id, expected_revision: 1, owner }),
+    NotFoundError,
     "catalog_record_unavailable",
   )
   expect(await count(id)).toBe(1)
@@ -102,16 +116,20 @@ test("呼び出し側の検査が偽なら消さず、trigger が参照を理由
   await write(id, 1, {})
   const unreferenced = batchGuard(db, sql`NOT EXISTS (SELECT 1 FROM note_marks)`)
   await db.prepare("INSERT INTO note_marks VALUES (?)").bind(id).run()
-  expect(
+  expectFailure(
     await revisions.delete(storage, {
       id,
       expected_revision: 1,
       references: [unreferenced],
     }),
-  ).toBe("reference_unavailable")
+    ConflictError,
+    "reference_unavailable",
+  )
   const pinned = crypto.randomUUID()
   await write(pinned, 1, { pinned: 1 })
-  expect(await revisions.delete(storage, { id: pinned, expected_revision: 1 })).toBe(
+  expectFailure(
+    await revisions.delete(storage, { id: pinned, expected_revision: 1 }),
+    ConflictError,
     "catalog_record_referenced",
   )
   expect([await count(id), await count(pinned)]).toEqual([1, 1])

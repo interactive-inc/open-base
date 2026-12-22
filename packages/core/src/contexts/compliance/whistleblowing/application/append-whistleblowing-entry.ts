@@ -1,8 +1,16 @@
+import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import type { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
 import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
 
 type WhistleblowingRecordReference = Readonly<{
@@ -85,29 +93,30 @@ export class AppendWhistleblowingEntry {
   }
 
   async execute(props: Props) {
-    if (!props.context.decidedByHuman) return "whistleblowing_human_handler_required"
+    if (!props.context.decidedByHuman)
+      return new ForbiddenError("whistleblowing_human_handler_required")
     const loaded = await this.deps.entriesRepository.load(props.id, props.key, this.deps.access)
-    if (loaded instanceof Error) return "whistleblowing_content_unavailable"
+    if (loaded instanceof ApplicationError) return loaded
     const replay = loaded.replay
     const existing = loaded.existing
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "whistleblowing_entry_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("whistleblowing_entry_exists")
     const state = await this.deps.reportsRepository.readState(props.report_id, this.deps.access)
-    if (state instanceof Error) return "whistleblowing_content_unavailable"
-    if (!state) return "whistleblowing_report_not_found"
+    if (state instanceof ApplicationError) return state
+    if (!state) return new NotFoundError("whistleblowing_report_not_found")
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
         : await this.deps.entriesRepository.readCorrected(props.corrects_id, this.deps.access)
-    if (correction instanceof Error) return "whistleblowing_content_unavailable"
+    if (correction instanceof ApplicationError) return correction
     const entry = WhistleblowingEntryEntity.append(omitKeys(props, ["key", "context"]), {
       today: props.context.today,
       ...correction,
     })
-    if (typeof entry === "string") return entry
+    if (entry instanceof ApplicationError) return entry
     return this.deps.entriesRepository.save(entry, props.key, [], this.deps.access)
   }
 }

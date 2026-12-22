@@ -1,4 +1,4 @@
-import type { Context, SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
 import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
@@ -13,8 +13,7 @@ import { RecordPreservationWithdrawalError } from "@open-base/core/system/record
 import { recordPreservationIntentSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 
-type OperationOptions = Pick<RecordPreservationDecisionContext, "env" | "var" | "source"> &
-  SystemDatabaseContext
+type OperationOptions = Pick<RecordPreservationDecisionContext, "env" | "var" | "source">
 type Command = Readonly<{
   authentication: SystemReadAuthentication
   number: number

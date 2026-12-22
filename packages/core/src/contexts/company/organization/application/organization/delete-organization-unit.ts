@@ -1,6 +1,6 @@
 import type { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { restoreOrganizationChangeOperationId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
 import { FingerprintOrganizationUnitCommandService } from "@open-base/core/company/organization/domain/services/fingerprint-organization-unit-command.service"
@@ -105,7 +105,7 @@ export class DeleteOrganizationUnit {
       )
     }
     const currentUnits = snapshot.snapshot.units.filter(
-      (unit) => !unit.isVoid && periodContainsDate(unit, asOf),
+      (unit) => !unit.isVoid && new HalfOpenPeriod(unit).containsDate(asOf),
     )
     const current = currentUnits.find(
       (unit) => !unit.isVoid && unit.kind !== "COMPANY" && unit.code === props.code,

@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import { expect, test } from "vitest"
 import {
@@ -33,7 +34,7 @@ const parent: PlanPhaseSnapshot = {
 
 const registered = () => {
   const entity = PlanPhaseEntity.change(null, command, null)
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return recordOf(entity)
 }
 
@@ -51,37 +52,42 @@ test("登録は最初の版で、親の段に一つ足した段を持ち、新�
     parent,
   )
   expect(child).toMatchObject({ depth: 2, addedDependencies: [parent.id] })
-  expect(PlanPhaseEntity.change(null, { ...command, action: "revise" }, null)).toBe(
-    "invalid_plan_phase_transition",
-  )
-  expect(PlanPhaseEntity.change(null, { ...command, expected_revision: 1 }, null)).toBe(
-    "plan_phase_revision_conflict",
-  )
+  expect(PlanPhaseEntity.change(null, { ...command, action: "revise" }, null)).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_plan_phase_transition",
+  })
+  expect(PlanPhaseEntity.change(null, { ...command, expected_revision: 1 }, null)).toMatchObject({
+    constructor: ConflictError,
+    code: "plan_phase_revision_conflict",
+  })
 })
 
 test("親は同じ案件の有効な工程に限り、木は3段まで", () => {
   const withParent = { ...command, parent_id: parent.id }
-  expect(PlanPhaseEntity.change(null, withParent, null)).toBe("plan_parent_unavailable")
+  expect(PlanPhaseEntity.change(null, withParent, null)).toMatchObject({
+    constructor: ConflictError,
+    code: "plan_parent_unavailable",
+  })
   expect(
     PlanPhaseEntity.change(null, withParent, {
       ...parent,
       kind: "milestone",
       ends_on: parent.starts_on,
     }),
-  ).toBe("plan_parent_unavailable")
-  expect(PlanPhaseEntity.change(null, withParent, { ...parent, status: "cancelled" })).toBe(
-    "plan_parent_unavailable",
-  )
+  ).toMatchObject({ constructor: ConflictError, code: "plan_parent_unavailable" })
+  expect(
+    PlanPhaseEntity.change(null, withParent, { ...parent, status: "cancelled" }),
+  ).toMatchObject({ constructor: ConflictError, code: "plan_parent_unavailable" })
   expect(
     PlanPhaseEntity.change(null, withParent, { ...parent, project_id: crypto.randomUUID() }),
-  ).toBe("plan_parent_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_parent_unavailable" })
   expect(
     PlanPhaseEntity.change(null, withParent, {
       ...parent,
       depth: 3,
       parent_id: crypto.randomUUID(),
     }),
-  ).toBe("plan_hierarchy_too_deep")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_hierarchy_too_deep" })
 })
 
 test("変更は案件、親、種類を変えず、取消は内容を変えずに最後の版になる", () => {
@@ -99,9 +105,9 @@ test("変更は案件、親、種類を変えず、取消は内容を変えず�
   })
   expect(
     PlanPhaseEntity.change(previous, { ...revise, project_id: crypto.randomUUID() }, null),
-  ).toBe("invalid_plan_phase_transition")
-  expect(PlanPhaseEntity.change(previous, { ...revise, parent_id: parent.id }, null)).toBe(
-    "invalid_plan_phase_transition",
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_plan_phase_transition" })
+  expect(PlanPhaseEntity.change(previous, { ...revise, parent_id: parent.id }, null)).toMatchObject(
+    { constructor: ConflictError, code: "invalid_plan_phase_transition" },
   )
   expect(
     PlanPhaseEntity.change(
@@ -109,18 +115,19 @@ test("変更は案件、親、種類を変えず、取消は内容を変えず�
       { ...revise, kind: "milestone", ends_on: command.starts_on },
       null,
     ),
-  ).toBe("invalid_plan_phase_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_plan_phase_transition" })
   const cancel = { ...command, expected_revision: 1, action: "cancel" as const, reason: "Drop" }
-  expect(PlanPhaseEntity.change(previous, { ...cancel, name: "Other" }, null)).toBe(
-    "invalid_plan_phase_transition",
-  )
+  expect(PlanPhaseEntity.change(previous, { ...cancel, name: "Other" }, null)).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_plan_phase_transition",
+  })
   const cancelled = PlanPhaseEntity.change(previous, cancel, null)
-  if (typeof cancelled === "string") throw new Error(cancelled)
+  if (cancelled instanceof ApplicationError) throw cancelled
   expect(cancelled.status).toBe("cancelled")
   expect(cancelled.checksAssignee).toBe(false)
   expect(
     PlanPhaseEntity.change(recordOf(cancelled), { ...revise, expected_revision: 2 }, null),
-  ).toBe("plan_phase_cancelled")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_phase_cancelled" })
 })
 
 function recordOf(entity: PlanPhaseEntity) {

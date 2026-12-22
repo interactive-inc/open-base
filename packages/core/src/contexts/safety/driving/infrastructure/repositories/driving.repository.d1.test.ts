@@ -1,5 +1,7 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake } from "@open-base/core/lib/database/context.test-support"
-import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { RecordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
@@ -185,7 +187,7 @@ test("読んだ版が保存の前に変わっていれば、訂正を取り消�
       ...checkOf({ expected_revision: 1, instruction: "Rest.", reason: "Added." }),
       key: crypto.randomUUID(),
     }),
-  ).toBe("reference_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "reference_unavailable" })
 })
 
 test("triggerは無い検知器の参照、固定した項目の変更、取り消した記録への版、更新と削除を拒否する", async () => {

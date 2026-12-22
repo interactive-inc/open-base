@@ -1,12 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 import type { MeetingResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting-resolution.repository"
 import type { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  MeetingResolutionEntity,
-  meetingResolutionCommandOf,
-} from "@open-base/core/governance/resolution/domain/entities/meeting-resolution.entity"
+import { MeetingResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/meeting-resolution.entity"
 
 type Deps = Readonly<{
   meetingsRepository: MeetingRepository
@@ -46,11 +45,11 @@ export class RecordMeetingResolution {
     const latest = loaded.latest
     if (replay)
       return sameJson(
-        meetingResolutionCommandOf(replay.snapshot),
+        MeetingResolutionEntity.commandOf(replay.snapshot),
         omitKeys(props, ["key", "decidedByHuman"]),
       )
         ? { id: props.agenda_item_id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const results = await Promise.all([
       this.deps.meetingsRepository.readLatest(props.meeting_id),
       this.deps.minutesRepository.readLatest(props.meeting_id),
@@ -66,7 +65,7 @@ export class RecordMeetingResolution {
         decidedByHuman: props.decidedByHuman,
       },
     )
-    if (typeof resolution === "string") return resolution
+    if (resolution instanceof ApplicationError) return resolution
     return this.deps.resolutionsRepository.save(resolution, props.key)
   }
 }

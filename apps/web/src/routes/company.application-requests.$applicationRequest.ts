@@ -2,19 +2,15 @@ import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/reso
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import {
-  reviseSystemApplication,
-  systemProposalQuery,
-  withdrawSystemApplication,
-} from "@/api/http/application-requests/lib/system-application-operation"
-import {
-  parseSystemApplicationBody,
-  toApplicationCurrentStep,
-  toApplicationStatus,
-} from "@/api/http/application-requests/lib/system-application-view"
+import { reviseSystemApplication } from "@/api/http/application-requests/lib/revise-system-application"
+import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
+import { withdrawSystemApplication } from "@/api/http/application-requests/lib/withdraw-system-application"
+import { parseSystemApplicationBody } from "@/api/http/application-requests/lib/parse-system-application-body"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
 import { factory } from "@/api/http/factory"
 import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { validateIntParam } from "@/lib/http/validate-int-param"

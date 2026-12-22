@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
 
@@ -38,11 +40,11 @@ export class RecordPersonNote {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const note = PersonNoteEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof note === "string") return note
+    if (note instanceof ApplicationError) return note
     if (!latest && !(await this.deps.peopleRepository.exists(props.person_id)))
-      return "person_not_found"
+      return new NotFoundError("person_not_found")
     return this.deps.notesRepository.save(note, props.key, [])
   }
 }

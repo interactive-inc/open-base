@@ -1,6 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
 
 type Deps = Readonly<{
@@ -37,7 +39,7 @@ export class RecordRecognition {
       const stored = omitKeys(replay.snapshot, ["sender_id", "month"])
       return sameJson(stored, omitKeys(props, ["key", "sender", "now"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const entity = RecognitionEntity.change(
       original,
@@ -46,7 +48,7 @@ export class RecordRecognition {
       props.now,
     )
     if (!entity || (!original && !(await this.deps.isActive(props.recipient_id))))
-      return "recognition_unavailable"
+      return new ConflictError("recognition_unavailable")
     return this.deps.recognitionRepository.save(entity, props.key)
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { sameOriginPath } from "@/api/http/auth/same-origin-path"
-import { readOidcConfiguration, readSignInMethod } from "@/api/http/auth/sign-in-method"
+import { readOidcConfiguration } from "@/api/http/auth/read-oidc-configuration"
+import { readSignInMethod } from "@/api/http/auth/sign-in-method"
 
 describe("readSignInMethod", () => {
   test("未設定ならpasskey", () => {

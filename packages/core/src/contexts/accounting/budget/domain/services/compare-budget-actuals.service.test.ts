@@ -1,9 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import {
-  BudgetEntity,
-  budgetApprovalPayloadOf,
-  budgetCommandOf,
   type BudgetSnapshot,
+  BudgetEntity,
 } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import {
   type BudgetJournalAccount,
@@ -29,12 +28,12 @@ function confirmedOf(command: Readonly<BudgetChangeValue> = draftOf()): BudgetSn
     organizationUnit: null,
     others: [],
   })
-  if (typeof draft === "string") throw new Error(draft)
-  const payload = budgetApprovalPayloadOf(draft.toSnapshot())!
+  if (draft instanceof ApplicationError) throw draft
+  const payload = BudgetEntity.approvalPayloadOf(draft.toSnapshot())!
   const confirmed = BudgetEntity.change(
     draft.toSnapshot(),
     {
-      ...budgetCommandOf(draft.toSnapshot()),
+      ...BudgetEntity.commandOf(draft.toSnapshot()),
       expected_revision: 1,
       change: { type: "confirmed", application_number: 7 },
     },
@@ -45,7 +44,7 @@ function confirmedOf(command: Readonly<BudgetChangeValue> = draftOf()): BudgetSn
       others: [],
     },
   )
-  if (typeof confirmed === "string") throw new Error(confirmed)
+  if (confirmed instanceof ApplicationError) throw confirmed
   return confirmed.toSnapshot()
 }
 
@@ -77,7 +76,7 @@ test("締めた月だけ、科目が残高を持つ側の増減を実績にし�
     journal: facts(),
     asOf: "2027-05-10T00:00:00.000Z",
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   expect(result.budget).toEqual({
     id: snapshot.id,
     revision: 2,
@@ -138,7 +137,7 @@ test("予算の無い締めた月の実績も差に数え、取り消した科�
     }),
     asOf: "2027-07-10T00:00:00.000Z",
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   expect(result.journal.closed_months).toEqual(["2027-06"])
   expect(result.accounts[0]).toMatchObject({
     closed_budget_yen: 0,
@@ -160,20 +159,20 @@ test("確定していない版、組織の単位の予算、読めない科目�
       ...input,
       budget: { revision: 1, snapshot },
     }),
-  ).toBe("budget_not_confirmed")
+  ).toMatchObject({ constructor: ConflictError, code: "budget_not_confirmed" })
   const unit = confirmedOf(draftOf({ scope: { kind: "organization", organization_id: unitId } }))
   expect(
     new CompareBudgetActualsService().compareBudgetActuals({
       ...input,
       budget: { revision: 2, snapshot: unit },
     }),
-  ).toBe("budget_actuals_unattributed")
+  ).toMatchObject({ constructor: ConflictError, code: "budget_actuals_unattributed" })
   expect(
     new CompareBudgetActualsService().compareBudgetActuals({
       ...input,
       journal: facts({ accounts: [account(sales, "400", "credit")] }),
     }),
-  ).toBe("budget_account_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "budget_account_unavailable" })
   const overflow = facts({
     totals: [
       { account_id: sales, month: "2027-04", debit_yen: Number.MAX_SAFE_INTEGER, credit_yen: 0 },
@@ -183,5 +182,5 @@ test("確定していない版、組織の単位の予算、読めない科目�
   })
   expect(
     new CompareBudgetActualsService().compareBudgetActuals({ ...input, journal: overflow }),
-  ).toBe("budget_amount_out_of_range")
+  ).toMatchObject({ constructor: ConflictError, code: "budget_amount_out_of_range" })
 })

@@ -1,8 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import {
-  FixedAssetRunEntity,
-  runJournalDraft,
   type FixedAssetRunCandidate,
+  FixedAssetRunEntity,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
 import {
   assetOf,
@@ -32,7 +32,7 @@ test("候補ごとに前の記録の次の月から指定の月までを一行�
     ...context,
     journalEntryId: entry,
   })
-  if (typeof run === "string") throw new Error(run)
+  if (run instanceof ApplicationError) throw run
   expect(run.lines.map((line) => [line.fixed_asset_id, line.from_month, line.amount_yen])).toEqual([
     [rack.snapshot.id, "2027-04", 100000],
     [desk.snapshot.id, "2027-06", 350000],
@@ -45,7 +45,7 @@ test("候補ごとに前の記録の次の月から指定の月までを一行�
   })
   expect(run.smeCapYen).toBe(3000000)
   expect(run.smeAddingYen).toBe(350000)
-  expect(runJournalDraft(run.toSnapshot())).toMatchObject({
+  expect(FixedAssetRunEntity.journalDraftOf(run.toSnapshot())).toMatchObject({
     entry_date: "2027-09-30",
     source: { context: "fixed_asset_depreciation", record_id: run.id, revision: 1 },
     lines: [
@@ -56,11 +56,15 @@ test("候補ごとに前の記録の次の月から指定の月までを一行�
 })
 
 test("記録する資産が無ければ記録せず、前の事業年度を記録していない資産があれば資産を示して拒否する", () => {
-  expect(FixedAssetRunEntity.plan(runOf(), [], context)).toBe("fixed_asset_run_empty")
+  expect(FixedAssetRunEntity.plan(runOf(), [], context)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_run_empty",
+  })
   const old = candidate({ acquired_on: "2026-04-01", service_started_on: "2026-04-01" })
-  expect(FixedAssetRunEntity.plan(runOf(), [candidate(), old], context)).toBe(
-    `fixed_asset_year_unrecorded:${old.snapshot.id}`,
-  )
+  expect(FixedAssetRunEntity.plan(runOf(), [candidate(), old], context)).toMatchObject({
+    constructor: ConflictError,
+    code: `fixed_asset_year_unrecorded:${old.snapshot.id}`,
+  })
 })
 
 test("特例の資産は記録済みと合わせて事業年度の上限を超えれば記録しない", () => {
@@ -69,15 +73,15 @@ test("特例の資産は記録済みと合わせて事業年度の上限を超�
     useful_life_years: null,
     acquisition_cost_yen: 350000,
   })
-  expect(FixedAssetRunEntity.plan(runOf(), [desk], { ...context, smeUsedYen: 2700000 })).toBe(
-    "fixed_asset_sme_cap_exceeded",
-  )
+  expect(
+    FixedAssetRunEntity.plan(runOf(), [desk], { ...context, smeUsedYen: 2700000 }),
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_sme_cap_exceeded" })
 })
 
 test("上限を超えた候補は次の記録に回し、残りがあることを示す", () => {
   const many = Array.from({ length: 201 }, () => candidate())
   const run = FixedAssetRunEntity.plan(runOf(), many, context)
-  if (typeof run === "string") throw new Error(run)
+  if (run instanceof ApplicationError) throw run
   expect(run.lines).toHaveLength(200)
   expect(run.remaining).toBe(true)
   expect(run.journalEntry).toBeNull()

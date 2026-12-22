@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { WhistleblowingNoticeRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-notice.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WhistleblowingNoticeEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-notice.entity"
 
@@ -43,14 +45,15 @@ export class RecordWhistleblowingNotice {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if ((current?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if ((current?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const notice = WhistleblowingNoticeEntity.change(
       current?.notice ?? null,
       omitKeys(props, ["key", "context"]),
       props.context,
     )
-    if (typeof notice === "string") return notice
+    if (notice instanceof ApplicationError) return notice
     return this.deps.noticesRepository.save(notice, props.key, [
       this.deps.noticesRepository.requireRevision(props.id, current?.revision ?? 0),
     ])

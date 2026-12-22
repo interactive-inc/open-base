@@ -1,9 +1,10 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
@@ -20,6 +21,15 @@ import type {
   TargetSnapshotRecord,
 } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
 import { ReadTargetOutlook } from "@open-base/core/commerce/target/interface/queries/read-target-outlook"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const creator = crypto.randomUUID()
 const opportunityId = crypto.randomUUID()
@@ -150,14 +160,16 @@ test("会社全体でない目標、確度の無い期間、管理できない�
   const organization = fake({
     target: { ...target, scope: { kind: "organization", organization_id: crypto.randomUUID() } },
   })
-  expect(
+  expectFailure(
     await new TakeTargetSnapshot(unitContext, {
       ...organization.context,
       ...organization.preparation,
     }).execute({ ...command, key: crypto.randomUUID() }),
-  ).toBe("target_outlook_unattributed")
+    ConflictError,
+    "target_outlook_unattributed",
+  )
   const missing = fake({ probability: null })
-  expect(
+  expectFailure(
     await new TakeTargetSnapshot(unitContext, {
       ...missing.context,
       ...missing.preparation,
@@ -165,30 +177,36 @@ test("会社全体でない目標、確度の無い期間、管理できない�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("target_probability_unavailable")
+    ConflictError,
+    "target_probability_unavailable",
+  )
   const viewer = crypto.randomUUID()
   const shared = fake({ target: { ...target, visibility: { viewer_ids: [viewer] } } })
-  expect(
+  expectFailure(
     await new TakeTargetSnapshot(unitContext, {
       ...shared.context,
       ...shared.preparation,
       employeeId: viewer,
     }).execute({ ...command, key: crypto.randomUUID() }),
-  ).toBe("target_manager_required")
+    ConflictError,
+    "target_manager_required",
+  )
   const hidden = fake({})
-  expect(
+  expectFailure(
     await new TakeTargetSnapshot(unitContext, {
       ...hidden.context,
       ...hidden.preparation,
       employeeId: crypto.randomUUID(),
     }).execute({ ...command, key: crypto.randomUUID() }),
-  ).toBe("target_unavailable")
+    NotFoundError,
+    "target_unavailable",
+  )
   expect([organization, missing, shared, hidden].flatMap((item) => item.reads)).toEqual([])
 })
 
 test("上限を超える商談か受注は見通しを出さず、再送は指示が同じときだけ保存済みの写しを返す", async () => {
   const large = fake({ truncated: true })
-  expect(
+  expectFailure(
     await new TakeTargetSnapshot(unitContext, {
       ...large.context,
       ...large.preparation,
@@ -196,7 +214,9 @@ test("上限を超える商談か受注は見通しを出さず、再送は指�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("target_outlook_too_large")
+    ConflictError,
+    "target_outlook_too_large",
+  )
   const first = fake({})
   await new TakeTargetSnapshot(unitContext, {
     ...first.context,
@@ -219,7 +239,7 @@ test("上限を超える商談か受注は見通しを出さず、再送は指�
     id: command.id,
     revision: 1,
   })
-  expect(
+  expectFailure(
     await new TakeTargetSnapshot(unitContext, {
       ...replay.context,
       ...replay.preparation,
@@ -228,7 +248,9 @@ test("上限を超える商談か受注は見通しを出さず、再送は指�
       reason: "Other",
       key: crypto.randomUUID(),
     }),
-  ).toBe("idempotency_key_reused")
+    ConflictError,
+    "idempotency_key_reused",
+  )
   expect(replay.reads).toEqual([])
 })
 
@@ -247,7 +269,7 @@ test("見通しを読むと、取った写しを今の実績と比べて返す",
     ...preparation,
     targetId: target.id,
   })
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   expect(result.outlook.projected_yen).toBe(140000)
   expect(result.comparisons).toEqual([
     expect.objectContaining({

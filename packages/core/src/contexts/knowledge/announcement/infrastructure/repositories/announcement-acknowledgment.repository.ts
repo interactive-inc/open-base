@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
@@ -106,7 +107,7 @@ export class AnnouncementAcknowledgmentRepository {
   async save(
     input: Readonly<{ id: string; revision: number; employeeId: string; today: string }>,
     key: string,
-  ): Promise<AnnouncementAcknowledgment | "idempotency_key_reused" | "announcement_changed"> {
+  ): Promise<AnnouncementAcknowledgment | ConflictError> {
     const head = alias(announcementRevisions, "head")
     const latest = alias(announcementRevisions, "latest")
     const onDisplay = batchGuard(
@@ -153,13 +154,13 @@ export class AnnouncementAcknowledgmentRepository {
           replay.revision === input.revision &&
           replay.employee_id === input.employeeId
           ? replay
-          : "idempotency_key_reused"
+          : new ConflictError("idempotency_key_reused")
       if (existing) return existing
       if (
         error instanceof Error &&
         /malformed JSON|announcement_acknowledgment_rejected|constraint/i.test(error.message)
       )
-        return "announcement_changed"
+        return new ConflictError("announcement_changed")
       throw error
     }
   }

@@ -1,4 +1,5 @@
-import { type Context, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import type { SystemSignedInSession } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 import {
   ResolveExternalAccessTokenAccountAdapter,

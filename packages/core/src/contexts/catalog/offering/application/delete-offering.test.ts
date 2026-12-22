@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -40,15 +41,16 @@ test("在庫、見積、受注、案件の参照が無いことを同じバッ�
 })
 
 test("無い商品、古い版、他の業務が指す商品を符号で分けて断る", async () => {
-  for (const [result, code] of [
-    ["catalog_record_unavailable", "offering_unavailable"],
-    ["catalog_revision_conflict", "offering_revision_conflict"],
-    ["reference_unavailable", "offering_referenced"],
-  ] as const)
-    expect(
-      await new DeleteOffering(unitContext, {
-        offeringRepository: repositoryFake(OfferingRepository, fake(result).repository),
-        unreferenced: () => [],
-      }).execute(command),
-    ).toBe(code)
+  for (const [result, kind, code] of [
+    [new NotFoundError("catalog_record_unavailable"), NotFoundError, "offering_unavailable"],
+    [new ConflictError("catalog_revision_conflict"), ConflictError, "offering_revision_conflict"],
+    [new ConflictError("reference_unavailable"), ConflictError, "offering_referenced"],
+  ] as const) {
+    const refused = await new DeleteOffering(unitContext, {
+      offeringRepository: repositoryFake(OfferingRepository, fake(result).repository),
+      unreferenced: () => [],
+    }).execute(command)
+    expect(refused).toBeInstanceOf(kind)
+    expect(refused).toMatchObject({ code })
+  }
 })

@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { RegulationAttachmentAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-attachment.adapter"
 import {
   fakeWriteEffect,
@@ -9,7 +10,6 @@ import { expect, test } from "vitest"
 import { RecordRegulation } from "@open-base/core/governance/regulation/application/record-regulation"
 import {
   RegulationEntity,
-  regulationApprovalPayloadOf,
   type RegulationSnapshot,
 } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 import type { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
@@ -28,7 +28,7 @@ const recordedAt = "2027-03-20T00:00:00.000Z"
 
 function draftSnapshot(command: Readonly<RegulationChangeValue> = draftOf()) {
   const entity = RegulationEntity.change(null, command, { accountId: drafter, approval: null })
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return toRegulationRecord(entity)
 }
 
@@ -59,7 +59,7 @@ function fake(
     accountId: approver,
     authorize: async (number: number, author: string, submittedAt: string) => {
       calls.push(`authorize:${number}:${author}:${submittedAt}`)
-      const payload = state.latest && regulationApprovalPayloadOf(state.latest)
+      const payload = state.latest && RegulationEntity.approvalPayloadOf(state.latest)
       if (!payload) throw new Error("no payload")
       return { approval: approvalFor(payload, { number }), guard: approvalGuard }
     },
@@ -93,15 +93,17 @@ test("下書きは更新の担当者の在籍を確かめ、新しい原本の�
   expect(saved[0]!.references).toEqual([documentGuard])
   expect(saved[0]!.regulation.draftedBy).toBe(approver)
   const absent = fake({ active: false })
-  expect(
-    await new RecordRegulation(unitContext, {
-      ...absent.context,
-      ...absent.dependencies,
-    }).execute({
-      ...draftOf(),
-      key: crypto.randomUUID(),
-    }),
-  ).toBe("regulation_renewal_owner_unavailable")
+  const regulationRenewalOwnerUnavailable = await new RecordRegulation(unitContext, {
+    ...absent.context,
+    ...absent.dependencies,
+  }).execute({
+    ...draftOf(),
+    key: crypto.randomUUID(),
+  })
+  expect(regulationRenewalOwnerUnavailable).toBeInstanceOf(ConflictError)
+  expect(regulationRenewalOwnerUnavailable).toMatchObject({
+    code: "regulation_renewal_owner_unavailable",
+  })
   expect(absent.saved).toEqual([])
 })
 
@@ -141,26 +143,26 @@ test("同じ鍵の再送は保存済みの版を返し、内容が違えば拒�
     id: draft.id,
     revision: 1,
   })
-  expect(
-    await new RecordRegulation(unitContext, {
-      ...replayed.context,
-      ...replayed.dependencies,
-    }).execute({
-      ...draft,
-      title: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordRegulation(unitContext, {
+    ...replayed.context,
+    ...replayed.dependencies,
+  }).execute({
+    ...draft,
+    title: "Other",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   const stale = fake({ latest: snapshot })
-  expect(
-    await new RecordRegulation(unitContext, {
-      ...stale.context,
-      ...stale.dependencies,
-    }).execute({
-      ...draft,
-      key: "key",
-    }),
-  ).toBe("regulation_revision_conflict")
+  const regulationRevisionConflict = await new RecordRegulation(unitContext, {
+    ...stale.context,
+    ...stale.dependencies,
+  }).execute({
+    ...draft,
+    key: "key",
+  })
+  expect(regulationRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(regulationRevisionConflict).toMatchObject({ code: "regulation_revision_conflict" })
   expect(replayed.saved).toEqual([])
   expect(stale.saved).toEqual([])
 })

@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { sql } from "drizzle-orm"
 import { captureMethod } from "@tests/capture-method"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
@@ -150,6 +150,7 @@ async function fixture() {
     return new DecideRecordRetirementAdapter(createContext(db)).execute(
       {
         ...context,
+        var: { ...createContext(db).var, ...context.var },
         source: {
           planId: input.plan.id,
           ownerContext: "example",

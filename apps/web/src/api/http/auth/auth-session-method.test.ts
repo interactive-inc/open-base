@@ -1,9 +1,7 @@
 import { describe, expect, test } from "vitest"
-import {
-  isFreshSignInSession,
-  readAuthSessionMethod,
-  readSessionAuthenticatedAt,
-} from "@/api/http/auth/auth-session-method"
+import { isFreshSignInSession } from "@/api/http/auth/is-fresh-sign-in-session"
+import { readAuthSessionMethod } from "@/api/http/auth/auth-session-method"
+import { readSessionAuthenticatedAt } from "@/api/http/auth/read-session-authenticated-at"
 
 describe("readAuthSessionMethod", () => {
   test("パスキーの認証と登録はpasskey", () => {

@@ -1,5 +1,5 @@
 import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
-import type { Context, SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
 import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
@@ -13,8 +13,7 @@ import type { SystemReadAuthentication } from "@open-base/core/system/identity/l
 import { RecordRetirementWithdrawalError } from "@open-base/core/system/record/application/records/errors"
 import { RecordRetirementProposalValue } from "@open-base/core/system/record/domain/values/records/record-retirement-proposal.value"
 
-type OperationOptions = Pick<RecordRetirementDecisionContext, "env" | "var" | "source"> &
-  SystemDatabaseContext
+type OperationOptions = Pick<RecordRetirementDecisionContext, "env" | "var" | "source">
 type Command = Readonly<{
   authentication: SystemReadAuthentication
   number: number

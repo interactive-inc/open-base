@@ -1,10 +1,13 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
@@ -106,8 +109,8 @@ export class RecordInventoryMovement {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "inventory_movement_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("inventory_movement_exists")
     const projected = inventoryLedgerRules.entriesOf(props, "")
     const pairs = [
       ...new Map(
@@ -135,7 +138,7 @@ export class RecordInventoryMovement {
       stocktakes,
       entries,
     })
-    if (typeof movement === "string") return movement
+    if (movement instanceof ApplicationError) return movement
     return this.deps.inventoryMovementRepository.save(movement, props.key, [
       ...(this.deps.references ?? []),
       this.deps.inventoryEntryAdapter.requireCount({ pairs }, entries.length),

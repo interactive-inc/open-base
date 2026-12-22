@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 
 type Deps = Readonly<{
@@ -49,12 +52,12 @@ export class RecordInventoryItem {
     if (replay)
       return sameJson(replay.snapshot, command)
         ? { id: command.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const entries = latest
       ? await this.deps.inventoryEntryAdapter.readEntries({ item_id: command.id })
       : []
     const item = InventoryItemEntity.change(latest, command, { entries })
-    if (typeof item === "string") return item
+    if (item instanceof ApplicationError) return item
     return this.deps.inventoryItemRepository.save(item, props.key, [
       ...(this.deps.references ?? []),
       ...(latest

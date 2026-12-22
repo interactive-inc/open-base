@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import {
@@ -47,19 +48,20 @@ export async function buildTargetOutlook<Effect extends object>(
 ) {
   const target = await sources.targetRepository.latest(targetId)
   if (!target || !new TargetVisibilityService().canViewTarget(target.record, sources.employeeId))
-    return "target_unavailable"
-  if (target.record.status !== "active") return "target_cancelled"
+    return new NotFoundError("target_unavailable")
+  if (target.record.status !== "active") return new ConflictError("target_cancelled")
   if (
     access === "manage" &&
     !new TargetVisibilityService().canManageTarget(target.record, sources.employeeId)
   )
-    return "target_manager_required"
-  if (target.record.scope.kind !== "company") return "target_outlook_unattributed"
+    return new ConflictError("target_manager_required")
+  if (target.record.scope.kind !== "company")
+    return new ConflictError("target_outlook_unattributed")
   const period = { starts_on: target.record.starts_on, ends_on: target.record.ends_on }
   const probability = await sources.targetProbabilityRepository.forPeriod(period)
-  if (!probability) return "target_probability_unavailable"
+  if (!probability) return new ConflictError("target_probability_unavailable")
   const sales = await sources.readSales(period)
-  if (sales.truncated) return "target_outlook_too_large"
+  if (sales.truncated) return new ConflictError("target_outlook_too_large")
   const outlook = new CalculateTargetOutlookService().calculateTargetOutlook({
     target,
     probability,
@@ -69,6 +71,6 @@ export async function buildTargetOutlook<Effect extends object>(
     orderedOpportunityIds: sales.orderedOpportunityIds,
     orders: sales.orders,
   })
-  if (typeof outlook === "string") return outlook
+  if (outlook instanceof ApplicationError) return outlook
   return { target, probability, outlook, guards: sales.guards }
 }

@@ -1,10 +1,4 @@
-import {
-  periodContainsDate,
-  periodContainsPeriod,
-  periodsHaveOverlap,
-  periodsOverlap,
-} from "@open-base/core/lib/period/half-open-period"
-import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import {
   type EmployeeProps,
   EmployeeSnapshotValue,
@@ -197,7 +191,7 @@ export class WorkforceScheduleEntity {
     }
 
     const employments = props.employments.filter((period) => !period.isVoid)
-    if (periodsHaveOverlap(employments)) {
+    if (HalfOpenPeriod.haveOverlap(employments)) {
       return violation("employment_overlap", "employment periods overlap")
     }
 
@@ -213,7 +207,7 @@ export class WorkforceScheduleEntity {
         return violation("invalid_period", "employment status is not canonical")
       }
       const employment = findEmployment(status.employmentId)
-      if (employment === undefined || !periodContainsPeriod(employment, status)) {
+      if (employment === undefined || !new HalfOpenPeriod(employment).contains(status)) {
         return violation("status_outside_employment", "status is outside its employment")
       }
     }
@@ -241,7 +235,7 @@ export class WorkforceScheduleEntity {
         return violation("invalid_period", "assignment type is not canonical")
       }
       const employment = findEmployment(assignment.employmentId)
-      if (employment === undefined || !periodContainsPeriod(employment, assignment)) {
+      if (employment === undefined || !new HalfOpenPeriod(employment).contains(assignment)) {
         return violation("assignment_outside_employment", "assignment is outside its employment")
       }
       if (assignment.managerEmployeeId === assignment.employeeId) {
@@ -249,7 +243,7 @@ export class WorkforceScheduleEntity {
       }
     }
     if (
-      periodsHaveOverlap(
+      HalfOpenPeriod.haveOverlap(
         assignments.filter((assignment) => assignment.assignmentType === "PRIMARY"),
       )
     ) {
@@ -262,7 +256,7 @@ export class WorkforceScheduleEntity {
             candidate.periodId !== assignment.periodId &&
             candidate.organizationUnitId === assignment.organizationUnitId &&
             candidate.assignmentType === assignment.assignmentType &&
-            periodsOverlap(candidate, assignment),
+            new HalfOpenPeriod(candidate).overlaps(assignment),
         )
       ) {
         return violation("assignment_overlap", "equivalent assignments overlap")
@@ -275,21 +269,20 @@ export class WorkforceScheduleEntity {
         return violation("invalid_responsibility", "responsibility type is not canonical")
       }
       const employment = findEmployment(responsibility.employmentId)
-      if (employment === undefined || !periodContainsPeriod(employment, responsibility)) {
+      if (employment === undefined || !new HalfOpenPeriod(employment).contains(responsibility)) {
         return violation(
           "responsibility_outside_employment",
           "responsibility holder is not employed for the full period",
         )
       }
       if (
-        !periodsContainPeriod(
+        !new HalfOpenPeriod(responsibility).isCoveredBy(
           assignments.filter(
             (assignment) =>
               assignment.employeeId === responsibility.employeeId &&
               assignment.employmentId === responsibility.employmentId &&
               assignment.organizationUnitId === responsibility.organizationUnitId,
           ),
-          responsibility,
         )
       ) {
         return violation(
@@ -303,7 +296,7 @@ export class WorkforceScheduleEntity {
             candidate.periodId !== responsibility.periodId &&
             candidate.organizationUnitId === responsibility.organizationUnitId &&
             candidate.responsibilityType === responsibility.responsibilityType &&
-            periodsOverlap(candidate, responsibility),
+            new HalfOpenPeriod(candidate).overlaps(responsibility),
         )
       ) {
         return violation("responsibility_overlap", "equivalent responsibilities overlap")
@@ -349,21 +342,23 @@ export class WorkforceScheduleEntity {
       (status) =>
         !status.isVoid &&
         (status.status === "ACTIVE" || status.status === "ON_LEAVE") &&
-        periodContainsDate(status, date),
+        new HalfOpenPeriod(status).containsDate(date),
     )
   }
 
   assignmentsAt(date: CalendarDate): ReadonlyArray<OrgAssignmentPeriod> {
     return Object.freeze(
       this.assignments.filter(
-        (assignment) => !assignment.isVoid && periodContainsDate(assignment, date),
+        (assignment) => !assignment.isVoid && new HalfOpenPeriod(assignment).containsDate(date),
       ),
     )
   }
 
   resolveStateAt(asOf: CalendarDate): WorkforceStateValue | WorkforceStateResolutionError {
     const employments = this.employments.filter((period) => !period.isVoid)
-    const currentEmployments = employments.filter((period) => periodContainsDate(period, asOf))
+    const currentEmployments = employments.filter((period) =>
+      new HalfOpenPeriod(period).containsDate(asOf),
+    )
     if (currentEmployments.length > 1) {
       return new WorkforceStateResolutionError("employment_state_ambiguous")
     }
@@ -394,7 +389,7 @@ export class WorkforceScheduleEntity {
       (period) =>
         !period.isVoid &&
         period.employmentId === employment.employmentId &&
-        periodContainsDate(period, asOf),
+        new HalfOpenPeriod(period).containsDate(asOf),
     )
     if (statuses.length === 0) {
       return new WorkforceStateResolutionError("status_state_missing")
@@ -408,7 +403,7 @@ export class WorkforceScheduleEntity {
         (period) =>
           !period.isVoid &&
           period.employmentId === employment.employmentId &&
-          periodContainsDate(period, asOf),
+          new HalfOpenPeriod(period).containsDate(asOf),
       )
       .sort(comparePeriods)
     const primaryAssignments = assignments.filter(
@@ -432,7 +427,7 @@ export class WorkforceScheduleEntity {
           (period) =>
             !period.isVoid &&
             period.employmentId === employment.employmentId &&
-            periodContainsDate(period, asOf),
+            new HalfOpenPeriod(period).containsDate(asOf),
         )
         .sort(comparePeriods),
     })

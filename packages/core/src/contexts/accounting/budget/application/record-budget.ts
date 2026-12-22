@@ -1,12 +1,13 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
-  BudgetEntity,
-  budgetCommandOf,
-  requiresBudgetOrganizationUnit,
   type BudgetOrganizationUnit,
+  BudgetEntity,
 } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 
 type Deps = Readonly<{
@@ -71,19 +72,19 @@ export class RecordBudget {
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
     if (replay)
-      return sameJson(budgetCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(BudgetEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
-      return "budget_revision_conflict"
+      return new ConflictError("budget_revision_conflict")
     const scope = props.scope
     const change = props.change
     const unit =
-      requiresBudgetOrganizationUnit(latest, props) && scope.kind === "organization"
+      BudgetEntity.requiresOrganizationUnit(latest, props) && scope.kind === "organization"
         ? await this.deps.organizationUnit(scope.organization_id)
         : null
-    if (requiresBudgetOrganizationUnit(latest, props) && !unit)
-      return "budget_organization_unavailable"
+    if (BudgetEntity.requiresOrganizationUnit(latest, props) && !unit)
+      return new ConflictError("budget_organization_unavailable")
     const authorization =
       change.type === "confirmed" && latest?.status === "draft" && recordedAt
         ? await this.deps.authorize(change.application_number, latest.drafted_by, recordedAt)
@@ -97,13 +98,13 @@ export class RecordBudget {
       organizationUnit: unit,
       others,
     })
-    if (typeof budget === "string") return budget
+    if (budget instanceof ApplicationError) return budget
     const references = authorization ? [authorization.guard] : []
     if (change.type !== "cancelled" && props.lines.length > 0) {
       const accounts = await this.deps.accounts([
         ...new Set(props.lines.map((line) => line.account_id)),
       ])
-      if (accounts.unavailable.length > 0) return "budget_account_unavailable"
+      if (accounts.unavailable.length > 0) return new ConflictError("budget_account_unavailable")
       references.push(accounts.guard)
     }
     return this.deps.budgetRepository.save(budget, props.key, references)

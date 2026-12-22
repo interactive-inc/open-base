@@ -3,7 +3,7 @@ import {
   type InventoryStocktakeCommand,
 } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql } from "drizzle-orm"
 import { inventoryStocktakeRevisions as stocktakes } from "@open-base/core/database/schema/commerce/inventory/inventory"
 import type { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"

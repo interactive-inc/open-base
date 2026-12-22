@@ -1,4 +1,5 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
@@ -1096,6 +1097,23 @@ describe("System workflow application", () => {
         cancelledAt: new Date(210),
       }),
     ).toBe(true)
+    const cancel = new CancelSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    })
+    const again = await cancel.execute({
+      number: started.number,
+      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      cancelledAt: new Date(220),
+    })
+    expect(again).toBeInstanceOf(ConflictError)
+    expect(again).toMatchObject({ code: "not_pending" })
+    const missing = await cancel.execute({
+      number: started.number + 1,
+      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      cancelledAt: new Date(220),
+    })
+    expect(missing).toBeInstanceOf(NotFoundError)
+    expect(missing).toMatchObject({ code: "application_not_found" })
     expect(
       await fixture.database
         .prepare("SELECT status FROM system_cases WHERE id = ?1")

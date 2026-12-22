@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 import type { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
 import type { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
@@ -115,4 +116,9 @@ export function reportOf(
     corrects_id: null,
     ...extra,
   }
+}
+
+/** 失敗の種類と識別子を取り出す。失敗でなければ受け取った値をそのまま返し、検査で気付けるようにする。 */
+export function failureOf(value: unknown) {
+  return value instanceof ApplicationError ? [value.constructor, value.code] : value
 }

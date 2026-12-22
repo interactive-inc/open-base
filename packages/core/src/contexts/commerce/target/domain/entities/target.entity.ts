@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { z } from "zod"
 import {
   type TargetCommand,
@@ -14,12 +15,6 @@ export const targetRecordSchema = TargetChangeValue.fieldsSchema
   })
   .refine(TargetChangeValue.isWellFormed, "invalid target")
 export type TargetRecord = z.infer<typeof targetRecordSchema>
-
-export type TargetFailure =
-  | "target_revision_conflict"
-  | "target_cancelled"
-  | "invalid_target_transition"
-  | "target_manager_required"
 
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right)
 
@@ -97,13 +92,13 @@ export class TargetEntity {
     previous: TargetRecord | null,
     input: TargetCommand,
     context: Readonly<{ employeeId: string }>,
-  ): TargetEntity | TargetFailure {
+  ): TargetEntity | ConflictError {
     const next = new TargetChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "target_revision_conflict"
-    if (previous && previous.status !== "active") return "target_cancelled"
+      return new ConflictError("target_revision_conflict")
+    if (previous && previous.status !== "active") return new ConflictError("target_cancelled")
     if (!previous) {
-      if (next.action !== "register") return "invalid_target_transition"
+      if (next.action !== "register") return new ConflictError("invalid_target_transition")
     } else {
       if (
         previous.id !== next.id ||
@@ -112,9 +107,9 @@ export class TargetEntity {
         previous.starts_on !== next.starts_on ||
         previous.ends_on !== next.ends_on
       )
-        return "invalid_target_transition"
+        return new ConflictError("invalid_target_transition")
       if (!new TargetVisibilityService().canManageTarget(previous, context.employeeId))
-        return "target_manager_required"
+        return new ConflictError("target_manager_required")
       if (next.action === "cancel") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
         const before = omitKeys(previous, [
@@ -124,7 +119,7 @@ export class TargetEntity {
           "status",
           "created_by",
         ])
-        if (!same(kept, before)) return "invalid_target_transition"
+        if (!same(kept, before)) return new ConflictError("invalid_target_transition")
       }
     }
     const changing = next.action !== "cancel"

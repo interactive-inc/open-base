@@ -1,14 +1,10 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import {
-  submitSystemApplication,
-  systemProposalQuery,
-} from "@/api/http/application-requests/lib/system-application-operation"
-import {
-  parseSystemApplicationBody,
-  toApplicationCurrentStep,
-  toApplicationStatus,
-  toSystemStatuses,
-} from "@/api/http/application-requests/lib/system-application-view"
+import { submitSystemApplication } from "@/api/http/application-requests/lib/submit-system-application"
+import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
+import { parseSystemApplicationBody } from "@/api/http/application-requests/lib/parse-system-application-body"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
+import { toSystemStatuses } from "@/api/http/application-requests/lib/to-system-statuses"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import {
@@ -18,7 +14,7 @@ import {
   UnprocessableEntityError,
 } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
 import { listDepartmentEmployeeIds } from "@/api/http/company-employees/list-department-employee-ids"

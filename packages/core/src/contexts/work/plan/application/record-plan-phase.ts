@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { cycles } from "@open-base/core/work/plan/lib/phases/utils"
 import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 
@@ -60,41 +63,43 @@ export class RecordPlanPhase {
       const stored = omitKeys(replay.snapshot, ["depth", "status"])
       return sameJson(stored, command)
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const projectId = latest?.project_id ?? command.project_id
-    if (!(await this.deps.isOpenProject(projectId))) return "plan_project_unavailable"
+    if (!(await this.deps.isOpenProject(projectId)))
+      return new ConflictError("plan_project_unavailable")
     const graph = await this.deps.phasesRepository.graph(projectId)
-    if (graph.truncated) return "plan_phase_limit"
+    if (graph.truncated) return new ConflictError("plan_phase_limit")
     const parent =
       command.parent_id === null
         ? null
         : (graph.phases.find((phase) => phase.snapshot.id === command.parent_id)?.snapshot ?? null)
     const phase = PlanPhaseEntity.change(latest, command, parent)
-    if (typeof phase === "string") return phase
+    if (phase instanceof ApplicationError) return phase
     if (!latest && graph.phases.length >= PlanPhaseChangeValue.MAX_PLAN_PHASES)
-      return "plan_phase_limit"
+      return new ConflictError("plan_phase_limit")
     const current = new Map(graph.phases.map((item) => [item.snapshot.id, item.snapshot]))
     if (phase.addedDependencies.some((id) => current.get(id)?.status !== "active"))
-      return "plan_dependency_unavailable"
-    if (cycles(graph, command)) return "plan_dependency_cycle"
+      return new ConflictError("plan_dependency_unavailable")
+    if (cycles(graph, command)) return new ConflictError("plan_dependency_cycle")
     if (
       command.action === "cancel" &&
       graph.phases.some(
         (item) => item.snapshot.parent_id === command.id && item.snapshot.status === "active",
       )
     )
-      return "plan_phase_has_children"
+      return new ConflictError("plan_phase_has_children")
     if (phase.checksAssignee && !(await this.deps.areActiveEmployees([command.assignee_id!])))
-      return "plan_assignee_unavailable"
+      return new ConflictError("plan_assignee_unavailable")
     const result = await this.deps.phasesRepository.save(phase, props.key, [
       this.deps.requireOpenProject(projectId),
     ])
-    if (result === "reference_unavailable") return "plan_project_unavailable"
-    if (result === "catalog_write_conflict")
+    if (result instanceof ApplicationError && result.code === "reference_unavailable")
+      return new ConflictError("plan_project_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_write_conflict")
       return cycles(await this.deps.phasesRepository.graph(projectId), command)
-        ? "plan_dependency_cycle"
-        : "plan_write_conflict"
+        ? new ConflictError("plan_dependency_cycle")
+        : new ConflictError("plan_write_conflict")
     return result
   }
 }

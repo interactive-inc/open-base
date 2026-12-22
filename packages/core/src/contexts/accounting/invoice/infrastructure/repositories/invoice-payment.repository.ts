@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -159,14 +160,14 @@ export class InvoicePaymentRepository {
       if (prior)
         return prior.snapshot_json === JSON.stringify(snapshot)
           ? { id: prior.record_id, revision: prior.revision }
-          : ("idempotency_key_reused" as const)
+          : new ConflictError("idempotency_key_reused")
       const message = error instanceof Error ? error.message : ""
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
-      if (failure) return failure
+      if (failure) return new ConflictError(failure, undefined, { cause: error })
       if ((references.length || effects.length) && /malformed JSON|integer overflow/i.test(message))
-        return "reference_unavailable" as const
+        return new ConflictError("reference_unavailable", undefined, { cause: error })
       if (/constraint|catalog_revision_conflict/i.test(message))
-        return "invoice_payment_write_conflict" as const
+        return new ConflictError("invoice_payment_write_conflict", undefined, { cause: error })
       throw error
     }
   }

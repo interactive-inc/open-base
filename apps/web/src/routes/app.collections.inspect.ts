@@ -1,7 +1,8 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { auditAppFailure } from "@/lib/collection/http/audit-app-failure"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { collectionAuthorization } from "@/lib/collection/http/collection-authorization"
 import { inspectApp } from "@open-base/core/app/collection/interface/queries/app-inspect"
@@ -28,7 +29,7 @@ export const POST = factory.createHandlers(
       auditInspection: () =>
         access.auditRead(query.view === "catalog" ? "catalog" : query.appId, query.view, query),
     })
-    if (typeof result === "string") throw new HTTPException(result === "forbidden" ? 403 : 404)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -8,15 +9,21 @@ import { TargetRepository } from "@open-base/core/commerce/target/infrastructure
 import { expect, test } from "vitest"
 import { DeleteTarget } from "@open-base/core/commerce/target/application/delete-target"
 
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
+
 const id = crypto.randomUUID()
 const employeeId = crypto.randomUUID()
 const command = { id, expected_revision: 2 }
 const snapshots = fakeWriteEffect({ name: "snapshots" })
 
-type Result =
-  | { id: string; deleted_revisions: number }
-  | "catalog_record_unavailable"
-  | "catalog_revision_conflict"
+type Result = Awaited<ReturnType<TargetRepository["delete"]>>
 
 function fake(result: Result = { id, deleted_revisions: 2 }) {
   const calls: unknown[] = []
@@ -50,16 +57,26 @@ test("目標を管理する人が、見込みの写しを同じバッチで消�
 })
 
 test("他の人の目標は無い目標、古い版は競合として返す", async () => {
-  expect(
-    await new DeleteTarget(unitContext, fake("catalog_record_unavailable").context).execute({
+  expectFailure(
+    await new DeleteTarget(
+      unitContext,
+      fake(new NotFoundError("catalog_record_unavailable")).context,
+    ).execute({
       ...command,
       employeeId,
     }),
-  ).toBe("target_unavailable")
-  expect(
-    await new DeleteTarget(unitContext, fake("catalog_revision_conflict").context).execute({
+    NotFoundError,
+    "target_unavailable",
+  )
+  expectFailure(
+    await new DeleteTarget(
+      unitContext,
+      fake(new ConflictError("catalog_revision_conflict")).context,
+    ).execute({
       ...command,
       employeeId,
     }),
-  ).toBe("target_revision_conflict")
+    ConflictError,
+    "target_revision_conflict",
+  )
 })

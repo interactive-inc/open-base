@@ -1,5 +1,6 @@
+import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
@@ -12,7 +13,6 @@ import { HealthRecordRepository } from "@open-base/core/safety/health/infrastruc
 import { HealthRecordReseal } from "@open-base/core/safety/health/interface/operations/open-health-record-reseal"
 import { JsonSealer, type JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
-import { UnavailableError } from "@open-base/core/lib/errors"
 
 /** 試験のたびに作る鍵。実際の鍵をリポジトリに置かない。 */
 const keyOf = () => toBase64(crypto.getRandomValues(new Uint8Array(32)))
@@ -218,7 +218,7 @@ test("暗号化し直した値が元の値と違うか、元の鍵が無けれ�
       { fromKeyId: 1, limit: 10 },
       { ...actor, decidedByHuman: false },
     ),
-  ).toBe("health_human_required")
+  ).toMatchObject({ constructor: ForbiddenError, code: "health_human_required" })
 })
 
 test("triggerは封筒を鍵の識別子が大きい封筒へ替える更新だけを許し、ほかの列、平文の項目、鍵の識別子を下げる更新を拒否する", async () => {

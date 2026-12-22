@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
 import {
@@ -7,6 +8,15 @@ import {
   receiptOf,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
 import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 test("在庫が残る置き場と、閉鎖する日から後に増減のある置き場は閉鎖できない", () => {
   const item = itemOf()
@@ -25,19 +35,27 @@ test("在庫が残る置き場と、閉鎖する日から後に増減のある�
     status: "closed" as const,
     effective_on: effectiveOn,
   })
-  expect(InventoryLocationEntity.change(main, close("2027-01-15"), { entries: receipt })).toBe(
+  expectFailure(
+    InventoryLocationEntity.change(main, close("2027-01-15"), { entries: receipt }),
+    ConflictError,
+    "inventory_location_not_empty",
+  )
+  expectFailure(
+    InventoryLocationEntity.change(main, close("2027-01-15"), { entries: [...receipt, ...issue] }),
+    ConflictError,
     "inventory_location_not_empty",
   )
   expect(
-    InventoryLocationEntity.change(main, close("2027-01-15"), { entries: [...receipt, ...issue] }),
-  ).toBe("inventory_location_not_empty")
-  expect(
     InventoryLocationEntity.change(main, close("2027-01-21"), { entries: [...receipt, ...issue] }),
   ).toBeInstanceOf(InventoryLocationEntity)
-  expect(InventoryLocationEntity.change(main, close("2026-12-31"), { entries: [] })).toBe(
+  expectFailure(
+    InventoryLocationEntity.change(main, close("2026-12-31"), { entries: [] }),
+    ConflictError,
     "inventory_location_effective_backward",
   )
-  expect(InventoryLocationEntity.change(null, close("2027-01-21"), { entries: [] })).toBe(
+  expectFailure(
+    InventoryLocationEntity.change(null, close("2027-01-21"), { entries: [] }),
+    ConflictError,
     "inventory_location_revision_conflict",
   )
 })

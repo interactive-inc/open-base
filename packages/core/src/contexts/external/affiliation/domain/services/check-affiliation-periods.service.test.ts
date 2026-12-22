@@ -1,3 +1,5 @@
+import { ConflictError } from "@open-base/core/lib/errors"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { expect, test } from "vitest"
 import { CheckAffiliationPeriodsService } from "@open-base/core/external/affiliation/domain/services/check-affiliation-periods.service"
 import {
@@ -10,12 +12,12 @@ const checkAffiliationPeriodsService = new CheckAffiliationPeriodsService()
 
 test("同じ人物、組織、部署の有効な所属の期間は重ねず、半開区間の境目は重ならない", () => {
   const current = affiliationOf({ ends_on: "2027-10-01", ending: { type: "left" } })
-  expect(
-    checkAffiliationPeriodsService.checkPersonAffiliations(
-      affiliationOf({ starts_on: "2027-09-01" }),
-      [current],
-    ),
-  ).toBe("affiliation_overlap")
+  const affiliationOverlap = checkAffiliationPeriodsService.checkPersonAffiliations(
+    affiliationOf({ starts_on: "2027-09-01" }),
+    [current],
+  )
+  expect(affiliationOverlap).toBeInstanceOf(ConflictError)
+  expect(affiliationOverlap).toMatchObject({ code: "affiliation_overlap" })
   expect(
     checkAffiliationPeriodsService.checkPersonAffiliations(
       affiliationOf({ starts_on: "2027-10-01" }),
@@ -53,22 +55,38 @@ test("異動の次の所属は、同じ人物と組織の有効な所属で、�
   const moved = (next_id: string, ends_on = "2027-10-01") =>
     affiliationOf({ ends_on, ending: { type: "transferred", next_id } })
   expect(checkAffiliationPeriodsService.checkPersonAffiliations(moved(next.id), [next])).toBeNull()
-  expect(
-    checkAffiliationPeriodsService.checkPersonAffiliations(moved(next.id, "2027-09-01"), [next]),
-  ).toBe("affiliation_transfer_target_invalid")
-  expect(checkAffiliationPeriodsService.checkPersonAffiliations(moved(nextId()), [next])).toBe(
-    "affiliation_transfer_target_invalid",
+  const affiliationTransferTargetInvalid = checkAffiliationPeriodsService.checkPersonAffiliations(
+    moved(next.id, "2027-09-01"),
+    [next],
   )
-  expect(
-    checkAffiliationPeriodsService.checkPersonAffiliations(moved(next.id), [
-      { ...next, organization_id: nextId() },
-    ]),
-  ).toBe("affiliation_transfer_target_invalid")
-  expect(
-    checkAffiliationPeriodsService.checkPersonAffiliations(moved(next.id), [
-      { ...next, status: "voided" },
-    ]),
-  ).toBe("affiliation_transfer_target_invalid")
+  expect(affiliationTransferTargetInvalid).toBeInstanceOf(ConflictError)
+  expect(affiliationTransferTargetInvalid).toMatchObject({
+    code: "affiliation_transfer_target_invalid",
+  })
+  const affiliationTransferTargetInvalid2 = checkAffiliationPeriodsService.checkPersonAffiliations(
+    moved(nextId()),
+    [next],
+  )
+  expect(affiliationTransferTargetInvalid2).toBeInstanceOf(ConflictError)
+  expect(affiliationTransferTargetInvalid2).toMatchObject({
+    code: "affiliation_transfer_target_invalid",
+  })
+  const affiliationTransferTargetInvalid3 = checkAffiliationPeriodsService.checkPersonAffiliations(
+    moved(next.id),
+    [{ ...next, organization_id: nextId() }],
+  )
+  expect(affiliationTransferTargetInvalid3).toBeInstanceOf(ConflictError)
+  expect(affiliationTransferTargetInvalid3).toMatchObject({
+    code: "affiliation_transfer_target_invalid",
+  })
+  const affiliationTransferTargetInvalid4 = checkAffiliationPeriodsService.checkPersonAffiliations(
+    moved(next.id),
+    [{ ...next, status: "voided" }],
+  )
+  expect(affiliationTransferTargetInvalid4).toBeInstanceOf(ConflictError)
+  expect(affiliationTransferTargetInvalid4).toMatchObject({
+    code: "affiliation_transfer_target_invalid",
+  })
 })
 
 test("取り消す所属は期間を確かめない", () => {
@@ -82,8 +100,8 @@ test("取り消す所属は期間を確かめない", () => {
 
 test("部署を指す所属は、部署が存在した期間に隙間なく含まれる", () => {
   const periods = [
-    { startsOn: "2027-04-01", endsOn: "2028-04-01" },
-    { startsOn: "2028-04-01", endsOn: null },
+    new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: "2028-04-01" }),
+    new HalfOpenPeriod({ startsOn: "2028-04-01", endsOn: null }),
   ]
   expect(checkAffiliationPeriodsService.isWithinDepartment(affiliationOf(), periods)).toBe(true)
   expect(
@@ -94,13 +112,13 @@ test("部署を指す所属は、部署が存在した期間に隙間なく含�
   ).toBe(false)
   expect(
     checkAffiliationPeriodsService.isWithinDepartment(affiliationOf(), [
-      { startsOn: "2027-04-01", endsOn: "2028-04-01" },
+      new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: "2028-04-01" }),
     ]),
   ).toBe(false)
   expect(
     checkAffiliationPeriodsService.isWithinDepartment(
       affiliationOf({ ends_on: "2028-04-01", ending: { type: "left" } }),
-      [{ startsOn: "2027-04-01", endsOn: "2028-04-01" }],
+      [new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: "2028-04-01" })],
     ),
   ).toBe(true)
 })

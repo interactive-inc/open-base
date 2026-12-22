@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
@@ -37,14 +38,16 @@ test("種類の版は記録済みの異動の最後の有効日を読んで確�
   const first = shareClassOf()
   const classes = versioned<typeof first, ShareClassEntity>({ latest: first })
   const next = { ...first, expected_revision: 1, issued_shares: 2000, effective_on: "2021-04-01" }
-  expect(
-    await new RecordShareClass(unitContext, {
-      classesRepository: repositoryFake(ShareClassRepository, classes),
-      movementsRepository: repositoryFake(ShareholderMovementRepository, {
-        readLatestEffectiveOn: async () => "2022-01-01",
-      }),
-    }).execute({ ...next, key: "key" }),
-  ).toBe("shareholder_class_before_movement")
+  const shareholderClassBeforeMovement = await new RecordShareClass(unitContext, {
+    classesRepository: repositoryFake(ShareClassRepository, classes),
+    movementsRepository: repositoryFake(ShareholderMovementRepository, {
+      readLatestEffectiveOn: async () => "2022-01-01",
+    }),
+  }).execute({ ...next, key: "key" })
+  expect(shareholderClassBeforeMovement).toBeInstanceOf(ConflictError)
+  expect(shareholderClassBeforeMovement).toMatchObject({
+    code: "shareholder_class_before_movement",
+  })
   expect(
     await new RecordShareClass(unitContext, {
       classesRepository: repositoryFake(ShareClassRepository, classes),
@@ -69,31 +72,31 @@ test("種類の版は記録済みの異動の最後の有効日を読んで確�
     id: first.id,
     revision: 1,
   })
-  expect(
-    await new RecordShareClass(unitContext, {
-      classesRepository: repositoryFake(ShareClassRepository, replayed),
-      movementsRepository: repositoryFake(ShareholderMovementRepository, movements),
-    }).execute({
-      ...first,
-      name: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordShareClass(unitContext, {
+    classesRepository: repositoryFake(ShareClassRepository, replayed),
+    movementsRepository: repositoryFake(ShareholderMovementRepository, movements),
+  }).execute({
+    ...first,
+    name: "Other",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
 })
 
 test("記載の版と請求の版は前の版を読んで確かめて保存する", async () => {
   const first = shareholderOf()
   const shareholders = versioned<typeof first, ShareholderEntity>({ latest: first })
-  expect(
-    await new RecordShareholder(unitContext, {
-      shareholdersRepository: repositoryFake(ShareholderRepository, shareholders),
-    }).execute({
-      ...first,
-      expected_revision: 1,
-      kind: "corporation",
-      key: "key",
-    }),
-  ).toBe("shareholder_kind_fixed")
+  const shareholderKindFixed = await new RecordShareholder(unitContext, {
+    shareholdersRepository: repositoryFake(ShareholderRepository, shareholders),
+  }).execute({
+    ...first,
+    expected_revision: 1,
+    kind: "corporation",
+    key: "key",
+  })
+  expect(shareholderKindFixed).toBeInstanceOf(ConflictError)
+  expect(shareholderKindFixed).toMatchObject({ code: "shareholder_kind_fixed" })
   expect(shareholders.saved).toEqual([])
   const received = inspectionOf()
   const inspections = versioned<typeof received, ShareholderInspectionEntity>({ latest: received })
@@ -104,13 +107,15 @@ test("記載の版と請求の版は前の版を読んで確かめて保存す�
     responded_on: today,
     refusal_reason: "purpose_other_than_rights" as const,
   }
-  expect(
-    await new RecordShareholderInspection(unitContext, {
-      inspectionsRepository: repositoryFake(ShareholderInspectionRepository, inspections),
-      today,
-      decidedByHuman: false,
-    }).execute({ ...refused, key: "key" }),
-  ).toBe("shareholder_human_decision_required")
+  const shareholderHumanDecisionRequired = await new RecordShareholderInspection(unitContext, {
+    inspectionsRepository: repositoryFake(ShareholderInspectionRepository, inspections),
+    today,
+    decidedByHuman: false,
+  }).execute({ ...refused, key: "key" })
+  expect(shareholderHumanDecisionRequired).toBeInstanceOf(ForbiddenError)
+  expect(shareholderHumanDecisionRequired).toMatchObject({
+    code: "shareholder_human_decision_required",
+  })
   expect(
     await new RecordShareholderInspection(unitContext, {
       inspectionsRepository: repositoryFake(ShareholderInspectionRepository, inspections),

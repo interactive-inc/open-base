@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import {
   TaxProfileEntity,
@@ -36,7 +37,7 @@ const self: Readonly<TaxProfileChangeValue> = {
 
 function saved(command: Readonly<TaxProfileChangeValue>): TaxProfileSnapshot {
   const entity = TaxProfileEntity.change(null, command)
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return entity.toSnapshot()
 }
 const next = (overrides: Partial<TaxProfileChangeValue>): Readonly<TaxProfileChangeValue> => ({
@@ -54,12 +55,13 @@ test("最初の版は登録で、相手を一つの文字列にして残し、�
   expect(entity instanceof TaxProfileEntity && entity.checksCounterparty).toBe(true)
   const own = TaxProfileEntity.change(null, self)
   expect(own instanceof TaxProfileEntity && own.checksCounterparty).toBe(false)
-  expect(TaxProfileEntity.change(null, { ...supplier, change: { type: "updated" } })).toBe(
-    "invalid_tax_profile_transition",
+  expect(TaxProfileEntity.change(null, { ...supplier, change: { type: "updated" } })).toMatchObject(
+    { constructor: ConflictError, code: "invalid_tax_profile_transition" },
   )
-  expect(TaxProfileEntity.change(null, { ...supplier, expected_revision: 1 })).toBe(
-    "tax_profile_revision_conflict",
-  )
+  expect(TaxProfileEntity.change(null, { ...supplier, expected_revision: 1 })).toMatchObject({
+    constructor: ConflictError,
+    code: "tax_profile_revision_conflict",
+  })
 })
 
 test("変更は終わった登録の期間を書き換えず、効力を失う日と新しい期間だけを足せる", () => {
@@ -76,17 +78,19 @@ test("変更は終わった登録の期間を書き換えず、効力を失う�
     TaxProfileEntity,
   )
   const rewritten = [{ ...supplier.registrations[0]!, effective_on: "2024-01-01" }]
-  expect(TaxProfileEntity.change(previous, next({ registrations: rewritten }))).toBe(
-    "invalid_tax_profile_transition",
-  )
-  expect(TaxProfileEntity.change(previous, next({ registrations: [] }))).toBe(
-    "invalid_tax_profile_transition",
-  )
+  expect(TaxProfileEntity.change(previous, next({ registrations: rewritten }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_tax_profile_transition",
+  })
+  expect(TaxProfileEntity.change(previous, next({ registrations: [] }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_tax_profile_transition",
+  })
   const closed = saved({ ...supplier, registrations: ended, taxable: "exempt" })
   const moved = [{ ...ended[0]!, expires_on: "2027-05-01" }]
-  expect(TaxProfileEntity.change(closed, next({ registrations: moved, taxable: "exempt" }))).toBe(
-    "invalid_tax_profile_transition",
-  )
+  expect(
+    TaxProfileEntity.change(closed, next({ registrations: moved, taxable: "exempt" })),
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_tax_profile_transition" })
   expect(
     TaxProfileEntity.change(
       previous,
@@ -100,23 +104,25 @@ test("相手は変えられず、取消は内容を変えずに足し、取り�
   const other = { ...supplier.subject, counterparty_id: crypto.randomUUID() }
   expect(
     TaxProfileEntity.change(previous, next({ subject: other, change: { type: "corrected" } })),
-  ).toBe("invalid_tax_profile_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_tax_profile_transition" })
   expect(
     TaxProfileEntity.change(previous, next({ subject: { type: "self" }, confirmation: null })),
-  ).toBe("invalid_tax_profile_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_tax_profile_transition" })
   const voided = next({ status: "voided", change: { type: "voided" }, reason: "Mistake" })
-  expect(TaxProfileEntity.change(previous, { ...voided, name: "Other" })).toBe(
-    "invalid_tax_profile_transition",
-  )
+  expect(TaxProfileEntity.change(previous, { ...voided, name: "Other" })).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_tax_profile_transition",
+  })
   const entity = TaxProfileEntity.change(previous, voided)
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   expect(entity.checksCounterparty).toBe(false)
-  expect(TaxProfileEntity.change(entity.toSnapshot(), next({ expected_revision: 2 }))).toBe(
-    "tax_profile_voided",
-  )
-  expect(TaxProfileEntity.change(previous, next({ expected_revision: 2 }))).toBe(
-    "tax_profile_revision_conflict",
-  )
+  expect(
+    TaxProfileEntity.change(entity.toSnapshot(), next({ expected_revision: 2 })),
+  ).toMatchObject({ constructor: ConflictError, code: "tax_profile_voided" })
+  expect(TaxProfileEntity.change(previous, next({ expected_revision: 2 }))).toMatchObject({
+    constructor: ConflictError,
+    code: "tax_profile_revision_conflict",
+  })
 })
 
 test("一つの版の中で、登録の期間の順と、課税事業者か、自社と取引先の項目をそろえる", () => {

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 import { invoiceFieldRules } from "@open-base/core/accounting/invoice/lib/invoice-field-rules"
 import type { InvoiceTaxResult } from "@open-base/core/accounting/invoice/lib/invoice-tax-rules"
@@ -20,7 +21,7 @@ export class ReconcileInvoiceTaxService {
           source.tax.date_basis === line.date_basis
         )
       })
-    if (!matched) return "invoice_tax_mismatch" as const
+    if (!matched) return new ConflictError("invoice_tax_mismatch")
     const base = invoiceFieldRules.sumMinor(invoice.lines.map((line) => line.amount_minor))
     const expected =
       invoice.price_basis === "exclusive" ? result.consideration_minor : result.total_minor
@@ -32,6 +33,6 @@ export class ReconcileInvoiceTaxService {
       groups((group) => group.tax_minor) === BigInt(result.tax_minor) &&
       groups((group) => group.total_minor) === BigInt(result.total_minor) &&
       BigInt(result.consideration_minor) + BigInt(result.tax_minor) === BigInt(result.total_minor)
-    return balanced ? null : ("invoice_tax_mismatch" as const)
+    return balanced ? null : new ConflictError("invoice_tax_mismatch")
   }
 }

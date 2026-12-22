@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
@@ -32,9 +34,12 @@ export class DeleteVehicle {
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "vehicle_unavailable"
-    if (result === "catalog_revision_conflict") return "vehicle_revision_conflict"
-    if (typeof result === "string") return "vehicle_referenced"
+    if (result instanceof NotFoundError)
+      return new NotFoundError("vehicle_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+      return new ConflictError("vehicle_revision_conflict", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("vehicle_referenced", undefined, { cause: result })
     return result
   }
 }

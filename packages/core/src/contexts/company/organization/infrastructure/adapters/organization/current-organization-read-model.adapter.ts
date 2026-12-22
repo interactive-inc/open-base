@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -107,7 +107,9 @@ export class CurrentOrganizationReadModelAdapter {
         employeeRows.map((employee) => [employee.id, employee]),
       )
       const currentUnits = snapshot.organization.units.filter(
-        (unit) => !unit.isVoid && periodContainsDate(unit, CalendarDateValue.restore(businessDate)),
+        (unit) =>
+          !unit.isVoid &&
+          new HalfOpenPeriod(unit).containsDate(CalendarDateValue.restore(businessDate)),
       )
       const unitById = new Map(currentUnits.map((unit) => [unit.organizationUnitId, unit]))
       const organizationUnits = currentUnits.filter((unit) => unit.kind !== "COMPANY")

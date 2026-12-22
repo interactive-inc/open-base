@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   InventoryLocationChangeValue,
   type InventoryLocationCommand,
@@ -6,11 +7,6 @@ import {
   type InventoryEntry,
   inventoryLedgerRules,
 } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
-
-export type InventoryLocationFailure =
-  | "inventory_location_revision_conflict"
-  | "inventory_location_effective_backward"
-  | "inventory_location_not_empty"
 
 type Props = Readonly<{
   id: string
@@ -50,22 +46,22 @@ export class InventoryLocationEntity {
     previous: InventoryLocationCommand | null,
     input: InventoryLocationCommand,
     context: Readonly<{ entries: readonly InventoryEntry[] }>,
-  ): InventoryLocationEntity | InventoryLocationFailure {
+  ): InventoryLocationEntity | ConflictError {
     const next = new InventoryLocationChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "inventory_location_revision_conflict"
+      return new ConflictError("inventory_location_revision_conflict")
     if (previous && next.effective_on < previous.effective_on)
-      return "inventory_location_effective_backward"
+      return new ConflictError("inventory_location_effective_backward")
     if (next.status === "closed") {
       const own = context.entries.filter((entry) => entry.location_id === next.id)
       if (own.some((entry) => entry.effective_on >= next.effective_on))
-        return "inventory_location_not_empty"
+        return new ConflictError("inventory_location_not_empty")
       if (
         [...inventoryLedgerRules.onHandOn(own, next.effective_on).values()].some(
           (quantity) => quantity !== 0,
         )
       )
-        return "inventory_location_not_empty"
+        return new ConflictError("inventory_location_not_empty")
     }
     return new InventoryLocationEntity({
       id: next.id,

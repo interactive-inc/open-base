@@ -1,6 +1,9 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { BookingEntity } from "@open-base/core/asset/booking/domain/entities/booking.entity"
 
 type Deps = Readonly<{
@@ -39,7 +42,7 @@ export class RecordBooking {
       return reserved_by === props.employeeId &&
         sameJson(stored, omitKeys(props, ["key", "employeeId", "now"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const entity = BookingEntity.change(
       original,
@@ -47,7 +50,7 @@ export class RecordBooking {
       props.employeeId,
       props.now,
     )
-    if (!entity) return "booking_unavailable"
+    if (!entity) return new ConflictError("booking_unavailable")
     return this.deps.bookingRepository.save(
       entity,
       props.key,

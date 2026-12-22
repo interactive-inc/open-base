@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -13,12 +14,7 @@ const command = { id, expected_revision: 1 }
 const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 const preparation = { unreferenced: () => [unreferenced] }
 
-type Result =
-  | { id: string; deleted_revisions: number }
-  | "catalog_record_unavailable"
-  | "catalog_revision_conflict"
-  | "catalog_record_referenced"
-  | "reference_unavailable"
+type Result = { id: string; deleted_revisions: number } | NotFoundError | ConflictError
 
 function fake(result: Result = { id, deleted_revisions: 1 }) {
   const calls: unknown[] = []
@@ -55,8 +51,16 @@ test("別の組織の部署は無い部署、親や統合先や他の業務の�
       ...command,
       organizationId,
     })
-  expect(await run("catalog_record_unavailable")).toBe("department_not_found")
-  expect(await run("catalog_revision_conflict")).toBe("department_revision_conflict")
-  expect(await run("catalog_record_referenced")).toBe("department_referenced")
-  expect(await run("reference_unavailable")).toBe("department_referenced")
+  const departmentNotFound = await run(new NotFoundError("catalog_record_unavailable"))
+  expect(departmentNotFound).toBeInstanceOf(NotFoundError)
+  expect(departmentNotFound).toMatchObject({ code: "department_not_found" })
+  const departmentRevisionConflict = await run(new ConflictError("catalog_revision_conflict"))
+  expect(departmentRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(departmentRevisionConflict).toMatchObject({ code: "department_revision_conflict" })
+  const departmentReferenced = await run(new ConflictError("catalog_record_referenced"))
+  expect(departmentReferenced).toBeInstanceOf(ConflictError)
+  expect(departmentReferenced).toMatchObject({ code: "department_referenced" })
+  const departmentReferenced2 = await run(new ConflictError("reference_unavailable"))
+  expect(departmentReferenced2).toBeInstanceOf(ConflictError)
+  expect(departmentReferenced2).toMatchObject({ code: "department_referenced" })
 })

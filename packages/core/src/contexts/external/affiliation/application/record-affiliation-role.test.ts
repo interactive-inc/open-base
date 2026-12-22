@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import { AffiliationNoteRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
@@ -67,24 +68,34 @@ test("役割は記録された取り消していない所属に、同じ役割�
     id: role.id,
     revision: 1,
   })
-  expect(
-    await new RecordAffiliationRole(unitContext, fake({ status: null })).execute({
-      ...role,
-      key: "key",
-      today,
-    }),
-  ).toBe("affiliation_not_found")
-  expect(
-    await new RecordAffiliationRole(unitContext, fake({ status: "voided" })).execute({
-      ...role,
-      key: "key",
-      today,
-    }),
-  ).toBe("affiliation_voided")
+  const affiliationNotFound = await new RecordAffiliationRole(
+    unitContext,
+    fake({ status: null }),
+  ).execute({
+    ...role,
+    key: "key",
+    today,
+  })
+  expect(affiliationNotFound).toBeInstanceOf(NotFoundError)
+  expect(affiliationNotFound).toMatchObject({ code: "affiliation_not_found" })
+  const affiliationVoided = await new RecordAffiliationRole(
+    unitContext,
+    fake({ status: "voided" }),
+  ).execute({
+    ...role,
+    key: "key",
+    today,
+  })
+  expect(affiliationVoided).toBeInstanceOf(ConflictError)
+  expect(affiliationVoided).toMatchObject({ code: "affiliation_voided" })
   const taken = fake({ taken: true })
-  expect(
-    await new RecordAffiliationRole(unitContext, taken).execute({ ...role, key: "key", today }),
-  ).toBe("affiliation_role_taken")
+  const affiliationRoleTaken = await new RecordAffiliationRole(unitContext, taken).execute({
+    ...role,
+    key: "key",
+    today,
+  })
+  expect(affiliationRoleTaken).toBeInstanceOf(ConflictError)
+  expect(affiliationRoleTaken).toMatchObject({ code: "affiliation_role_taken" })
   expect(taken.saved).toEqual([])
 })
 
@@ -110,12 +121,15 @@ test("メモは記録された所属にだけ足し、後の版は所属を読�
     id: note.id,
     revision: 1,
   })
-  expect(
-    await new RecordAffiliationNote(unitContext, fake({ status: null })).execute({
-      ...note,
-      key: "key",
-    }),
-  ).toBe("affiliation_not_found")
+  const affiliationNotFound = await new RecordAffiliationNote(
+    unitContext,
+    fake({ status: null }),
+  ).execute({
+    ...note,
+    key: "key",
+  })
+  expect(affiliationNotFound).toBeInstanceOf(NotFoundError)
+  expect(affiliationNotFound).toMatchObject({ code: "affiliation_not_found" })
   expect(
     await new RecordAffiliationNote(unitContext, fake({ status: null, note })).execute({
       ...note,

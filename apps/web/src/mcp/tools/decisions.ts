@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { resolveBaseUrl } from "@/mcp/lib/api-client"
+import { currentClient } from "@/mcp/lib/api-client"
 
 /** 判断の画面。申請は番号、評価シートはUUIDで開く。画面はオリジン直下にあり `/api` を付けない。 */
 const pages = {
@@ -45,7 +45,7 @@ export function registerDecisionTools(server: McpServer) {
           ],
         }
       }
-      const url = new URL(`${page.path}/${id}`, resolveBaseUrl()).toString()
+      const url = new URL(`${page.path}/${id}`, currentClient().origin).toString()
       return {
         content: [
           {

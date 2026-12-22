@@ -1,9 +1,5 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
-
-export type AlcoholDetectorFailure =
-  | "alcohol_detector_first_revision_invalid"
-  | "alcohol_detector_reason_required"
-  | "alcohol_detector_retired"
 
 type Props = Readonly<{
   id: string
@@ -36,12 +32,13 @@ export class AlcoholDetectorEntity {
   static change(
     previous: AlcoholDetectorChangeValue | null,
     input: AlcoholDetectorChangeValue,
-  ): AlcoholDetectorEntity | AlcoholDetectorFailure {
+  ): AlcoholDetectorEntity | ApplicationError {
     const next = new AlcoholDetectorChangeValue(input)
     if (!previous && (next.status !== "in_use" || next.reason !== null))
-      return "alcohol_detector_first_revision_invalid"
-    if (previous && next.reason === null) return "alcohol_detector_reason_required"
-    if (previous?.status === "retired") return "alcohol_detector_retired"
+      return new ConflictError("alcohol_detector_first_revision_invalid")
+    if (previous && next.reason === null)
+      return new ConflictError("alcohol_detector_reason_required")
+    if (previous?.status === "retired") return new ConflictError("alcohol_detector_retired")
     return new AlcoholDetectorEntity({
       id: next.id,
       baseRevision: next.expected_revision,

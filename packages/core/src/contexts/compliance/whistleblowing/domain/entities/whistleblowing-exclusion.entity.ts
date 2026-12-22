@@ -1,17 +1,8 @@
+import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingExclusionValue,
   type WhistleblowingExclusion,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
-
-export type WhistleblowingExclusionFailure =
-  | "whistleblowing_human_handler_required"
-  | "whistleblowing_exclusion_exists"
-  | "whistleblowing_exclusion_basis_mismatch"
-  | "whistleblowing_exclusion_target_not_handler"
-  | "whistleblowing_exclusion_transition_invalid"
-  | "whistleblowing_exclusion_content_fixed"
-  | "whistleblowing_exclusion_self_declared_permanent"
-  | "whistleblowing_exclusion_self_lift"
 
 /** 合成側とリポジトリが確かめて渡す事実。 */
 export type WhistleblowingExclusionContext = Readonly<{
@@ -67,17 +58,18 @@ export class WhistleblowingExclusionEntity {
     current: WhistleblowingExclusion | null,
     input: WhistleblowingExclusion,
     context: WhistleblowingExclusionContext,
-  ): WhistleblowingExclusionEntity | WhistleblowingExclusionFailure {
+  ): WhistleblowingExclusionEntity | ApplicationError {
     const next = new WhistleblowingExclusionValue(input)
-    if (!context.decidedByHuman) return "whistleblowing_human_handler_required"
+    if (!context.decidedByHuman) return new ForbiddenError("whistleblowing_human_handler_required")
     const self = next.employee_id === context.actorEmployeeId
     if (current === null) {
       if (next.expected_revision !== 0 || next.status !== "excluded")
-        return "whistleblowing_exclusion_transition_invalid"
+        return new ConflictError("whistleblowing_exclusion_transition_invalid")
       if ((next.basis === "self_declared") !== self)
-        return "whistleblowing_exclusion_basis_mismatch"
-      if (!self && !context.targetDesignated) return "whistleblowing_exclusion_target_not_handler"
-      if (context.openExists) return "whistleblowing_exclusion_exists"
+        return new ConflictError("whistleblowing_exclusion_basis_mismatch")
+      if (!self && !context.targetDesignated)
+        return new ConflictError("whistleblowing_exclusion_target_not_handler")
+      if (context.openExists) return new ConflictError("whistleblowing_exclusion_exists")
       return new WhistleblowingExclusionEntity({
         id: next.id,
         baseRevision: next.expected_revision,
@@ -93,11 +85,12 @@ export class WhistleblowingExclusionEntity {
       next.employee_id !== current.employee_id ||
       next.basis !== current.basis
     )
-      return "whistleblowing_exclusion_content_fixed"
+      return new ConflictError("whistleblowing_exclusion_content_fixed")
     if (current.status !== "excluded" || next.status !== "lifted")
-      return "whistleblowing_exclusion_transition_invalid"
-    if (current.basis === "self_declared") return "whistleblowing_exclusion_self_declared_permanent"
-    if (self) return "whistleblowing_exclusion_self_lift"
+      return new ConflictError("whistleblowing_exclusion_transition_invalid")
+    if (current.basis === "self_declared")
+      return new ConflictError("whistleblowing_exclusion_self_declared_permanent")
+    if (self) return new ForbiddenError("whistleblowing_exclusion_self_lift")
     return new WhistleblowingExclusionEntity({
       id: next.id,
       baseRevision: next.expected_revision,

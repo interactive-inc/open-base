@@ -1,10 +1,11 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { BudgetIntegration } from "@/api/http/budget-integration"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { BudgetIntegration } from "@/api/http/accounting/budget-integration"
 import { ReadBudgetVariance } from "@open-base/core/accounting/budget/interface/queries/read-budget-variance"
 
 const params = z.strictObject({ budget: z.uuid().lowercase() })
@@ -28,8 +29,7 @@ export const GET = factory.createHandlers(
       asOf: integration.asOf,
       revision: c.req.valid("query").revision,
     })
-    if (typeof result === "string")
-      throw new HTTPException(result === "budget_unavailable" ? 404 : 409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     await actor.disclose("budget", [{ id, revision: result.budget.revision }])
     return c.json(result)
   },

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -88,13 +89,13 @@ test("指標は目標を管理する人だけが足し、管理できること�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_manager_required")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_manager_required" })
   expect(
     await new RecordObjectiveIndicator(unitContext, {
       ...context,
       ...as(crypto.randomUUID()),
     }).execute({ ...command, key: "key" }),
-  ).toBe("objective_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_unavailable" })
   const closed = fake({ ...objective, status: "closed" })
   expect(
     await new RecordObjectiveIndicator(unitContext, {
@@ -104,7 +105,7 @@ test("指標は目標を管理する人だけが足し、管理できること�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_finalized")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_finalized" })
   expect(
     await new RecordObjectiveIndicator(unitContext, {
       ...fake(null).context,
@@ -113,6 +114,6 @@ test("指標は目標を管理する人だけが足し、管理できること�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_unavailable" })
   expect(saved).toHaveLength(1)
 })

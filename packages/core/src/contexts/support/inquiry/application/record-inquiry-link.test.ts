@@ -1,5 +1,6 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryLinkRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-link.repository"
 import { expect, test } from "vitest"
@@ -33,7 +34,7 @@ function fake(state: { otherConfirmed?: boolean; human?: boolean; missing?: bool
     confirmedByHuman: state.human ?? true,
     checkTarget: async () =>
       state.missing
-        ? "person_not_found"
+        ? new NotFoundError("person_not_found")
         : { statements: [guardOf("person")], corporateNumber: null },
   }
   return { context, preparation, saved }
@@ -56,18 +57,20 @@ test("人の本人の確認で確定し、結び付け先を確かめた条件�
 
 test("確定済みの結び付けがある、結び付け先が無い、人の確認が無いときは確定しない", async () => {
   const link = linkOf(inquiry.id)
-  for (const [state, failure] of [
-    [{ otherConfirmed: true }, "inquiry_link_already_confirmed"],
-    [{ missing: true }, "person_not_found"],
-    [{ human: false }, "inquiry_link_human_confirmation_required"],
+  for (const [state, kind, failure] of [
+    [{ otherConfirmed: true }, ConflictError, "inquiry_link_already_confirmed"],
+    [{ missing: true }, NotFoundError, "person_not_found"],
+    [{ human: false }, ConflictError, "inquiry_link_human_confirmation_required"],
   ] as const) {
     const { context, preparation, saved } = fake(state)
-    expect(
-      await new RecordInquiryLink(unitContext, { ...context, ...preparation }).execute({
+    const result = await new RecordInquiryLink(unitContext, { ...context, ...preparation }).execute(
+      {
         ...link,
         key: "key",
-      }),
-    ).toBe(failure)
+      },
+    )
+    expect(result).toBeInstanceOf(kind)
+    expect(result).toMatchObject({ code: failure })
     expect(saved).toEqual([])
   }
 })

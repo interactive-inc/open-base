@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 
 type WhistleblowingRecordReference = Readonly<{
@@ -81,21 +84,22 @@ export class ChangeWhistleblowingReport {
 
   async execute(props: Props) {
     const replay = await this.deps.reportsRepository.load(props.id, props.key, this.deps.access)
-    if (replay instanceof Error) return "whistleblowing_content_unavailable"
+    if (replay instanceof ApplicationError) return replay
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const state = await this.deps.reportsRepository.readState(props.id, this.deps.access)
-    if (state instanceof Error) return "whistleblowing_content_unavailable"
-    if (!state) return "whistleblowing_report_not_found"
-    if (state.revision !== props.expected_revision) return "catalog_write_conflict"
+    if (state instanceof ApplicationError) return state
+    if (!state) return new NotFoundError("whistleblowing_report_not_found")
+    if (state.revision !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const revision = WhistleblowingReportRevisionEntity.change(
       state.status,
       omitKeys(props, ["key", "context"]),
       props.context,
     )
-    if (typeof revision === "string") return revision
+    if (revision instanceof ApplicationError) return revision
     return this.deps.reportsRepository.save(
       revision,
       props.key,

@@ -1,5 +1,6 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -7,10 +8,9 @@ import {
   invoiceRevisions as invoices,
 } from "@open-base/core/database/schema/accounting/invoice/invoices"
 import {
-  invoiceApprovalPayloadOf,
   invoiceSnapshotSchema,
-  type InvoiceEntity,
   type InvoiceSnapshot,
+  InvoiceEntity,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/services/check-invoice-original.service"
 import { invoiceTaxRules } from "@open-base/core/accounting/invoice/lib/invoice-tax-rules"
@@ -91,7 +91,7 @@ export class InvoiceRepository {
       const parsed = invoiceSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
       return {
         ...row,
-        approval_payload: invoiceApprovalPayloadOf(parsed),
+        approval_payload: InvoiceEntity.approvalPayloadOf(parsed),
         issue: numbers.get(row.record_id) ?? null,
       }
     })
@@ -268,14 +268,14 @@ export class InvoiceRepository {
       if (prior)
         return prior.snapshot_json === JSON.stringify(snapshot)
           ? { id: prior.record_id, revision: prior.revision }
-          : ("idempotency_key_reused" as const)
+          : new ConflictError("idempotency_key_reused")
       const message = error instanceof Error ? error.message : ""
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
-      if (failure) return failure
+      if (failure) return new ConflictError(failure, undefined, { cause: error })
       if ((references.length || effects.length) && /malformed JSON|integer overflow/i.test(message))
-        return "reference_unavailable" as const
+        return new ConflictError("reference_unavailable", undefined, { cause: error })
       if (/constraint|catalog_revision_conflict/i.test(message))
-        return "invoice_write_conflict" as const
+        return new ConflictError("invoice_write_conflict", undefined, { cause: error })
       throw error
     }
   }

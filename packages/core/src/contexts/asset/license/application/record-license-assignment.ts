@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { LicenseAssignmentEntity } from "@open-base/core/asset/license/domain/entities/license-assignment.entity"
 
 /** 合成側が Company の公開操作から用意する。 */
@@ -49,17 +51,17 @@ export class RecordLicenseAssignment {
       const stored = omitKeys(replay.snapshot, ["assigned_by", "revoked_by"])
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     if ((latest?.expected_revision ?? -1) + 1 !== props.expected_revision)
-      return "license_assignment_revision_conflict"
+      return new ConflictError("license_assignment_revision_conflict")
     const context = {
       today: this.deps.today,
       employeeId: this.deps.employeeId,
     }
     if (props.expected_revision === 1) {
       const revoked = LicenseAssignmentEntity.revoke(latest, omitKeys(props, ["key"]), context)
-      return typeof revoked === "string"
+      return revoked instanceof ApplicationError
         ? revoked
         : this.deps.licenseAssignmentRepository.save(revoked, props.key, [])
     }
@@ -68,9 +70,9 @@ export class RecordLicenseAssignment {
       props.employee_id,
     )
     const assigned = LicenseAssignmentEntity.assign(omitKeys(props, ["key"]), usage, context)
-    if (typeof assigned === "string") return assigned
+    if (assigned instanceof ApplicationError) return assigned
     if (!(await this.deps.isActiveEmployee(props.employee_id)))
-      return "license_assignee_unavailable"
+      return new ConflictError("license_assignee_unavailable")
     return this.deps.licenseAssignmentRepository.save(assigned, props.key, [])
   }
 }

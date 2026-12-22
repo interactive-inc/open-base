@@ -1,3 +1,5 @@
+import { ForbiddenError, UnavailableError, ValidationError } from "@open-base/core/lib/errors"
+import { failureOf } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -9,7 +11,6 @@ import { testSealer } from "@open-base/core/compliance/whistleblowing/test/appli
 import { expect, test } from "vitest"
 import { ResealWhistleblowingContent } from "@open-base/core/compliance/whistleblowing/application/reseal-whistleblowing-content"
 import type { ResealResult, ResealSummary } from "@open-base/core/lib/crypto/reseal"
-import { UnavailableError, ValidationError } from "@open-base/core/lib/errors"
 
 type WhistleblowingRecordReference = Readonly<{
   type:
@@ -158,12 +159,14 @@ test("入力が不正か人の本人でなければ、暗号化し直さない",
   }
   const { context, calls } = fake(moved)
   expect(
-    await new ResealWhistleblowingContent(unitContext, context).execute({
-      fromKeyId: 1,
-      limit: 10,
-      actor: { ...actor, decidedByHuman: false },
-    }),
-  ).toBe("whistleblowing_human_required")
+    failureOf(
+      await new ResealWhistleblowingContent(unitContext, context).execute({
+        fromKeyId: 1,
+        limit: 10,
+        actor: { ...actor, decidedByHuman: false },
+      }),
+    ),
+  ).toEqual([ForbiddenError, "whistleblowing_human_required"])
   expect(calls).toEqual([])
 })
 

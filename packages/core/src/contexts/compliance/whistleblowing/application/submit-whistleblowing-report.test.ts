@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
@@ -14,6 +15,7 @@ import { FollowUpCodeValue } from "@open-base/core/compliance/whistleblowing/dom
 import {
   submissionOf,
   today,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 type WhistleblowingReplay = Readonly<{
@@ -58,11 +60,11 @@ function fake() {
         effects: readonly object[]
       },
       sealer: JsonSealerPort,
-    ) => Promise<"whistleblowing_content_unavailable" | "idempotency_conflict" | null>
+    ) => Promise<ApplicationError | null>
   }> = {
     findReplay: async (keySha256) => stored.get(keySha256) ?? null,
     submit: async (input) => {
-      if (stored.has(input.keySha256)) return "idempotency_conflict"
+      if (stored.has(input.keySha256)) return new ConflictError("idempotency_conflict")
       submitted.push(input)
       stored.set(input.keySha256, {
         reportId: input.id,
@@ -105,7 +107,7 @@ test("受け付けは確認の番号を返し、番号のハッシュと暗号�
     ...submissionOf(),
     key,
   })
-  if (typeof receipt === "string") throw new Error(receipt)
+  if (receipt instanceof ApplicationError) throw receipt
   expect(receipt).toEqual({
     received_on: today,
     follow_up_code: expect.stringMatching(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/u),
@@ -144,15 +146,18 @@ test("応答が届かなかった再送には同じ番号を返し、内容が�
     ...dependencies,
     random: fixedRandom(2),
   }).execute({ ...submissionOf(), key })
-  if (typeof first === "string" || typeof again === "string") throw new Error("rejected")
+  if (first instanceof ApplicationError) throw first
+  if (again instanceof ApplicationError) throw again
   expect(again).toEqual({ ...first, replayed: true })
   expect(submitted).toHaveLength(1)
   expect(
-    await new SubmitWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
-      ...submissionOf({ subject: "Different" }),
-      key,
-    }),
-  ).toBe("idempotency_key_reused")
+    failureOf(
+      await new SubmitWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+        ...submissionOf({ subject: "Different" }),
+        key,
+      }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
 })
 
 test("同じ冪等キーの同時の受け付けは先に残った方の番号を返す", async () => {
@@ -165,7 +170,7 @@ test("同じ冪等キーの同時の受け付けは先に残った方の番号�
     ...submissionOf(),
     key,
   })
-  if (typeof winner === "string") throw new Error(winner)
+  if (winner instanceof ApplicationError) throw winner
   let first = true
   const racing = {
     ...context,
@@ -196,15 +201,17 @@ test("中身を暗号化できなければ受け付けず、番号を返さな�
     sealer: testSealer,
     reportsRepository: repositoryFake(WhistleblowingReportRepository, {
       findReplay: async () => null,
-      submit: async () => "whistleblowing_content_unavailable" as const,
+      submit: async () => new UnavailableError("whistleblowing_content_unavailable"),
     }),
   }
   expect(
-    await new SubmitWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
-      ...submissionOf(),
-      key: crypto.randomUUID(),
-    }),
-  ).toBe("whistleblowing_content_unavailable")
+    failureOf(
+      await new SubmitWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+        ...submissionOf(),
+        key: crypto.randomUUID(),
+      }),
+    ),
+  ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
 })
 
 test("中身のハッシュは冪等キーを混ぜ、同じ中身でもキーが違えば別の値になる", async () => {

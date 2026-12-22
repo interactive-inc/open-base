@@ -1,9 +1,5 @@
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
-
-export type ShareholderFailure =
-  | "shareholder_revision_conflict"
-  | "shareholder_kind_fixed"
-  | "shareholder_effective_backward"
 
 type Props = Readonly<{
   id: string
@@ -42,13 +38,13 @@ export class ShareholderEntity {
   static change(
     previous: ShareholderChangeValue | null,
     input: ShareholderChangeValue,
-  ): ShareholderEntity | ShareholderFailure {
+  ): ShareholderEntity | ApplicationError {
     const next = new ShareholderChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "shareholder_revision_conflict"
-    if (previous && previous.kind !== next.kind) return "shareholder_kind_fixed"
+      return new ConflictError("shareholder_revision_conflict")
+    if (previous && previous.kind !== next.kind) return new ConflictError("shareholder_kind_fixed")
     if (previous && next.effective_on < previous.effective_on)
-      return "shareholder_effective_backward"
+      return new ConflictError("shareholder_effective_backward")
     return new ShareholderEntity({
       id: next.id,
       baseRevision: next.expected_revision,

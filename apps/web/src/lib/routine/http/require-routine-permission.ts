@@ -1,3 +1,5 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { HTTPException } from "hono/http-exception"
 import { factory } from "@/api/http/factory"
 import { AuthorizeRoutine } from "@open-base/core/work/routine/interface/queries/authorize-routine"
@@ -15,8 +17,9 @@ export function requireRoutinePermission(
       authentication,
       requestId: c.var.auditContext.requestId,
     })
-    if (access === "unavailable") throw new HTTPException(503)
-    if (access === "forbidden") throw new HTTPException(403)
+    // 権限を確かめられない失敗は、理由の文字列を応答の error に出さない。
+    if (access instanceof ApplicationError)
+      throw new HTTPException(toHttpException(access).status, { cause: access })
     c.set("routineAccess", access)
     await next()
   })

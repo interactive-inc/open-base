@@ -1,5 +1,7 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { RecordAccident } from "@open-base/core/safety/accident/application/record-accident"
@@ -101,7 +103,7 @@ test("同じ冪等キーの再送は同じ版を返し、内容が違えば拒�
       ...accidentOf({ place: "Elsewhere" }),
       key,
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
 })
 
 test("報告の記録の後に災害の版が変わっていれば、報告の記録を取り消して競合にする", async () => {
@@ -126,7 +128,7 @@ test("報告の記録の後に災害の版が変わっていれば、報告の�
       key: crypto.randomUUID(),
       context: { today },
     }),
-  ).toBe("reference_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "reference_unavailable" })
 })
 
 test("triggerは取り消した災害を指す報告、指す災害の変更、更新と削除を拒否する", async () => {

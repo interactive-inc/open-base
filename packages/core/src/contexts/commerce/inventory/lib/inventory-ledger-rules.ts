@@ -5,7 +5,7 @@ import type {
 } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import type { InventoryLocationCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
 import type { InventoryItemCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 
 /** 保存した版。版の番号と記録した時刻を持つ。 */
 export type StoredVersion<T> = Readonly<Omit<T, "expected_revision">> &
@@ -49,7 +49,7 @@ function versionOn<T extends Readonly<{ effective_on: string }>>(
       startsOn: entry[1].effective_on,
       endsOn: versions[entry[0] + 1]?.effective_on ?? null,
     }
-    if (periodContainsDate(period, date)) return entry[1]
+    if (new HalfOpenPeriod(period).containsDate(date)) return entry[1]
   }
   return null
 }

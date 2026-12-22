@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { ExpenseApprovalPayload } from "@open-base/core/accounting/expense/lib/expense-approval-rules"
@@ -176,7 +177,7 @@ export function contextOf(
 /** 下書きの版を作る。作れなければ例外にする。 */
 export function draftSnapshot(command: Readonly<ExpenseChangeValue> = draftOf()): ExpenseSnapshot {
   const entity = ExpenseEntity.change(null, command, contextOf(command))
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return entity.toSnapshot()
 }
 

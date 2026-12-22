@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   PrivacyRequestValue,
   type PrivacyNonComplianceStatus,
@@ -10,30 +11,8 @@ import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/
 import { privacyTransitionRules } from "@open-base/core/compliance/privacy/lib/privacy-transition-rules"
 import { privacyApprovalRules } from "@open-base/core/compliance/privacy/lib/privacy-approval-rules"
 
-export type PrivacyRequestFailure =
-  | "privacy_revision_conflict"
-  | "privacy_status_invalid"
-  | "privacy_received_in_future"
-  | "privacy_content_fixed"
-  | "privacy_transition_invalid"
-  | "privacy_response_invalid"
-  | "privacy_proposal_invalid"
-  | "privacy_identity_unverified"
-  | "privacy_human_decision_required"
-  | "privacy_proposal_mismatch"
-  | "privacy_approval_invalid"
-
-/** 応じない部分を含む終わり方か。 */
-export function isNonCompliance(
-  status: PrivacyRequestStatus,
-): status is PrivacyNonComplianceStatus {
-  return (
-    PrivacyRequestValue.PRIVACY_NON_COMPLIANCE_STATUSES as ReadonlyArray<PrivacyRequestStatus>
-  ).includes(status)
-}
-
 /** 本人が答えを受け取る終わり方か。取り下げは含まない。 */
-export function isDecision(status: PrivacyRequestStatus) {
+function isDecision(status: PrivacyRequestStatus) {
   return status !== "withdrawn" && privacyTransitionRules.isPrivacyRequestFinal(status)
 }
 
@@ -48,19 +27,20 @@ export type PrivacyRequestDecisionContext = Readonly<{
 }>
 
 /** 版の形の規則。状態と、案と応答の組み合わせ。 */
-function shapeFailure(next: PrivacyRequestChange): PrivacyRequestFailure | null {
+function shapeFailure(next: PrivacyRequestChange): ApplicationError | null {
   const final = privacyTransitionRules.isPrivacyRequestFinal(next.status)
-  if (next.proposal !== null && final) return "privacy_proposal_invalid"
-  if (!isDecision(next.status)) return next.response === null ? null : "privacy_response_invalid"
+  if (next.proposal !== null && final) return new ConflictError("privacy_proposal_invalid")
+  if (!isDecision(next.status))
+    return next.response === null ? null : new ConflictError("privacy_response_invalid")
   const response = next.response
-  if (response === null) return "privacy_response_invalid"
-  if (isNonCompliance(next.status))
+  if (response === null) return new ConflictError("privacy_response_invalid")
+  if (PrivacyRequestEntity.isNonCompliance(next.status))
     return response.non_compliance_reason !== null && response.application_number !== null
       ? null
-      : "privacy_response_invalid"
+      : new ConflictError("privacy_response_invalid")
   return response.non_compliance_reason === null && response.application_number === null
     ? null
-    : "privacy_response_invalid"
+    : new ConflictError("privacy_response_invalid")
 }
 type PrivacyRequestAgent = {
   kind: "legal_representative" | "delegated_agent"
@@ -144,19 +124,27 @@ export class PrivacyRequestEntity {
     Object.freeze(this)
   }
 
+  /** 応じない部分を含む終わり方か。 */
+  static isNonCompliance(status: PrivacyRequestStatus): status is PrivacyNonComplianceStatus {
+    return (
+      PrivacyRequestValue.PRIVACY_NON_COMPLIANCE_STATUSES as ReadonlyArray<PrivacyRequestStatus>
+    ).includes(status)
+  }
+
   static change(
     previous: PrivacyRequestChange | null,
     input: PrivacyRequestChange,
     context: PrivacyRequestDecisionContext,
-  ): PrivacyRequestEntity | PrivacyRequestFailure {
+  ): PrivacyRequestEntity | ApplicationError {
     const next = new PrivacyRequestValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "privacy_revision_conflict"
+      return new ConflictError("privacy_revision_conflict")
     const shape = shapeFailure(next)
     if (shape) return shape
     if (!previous) {
-      if (next.status !== "received") return "privacy_status_invalid"
-      if (Date.parse(next.received_at) > context.now.getTime()) return "privacy_received_in_future"
+      if (next.status !== "received") return new ConflictError("privacy_status_invalid")
+      if (Date.parse(next.received_at) > context.now.getTime())
+        return new ConflictError("privacy_received_in_future")
       return new PrivacyRequestEntity({
         id: next.id,
         baseRevision: next.expected_revision,
@@ -179,29 +167,30 @@ export class PrivacyRequestEntity {
       JSON.stringify(previous.requester) !== JSON.stringify(next.requester) ||
       JSON.stringify(previous.agent) !== JSON.stringify(next.agent)
     )
-      return "privacy_content_fixed"
+      return new ConflictError("privacy_content_fixed")
     if (!privacyTransitionRules.canTransitionPrivacyRequest(previous.status, next.status))
-      return "privacy_transition_invalid"
-    if (isDecision(next.status) && !context.decidedByHuman) return "privacy_human_decision_required"
+      return new ConflictError("privacy_transition_invalid")
+    if (isDecision(next.status) && !context.decidedByHuman)
+      return new ForbiddenError("privacy_human_decision_required")
     if (
       privacyTransitionRules.PRIVACY_RESPONDING_STATUSES.includes(next.status) &&
       !context.verified
     )
-      return "privacy_identity_unverified"
-    if (isNonCompliance(next.status)) {
+      return new ConflictError("privacy_identity_unverified")
+    if (PrivacyRequestEntity.isNonCompliance(next.status)) {
       const proposal = previous.proposal
       if (
         proposal === null ||
         proposal.status !== next.status ||
         proposal.non_compliance_reason !== next.response?.non_compliance_reason
       )
-        return "privacy_proposal_mismatch"
+        return new ConflictError("privacy_proposal_mismatch")
       const payload = privacyApprovalRules.privacyApprovalPayloadOf(previous)
       if (
         !payload ||
         !context.approval?.matches(next.response?.application_number ?? undefined, payload)
       )
-        return "privacy_approval_invalid"
+        return new ConflictError("privacy_approval_invalid")
     }
     return new PrivacyRequestEntity({
       id: next.id,

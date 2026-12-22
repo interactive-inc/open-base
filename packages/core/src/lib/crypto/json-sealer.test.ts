@@ -1,12 +1,9 @@
 import { expect, test } from "vitest"
-import {
-  JsonSealer,
-  openRecord,
-  resealEnvelope,
-  sealRecord,
-  type JsonSealerPort,
-  type SealedEnvelope,
-} from "@open-base/core/lib/crypto/json-sealer"
+import { JsonSealer, type JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
+import { openRecord } from "@open-base/core/lib/crypto/open-record"
+import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
+import { resealEnvelope } from "@open-base/core/lib/crypto/reseal-envelope"
+import type { SealedEnvelope } from "@open-base/core/lib/crypto/sealed-envelope"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { UnavailableError } from "@open-base/core/lib/errors"
 

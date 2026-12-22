@@ -1,16 +1,15 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import {
-  requireWhistleblowingEmployee,
-  requireWhistleblowingManager,
-  whistleblowingFailure,
-} from "@/api/http/whistleblowing-access"
+import { requireWhistleblowingEmployee } from "@/api/http/compliance/require-whistleblowing-employee"
+import { requireWhistleblowingManager } from "@/api/http/compliance/require-whistleblowing-manager"
 import { RecordWhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-notice"
 import { WhistleblowingNoticeRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-notice.repository"
 
@@ -50,7 +49,7 @@ export const POST = factory.createHandlers(
       key: key.data,
       context: { today: actor.today, decidedByHuman: actor.human },
     })
-    if (typeof result === "string") whistleblowingFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

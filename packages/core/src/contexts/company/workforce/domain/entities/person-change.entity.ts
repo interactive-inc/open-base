@@ -3,7 +3,10 @@ import {
   CompanyChangeValue,
   type CompanyChangeInput,
 } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import {
+  CompanyResourceValidationError,
+  CompanyForbiddenError,
+} from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
 const resourceTypes: ReadonlyArray<CompanyResourceType> = ["person"]
@@ -40,7 +43,7 @@ export class PersonChangeEntity {
       !actor.canAccessOrganization(organizationId) ||
       !(action === "update" ? actor.canUpdateWorkforce() : actor.hasCapability("company:write"))
     ) {
-      return "forbidden" as const
+      return new CompanyForbiddenError()
     }
 
     const command = CompanyChangeValue.create({

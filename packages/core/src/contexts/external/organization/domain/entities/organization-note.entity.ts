@@ -1,12 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   OrganizationChangeValue,
   type OrganizationNoteCommand,
 } from "@open-base/core/external/organization/domain/values/organization-change.value"
-
-export type OrganizationNoteFailure =
-  | "organization_note_revision_conflict"
-  | "organization_note_subject_fixed"
-  | "organization_note_retracted"
 
 type Props = Readonly<{
   id: string
@@ -42,18 +38,18 @@ export class OrganizationNoteEntity {
   static change(
     previous: OrganizationNoteCommand | null,
     input: OrganizationNoteCommand,
-  ): OrganizationNoteEntity | OrganizationNoteFailure {
+  ): OrganizationNoteEntity | ConflictError {
     const next = Object.freeze(OrganizationChangeValue.organizationNoteCommandSchema.parse(input))
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "organization_note_revision_conflict"
-    if (previous?.status === "retracted") return "organization_note_retracted"
+      return new ConflictError("organization_note_revision_conflict")
+    if (previous?.status === "retracted") return new ConflictError("organization_note_retracted")
     if (
       previous &&
       (previous.id !== next.id ||
         previous.organization_id !== next.organization_id ||
         previous.department_id !== next.department_id)
     )
-      return "organization_note_subject_fixed"
+      return new ConflictError("organization_note_subject_fixed")
     return new OrganizationNoteEntity({
       id: next.id,
       baseRevision: next.expected_revision,

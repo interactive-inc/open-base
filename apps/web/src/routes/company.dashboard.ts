@@ -1,6 +1,6 @@
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
 import { factory } from "@/api/http/factory"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { readDashboard } from "@/api/http/dashboard/read-dashboard"
 
 // @authorization permission - 権限キーで判定する

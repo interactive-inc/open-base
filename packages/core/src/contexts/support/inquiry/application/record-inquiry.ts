@@ -1,8 +1,16 @@
+import {
+  ApplicationError,
+  ConflictError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 import type { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { type InquiryRequester } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
@@ -15,13 +23,6 @@ type Deps = Readonly<{
 }> &
   InquiryChecks<WriteEffect>
 
-export type InquiryRequesterFailure =
-  | "person_not_found"
-  | "contact_not_found"
-  | "organization_not_found"
-  | "counterparty_not_found"
-  | "employee_not_found"
-
 /** 合成側が人物、組織、取引先、Companyの名簿、Systemの主体の公開操作から用意する。 */
 export type InquiryChecks<Effect extends object> = Readonly<{
   now: Date
@@ -31,9 +32,7 @@ export type InquiryChecks<Effect extends object> = Readonly<{
    * 台帳の相手が記録されていることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。人物の連絡先は、その人物の
    * 連絡先であることも確かめる。台帳にいない相手は確かめない。
    */
-  checkRequester: (
-    requester: InquiryRequester,
-  ) => Promise<readonly Effect[] | InquiryRequesterFailure>
+  checkRequester: (requester: InquiryRequester) => Promise<readonly Effect[] | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -76,31 +75,35 @@ export class RecordInquiry {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if (latest) {
       const state = await this.deps.inquiriesRepository.readState(props.id)
       if (!isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated))
-        return "inquiry_not_found"
-      if (state?.erased) return "inquiry_erased"
+        return new NotFoundError("inquiry_not_found")
+      if (state?.erased) return new ConflictError("inquiry_erased")
     }
     const inquiry = InquiryEntity.change(latest, omitKeys(props, ["key"]), this.deps.now)
-    if (typeof inquiry === "string") return inquiry
+    if (inquiry instanceof ApplicationError) return inquiry
     const references: WriteEffect[] = []
     if (!latest) {
       const requester = await this.deps.checkRequester(props.requester)
-      if (typeof requester === "string") return requester
+      if (requester instanceof ApplicationError) return requester
       references.push(...requester)
     }
     if (inquiry.assigneeChanged && props.assignee_id !== null) {
       const directory = this.deps.directory
       const principal = await directory.findPrincipal(props.assignee_id)
-      if (principal instanceof Error) return "principal_directory_unavailable"
-      if (!principal) return "inquiry_assignee_not_found"
+      if (principal instanceof Error)
+        return new UnavailableError("principal_directory_unavailable", undefined, {
+          cause: principal,
+        })
+      if (!principal) return new NotFoundError("inquiry_assignee_not_found")
       if (principal.kind !== "human" && principal.kind !== "agent")
-        return "inquiry_assignee_kind_invalid"
+        return new ConflictError("inquiry_assignee_kind_invalid")
       const status = await directory.accountStatus(principal.accountId)
-      if (status instanceof Error) return "principal_directory_unavailable"
-      if (status !== "active") return "inquiry_assignee_inactive"
+      if (status instanceof Error)
+        return new UnavailableError("principal_directory_unavailable", undefined, { cause: status })
+      if (status !== "active") return new ConflictError("inquiry_assignee_inactive")
       references.push(directory.activePrincipalGuard(props.assignee_id, ["human", "agent"]))
     }
     return this.deps.inquiriesRepository.save(inquiry, props.key, references)

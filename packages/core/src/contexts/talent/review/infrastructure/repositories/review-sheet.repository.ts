@@ -1,5 +1,6 @@
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
 import {
   reviewSheetRevisions,
@@ -8,7 +9,6 @@ import {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ReviewCommand } from "@open-base/core/talent/review/interface/ports/review-context"
 import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 export class ReviewSheetRepository {
@@ -36,9 +36,13 @@ export class ReviewSheetRepository {
       .orderBy(desc(reviewSheets.updatedAt), asc(reviewSheets.id))
       .limit(limit)
       .offset(offset)
-    return rows.map((row) =>
-      toReviewSheetRecord(ReviewSheetEntity.restore(JSON.parse(row.snapshotJson))),
-    )
+    const records = []
+    for (const row of rows) {
+      const record = restoreRecord(row.snapshotJson)
+      if (record instanceof ApplicationError) return record
+      records.push(record)
+    }
+    return records
   }
   async replay(accountId: string, command: ReviewCommand) {
     const row = (
@@ -57,14 +61,16 @@ export class ReviewSheetRepository {
         .limit(1)
     )[0]
     if (row === undefined) return null
-    if (row.commandDigest !== command.digest) throw new ReviewError(409, "idempotency_key_reused")
-    return toReviewSheetRecord(ReviewSheetEntity.restore(JSON.parse(row.snapshotJson)))
+    if (row.commandDigest !== command.digest) return new ConflictError("idempotency_key_reused")
+    return restoreRecord(row.snapshotJson)
   }
-  async verify(guards: ReadonlyArray<D1PreparedStatement>) {
+  /** 権限と版が変わっていないことを確かめる。変わっていなければ null。 */
+  async verify(guards: ReadonlyArray<D1PreparedStatement>): Promise<ConflictError | null> {
     try {
       await this.c.env.DB.batch([...guards])
-    } catch {
-      throw new ReviewError(409, "review_authorization_changed")
+      return null
+    } catch (error) {
+      return new ConflictError("review_authorization_changed", undefined, { cause: error })
     }
   }
   guard(id: string, revision: number) {
@@ -85,7 +91,7 @@ export class ReviewSheetRepository {
     const db = this.c.env.DB,
       data = toReviewSheetRecord(sheet)
     const audit = this.c.var.auditContext
-    if (!audit) throw new ReviewError(503, "review_audit_unavailable")
+    if (!audit) return new UnavailableError("review_audit_unavailable")
     const snapshot = JSON.stringify(data)
     let expression = sql`${snapshot}`
     if (reflection?.kind === "submission") {
@@ -118,7 +124,7 @@ export class ReviewSheetRepository {
   }
   /**
    * `reveal` は同じ冪等キーの再送で前の結果を返す前に呼び、今もシートを読めることを確かめる文を返す。読めなければ
-   * 投げ、前の結果を返さない。
+   * その失敗を返し、前の結果を返さない。
    */
   async save(
     accountId: string,
@@ -126,25 +132,26 @@ export class ReviewSheetRepository {
     expectedRevision: number,
     command: ReviewCommand,
     guards: ReadonlyArray<D1PreparedStatement>,
-    reveal: () => Promise<ReadonlyArray<D1PreparedStatement>>,
+    reveal: () => Promise<ReadonlyArray<D1PreparedStatement> | ApplicationError>,
   ) {
-    const replay = await this.replay(accountId, command)
-    if (replay !== null) {
-      await this.verify([...guards, ...(await reveal())])
-      return replay
-    }
-    try {
-      await this.c.env.DB.batch([
-        ...guards,
-        ...this.statements(accountId, sheet, expectedRevision, command),
-      ])
-    } catch {
+    const verified = async () => {
       const replay = await this.replay(accountId, command)
-      if (replay !== null) {
-        await this.verify([...guards, ...(await reveal())])
-        return replay
-      }
-      throw new ReviewError(409, "review_write_conflict")
+      if (replay === null || replay instanceof ApplicationError) return replay
+      const revealed = await reveal()
+      if (revealed instanceof ApplicationError) return revealed
+      return (await this.verify([...guards, ...revealed])) ?? replay
+    }
+    const replay = await verified()
+    if (replay !== null) return replay
+    try {
+      const statements = this.statements(accountId, sheet, expectedRevision, command)
+      if (statements instanceof ApplicationError) throw statements
+      await this.c.env.DB.batch([...guards, ...statements])
+    } catch (error) {
+      return (
+        (await verified()) ??
+        new ConflictError("review_write_conflict", undefined, { cause: error })
+      )
     }
     return toReviewSheetRecord(sheet)
   }
@@ -172,6 +179,11 @@ export class ReviewSheetRepository {
       snapshot: JSON.parse(source.snapshot_json),
     }))
   }
+}
+
+function restoreRecord(snapshotJson: string) {
+  const sheet = ReviewSheetEntity.restore(JSON.parse(snapshotJson))
+  return sheet instanceof ApplicationError ? sheet : toReviewSheetRecord(sheet)
 }
 
 function toReviewSheetRecord(value: ReviewSheetEntity) {

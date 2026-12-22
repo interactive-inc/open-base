@@ -1,6 +1,8 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
 
 type Deps = Readonly<{
@@ -31,12 +33,13 @@ export class RecordOpportunity {
 
   async execute(props: Props) {
     const previous = await this.deps.opportunityRepository.load(props.id, props.expected_revision)
-    if (!previous && props.expected_revision !== 0) return "opportunity_revision_conflict"
+    if (!previous && props.expected_revision !== 0)
+      return new ConflictError("opportunity_revision_conflict")
     const entity = OpportunityEntity.change(previous, {
       ...omitKeys(props, ["key"]),
       amount_yen: props.amount_yen ?? null,
     })
-    if (!entity) return "invalid_opportunity_transition"
+    if (!entity) return new ConflictError("invalid_opportunity_transition")
     return this.deps.opportunityRepository.save(
       entity,
       props.key,

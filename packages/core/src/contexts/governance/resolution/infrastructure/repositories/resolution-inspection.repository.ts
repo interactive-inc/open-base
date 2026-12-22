@@ -4,7 +4,7 @@ import {
   type ResolutionInspectionStatus,
 } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {

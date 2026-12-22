@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
@@ -109,7 +110,7 @@ export class AnnouncementReminderRepository {
   async save(
     reminder: Omit<AnnouncementReminder, "sent_at">,
     input: Readonly<{ key: string; today: string; notifications: readonly D1PreparedStatement[] }>,
-  ): Promise<AnnouncementReminder | "idempotency_key_reused" | "announcement_changed"> {
+  ): Promise<AnnouncementReminder | ConflictError> {
     const head = alias(announcementRevisions, "head")
     const latest = alias(announcementRevisions, "latest")
     const ack = announcementAcknowledgments
@@ -178,12 +179,12 @@ export class AnnouncementReminderRepository {
           prior.revision === reminder.revision &&
           prior.reason === reminder.reason
           ? prior
-          : "idempotency_key_reused"
+          : new ConflictError("idempotency_key_reused")
       if (
         error instanceof Error &&
         /malformed JSON|announcement_reminder_rejected|constraint/i.test(error.message)
       )
-        return "announcement_changed"
+        return new ConflictError("announcement_changed")
       throw error
     }
   }

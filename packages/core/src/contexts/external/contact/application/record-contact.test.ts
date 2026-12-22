@@ -1,9 +1,10 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
 import { expect, test } from "vitest"
 import {
@@ -59,15 +60,15 @@ test("最初の版は持ち主を読んで確かめ、保存と同じバッチ�
   expect(asked).toEqual([contact.owner])
   expect(saved[0]?.references).toEqual([guard])
   const unknown = fake({ known: false })
-  expect(
-    await new RecordContact(unitContext, {
-      ...unknown.context,
-      ...unknown.preparation,
-    }).execute({
-      ...contact,
-      key: "key",
-    }),
-  ).toBe("contact_owner_not_found")
+  const contactOwnerNotFound = await new RecordContact(unitContext, {
+    ...unknown.context,
+    ...unknown.preparation,
+  }).execute({
+    ...contact,
+    key: "key",
+  })
+  expect(contactOwnerNotFound).toBeInstanceOf(NotFoundError)
+  expect(contactOwnerNotFound).toMatchObject({ code: "contact_owner_not_found" })
   expect(unknown.saved).toEqual([])
 })
 
@@ -98,12 +99,15 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     id: contact.id,
     revision: 1,
   })
-  expect(
-    await new RecordContact(unitContext, { ...context, ...preparation }).execute({
-      ...contact,
-      purpose: "billing",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordContact(unitContext, {
+    ...context,
+    ...preparation,
+  }).execute({
+    ...contact,
+    purpose: "billing",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(saved).toEqual([])
 })

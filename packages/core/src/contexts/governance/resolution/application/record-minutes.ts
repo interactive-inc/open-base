@@ -1,13 +1,12 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 import type { MeetingResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting-resolution.repository"
 import type { MinutesSignatureRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes-signature.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  MinutesEntity,
-  minutesCommandOf,
-} from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
+import { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
 
 type Deps = Readonly<{
   minutesRepository: MinutesRepository
@@ -49,9 +48,12 @@ export class RecordMinutes {
     const replay = loaded.replay
     const latest = loaded.latest
     if (replay)
-      return sameJson(minutesCommandOf(replay.snapshot), omitKeys(props, ["key", "decidedByHuman"]))
+      return sameJson(
+        MinutesEntity.commandOf(replay.snapshot),
+        omitKeys(props, ["key", "decidedByHuman"]),
+      )
         ? { id: props.meeting_id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const results = await Promise.all([
       this.deps.meetingsRepository.readLatest(props.meeting_id),
       this.deps.resolutionsRepository.readLatestFor(props.meeting_id),
@@ -69,7 +71,7 @@ export class RecordMinutes {
       signatures,
       decidedByHuman: props.decidedByHuman,
     })
-    if (typeof minutes === "string") return minutes
+    if (minutes instanceof ApplicationError) return minutes
     return this.deps.minutesRepository.save(minutes, props.key)
   }
 }

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -79,7 +80,7 @@ export class RegulationEventRepository {
     headRevision: number,
     key: string,
     effects: readonly D1PreparedStatement[],
-  ): Promise<RegulationEvent | "regulation_changed"> {
+  ): Promise<RegulationEvent | ConflictError> {
     const unchanged = batchGuard(
       this.c.env.DB,
       sql`(SELECT max(${regulations.revision}) FROM ${regulations} WHERE ${regulations.recordId} = ${event.regulation_id}) = ${headRevision}`,
@@ -140,7 +141,7 @@ export class RegulationEventRepository {
         error instanceof Error &&
         /malformed JSON|regulation_event_rejected|constraint/i.test(error.message)
       )
-        return "regulation_changed"
+        return new ConflictError("regulation_changed")
       throw error
     }
   }

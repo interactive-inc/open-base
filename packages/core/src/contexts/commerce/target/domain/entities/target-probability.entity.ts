@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   type TargetProbabilityCommand,
   TargetChangeValue,
@@ -5,10 +6,6 @@ import {
 
 export const targetProbabilityRecordSchema = TargetChangeValue.probabilityCommandSchema
 export type TargetProbabilityRecord = TargetProbabilityCommand
-
-export type TargetProbabilityFailure =
-  | "target_probability_revision_conflict"
-  | "invalid_target_probability_transition"
 
 type Props = Readonly<{
   id: string
@@ -44,10 +41,10 @@ export class TargetProbabilityEntity {
   static change(
     previous: TargetProbabilityRecord | null,
     input: TargetProbabilityCommand,
-  ): TargetProbabilityEntity | TargetProbabilityFailure {
+  ): TargetProbabilityEntity | ConflictError {
     const next = TargetChangeValue.probabilityCommandSchema.parse(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "target_probability_revision_conflict"
+      return new ConflictError("target_probability_revision_conflict")
     if (
       (previous === null) !== (next.action === "define") ||
       (previous !== null &&
@@ -55,7 +52,7 @@ export class TargetProbabilityEntity {
           previous.starts_on !== next.starts_on ||
           previous.ends_on !== next.ends_on))
     )
-      return "invalid_target_probability_transition"
+      return new ConflictError("invalid_target_probability_transition")
     const fields: Readonly<TargetProbabilityRecord> = Object.freeze({ ...next })
     return new TargetProbabilityEntity({
       id: fields.id,

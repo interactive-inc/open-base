@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -23,8 +24,10 @@ export class DeleteRecognition {
 
   async execute(props: Props) {
     const result = await this.deps.recognitionRepository.delete(new RevisionToDelete(props))
-    if (result === "catalog_record_unavailable") return "recognition_unavailable"
-    if (typeof result === "string") return "stale_recognition_revision"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("recognition_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("stale_recognition_revision", undefined, { cause: result })
     return result
   }
 }

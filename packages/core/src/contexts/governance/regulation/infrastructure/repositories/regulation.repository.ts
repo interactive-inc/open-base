@@ -1,12 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { regulationRevisions as regulations } from "@open-base/core/database/schema/governance/regulation/regulations"
 import {
-  regulationApprovalPayloadOf,
   regulationSnapshotSchema,
-  type RegulationEntity,
+  RegulationEntity,
   type RegulationSnapshot,
 } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 import type { RegulationKind } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
@@ -61,7 +60,7 @@ export class RegulationRepository {
         ...snapshot,
         expected_revision: revision - 1,
       })
-      return { ...row, approval_payload: regulationApprovalPayloadOf(parsed) }
+      return { ...row, approval_payload: RegulationEntity.approvalPayloadOf(parsed) }
     })
   }
 

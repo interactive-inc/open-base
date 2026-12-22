@@ -1,13 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 import type { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import type { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
-import { sameJson } from "@open-base/core/lib/object/utils"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
-import {
-  JournalEntryEntity,
-  journalEntryCommandOf,
-} from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
+import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import type { JournalTaxResult } from "@open-base/core/accounting/journal/lib/journal-tax-rules"
 
 type JournalEntryStore = Readonly<{
@@ -19,8 +17,7 @@ type JournalEntryStore = Readonly<{
 /** 消費税の公開操作で計算した税額と、計算に使った登録情報の版を同じバッチで確かめる文。 */
 export type JournalTaxCalculation<Effect extends object> =
   | Readonly<{ result: JournalTaxResult | null; guards: readonly Effect[] }>
-  | "journal_tax_rounding_unset"
-  | "journal_tax_invalid"
+  | ConflictError
 
 export type JournalDraftChecks<Effect extends object> = Readonly<{
   accountId: string
@@ -54,15 +51,15 @@ export async function planJournalEntry<Effect extends object>(
   const latest = loaded.latest
   const recordedAt = loaded.recordedAt
   if (replay)
-    return sameJson(journalEntryCommandOf(replay.snapshot), command)
+    return sameJson(JournalEntryEntity.commandOf(replay.snapshot), command)
       ? { replay: { id: command.id, revision: replay.revision } }
-      : ("idempotency_key_reused" as const)
+      : new ConflictError("idempotency_key_reused")
   if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision)
-    return "journal_entry_revision_conflict" as const
+    return new ConflictError("journal_entry_revision_conflict")
   const type = command.change.type
   const drafting = type === "drafted" || type === "revised"
   const tax = drafting ? await sources.tax(command) : { result: null, guards: [] }
-  if (typeof tax === "string") return tax
+  if (tax instanceof ApplicationError) return tax
   const authorization =
     command.change.type === "posted" && latest && recordedAt
       ? await sources.authorize(command.change.application_number, latest.prepared_by, recordedAt)
@@ -92,7 +89,7 @@ export async function planJournalEntry<Effect extends object>(
     closed: periods.some((period) => period.status === "closed"),
     original,
   })
-  if (typeof entry === "string") return entry
+  if (entry instanceof ApplicationError) return entry
   const references = [
     ...(authorization ? [authorization.guard] : []),
     ...tax.guards,

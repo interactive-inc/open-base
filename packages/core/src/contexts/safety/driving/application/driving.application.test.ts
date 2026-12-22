@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
 import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
 import type { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
@@ -112,17 +113,17 @@ test("台帳に無い車両、名簿にいない従業員、無い検知器は�
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
       detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
       ...preparation,
-      checkVehicle: async () => "vehicle_not_found" as const,
+      checkVehicle: async () => new NotFoundError("vehicle_not_found"),
     }).execute({ ...checkOf(), key: "key" }),
-  ).toBe("vehicle_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "vehicle_not_found" })
   expect(
     await new RecordAlcoholCheck(unitContext, {
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
       detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
       ...preparation,
-      checkEmployees: async () => "employee_not_found" as const,
+      checkEmployees: async () => new NotFoundError("employee_not_found"),
     }).execute({ ...checkOf(), key: "key" }),
-  ).toBe("employee_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "employee_not_found" })
   expect(
     await new RecordAlcoholCheck(unitContext, {
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
@@ -132,7 +133,7 @@ test("台帳に無い車両、名簿にいない従業員、無い検知器は�
       ...checkOf(),
       key: "key",
     }),
-  ).toBe("alcohol_detector_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "alcohol_detector_not_found" })
   expect(checks.saved).toEqual([])
 })
 
@@ -158,7 +159,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...logOf({ distance_km: 1 }),
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(
     await new RecordDrivingLog(unitContext, {
       logsRepository: repositoryFake(
@@ -167,7 +168,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ),
       ...preparation,
     }).execute({ ...logOf(), key: "key" }),
-  ).toBe("catalog_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })
 
 test("選任は最初の版で従業員を確かめ、訂正では読んだ版を確かめる", async () => {
@@ -209,5 +210,5 @@ test("点検は台帳にある検知器を指し、行った従業員を確か�
       maintenancesRepository: repositoryFake(DetectorMaintenanceRepository, maintenances),
       ...preparation,
     }).execute({ ...maintenanceOf(), key: "key" }),
-  ).toBe("alcohol_detector_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "alcohol_detector_not_found" })
 })

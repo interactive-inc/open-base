@@ -1,7 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { apiRequest } from "@/mcp/lib/api-client"
-import { destructive, jsonResult, segment } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-request"
+import { destructive } from "@/mcp/lib/api-tool"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { segment } from "@/mcp/lib/segment"
 import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
 export function registerProjectTools(server: McpServer) {

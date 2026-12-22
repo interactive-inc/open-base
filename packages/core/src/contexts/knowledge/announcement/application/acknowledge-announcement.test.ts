@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
@@ -95,38 +96,41 @@ test("対象者の確認を記録し、同じ版の二度目の確認と再送�
     }),
   ).toEqual(acknowledged)
   const replay = acknowledgmentStore({ replay: acknowledged })
-  expect(
-    await new AcknowledgeAnnouncement(unitContext, replay).execute({
-      id: crypto.randomUUID(),
-      revision: 2,
-      key: "key",
-      viewer,
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new AcknowledgeAnnouncement(unitContext, replay).execute({
+    id: crypto.randomUUID(),
+    revision: 2,
+    key: "key",
+    viewer,
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect([...again.saved, ...replay.saved]).toEqual([])
 })
 
 test("対象者でない人と古い本文の版の確認は記録しない", async () => {
   const store = acknowledgmentStore({})
-  expect(
-    await new AcknowledgeAnnouncement(unitContext, store).execute({
-      id: announcement.id,
-      revision: 2,
-      key: "key",
-      viewer: {
-        ...viewer,
-        employeeId: crypto.randomUUID(),
-      },
-    }),
-  ).toBe("announcement_not_found")
-  expect(
-    await new AcknowledgeAnnouncement(unitContext, store).execute({
-      id: announcement.id,
-      revision: 1,
-      key: "key",
-      viewer,
-    }),
-  ).toBe("announcement_revision_conflict")
+  const announcementNotFound = await new AcknowledgeAnnouncement(unitContext, store).execute({
+    id: announcement.id,
+    revision: 2,
+    key: "key",
+    viewer: {
+      ...viewer,
+      employeeId: crypto.randomUUID(),
+    },
+  })
+  expect(announcementNotFound).toBeInstanceOf(NotFoundError)
+  expect(announcementNotFound).toMatchObject({ code: "announcement_not_found" })
+  const announcementRevisionConflict = await new AcknowledgeAnnouncement(
+    unitContext,
+    store,
+  ).execute({
+    id: announcement.id,
+    revision: 1,
+    key: "key",
+    viewer,
+  })
+  expect(announcementRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(announcementRevisionConflict).toMatchObject({ code: "announcement_revision_conflict" })
   expect(store.saved).toEqual([])
 })
 
@@ -171,21 +175,24 @@ test("未確認の人だけに知らせ、同じ冪等キーの再送では二�
       key: "key",
     }),
   ).toEqual(result)
-  expect(
-    await new RemindAnnouncement(unitContext, { ...store, ...delivery }).execute({
-      id: announcement.id,
-      ...input,
-      reason: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RemindAnnouncement(unitContext, {
+    ...store,
+    ...delivery,
+  }).execute({
+    id: announcement.id,
+    ...input,
+    reason: "Other",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(saved).toHaveLength(1)
   replay = null
-  expect(
-    await new RemindAnnouncement(unitContext, {
-      ...store,
-      announcementsRepository: repositoryFake(AnnouncementRepository, { latest: async () => null }),
-      ...delivery,
-    }).execute({ id: announcement.id, ...input, key: "next" }),
-  ).toBe("announcement_not_found")
+  const announcementNotFound = await new RemindAnnouncement(unitContext, {
+    ...store,
+    announcementsRepository: repositoryFake(AnnouncementRepository, { latest: async () => null }),
+    ...delivery,
+  }).execute({ id: announcement.id, ...input, key: "next" })
+  expect(announcementNotFound).toBeInstanceOf(NotFoundError)
+  expect(announcementNotFound).toMatchObject({ code: "announcement_not_found" })
 })

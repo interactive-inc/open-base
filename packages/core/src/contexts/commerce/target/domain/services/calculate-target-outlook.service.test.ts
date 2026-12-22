@@ -1,8 +1,18 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
 import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import type { TargetProbabilityRecord } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import { targetOutlookRules } from "@open-base/core/commerce/target/lib/target-outlook-rules"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const ids = Array.from({ length: 6 }, (_, index) => `0000000${index}-0000-4000-8000-000000000000`)
 const target: TargetRecord = {
@@ -102,7 +112,7 @@ test("見込みは確度を掛けて1円未満を切り捨て、受注した商�
       },
     ],
   })
-  if (typeof outlook === "string") throw new Error(outlook)
+  if (outlook instanceof ApplicationError) throw outlook
   expect(targetOutlookRules.schema.parse(outlook)).toEqual(outlook)
   expect(outlook.target).toEqual({
     id: target.id,
@@ -171,7 +181,7 @@ test("同じ入力から同じ結果を返し、入力の順序に左右され�
 
 test("組織と担当者の目標、期間の違う確度、安全な整数を超える額は計算しない", () => {
   const empty = { opportunities: [], orderedOpportunityIds: new Set<string>(), orders: [] }
-  expect(
+  expectFailure(
     new CalculateTargetOutlookService().calculateTargetOutlook({
       ...base,
       ...empty,
@@ -183,16 +193,20 @@ test("組織と担当者の目標、期間の違う確度、安全な整数を�
         },
       },
     }),
-  ).toBe("target_outlook_unattributed")
-  expect(
+    ConflictError,
+    "target_outlook_unattributed",
+  )
+  expectFailure(
     new CalculateTargetOutlookService().calculateTargetOutlook({
       ...base,
       ...empty,
       probability: { revision: 1, record: { ...probability, ends_on: "2027-12-31" } },
     }),
-  ).toBe("target_probability_mismatch")
+    ConflictError,
+    "target_probability_mismatch",
+  )
   const big = Number.MAX_SAFE_INTEGER
-  expect(
+  expectFailure(
     new CalculateTargetOutlookService().calculateTargetOutlook({
       ...base,
       ...empty,
@@ -213,7 +227,9 @@ test("組織と担当者の目標、期間の違う確度、安全な整数を�
         },
       ],
     }),
-  ).toBe("target_outlook_overflow")
+    ConflictError,
+    "target_outlook_overflow",
+  )
   const negotiating = new CalculateTargetOutlookService().calculateTargetOutlook({
     ...base,
     ...empty,
@@ -227,7 +243,7 @@ test("組織と担当者の目標、期間の違う確度、安全な整数を�
       },
     ],
   })
-  expect(typeof negotiating !== "string" && negotiating.forecast.lines[0]?.weighted_yen).toBe(
-    Number((BigInt(big) * 70n) / 100n),
-  )
+  expect(
+    !(negotiating instanceof ApplicationError) && negotiating.forecast.lines[0]?.weighted_yen,
+  ).toBe(Number((BigInt(big) * 70n) / 100n))
 })

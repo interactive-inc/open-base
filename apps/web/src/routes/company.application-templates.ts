@@ -1,13 +1,11 @@
-import {
-  parseSystemProcedureInputSchema,
-  publishSystemProcedure,
-  systemProcedureRepository,
-} from "@/api/http/application-templates/lib/system-procedure-route"
+import { parseSystemProcedureInputSchema } from "@/api/http/application-templates/lib/parse-system-procedure-input-schema"
+import { publishSystemProcedure } from "@/api/http/application-templates/lib/publish-system-procedure"
+import { systemProcedureRepository } from "@/api/http/application-templates/lib/system-procedure-repository"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
 import {
@@ -86,13 +84,16 @@ export const POST = factory.createHandlers(
       policy,
       completionOperationKey: body.completion_operation_key ?? null,
     })
-    if (created === "revision_conflict") {
+    if (created instanceof ApplicationConflictError) {
       throw toHttpException(
-        new ApplicationConflictError("template code already exists", "template_code_conflict"),
+        new ApplicationConflictError("template code already exists", "template_code_conflict", {
+          cause: created,
+        }),
       )
     }
     if (created instanceof Error) throw new InternalError("failed to create template")
-    const number = await systemProcedureRepository(c).findNumber(created.key)
+    const repository = systemProcedureRepository(c)
+    const number = await repository.findNumber(created.key)
     if (number instanceof Error || number === null) {
       throw new InternalError("failed to load template number")
     }
@@ -149,7 +150,8 @@ export const GET = factory.createHandlers(
       max: MAX_LIST_OFFSET,
     })
 
-    const result = await systemProcedureRepository(c).findMany({
+    const repository = systemProcedureRepository(c)
+    const result = await repository.findMany({
       category: query.category ?? null,
       limit,
       offset,

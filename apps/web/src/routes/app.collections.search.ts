@@ -1,9 +1,10 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { measure } from "@/lib/http/telemetry"
 import { requestChannel } from "@/lib/http/request-channel"
 import { auditAppFailure } from "@/lib/collection/http/audit-app-failure"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { collectionAuthorization } from "@/lib/collection/http/collection-authorization"
 import { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
@@ -60,8 +61,7 @@ export const POST = factory.createHandlers(
           occupancy: query.occupancy,
         }),
     })
-    if (typeof result === "string")
-      throw new HTTPException(result === "forbidden" ? 403 : result === "invalid" ? 422 : 404)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

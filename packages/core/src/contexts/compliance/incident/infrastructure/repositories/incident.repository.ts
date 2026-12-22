@@ -1,6 +1,7 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import { incidentRevisions as incidents } from "@open-base/core/database/schema/compliance/incident/incidents"
 import type { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
@@ -135,7 +136,7 @@ export class IncidentRepository {
       return null
     } catch (error) {
       if (error instanceof Error && /malformed JSON/i.test(error.message))
-        return "catalog_write_conflict" as const
+        return new ConflictError("catalog_write_conflict", undefined, { cause: error })
       throw error
     }
   }

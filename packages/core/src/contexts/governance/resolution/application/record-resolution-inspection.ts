@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ResolutionInspectionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-inspection.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResolutionInspectionEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-inspection.entity"
 
@@ -49,16 +51,16 @@ export class RecordResolutionInspection {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const inspection = ResolutionInspectionEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       decidedByHuman: this.deps.decidedByHuman,
     })
-    if (typeof inspection === "string") return inspection
+    if (inspection instanceof ApplicationError) return inspection
     if (!(await this.deps.inspectionsRepository.isKnownTarget(props.target)))
       return props.target.type === "minutes"
-        ? "resolution_minutes_not_found"
-        : "resolution_written_not_found"
+        ? new NotFoundError("resolution_minutes_not_found")
+        : new NotFoundError("resolution_written_not_found")
     return this.deps.inspectionsRepository.save(inspection, props.key)
   }
 }

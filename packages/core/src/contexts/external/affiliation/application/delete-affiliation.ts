@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
@@ -34,9 +36,11 @@ export class DeleteAffiliation {
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "affiliation_not_found"
-    if (result === "catalog_revision_conflict") return "affiliation_revision_conflict"
-    if (typeof result === "string") return "affiliation_referenced"
-    return result
+    if (!(result instanceof ApplicationError)) return result
+    if (result.code === "catalog_record_unavailable")
+      return new NotFoundError("affiliation_not_found", undefined, { cause: result })
+    if (result.code === "catalog_revision_conflict")
+      return new ConflictError("affiliation_revision_conflict", undefined, { cause: result })
+    return new ConflictError("affiliation_referenced", undefined, { cause: result })
   }
 }

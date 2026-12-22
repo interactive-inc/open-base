@@ -4,7 +4,7 @@ import {
   type ShareholderInspectionStatus,
 } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import { shareholderInspectionRevisions as inspections } from "@open-base/core/database/schema/governance/shareholder/shareholders"
 import type { ShareholderInspectionEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-inspection.entity"

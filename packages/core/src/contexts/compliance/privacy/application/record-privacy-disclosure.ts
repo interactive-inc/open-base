@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
 import {
@@ -5,7 +6,7 @@ import {
   type PrivacyDisclosureSource,
 } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
 import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
-import { sameJson } from "@open-base/core/lib/object/utils"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
 import { PrivacyActionService } from "@open-base/core/compliance/privacy/domain/services/privacy-action.service"
@@ -19,12 +20,10 @@ type Deps = Readonly<{
   exportSource: (
     source: PrivacyDisclosureSource,
     requester: PrivacyRequester,
-  ) => Promise<PrivacyExport | PrivacyExportFailure>
+  ) => Promise<PrivacyExport | ApplicationError>
   requestsRepository: PrivacyRequestRepository
   actionsRepository: PrivacyActionRepository
 }>
-
-export type PrivacyExportFailure = "privacy_requester_not_linked" | "privacy_disclosure_too_large"
 
 /** 書き出した結果。参照は記録に残し、中身は応答で一度だけ返す。 */
 export type PrivacyExport = Readonly<{ reference: PrivacyDisclosureReference; exported: unknown }>
@@ -66,11 +65,11 @@ export class RecordPrivacyDisclosure {
             references: action.references,
             exported: null,
           }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
-    if (existing) return "privacy_action_exists"
+    if (existing) return new ConflictError("privacy_action_exists")
     const state = await this.deps.requestsRepository.readState(props.request_id)
-    if (!state) return "privacy_request_not_found"
+    if (!state) return new NotFoundError("privacy_request_not_found")
     const context = {
       kind: state.request.kind,
       status: state.request.status,
@@ -87,7 +86,7 @@ export class RecordPrivacyDisclosure {
     const exports: PrivacyExport[] = []
     for (const source of props.sources) {
       const exported = await this.deps.exportSource(source, state.request.requester)
-      if (typeof exported === "string") return exported
+      if (exported instanceof ApplicationError) return exported
       exports.push(exported)
     }
     const references = exports.map((item) => item.reference)
@@ -100,11 +99,11 @@ export class RecordPrivacyDisclosure {
       },
       context,
     )
-    if (typeof action === "string") return action
+    if (action instanceof ApplicationError) return action
     const saved = await this.deps.actionsRepository.save(action, props.key, [
       this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
     ])
-    if (typeof saved === "string") return saved
+    if (saved instanceof ApplicationError) return saved
     return {
       ...saved,
       references,

@@ -1,3 +1,4 @@
+import { ApplicationError, UnprocessableError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { InvoiceTaxCalculator } from "@open-base/core/accounting/tax/lib/consumption-tax/calculate-invoice-tax"
 import type {
@@ -22,7 +23,7 @@ const invoice = (lines: TaxLine[], overrides: Partial<InvoiceTaxInput> = {}): In
 })
 function calculate(lines: TaxLine[], overrides: Partial<InvoiceTaxInput> = {}) {
   const result = InvoiceTaxCalculator.calculateInvoiceTax(invoice(lines, overrides))
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   return result
 }
 const percents = (lines: TaxLine[]) =>
@@ -178,14 +179,22 @@ test("指定日より前の定期供給の契約で、施行日より前に受�
       },
     ],
   })
-  expect(subscription("2027-01-01", "2027-03-31")).toBe("tax_transitional_not_applicable")
-  expect(subscription("2026-12-31", "2027-04-01")).toBe("tax_transitional_not_applicable")
-  expect(subscription("2026-12-31", "2027-03-31", "2027-03-31")).toBe(
-    "tax_transitional_not_applicable",
-  )
-  expect(subscription("2026-12-31", "2027-03-31", "2029-04-01")).toBe(
-    "tax_transitional_not_applicable",
-  )
+  expect(subscription("2027-01-01", "2027-03-31")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_transitional_not_applicable",
+  })
+  expect(subscription("2026-12-31", "2027-04-01")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_transitional_not_applicable",
+  })
+  expect(subscription("2026-12-31", "2027-03-31", "2027-03-31")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_transitional_not_applicable",
+  })
+  expect(subscription("2026-12-31", "2027-03-31", "2029-04-01")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_transitional_not_applicable",
+  })
 })
 
 test("指定日より前に条件を示した通信販売で、施行日より前に申し込まれたものは8%のまま残す", () => {
@@ -198,12 +207,22 @@ test("指定日より前に条件を示した通信販売で、施行日より�
       invoice([line({ category, transitional: { type: "mail_order", presented_on, applied_on } })]),
     )
   expect(mail("2026-12-31", "2027-03-31")).toMatchObject({ groups: [{ rate_percent: 8 }] })
-  expect(mail("2027-01-01", "2027-03-31")).toBe("tax_transitional_not_applicable")
-  expect(mail("2026-12-31", "2027-04-01")).toBe("tax_transitional_not_applicable")
-  expect(mail("2026-12-31", "2027-03-31", "standard")).toBe("tax_transitional_not_applicable")
-  expect(mail("2026-12-31", "2027-03-31", "reduced_newspaper")).toBe(
-    "tax_transitional_not_applicable",
-  )
+  expect(mail("2027-01-01", "2027-03-31")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_transitional_not_applicable",
+  })
+  expect(mail("2026-12-31", "2027-04-01")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_transitional_not_applicable",
+  })
+  expect(mail("2026-12-31", "2027-03-31", "standard")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_transitional_not_applicable",
+  })
+  expect(mail("2026-12-31", "2027-03-31", "reduced_newspaper")).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_transitional_not_applicable",
+  })
 })
 
 test("経過措置の8%と通常の軽減税率8%は、同じ8%の組で一回だけ端数を処理する", () => {
@@ -223,12 +242,12 @@ test("経過措置の8%と通常の軽減税率8%は、同じ8%の組で一回�
 test("規則の版が無い日付の明細は計算せず、最初の版の初日から計算する", () => {
   expect(
     InvoiceTaxCalculator.calculateInvoiceTax(invoice([line({ taxed_on: "2019-09-30" })])),
-  ).toBe("tax_rule_unavailable")
+  ).toMatchObject({ constructor: UnprocessableError, code: "tax_rule_unavailable" })
   expect(
     InvoiceTaxCalculator.calculateInvoiceTax(
       invoice([line({ category: "exempt", taxed_on: "2019-09-30" })]),
     ),
-  ).toBe("tax_rule_unavailable")
+  ).toMatchObject({ constructor: UnprocessableError, code: "tax_rule_unavailable" })
   expect(percents([line({ taxed_on: "2019-10-01" })])).toEqual([[10, 100]])
 })
 
@@ -256,14 +275,14 @@ test("値引きは同じ税率の合計から差し引き、合計が負にな�
     InvoiceTaxCalculator.calculateInvoiceTax(
       invoice([line({ amount_minor: 100 }), line({ amount_minor: -300 })]),
     ),
-  ).toBe("tax_group_negative")
+  ).toMatchObject({ constructor: UnprocessableError, code: "tax_group_negative" })
 })
 
 test("安全に表せない金額になる請求書は計算しない", () => {
   const max = Number.MAX_SAFE_INTEGER
-  expect(InvoiceTaxCalculator.calculateInvoiceTax(invoice([line({ amount_minor: max })]))).toBe(
-    "tax_amount_out_of_range",
-  )
+  expect(
+    InvoiceTaxCalculator.calculateInvoiceTax(invoice([line({ amount_minor: max })])),
+  ).toMatchObject({ constructor: UnprocessableError, code: "tax_amount_out_of_range" })
   expect(
     InvoiceTaxCalculator.calculateInvoiceTax(
       invoice([
@@ -271,5 +290,5 @@ test("安全に表せない金額になる請求書は計算しない", () => {
         line({ category: "exempt", amount_minor: 1 }),
       ]),
     ),
-  ).toBe("tax_amount_out_of_range")
+  ).toMatchObject({ constructor: UnprocessableError, code: "tax_amount_out_of_range" })
 })

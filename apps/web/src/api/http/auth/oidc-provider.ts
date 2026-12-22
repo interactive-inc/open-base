@@ -1,8 +1,9 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose"
+import { createRemoteJWKSet, type JWTVerifyGetKey } from "jose"
 import { z } from "zod"
-import { isSecureOidcUrl, type OidcConfiguration } from "./sign-in-method.ts"
+import { isSecureOidcUrl } from "./is-secure-oidc-url.ts"
+import type { OidcConfiguration } from "./read-oidc-configuration.ts"
 
-type ProviderFetch = (url: string, init: RequestInit) => Promise<Response>
+export type ProviderFetch = (url: string, init: RequestInit) => Promise<Response>
 
 const ALLOWED_ALGORITHMS = ["EdDSA", "ES256", "ES384", "RS256", "PS256"] as const
 
@@ -23,12 +24,6 @@ export type OidcProviderMetadata = Readonly<{
   keys: JWTVerifyGetKey
   /** 発行者が `prompt=login`（認証し直しの強制）を受け付けると宣言しているか。 */
   supportsLoginPrompt: boolean
-}>
-
-export type OidcIdTokenClaims = Readonly<{
-  subject: string
-  /** 利用者がIdPで認証した時刻。無ければ null。 */
-  authenticatedAt: Date | null
 }>
 
 /**
@@ -66,105 +61,5 @@ export async function discoverOidcProvider(
     })
   } catch (caught) {
     return caught instanceof Error ? caught : new Error("OIDC discovery failed")
-  }
-}
-
-/** 認可codeをPKCEのverifierと一緒にID tokenへ交換する。 */
-export async function exchangeOidcCode(
-  input: Readonly<{
-    configuration: OidcConfiguration
-    provider: OidcProviderMetadata
-    code: string
-    codeVerifier: string
-    redirectUri: string
-  }>,
-  fetcher: ProviderFetch = fetch,
-): Promise<string | Error> {
-  try {
-    const body = new URLSearchParams({
-      grant_type: "authorization_code",
-      code: input.code,
-      redirect_uri: input.redirectUri,
-      code_verifier: input.codeVerifier,
-      client_id: input.configuration.clientId,
-    })
-    const headers: Record<string, string> = {
-      "content-type": "application/x-www-form-urlencoded",
-      accept: "application/json",
-    }
-    const secret = input.configuration.clientSecret
-    if (secret !== null) {
-      const encode = (value: string) => encodeURIComponent(value)
-      headers.authorization = `Basic ${btoa(`${encode(input.configuration.clientId)}:${encode(secret)}`)}`
-    }
-    const response = await fetcher(input.provider.tokenEndpoint, {
-      method: "POST",
-      headers,
-      body,
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (!response.ok) return new Error("OIDC code exchange failed")
-    const parsed = z
-      .object({ id_token: z.string().min(1).max(16_384) })
-      .safeParse(await response.json())
-    return parsed.success ? parsed.data.id_token : new Error("OIDC token response is invalid")
-  } catch (caught) {
-    return caught instanceof Error ? caught : new Error("OIDC code exchange failed")
-  }
-}
-
-const claimsSchema = z.object({
-  sub: z.string().min(1).max(255),
-  nonce: z.string(),
-  aud: z.union([z.string(), z.array(z.string())]),
-  azp: z.string().optional(),
-  auth_time: z.number().int().nonnegative().optional(),
-  iat: z.number().int().nonnegative(),
-})
-
-/**
- * ID tokenの署名、発行者、宛先、期限、nonceを検証する。
- * 宛先が複数あるときは、azpがこのclientであることも求める。
- */
-export async function verifyOidcIdToken(
-  input: Readonly<{
-    token: string
-    configuration: OidcConfiguration
-    provider: Pick<OidcProviderMetadata, "issuer" | "algorithms" | "keys">
-    nonce: string
-    now: Date
-  }>,
-): Promise<OidcIdTokenClaims | null> {
-  try {
-    const verified = await jwtVerify(input.token, input.provider.keys, {
-      algorithms: [...input.provider.algorithms],
-      issuer: input.provider.issuer,
-      audience: input.configuration.clientId,
-      currentDate: input.now,
-      requiredClaims: ["exp", "iat", "sub", "nonce"],
-    })
-    const claims = claimsSchema.safeParse(verified.payload)
-    if (!claims.success || claims.data.nonce !== input.nonce) return null
-    const audiences = typeof claims.data.aud === "string" ? [claims.data.aud] : claims.data.aud
-    if (audiences.some((audience) => input.configuration.excludedAudiences.includes(audience))) {
-      return null
-    }
-    if (audiences.length > 1 && claims.data.azp !== input.configuration.clientId) return null
-    if (claims.data.azp !== undefined && claims.data.azp !== input.configuration.clientId) {
-      return null
-    }
-    const authTime = claims.data.auth_time
-    const nowSeconds = Math.floor(input.now.getTime() / 1_000)
-    if (
-      claims.data.iat > nowSeconds ||
-      (authTime !== undefined && (authTime > nowSeconds || authTime > claims.data.iat))
-    )
-      return null
-    return Object.freeze({
-      subject: claims.data.sub,
-      authenticatedAt: authTime === undefined ? null : new Date(authTime * 1_000),
-    })
-  } catch {
-    return null
   }
 }

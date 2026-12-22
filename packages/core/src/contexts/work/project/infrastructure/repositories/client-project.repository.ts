@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { sql } from "drizzle-orm"
 import {
   projectRecords,
@@ -12,7 +14,6 @@ import {
   ClientProjectChangeValue,
   type ClientProjectChange,
 } from "@open-base/core/work/project/domain/values/client-project-change.value"
-import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
 import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
@@ -89,7 +90,7 @@ export class ClientProjectRepository {
       ])
     )[0]
     const prior = result?.results[0]
-    if (!prior) throw new ClientProjectError(409, "client_project_write_conflict")
+    if (!prior) return new ConflictError("client_project_write_conflict")
     return ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))
   }
   requireCapacity(
@@ -153,7 +154,7 @@ export class ClientProjectRepository {
       occurredAt: this.c.var.revisions.access.now,
     })
     if (event instanceof Error)
-      throw new ClientProjectError(503, "client_project_audit_unavailable")
+      return new UnavailableError("client_project_audit_unavailable", undefined, { cause: event })
     const audit = new OpenAuditWriter(this.c).prepareAppend(event)
     try {
       await db.batch([...this.c.var.revisions.access.guards, ...references, ...writes, ...audit])
@@ -162,13 +163,15 @@ export class ClientProjectRepository {
       const replay = await this.replay(key, command)
       if (replay !== null) return replay
       if (references.length && error instanceof Error && /malformed JSON/i.test(error.message))
-        throw new ClientProjectError(409, "client_project_reference_unavailable")
+        return new ConflictError("client_project_reference_unavailable", undefined, {
+          cause: error,
+        })
       if (
         !(error instanceof Error) ||
         !/constraint|client_project_revision_conflict/i.test(error.message)
       )
-        throw new ClientProjectError(503, "client_project_write_unavailable")
-      throw new ClientProjectError(409, "client_project_write_conflict")
+        return new UnavailableError("client_project_write_unavailable", undefined, { cause: error })
+      return new ConflictError("client_project_write_conflict", undefined, { cause: error })
     }
   }
 
@@ -214,18 +217,18 @@ export class ClientProjectRepository {
     )[0]
     const prior = result?.results[0]
     if (prior === undefined) return null
-    if (
-      !sameJson(
-        this.toFields(ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))),
-        command,
-      )
-    )
-      throw new ClientProjectError(409, "idempotency_key_reused")
+    const stored = ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))
+    if (stored instanceof ApplicationError) return stored
+    if (!sameJson(this.toFields(stored), command))
+      return new ConflictError("idempotency_key_reused")
     return { id: prior.id, revision: prior.revision }
   }
 
   private present(row: Row) {
-    const command = this.toRecord(ClientProjectEntity.restore(JSON.parse(row.snapshot_json)))
+    const entity = ClientProjectEntity.restore(JSON.parse(row.snapshot_json))
+    // 保存した版を読めなければ、一覧の全体を中断する。
+    if (entity instanceof ApplicationError) throw entity
+    const command = this.toRecord(entity)
     const record = omitKeys(command, ["expected_revision", "reason"])
     const actual = row.actual_minutes
     const forecast =

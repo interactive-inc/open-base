@@ -1,8 +1,18 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import { expect, test } from "vitest"
 import { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
 import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import type { TargetOutlook } from "@open-base/core/commerce/target/lib/target-outlook-rules"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const creator = crypto.randomUUID()
 const record: TargetRecord = {
@@ -51,26 +61,32 @@ const command = {
 test("写しは有効な目標を管理できる人が最新の版を指定したときだけ取れる", () => {
   const target = { revision: 1, record }
   const taken = TargetSnapshotEntity.take(command, { employeeId: creator, target, outlook })
-  if (typeof taken === "string") throw new Error(taken)
+  if (taken instanceof ApplicationError) throw taken
   expect(TargetSnapshotRepository.revisionOf(taken)).toMatchObject({
     expected_revision: 0,
     taken_by: creator,
     outlook,
   })
-  expect(
+  expectFailure(
     TargetSnapshotEntity.take(command, { employeeId: crypto.randomUUID(), target, outlook }),
-  ).toBe("target_manager_required")
-  expect(
+    ConflictError,
+    "target_manager_required",
+  )
+  expectFailure(
     TargetSnapshotEntity.take(
       { ...command, target_revision: 2 },
       { employeeId: creator, target, outlook },
     ),
-  ).toBe("target_revision_conflict")
-  expect(
+    ConflictError,
+    "target_revision_conflict",
+  )
+  expectFailure(
     TargetSnapshotEntity.take(command, {
       employeeId: creator,
       target: { revision: 1, record: { ...record, status: "cancelled", action: "cancel" } },
       outlook,
     }),
-  ).toBe("target_cancelled")
+    ConflictError,
+    "target_cancelled",
+  )
 })

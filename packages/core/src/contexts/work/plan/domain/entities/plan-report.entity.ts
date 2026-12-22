@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
 import { z } from "zod"
 import type { PlanPhaseSnapshot } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
@@ -10,15 +11,6 @@ export const planReportSnapshotSchema = PlanReportChangeValue.schema.extend({
   status: z.enum(["recorded", "void"]),
 })
 export type PlanReportSnapshot = z.infer<typeof planReportSnapshotSchema>
-
-export type PlanReportFailure =
-  | "plan_report_revision_conflict"
-  | "plan_report_void"
-  | "invalid_plan_report_transition"
-  | "plan_reporter_required"
-  | "plan_reporter_not_assigned"
-  | "plan_report_in_future"
-  | "plan_phase_cancelled"
 
 export type PlanReportChangeContext = Readonly<{
   /** 記録する人の従業員。 */
@@ -83,25 +75,28 @@ export class PlanReportEntity {
     previous: PlanReportSnapshot | null,
     input: PlanReportChangeValue,
     context: PlanReportChangeContext,
-  ): PlanReportEntity | PlanReportFailure {
+  ): PlanReportEntity | ApplicationError {
     const next = new PlanReportChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "plan_report_revision_conflict"
+      return new ConflictError("plan_report_revision_conflict")
     if (!previous) {
-      if (next.action !== "record") return "invalid_plan_report_transition"
-      if (context.phase.id !== next.phase_id) return "invalid_plan_report_transition"
-      if (context.phase.status !== "active") return "plan_phase_cancelled"
-      if (context.phase.assignee_id !== context.employeeId) return "plan_reporter_not_assigned"
-      if (next.reported_on > context.today) return "plan_report_in_future"
+      if (next.action !== "record") return new ConflictError("invalid_plan_report_transition")
+      if (context.phase.id !== next.phase_id)
+        return new ConflictError("invalid_plan_report_transition")
+      if (context.phase.status !== "active") return new ConflictError("plan_phase_cancelled")
+      if (context.phase.assignee_id !== context.employeeId)
+        return new ConflictError("plan_reporter_not_assigned")
+      if (next.reported_on > context.today) return new ConflictError("plan_report_in_future")
     } else {
-      if (previous.reporter_id !== context.employeeId) return "plan_reporter_required"
-      if (previous.status !== "recorded") return "plan_report_void"
+      if (previous.reporter_id !== context.employeeId)
+        return new ConflictError("plan_reporter_required")
+      if (previous.status !== "recorded") return new ConflictError("plan_report_void")
       if (
         previous.id !== next.id ||
         next.action === "record" ||
         previous.reported_on !== next.reported_on
       )
-        return "invalid_plan_report_transition"
+        return new ConflictError("invalid_plan_report_transition")
       if (
         next.action === "void" &&
         (previous.phase_id !== next.phase_id ||
@@ -109,12 +104,13 @@ export class PlanReportEntity {
           previous.work !== next.work ||
           previous.issues !== next.issues)
       )
-        return "invalid_plan_report_transition"
+        return new ConflictError("invalid_plan_report_transition")
       if (previous.phase_id !== next.phase_id) {
         if (context.phase.id !== next.phase_id || context.phase.project_id !== previous.project_id)
-          return "invalid_plan_report_transition"
-        if (context.phase.status !== "active") return "plan_phase_cancelled"
-        if (context.phase.assignee_id !== context.employeeId) return "plan_reporter_not_assigned"
+          return new ConflictError("invalid_plan_report_transition")
+        if (context.phase.status !== "active") return new ConflictError("plan_phase_cancelled")
+        if (context.phase.assignee_id !== context.employeeId)
+          return new ConflictError("plan_reporter_not_assigned")
       }
     }
     return new PlanReportEntity({

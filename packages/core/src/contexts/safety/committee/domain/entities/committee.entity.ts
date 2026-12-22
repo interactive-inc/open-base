@@ -1,11 +1,6 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
 
-export type CommitteeFailure =
-  | "committee_first_revision_invalid"
-  | "committee_reason_required"
-  | "committee_dissolved"
-  | "committee_kind_fixed"
-  | "committee_chair_invalid"
 type CommitteeMembers = {
   employee_id: string
   seat:
@@ -59,15 +54,15 @@ export class CommitteeEntity {
   static change(
     previous: CommitteeChangeValue | null,
     input: CommitteeChangeValue,
-  ): CommitteeEntity | CommitteeFailure {
+  ): CommitteeEntity | ApplicationError {
     const next = new CommitteeChangeValue(input)
     if (!previous && (next.status !== "active" || next.reason !== null))
-      return "committee_first_revision_invalid"
-    if (previous && next.reason === null) return "committee_reason_required"
-    if (previous?.status === "dissolved") return "committee_dissolved"
-    if (previous && previous.kind !== next.kind) return "committee_kind_fixed"
+      return new ConflictError("committee_first_revision_invalid")
+    if (previous && next.reason === null) return new ConflictError("committee_reason_required")
+    if (previous?.status === "dissolved") return new ConflictError("committee_dissolved")
+    if (previous && previous.kind !== next.kind) return new ConflictError("committee_kind_fixed")
     if (next.members.filter((member) => member.seat === "chair").length !== 1)
-      return "committee_chair_invalid"
+      return new ConflictError("committee_chair_invalid")
     return new CommitteeEntity({
       id: next.id,
       baseRevision: next.expected_revision,

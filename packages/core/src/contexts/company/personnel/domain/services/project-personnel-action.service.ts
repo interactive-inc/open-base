@@ -22,7 +22,7 @@ import {
   type PersonnelActionInput,
   personnelActionInputSchema,
 } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { splitAssignmentManagerPeriod } from "@open-base/core/company/organization/lib/assignment-manager-period"
@@ -122,7 +122,7 @@ export class ProjectPersonnelActionService {
             (period) =>
               period.employeeId === context.command.employeeId &&
               period.assignmentType === "primary" &&
-              periodContainsDate(period, input.eventOn),
+              new HalfOpenPeriod(period).containsDate(input.eventOn),
           )
         : undefined
 
@@ -261,7 +261,7 @@ export class ProjectPersonnelActionService {
     const current = context.schedule.statuses.find(
       (period) =>
         period.employeeId === context.command.employeeId &&
-        periodContainsDate(period, input.eventOn),
+        new HalfOpenPeriod(period).containsDate(input.eventOn),
     )
     const requiredStatus = input.kind === "leave_started" ? "active" : "leave"
     const nextStatus = input.kind === "leave_started" ? "leave" : "active"
@@ -329,7 +329,7 @@ export class ProjectPersonnelActionService {
             period.responsibilityType,
           ) === "MANAGER" &&
           period.organizationUnitId === departmentReference.organizationUnitId &&
-          periodContainsDate(period, input.eventOn),
+          new HalfOpenPeriod(period).containsDate(input.eventOn),
       )
 
       if (current === undefined) {

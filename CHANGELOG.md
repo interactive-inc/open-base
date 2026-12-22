@@ -4,6 +4,9 @@
 
 ## 未リリース
 
+- 互換性のない変更。Core のユースケース、ドメイン、Repository と公開操作は、失敗を文字列ではなく `@open-base/core/lib/errors` の派生で返す。識別子は `code` に入る。回数の上限のための `TooManyRequestsError` を加えた。HTTP の状態番号と `error` の文字列は変えず、応答に `code` を加えた。
+- 互換性のない変更。Core の公開経路を一つのファイルに一つの処理へ分けた。`createContext`、`withRevisionAccess`、`WriteEffect` は `lib/database` の同名のファイル、`omitKeys` と `sameJson` は `lib/object`、`RevisionAccess` は `lib/d1/revision-access`、封筒の記録の操作は `lib/crypto` の `seal-record` と `open-record` に移した。半開区間の関数は `lib/period/half-open-period` の `HalfOpenPeriod` にまとめた。
+- 5xx で終わる API の失敗を、例外の名前、識別子、原因、呼び出しの行とともに必ず記録し、応答に `request_id` を入れるようにした。`ERROR_REPORTER` を構成すると同じ内容を障害の収集先へ渡す。
 - 互換性のない変更。Core の Application と Infrastructure は `@open-base/core/lib/database/execution-context` の `Context` を受け取る。Repository は `new Repository(c)`、追加の依存があるユースケースは `new UseCase(c, deps).execute(props)` で呼び出す。台帳の読み書きは `RevisionStore` に集約した。認可後に `withRevisionAccess(c, actor)` が返す実行環境を渡し、`c.var.revisions` を使う。
 - 社外の人物に、社内の人のメールアドレスを外部リンクとして持たせないようにした。人物の保存と登録は、新しく持たせる種類 `email` の外部リンクが、会社営業日に在籍する従業員（休職を含む）か、閉じていないアカウントの取り消していない本人確認の連絡先のものなら `person_internal_email`（409）で拒否し、何も書かない。同じ条件を保存と同じバッチでも確かめる。前の版が持つメールアドレスは確かめ直さない。公開の条件として、Companyの `company/workforce/interface/queries/employee-holds-email-sql` とSystemの `system/identity/interface/queries/account-holds-email-sql` を足した。破壊的な変更で、`savePerson` と `registerPerson` の `Context` は `staff`（`InternalEmailCheck`）を求める（`.docs/decisions/011-external-links.md`）。
 - 同じ冪等キーの再送で前の結果を返す前に、呼んだ人が今もその記録を読めるかを確かめ直すようにした。評価のシートの作成、変更、提出、判断、取消の再送は、閲覧の権限、在籍、判断の資格、委任を失った人には `404 sheet_not_found` で答え、中身を返さない（`ReviewAccessAdapter.revealReplay`）。問い合わせの消去の再送と消去済みの答えも、引き上げた事案を読めなくなった人には `inquiry_not_found` で答える。破壊的な変更で、`ReviewSheetRepository.save` は再送の前に確かめる `reveal` を五つ目の引数に受け取る。

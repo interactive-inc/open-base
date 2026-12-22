@@ -1,18 +1,10 @@
+import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import {
   InquiryHarassmentValue,
   type InquiryHarassmentChange,
   type StoredInquiryHarassment,
 } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
-
-export type InquiryHarassmentFailure =
-  | "inquiry_harassment_revision_conflict"
-  | "inquiry_harassment_subject_fixed"
-  | "inquiry_harassment_transition_invalid"
-  | "inquiry_harassment_raised_in_future"
-  | "inquiry_escalation_role_unset"
-  | "inquiry_escalation_role_mismatch"
-  | "inquiry_individual_number_detected"
 
 type Props = Readonly<{
   id: string
@@ -62,12 +54,12 @@ export class InquiryHarassmentEntity {
     input: InquiryHarassmentChange,
     today: string,
     escalationRole: string | null,
-  ): InquiryHarassmentEntity | InquiryHarassmentFailure {
+  ): InquiryHarassmentEntity | ConflictError | UnprocessableError {
     const next = new InquiryHarassmentValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "inquiry_harassment_revision_conflict"
+      return new ConflictError("inquiry_harassment_revision_conflict")
     if (individualNumberRules.containsIndividualNumber(next.reason))
-      return "inquiry_individual_number_detected"
+      return new UnprocessableError("inquiry_individual_number_detected")
     if (
       previous &&
       (previous.id !== next.id ||
@@ -75,17 +67,18 @@ export class InquiryHarassmentEntity {
         previous.raised_on !== next.raised_on ||
         previous.raised_by_employee_id !== next.raised_by_employee_id)
     )
-      return "inquiry_harassment_subject_fixed"
+      return new ConflictError("inquiry_harassment_subject_fixed")
     if (
       previous
         ? previous.action !== "flagged" || next.action !== "escalated"
         : next.action !== "flagged"
     )
-      return "inquiry_harassment_transition_invalid"
-    if (next.raised_on > today) return "inquiry_harassment_raised_in_future"
+      return new ConflictError("inquiry_harassment_transition_invalid")
+    if (next.raised_on > today) return new ConflictError("inquiry_harassment_raised_in_future")
     if (next.action === "escalated") {
-      if (escalationRole === null) return "inquiry_escalation_role_unset"
-      if (next.escalated_to !== escalationRole) return "inquiry_escalation_role_mismatch"
+      if (escalationRole === null) return new ConflictError("inquiry_escalation_role_unset")
+      if (next.escalated_to !== escalationRole)
+        return new ConflictError("inquiry_escalation_role_mismatch")
     }
     return new InquiryHarassmentEntity({
       id: next.id,

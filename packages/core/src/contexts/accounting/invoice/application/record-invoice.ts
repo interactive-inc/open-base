@@ -1,19 +1,17 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InvoiceRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  InvoiceEntity,
-  invoiceCommandOf,
-} from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
+import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import type { InvoiceOrderAgreement } from "@open-base/core/accounting/invoice/domain/services/check-invoice-order.service"
 
 /** 下書きと訂正の版の発行者と税額、計算に使った登録情報の版を同じバッチで確かめる文。 */
 export type InvoiceDrafting<Effect extends object> =
   | Readonly<{ issuer: unknown; tax: unknown; guards: readonly Effect[] }>
-  | "invoice_issuer_unregistered"
-  | "invoice_tax_rounding_unset"
-  | "invoice_tax_invalid"
+  | ConflictError
 
 export type InvoiceReferences<Effect extends object> = Readonly<{
   accountId: string
@@ -32,7 +30,7 @@ export type InvoiceReferences<Effect extends object> = Readonly<{
   /** 取引先、契約、発行者の登録情報を、版の追記と同じバッチで確かめる文。 */
   references: (invoice: InvoiceEntity) => Promise<readonly Effect[]>
   /** 交付の版と同じバッチに並べる、他のcontextへの引き渡し（仕訳の下書きなど）の文。 */
-  effects: (invoice: InvoiceEntity, key: string) => Promise<readonly Effect[] | string>
+  effects: (invoice: InvoiceEntity, key: string) => Promise<readonly Effect[] | ApplicationError>
 }>
 
 type Deps = Readonly<{
@@ -96,7 +94,7 @@ export class RecordInvoice {
 
   async execute(props: Props) {
     const plan = await this.planInvoice(omitKeys(props, ["key"]), props.key)
-    if (typeof plan === "string") return plan
+    if (plan instanceof ApplicationError) return plan
     if ("replay" in plan) return plan.replay
     return this.deps.invoiceRepository.save(plan.invoice, props.key, plan.references, plan.effects)
   }
@@ -111,15 +109,15 @@ export class RecordInvoice {
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
     if (replay)
-      return sameJson(invoiceCommandOf(replay.snapshot), command)
+      return sameJson(InvoiceEntity.commandOf(replay.snapshot), command)
         ? { replay: { id: command.id, revision: replay.revision } }
-        : ("idempotency_key_reused" as const)
+        : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision)
-      return "invoice_revision_conflict" as const
+      return new ConflictError("invoice_revision_conflict")
     const change = command.change
     const drafting = change.type === "drafted" || change.type === "revised"
     const drafted = drafting ? await this.deps.draft(command) : null
-    if (typeof drafted === "string") return drafted
+    if (drafted instanceof ApplicationError) return drafted
     const approving = change.type === "issued" || change.type === "voided"
     const author = change.type === "issued" ? latest?.prepared_by : this.deps.accountId
     const authorization =
@@ -142,9 +140,9 @@ export class RecordInvoice {
       original,
       order: order?.agreement ?? null,
     })
-    if (typeof invoice === "string") return invoice
+    if (invoice instanceof ApplicationError) return invoice
     const effects = await this.deps.effects(invoice, key)
-    if (typeof effects === "string") return effects
+    if (effects instanceof ApplicationError) return effects
     const references = [
       ...(authorization ? [authorization.guard] : []),
       ...(drafted?.guards ?? []),

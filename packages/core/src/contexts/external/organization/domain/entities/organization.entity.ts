@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   OrganizationChangeValue,
   type OrganizationRegistration,
@@ -6,11 +7,6 @@ import {
   MAX_EXTERNAL_LINKS,
   type ExternalLink,
 } from "@open-base/core/lib/validation/external-link.schema"
-
-export type OrganizationFailure =
-  | "organization_revision_conflict"
-  | "invalid_organization_transition"
-  | "organization_registration_limit_exceeded"
 
 /** 外部リンクを省いた版に、前の版の外部リンクを引き継ぐ。項目の並びは命令の形にそろえる。 */
 const carryLinks = (command: OrganizationChangeValue, previous: OrganizationChangeValue | null) =>
@@ -70,11 +66,12 @@ export class OrganizationEntity {
   static change(
     previous: OrganizationChangeValue | null,
     input: OrganizationChangeValue,
-  ): OrganizationEntity | OrganizationFailure {
+  ): OrganizationEntity | ConflictError {
     const next = Object.freeze(carryLinks(new OrganizationChangeValue(input), previous))
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "organization_revision_conflict"
-    if (previous && previous.id !== next.id) return "invalid_organization_transition"
+      return new ConflictError("organization_revision_conflict")
+    if (previous && previous.id !== next.id)
+      return new ConflictError("invalid_organization_transition")
     return new OrganizationEntity({
       id: next.id,
       baseRevision: next.expected_revision,
@@ -124,7 +121,7 @@ export class OrganizationEntity {
   static absorb(
     current: OrganizationChangeValue,
     registration: OrganizationRegistration,
-  ): OrganizationEntity | OrganizationFailure | null {
+  ): OrganizationEntity | ConflictError | null {
     const known = new Set([current.name, ...current.aliases])
     const aliases = [
       ...current.aliases,
@@ -137,7 +134,7 @@ export class OrganizationEntity {
       aliases.length > OrganizationChangeValue.MAX_ORGANIZATION_ALIASES ||
       links.length > MAX_EXTERNAL_LINKS
     )
-      return "organization_registration_limit_exceeded"
+      return new ConflictError("organization_registration_limit_exceeded")
     const fields = OrganizationChangeValue.schema.parse({
       id: current.id,
       name: current.name,

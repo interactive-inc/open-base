@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 import {
   type InvoiceTaxResult,
@@ -32,7 +33,7 @@ export class CheckInvoiceOriginalService {
       original.status !== (invoice.kind === "return" ? "issued" : "voided") ||
       invoice.issued_on < original.issued_on
     )
-      return "invoice_original_invalid" as const
+      return new ConflictError("invoice_original_invalid")
     if (invoice.kind === "invoice") return null
     const limits = new Map(
       original.tax_result.groups.map((group) => [
@@ -46,6 +47,6 @@ export class CheckInvoiceOriginalService {
       const limit = limits.get(invoiceTaxRules.groupKey(group))
       return limit !== undefined && BigInt(group.total_minor) <= limit
     })
-    return within ? null : ("invoice_return_exceeds" as const)
+    return within ? null : new ConflictError("invoice_return_exceeds")
   }
 }

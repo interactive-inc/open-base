@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
 
@@ -39,13 +41,13 @@ export class RecordInventoryLocation {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const closing = props.status === "closed"
     const entries = closing
       ? await this.deps.inventoryEntryAdapter.readEntries({ location_id: props.id })
       : []
     const location = InventoryLocationEntity.change(latest, omitKeys(props, ["key"]), { entries })
-    if (typeof location === "string") return location
+    if (location instanceof ApplicationError) return location
     return this.deps.inventoryLocationRepository.save(
       location,
       props.key,

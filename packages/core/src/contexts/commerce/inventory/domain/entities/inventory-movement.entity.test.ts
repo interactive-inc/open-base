@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InventoryMovementCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import { expect, test } from "vitest"
 import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
@@ -13,6 +14,15 @@ import {
   nextId,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
 
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
+
 function stocked() {
   const item = itemOf()
   const main = locationOf()
@@ -27,13 +37,19 @@ test("在庫を超える出庫と、過去の日付で後の日の在庫を負�
   const ledger = ledgerOf({ items: [item], locations: [main, shop], movements: [receipt, later] })
   const record = (movement: InventoryMovementCommand) =>
     InventoryMovementEntity.record(movement, ledger)
-  expect(record(issueOf(main.id, "2027-01-21", [{ item_id: item.id, quantity: 3 }]))).toBe(
+  expectFailure(
+    record(issueOf(main.id, "2027-01-21", [{ item_id: item.id, quantity: 3 }])),
+    ConflictError,
     "inventory_on_hand_negative",
   )
-  expect(record(issueOf(main.id, "2027-01-05", [{ item_id: item.id, quantity: 1 }]))).toBe(
+  expectFailure(
+    record(issueOf(main.id, "2027-01-05", [{ item_id: item.id, quantity: 1 }])),
+    ConflictError,
     "inventory_on_hand_negative",
   )
-  expect(record(issueOf(main.id, "2027-01-15", [{ item_id: item.id, quantity: 3 }]))).toBe(
+  expectFailure(
+    record(issueOf(main.id, "2027-01-15", [{ item_id: item.id, quantity: 3 }])),
+    ConflictError,
     "inventory_on_hand_negative",
   )
   const accepted = record(issueOf(main.id, "2027-01-15", [{ item_id: item.id, quantity: 2 }]))
@@ -60,17 +76,19 @@ test("移動は出す置き場の減と入れる置き場の増に分け、出�
     ledger,
   )
   expect(moved).toBeInstanceOf(InventoryMovementEntity)
-  if (typeof moved === "string") return
+  if (moved instanceof ApplicationError) return
   expect(moved.entries.map((entry) => [entry.location_id, entry.quantity])).toEqual([
     [main.id, -4],
     [shop.id, 4],
   ])
-  expect(
+  expectFailure(
     InventoryMovementEntity.record(
       transferOf(shop.id, main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
       ledger,
     ),
-  ).toBe("inventory_on_hand_negative")
+    ConflictError,
+    "inventory_on_hand_negative",
+  )
   expect(() =>
     InventoryMovementEntity.record(
       transferOf(main.id, main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
@@ -96,25 +114,37 @@ test("未来の日付、知らない品目、単位の違い、閉鎖した置�
   const ledger = ledgerOf({ items: [item, ended], locations: [main, shop, closed] })
   const record = (movement: InventoryMovementCommand) =>
     InventoryMovementEntity.record(movement, ledger)
-  expect(record(receiptOf(main.id, "2027-04-11", [{ item_id: item.id, quantity: 1 }]))).toBe(
+  expectFailure(
+    record(receiptOf(main.id, "2027-04-11", [{ item_id: item.id, quantity: 1 }])),
+    ConflictError,
     "inventory_movement_in_future",
   )
-  expect(record(receiptOf(main.id, "2027-01-10", [{ item_id: nextId(), quantity: 1 }]))).toBe(
+  expectFailure(
+    record(receiptOf(main.id, "2027-01-10", [{ item_id: nextId(), quantity: 1 }])),
+    ConflictError,
     "inventory_item_not_found",
   )
-  expect(record(receiptOf(main.id, "2026-12-31", [{ item_id: item.id, quantity: 1 }]))).toBe(
+  expectFailure(
+    record(receiptOf(main.id, "2026-12-31", [{ item_id: item.id, quantity: 1 }])),
+    ConflictError,
     "inventory_item_not_effective",
   )
   const grams = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 1 }])
   grams.lines[0] = { ...grams.lines[0]!, unit: "gram" }
-  expect(record(grams)).toBe("inventory_unit_mismatch")
-  expect(record(receiptOf(shop.id, "2027-02-01", [{ item_id: item.id, quantity: 1 }]))).toBe(
+  expectFailure(record(grams), ConflictError, "inventory_unit_mismatch")
+  expectFailure(
+    record(receiptOf(shop.id, "2027-02-01", [{ item_id: item.id, quantity: 1 }])),
+    ConflictError,
     "inventory_location_not_active",
   )
-  expect(record(receiptOf(nextId(), "2027-02-01", [{ item_id: item.id, quantity: 1 }]))).toBe(
+  expectFailure(
+    record(receiptOf(nextId(), "2027-02-01", [{ item_id: item.id, quantity: 1 }])),
+    ConflictError,
     "inventory_location_not_found",
   )
-  expect(record(receiptOf(main.id, "2027-03-01", [{ item_id: item.id, quantity: 1 }]))).toBe(
+  expectFailure(
+    record(receiptOf(main.id, "2027-03-01", [{ item_id: item.id, quantity: 1 }])),
+    ConflictError,
     "inventory_item_discontinued",
   )
   expect(
@@ -139,12 +169,16 @@ test("確定した棚卸が数えた日までの増減は締め、後の日と�
   })
   const record = (movement: InventoryMovementCommand) =>
     InventoryMovementEntity.record(movement, ledger)
-  expect(record(receiptOf(main.id, "2027-01-31", [{ item_id: item.id, quantity: 1 }]))).toBe(
+  expectFailure(
+    record(receiptOf(main.id, "2027-01-31", [{ item_id: item.id, quantity: 1 }])),
+    ConflictError,
     "inventory_period_counted",
   )
-  expect(
+  expectFailure(
     record(transferOf(shop.id, main.id, "2027-01-20", [{ item_id: item.id, quantity: 1 }])),
-  ).toBe("inventory_period_counted")
+    ConflictError,
+    "inventory_period_counted",
+  )
   expect(
     record(receiptOf(main.id, "2027-02-01", [{ item_id: item.id, quantity: 1 }])),
   ).toBeInstanceOf(InventoryMovementEntity)
@@ -158,10 +192,12 @@ test("棚卸の差異の調整は人やAIが直接記録できない", () => {
   const ledger = ledgerOf({ items: [item], locations: [main], movements: [receipt] })
   const damage = adjustmentOf(main.id, "2027-01-12", [{ item_id: item.id, quantity: -2 }])
   expect(InventoryMovementEntity.record(damage, ledger)).toBeInstanceOf(InventoryMovementEntity)
-  expect(
+  expectFailure(
     InventoryMovementEntity.record(
       { ...damage, cause: "count_difference", stocktake: { id: nextId(), revision: 2 } },
       ledger,
     ),
-  ).toBe("inventory_stocktake_adjustment_reserved")
+    ConflictError,
+    "inventory_stocktake_adjustment_reserved",
+  )
 })

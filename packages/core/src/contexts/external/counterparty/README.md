@@ -21,8 +21,8 @@
 
 ## 削除
 
-取引先は理由を省いて直せ、どの記録も指していなければ全ての版ごと消せる（`application/delete-customer`）。商談、見積、受注、契約、購買、請求と入金、経費、仕訳、消費税の区分、案件、ライセンス、拡張の記録、問い合わせからの参照は、合成側（`apps/web/src/api/http/counterparty-references.ts`）が各所有者の `interface/queries/require-counterparty-unreferenced-by-*` などの文を削除と同じバッチに並べて確かめる（`counterparty_referenced`）。人物と組織を消すときは、`interface/queries/require-subject-unreferenced-by-counterparties` が、取引先のどの版もそれを主体にしていないことを確かめる文を返す。
+取引先は理由を省いて直せ、どの記録も指していなければ全ての版ごと消せる（`application/delete-customer`）。商談、見積、受注、契約、購買、請求と入金、経費、仕訳、消費税の区分、案件、ライセンス、拡張の記録、問い合わせからの参照は、合成側（`apps/web/src/api/http/external/counterparty-references.ts`）が各所有者の `interface/queries/require-counterparty-unreferenced-by-*` などの文を削除と同じバッチに並べて確かめる（`counterparty_referenced`）。人物と組織を消すときは、`interface/queries/require-subject-unreferenced-by-counterparties` が、取引先のどの版もそれを主体にしていないことを確かめる文を返す。
 
 ## 検証
 
-主体の形と区分の対応は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、主体の機能と権限、記録の無い主体、主体の重なり、主体の固定は `apps/web/src/routes/external.counterparties.d1.test.ts`、既存の取引先の移行は `apps/web/src/api/http/external-affiliations-contacts-migration.d1.test.ts` でローカルD1に対して確かめる。
+主体の形と区分の対応は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、主体の機能と権限、記録の無い主体、主体の重なり、主体の固定は `apps/web/src/routes/external.counterparties.d1.test.ts`、既存の取引先の移行は `apps/web/src/api/http/external/external-affiliations-contacts-migration.d1.test.ts` でローカルD1に対して確かめる。

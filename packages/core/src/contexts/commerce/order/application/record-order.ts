@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import type { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
 import {
   type ApprovedQuotation,
@@ -60,22 +63,22 @@ export class RecordOrder {
       const stored = omitKeys(replay.snapshot, ["agreement"])
       return sameJson(stored, omitKeys(props, ["key", "accountId", "procedure", "at"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const references: WriteEffect[] = []
     let approved: ApprovedQuotation | null = null
     if (props.status === "cancelled") {
       references.push(this.deps.requireUnallocated(props.id))
     } else {
-      if (!props.procedure) return "order_approval_unavailable"
+      if (!props.procedure) return new UnavailableError("order_approval_unavailable")
       const quotation = await this.deps.readQuotation(props.quotation_id, props.quotation_revision)
-      if (!quotation) return "order_approval_invalid"
+      if (!quotation) return new ConflictError("order_approval_invalid")
       const current = quotation.current
       const procedure = new ApprovalService().procedureFor(
         props.procedure,
         current.payload.currency,
       )
-      if (!procedure) return "order_approval_invalid"
+      if (!procedure) return new ConflictError("order_approval_invalid")
       const authorization = await this.deps.approval.execute({
         number: props.application_number,
         author: current.submittedBy,
@@ -84,8 +87,12 @@ export class RecordOrder {
         procedure,
         at: props.at,
       })
-      if (authorization === "approval_unavailable") return "order_approval_unavailable"
-      if (authorization === "approval_invalid") return "order_approval_invalid"
+      if (authorization instanceof UnavailableError)
+        return new UnavailableError("order_approval_unavailable", undefined, {
+          cause: authorization,
+        })
+      if (authorization instanceof ApplicationError)
+        return new ConflictError("order_approval_invalid", undefined, { cause: authorization })
       this.deps.onApproved()
       approved = { approval: authorization.approval, payload: current.payload }
       references.push(authorization.guard, ...quotation.guards())
@@ -95,7 +102,7 @@ export class RecordOrder {
       omitKeys(props, ["key", "accountId", "procedure", "at"]),
       approved,
     )
-    if (!order) return "invalid_order_transition"
+    if (!order) return new ConflictError("invalid_order_transition")
     return this.deps.orderRepository.save(order, props.key, references)
   }
 }

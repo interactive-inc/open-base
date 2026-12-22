@@ -5,8 +5,10 @@ import { IncidentReportChange } from "@open-base/core/compliance/incident/domain
 import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting/reporting-input-rules"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
-import { apiRequest } from "@/mcp/lib/api-client"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { readOnly, write } from "@/mcp/lib/api-tool"
+import { segment } from "@/mcp/lib/segment"
+import { apiRequest } from "@/mcp/lib/api-request"
 
 const root = "/compliance/incidents"
 const path = (id: string, resource?: string) =>

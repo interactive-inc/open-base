@@ -1,3 +1,5 @@
+import { ConflictError } from "@open-base/core/lib/errors"
+import { OrganizationAmbiguousError } from "@open-base/core/external/organization/domain/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -69,7 +71,7 @@ function fake(
       ) => {
         if (conflicts > 0) {
           conflicts -= 1
-          return "catalog_write_conflict" as const
+          return new ConflictError("catalog_write_conflict")
         }
         saved.push({ organization, after })
         return {
@@ -149,12 +151,16 @@ test("外部リンクが別々の組織に付いていれば選ばず、何も�
   const one = organizationOf({ links: [crm] })
   const two = organizationOf({ id: otherOrganizationId, links: [page] })
   const { context, saved, receipts } = fake({ matches: [one, two] })
-  expect(
-    await new RegisterOrganization(unitContext, context).execute({
-      ...registrationOf({ links: [crm, page] }),
-      key: "key",
-    }),
-  ).toEqual({ failure: "organization_ambiguous", organization_ids: [one.id, two.id] })
+  const refusal = await new RegisterOrganization(unitContext, context).execute({
+    ...registrationOf({ links: [crm, page] }),
+    key: "key",
+  })
+  expect(refusal).toBeInstanceOf(OrganizationAmbiguousError)
+  expect(refusal).toBeInstanceOf(ConflictError)
+  expect(refusal).toMatchObject({
+    code: "organization_ambiguous",
+    organizationIds: [one.id, two.id],
+  })
   expect(saved).toEqual([])
   expect(receipts).toEqual([])
 })
@@ -177,19 +183,25 @@ test("同じ冪等キーの再送は受付の結果を返し、内容が違え�
     revision: 1,
     outcome: "created",
   })
-  expect(
-    await new RegisterOrganization(unitContext, replayed.context).execute({
-      ...registrationOf({ name: "Other" }),
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RegisterOrganization(
+    unitContext,
+    replayed.context,
+  ).execute({
+    ...registrationOf({ name: "Other" }),
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(replayed.saved).toEqual([])
-  expect(
-    await new RegisterOrganization(unitContext, fake({ replay: true }).context).execute({
-      ...registrationOf(),
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused2 = await new RegisterOrganization(
+    unitContext,
+    fake({ replay: true }).context,
+  ).execute({
+    ...registrationOf(),
+    key: "key",
+  })
+  expect(idempotencyKeyReused2).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused2).toMatchObject({ code: "idempotency_key_reused" })
 })
 
 test("読んでから書くまでに別の要求が書けば読み直し、続けば競合を返す", async () => {
@@ -202,12 +214,15 @@ test("読んでから書くまでに別の要求が書けば読み直し、続�
   ).toMatchObject({
     outcome: "created",
   })
-  expect(
-    await new RegisterOrganization(unitContext, fake({ conflicts: 3 }).context).execute({
-      ...registrationOf(),
-      key: "key",
-    }),
-  ).toBe("catalog_write_conflict")
+  const catalogWriteConflict = await new RegisterOrganization(
+    unitContext,
+    fake({ conflicts: 3 }).context,
+  ).execute({
+    ...registrationOf(),
+    key: "key",
+  })
+  expect(catalogWriteConflict).toBeInstanceOf(ConflictError)
+  expect(catalogWriteConflict).toMatchObject({ code: "catalog_write_conflict" })
 })
 
 test("別名か外部リンクが上限を超える登録は書かない", async () => {
@@ -216,11 +231,16 @@ test("別名か外部リンクが上限を超える登録は書かない", async
     links: [crm],
   })
   const { context, saved } = fake({ matches: [current] })
-  expect(
-    await new RegisterOrganization(unitContext, context).execute({
-      ...registrationOf({ name: "New name" }),
-      key: "key",
-    }),
-  ).toBe("organization_registration_limit_exceeded")
+  const organizationRegistrationLimitExceeded = await new RegisterOrganization(
+    unitContext,
+    context,
+  ).execute({
+    ...registrationOf({ name: "New name" }),
+    key: "key",
+  })
+  expect(organizationRegistrationLimitExceeded).toBeInstanceOf(ConflictError)
+  expect(organizationRegistrationLimitExceeded).toMatchObject({
+    code: "organization_registration_limit_exceeded",
+  })
   expect(saved).toEqual([])
 })

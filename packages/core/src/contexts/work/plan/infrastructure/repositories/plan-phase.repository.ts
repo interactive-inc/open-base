@@ -1,6 +1,7 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { planPhaseRevisions as phases } from "@open-base/core/database/schema/work/plan/plans"
@@ -209,7 +210,10 @@ export class PlanPhaseRepository {
       expected_revision: phase.revision,
       references,
     })
-    if (result === "catalog_record_referenced") return "plan_phase_referenced" as const
-    return typeof result === "string" ? ("reference_unavailable" as const) : result
+    if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
+      return new ConflictError("plan_phase_referenced", undefined, { cause: result })
+    return result instanceof ApplicationError
+      ? new ConflictError("reference_unavailable", undefined, { cause: result })
+      : result
   }
 }

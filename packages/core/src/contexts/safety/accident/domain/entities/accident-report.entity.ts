@@ -1,18 +1,9 @@
+import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   AccidentChangeValue,
   type AccidentReport,
 } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 import { AccidentReportDue } from "@open-base/core/safety/accident/lib/reporting/accident-report-due"
-
-export type AccidentReportFailure =
-  | "accident_report_first_revision_invalid"
-  | "accident_report_reason_required"
-  | "accident_report_voided"
-  | "accident_report_content_fixed"
-  | "accident_not_found"
-  | "accident_report_quarter_mismatch"
-  | "accident_report_in_future"
-  | "accident_report_date_invalid"
 
 type Props = Readonly<{
   id: string
@@ -65,23 +56,24 @@ export class AccidentReportEntity {
     previous: AccidentReport | null,
     input: AccidentReport,
     context: Readonly<{ today: string; accidents: ReadonlyArray<AccidentChangeValue> }>,
-  ): AccidentReportEntity | AccidentReportFailure {
+  ): AccidentReportEntity | ApplicationError {
     const next = Object.freeze(AccidentChangeValue.accidentReportSchema.parse(input))
     if (!previous && (next.status !== "recorded" || next.reason !== null))
-      return "accident_report_first_revision_invalid"
-    if (previous && next.reason === null) return "accident_report_reason_required"
-    if (previous?.status === "voided") return "accident_report_voided"
+      return new ConflictError("accident_report_first_revision_invalid")
+    if (previous && next.reason === null)
+      return new ConflictError("accident_report_reason_required")
+    if (previous?.status === "voided") return new ConflictError("accident_report_voided")
     if (
       previous &&
       (previous.kind !== next.kind ||
         JSON.stringify(previous.accident_ids) !== JSON.stringify(next.accident_ids) ||
         JSON.stringify(previous.quarter) !== JSON.stringify(next.quarter))
     )
-      return "accident_report_content_fixed"
+      return new ConflictError("accident_report_content_fixed")
     const accidents = new Map(context.accidents.map((accident) => [accident.id, accident]))
     const referenced = next.accident_ids.map((accidentId) => accidents.get(accidentId))
     if (referenced.some((accident) => !accident || (!previous && accident.status !== "recorded")))
-      return "accident_not_found"
+      return new NotFoundError("accident_not_found")
     if (next.quarter) {
       const year = next.quarter.year
       const quarter = next.quarter.quarter
@@ -91,16 +83,16 @@ export class AccidentReportEntity {
           return of.year !== year || of.quarter !== quarter
         })
       )
-        return "accident_report_quarter_mismatch"
+        return new ConflictError("accident_report_quarter_mismatch")
     }
-    if (next.recorded_on !== context.today) return "accident_report_date_invalid"
-    if (next.submitted_on > context.today) return "accident_report_in_future"
+    if (next.recorded_on !== context.today) return new ConflictError("accident_report_date_invalid")
+    if (next.submitted_on > context.today) return new ConflictError("accident_report_in_future")
     if (
       referenced.some(
         (accident) => AccidentReportDue.accidentOccurredOn(accident!) > next.submitted_on,
       )
     )
-      return "accident_report_date_invalid"
+      return new ConflictError("accident_report_date_invalid")
     return new AccidentReportEntity({
       id: next.id,
       baseRevision: next.expected_revision,

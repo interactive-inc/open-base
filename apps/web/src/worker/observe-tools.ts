@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
-import { invocation, rayId, timed, measure } from "@/lib/http/telemetry"
+import { invocation, measure } from "@/lib/http/telemetry"
+import { rayId } from "@/lib/http/ray-id"
+import { timed } from "@/lib/http/timed"
 
 // ツール名はサーバーの登録時に確定し、クライアントが送った文字列を記録しない。
 export function observeTools(

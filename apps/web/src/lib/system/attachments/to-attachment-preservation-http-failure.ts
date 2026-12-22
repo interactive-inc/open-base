@@ -1,10 +1,11 @@
 import { isAuthorizationRejected } from "@open-base/core/system/authorization/interface/operations/utils"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { SystemHTTPExceptionProps } from "@/lib/system/errors"
 
 /** 保全の入力・競合・現在の資格の失敗を公開APIの結果へ変換する。 */
 export function toAttachmentPreservationHttpFailure(
-  cause: Error | "forbidden" | "conflict" | "not_found",
+  cause: Error | "forbidden",
 ): SystemHTTPExceptionProps {
   if (cause === "forbidden" || isAuthorizationRejected("human", cause))
     return {
@@ -13,18 +14,10 @@ export function toAttachmentPreservationHttpFailure(
       detail: "保全を操作する権限がありません",
       cause,
     }
-  if (cause === "conflict")
-    return {
-      status: 409,
-      code: "preservation_conflict",
-      detail: "保全の内容または対象の状態が変わっています",
-    }
-  if (cause === "not_found")
-    return {
-      status: 404,
-      code: "preservation_not_found",
-      detail: "保全が見つかりません",
-    }
+  if (cause instanceof ConflictError)
+    return { status: 409, code: cause.code, detail: cause.message, cause }
+  if (cause instanceof NotFoundError)
+    return { status: 404, code: cause.code, detail: cause.message, cause }
   if (cause instanceof SystemAttachmentError && cause.kind === "validation")
     return { status: 400, code: cause.code, detail: cause.message, cause }
   return {

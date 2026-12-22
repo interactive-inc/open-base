@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
@@ -43,7 +44,7 @@ export class CreateAttachmentPreservation {
     if (existing !== null)
       return existing.matchesCreation(command)
         ? { kind: "replayed" as const, preservation: existing }
-        : "conflict"
+        : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
     const preservation = AttachmentPreservationEntity.create({
       ...command,
       createdAt: props.now.toISOString(),
@@ -60,7 +61,7 @@ export class CreateAttachmentPreservation {
       audit,
     )
     if (written === "written") return { kind: "created" as const, preservation }
-    if (written instanceof Error) return written
+    if (!(written instanceof ConflictError)) return written
     const raced = await this.deps.attachmentPreservationRepository.find(
       this.deps.authorization,
       command.id,
@@ -68,6 +69,6 @@ export class CreateAttachmentPreservation {
     if (raced instanceof Error) return raced
     return raced !== null && raced.matchesCreation(command)
       ? { kind: "replayed" as const, preservation: raced }
-      : "conflict"
+      : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
   }
 }

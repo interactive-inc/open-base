@@ -1,6 +1,8 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
 
 type Deps = Readonly<{
@@ -43,9 +45,10 @@ export class RecordQuotation {
 
   async execute(props: Props) {
     const previous = await this.deps.quotationRepository.load(props.id, props.expected_revision)
-    if (!previous && props.expected_revision !== 0) return "quotation_revision_conflict"
+    if (!previous && props.expected_revision !== 0)
+      return new ConflictError("quotation_revision_conflict")
     const entity = QuotationEntity.change(previous, omitKeys(props, ["key"]))
-    if (!entity) return "invalid_quotation_transition"
+    if (!entity) return new ConflictError("invalid_quotation_transition")
     return this.deps.quotationRepository.save(
       entity,
       props.key,

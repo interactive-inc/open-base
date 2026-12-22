@@ -1,14 +1,15 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
-import { resolutionFailure } from "@/api/http/resolution-failure"
-import { ResolutionShareholders } from "@/api/http/resolution-shareholders"
+import { ResolutionShareholders } from "@/api/http/governance/resolution-shareholders"
 import { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
 import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RecordMeeting } from "@open-base/core/governance/resolution/application/record-meeting"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 
@@ -60,7 +61,7 @@ export const POST = factory.createHandlers(
       freezeShareholders: resolutionShareholders.freeze,
     })
     const result = await recordMeeting.execute({ ...command, key: key.data })
-    if (typeof result === "string") resolutionFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

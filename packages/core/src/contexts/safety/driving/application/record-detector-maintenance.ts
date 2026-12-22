@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
 import type { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
 import type { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/infrastructure/repositories/detector-maintenance.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { DetectorMaintenanceEntity } from "@open-base/core/safety/driving/domain/entities/detector-maintenance.entity"
 
 type Deps = Readonly<{
@@ -17,7 +20,7 @@ type Deps = Readonly<{
    */
   checkEmployees: (
     employeeIds: readonly string[],
-  ) => Promise<readonly WriteEffect[] | "employee_not_found">
+  ) => Promise<readonly WriteEffect[] | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -54,8 +57,9 @@ export class RecordDetectorMaintenance {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if ((state?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if ((state?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const detector = await this.deps.detectorsRepository.readState(props.detector_id)
     const maintenance = DetectorMaintenanceEntity.change(
       state?.maintenance ?? null,
@@ -65,9 +69,9 @@ export class RecordDetectorMaintenance {
         detector: detector?.detector ?? null,
       },
     )
-    if (typeof maintenance === "string") return maintenance
+    if (maintenance instanceof ApplicationError) return maintenance
     const employees = await this.deps.checkEmployees([props.performer_employee_id])
-    if (typeof employees === "string") return employees
+    if (employees instanceof ApplicationError) return employees
     const references = [...employees]
     if (state)
       references.push(this.deps.maintenancesRepository.requireRevision(props.id, state.revision))

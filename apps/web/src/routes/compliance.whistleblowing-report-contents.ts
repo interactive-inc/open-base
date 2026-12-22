@@ -1,12 +1,11 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import {
-  requireWhistleblowingHandler,
-  whistleblowingContentUnavailable,
-} from "@/api/http/whistleblowing-access"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { requireWhistleblowingHandler } from "@/api/http/compliance/require-whistleblowing-handler"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 
 const querySchema = z.strictObject({ report: z.uuid().lowercase() })
@@ -21,7 +20,7 @@ export const GET = factory.createHandlers(
     const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(c)
     const data = await whistleblowingReportRevisionRepository.read(report, handler)
     if (!data) throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
-    if (data instanceof Error) whistleblowingContentUnavailable()
+    if (data instanceof ApplicationError) throw toHttpException(data)
     return c.json(data)
   },
 )

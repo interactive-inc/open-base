@@ -1,3 +1,4 @@
+import { UnprocessableError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/open-tax-calculator"
 
@@ -22,12 +23,21 @@ test("他のcontextから渡された入力を検証してから計算し、形�
     tax_minor: 10,
     rule_versions: ["2027-04-01"],
   })
-  expect(calculator.invoice({ ...invoice, currency: "USD" })).toBe("tax_input_invalid")
-  expect(calculator.invoice({ ...invoice, lines: [] })).toBe("tax_input_invalid")
+  expect(calculator.invoice({ ...invoice, currency: "USD" })).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_input_invalid",
+  })
+  expect(calculator.invoice({ ...invoice, lines: [] })).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_input_invalid",
+  })
   expect(
     calculator.invoice({ ...invoice, lines: [{ ...invoice.lines[0], amount_minor: 1.5 }] }),
-  ).toBe("tax_input_invalid")
-  expect(calculator.invoice({ ...invoice, rounding: undefined })).toBe("tax_input_invalid")
+  ).toMatchObject({ constructor: UnprocessableError, code: "tax_input_invalid" })
+  expect(calculator.invoice({ ...invoice, rounding: undefined })).toMatchObject({
+    constructor: UnprocessableError,
+    code: "tax_input_invalid",
+  })
   expect(
     calculator.deduction({
       category: "standard",
@@ -37,7 +47,7 @@ test("他のcontextから渡された入力を検証してから計算し、形�
       records_kept: true,
       period: null,
     }),
-  ).toBe("tax_input_invalid")
+  ).toMatchObject({ constructor: UnprocessableError, code: "tax_input_invalid" })
 })
 
 test("取引の日付と課税期間の初日で選んだ規則の版を返し、版の無い日はnullにする", () => {

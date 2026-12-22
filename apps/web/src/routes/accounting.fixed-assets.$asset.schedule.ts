@@ -1,9 +1,10 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import {
   MAX_SCHEDULE_YEARS,
   ReadFixedAssetSchedule,
@@ -49,7 +50,7 @@ export const GET = factory.createHandlers(
         years: query.years,
       },
     })
-    if (typeof result === "string") throw new HTTPException(404, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     await actor.disclose("fixed_asset", [{ id, revision: result.revision }])
     return c.json(result)
   },

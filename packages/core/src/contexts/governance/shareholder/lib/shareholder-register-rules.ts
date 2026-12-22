@@ -1,7 +1,7 @@
 import { type ShareholderMovementCommand } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
 import { type ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
 import { type ShareClassCommand } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 
 /** 保存した版。版の番号と記録した時刻を持つ。 */
 export type StoredVersion<T> = Readonly<Omit<T, "expected_revision">> &
@@ -59,7 +59,7 @@ function versionOn<T extends Readonly<{ effective_on: string }>>(
       startsOn: entry[1].effective_on,
       endsOn: versions[entry[0] + 1]?.effective_on ?? null,
     }
-    if (periodContainsDate(period, date)) return entry[1]
+    if (new HalfOpenPeriod(period).containsDate(date)) return entry[1]
   }
   return null
 }

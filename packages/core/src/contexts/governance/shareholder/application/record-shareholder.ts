@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
 
@@ -37,9 +39,9 @@ export class RecordShareholder {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const shareholder = ShareholderEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof shareholder === "string") return shareholder
+    if (shareholder instanceof ApplicationError) return shareholder
     return this.deps.shareholdersRepository.save(shareholder, props.key)
   }
 }

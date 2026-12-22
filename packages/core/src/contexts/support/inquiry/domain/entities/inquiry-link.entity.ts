@@ -1,3 +1,4 @@
+import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import {
   InquiryLinkValue,
   type InquiryLinkChange,
@@ -6,16 +7,6 @@ import {
 } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
 import { type StoredInquiry } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
-
-export type InquiryLinkFailure =
-  | "inquiry_link_revision_conflict"
-  | "inquiry_link_subject_fixed"
-  | "inquiry_link_transition_invalid"
-  | "inquiry_requester_not_unknown"
-  | "inquiry_link_human_confirmation_required"
-  | "inquiry_link_corporate_number_missing"
-  | "inquiry_link_corporate_number_mismatch"
-  | "inquiry_individual_number_detected"
 
 const NEXT: Readonly<Record<InquiryLinkStatus, ReadonlyArray<InquiryLinkStatus>>> = {
   proposed: ["confirmed", "rejected"],
@@ -78,12 +69,12 @@ export class InquiryLinkEntity {
     input: InquiryLinkChange,
     inquiry: StoredInquiry,
     evidence: InquiryLinkEvidence,
-  ): InquiryLinkEntity | InquiryLinkFailure {
+  ): InquiryLinkEntity | ConflictError | UnprocessableError {
     const next = new InquiryLinkValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "inquiry_link_revision_conflict"
+      return new ConflictError("inquiry_link_revision_conflict")
     if (individualNumberRules.containsIndividualNumber(next.reason))
-      return "inquiry_individual_number_detected"
+      return new UnprocessableError("inquiry_individual_number_detected")
     if (
       previous &&
       (previous.id !== next.id ||
@@ -92,23 +83,23 @@ export class InquiryLinkEntity {
         previous.evidence !== next.evidence ||
         JSON.stringify(previous.target) !== JSON.stringify(next.target))
     )
-      return "inquiry_link_subject_fixed"
+      return new ConflictError("inquiry_link_subject_fixed")
     if (
       previous
         ? !NEXT[previous.status].includes(next.status)
         : !["proposed", "confirmed"].includes(next.status)
     )
-      return "inquiry_link_transition_invalid"
+      return new ConflictError("inquiry_link_transition_invalid")
     if (inquiry.requester.type !== "unknown" || inquiry.id !== next.inquiry_id)
-      return "inquiry_requester_not_unknown"
+      return new ConflictError("inquiry_requester_not_unknown")
     if (next.status === "confirmed") {
       if (next.basis === "human_confirmed" && !evidence.confirmedByHuman)
-        return "inquiry_link_human_confirmation_required"
+        return new ConflictError("inquiry_link_human_confirmation_required")
       if (next.basis === "corporate_number_match") {
         const given = inquiry.requester.corporate_number
-        if (given === null) return "inquiry_link_corporate_number_missing"
+        if (given === null) return new ConflictError("inquiry_link_corporate_number_missing")
         if (given !== evidence.organizationCorporateNumber)
-          return "inquiry_link_corporate_number_mismatch"
+          return new ConflictError("inquiry_link_corporate_number_mismatch")
       }
     }
     return new InquiryLinkEntity({

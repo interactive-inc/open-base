@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import type { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
 import type { RegulationAcknowledgmentRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-acknowledgment.repository"
@@ -35,7 +36,7 @@ export class AcknowledgeRegulation {
         replay.revision === revision &&
         replay.employee_id === props.employeeId
         ? replay
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if (existing) return existing
     const version = (await this.deps.regulationsRepository.find(props.regulationId, revision))
       .target
@@ -46,9 +47,10 @@ export class AcknowledgeRegulation {
         event.revision === revision &&
         regulationEventRules.isStandingEvent(event, events),
     )
-    if (version?.status !== "established" || !noticed) return "regulation_not_found"
+    if (version?.status !== "established" || !noticed)
+      return new NotFoundError("regulation_not_found")
     const saved = await this.deps.acknowledgmentsRepository.save(target, props.key)
-    if (saved !== "regulation_changed") return saved
+    if (!(saved instanceof ApplicationError)) return saved
     const again = await this.deps.acknowledgmentsRepository.load({ ...target, key: props.key })
     return again.replay ?? again.existing ?? saved
   }

@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -40,14 +41,14 @@ test("運転の記録の参照が無いことを同じバッチで確かめて�
 })
 
 test("無い車両、古い版、運転の記録が指す車両を符号で分けて断る", async () => {
-  for (const [result, code] of [
-    ["catalog_record_unavailable", "vehicle_unavailable"],
-    ["catalog_revision_conflict", "vehicle_revision_conflict"],
-    ["reference_unavailable", "vehicle_referenced"],
+  for (const [result, constructor, code] of [
+    [new NotFoundError("catalog_record_unavailable"), NotFoundError, "vehicle_unavailable"],
+    [new ConflictError("catalog_revision_conflict"), ConflictError, "vehicle_revision_conflict"],
+    [new ConflictError("reference_unavailable"), ConflictError, "vehicle_referenced"],
   ] as const)
     expect(
       await new DeleteVehicle(unitContext, { ...fake(result).context, ...preparation }).execute(
         command,
       ),
-    ).toBe(code)
+    ).toMatchObject({ constructor, code })
 })

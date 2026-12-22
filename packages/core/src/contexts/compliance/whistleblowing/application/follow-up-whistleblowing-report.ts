@@ -1,3 +1,10 @@
+import {
+  ApplicationError,
+  ConflictError,
+  NotFoundError,
+  TooManyRequestsError,
+  ValidationError,
+} from "@open-base/core/lib/errors"
 import type { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
 import type { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
@@ -17,14 +24,6 @@ type Deps = Readonly<{
   messagesRepository: WhistleblowingReporterMessageRepository
   whistleblowingFollowUpLimitAdapter: WhistleblowingFollowUpLimitAdapter
 }>
-
-export type WhistleblowingFollowUpFailure =
-  | "follow_up_limited"
-  | "follow_up_code_invalid"
-  | "idempotency_key_required"
-  | "idempotency_key_reused"
-  | "message_conflict"
-  | "whistleblowing_content_unavailable"
 
 type Props = Readonly<{
   code: string
@@ -49,20 +48,20 @@ export class FollowUpWhistleblowingReport {
 
   async execute(props: Props) {
     if (await this.deps.whistleblowingFollowUpLimitAdapter.isLimited(this.deps.nowMs))
-      return "follow_up_limited" as const
+      return new TooManyRequestsError("follow_up_limited")
     const code = FollowUpCodeValue.parse(props.code)
     const report = code ? await this.deps.reportsRepository.findByCode(await code.digest()) : null
     if (!report) {
       await this.deps.whistleblowingFollowUpLimitAdapter.recordFailure(this.deps.nowMs)
-      return "follow_up_code_invalid" as const
+      return new NotFoundError("follow_up_code_invalid")
     }
     // 足す前に通報の中身と通知を今の鍵で開けることを確かめ、開けなければ足さない。
     const view = await this.deps.reportsRepository.reporterView(report.id, this.deps.sealer)
-    if (view instanceof Error) return "whistleblowing_content_unavailable" as const
+    if (view instanceof ApplicationError) return view
     const adds = props.message !== null || props.personnel_action_ids.length > 0
     let added: { sequence: number } | null = null
     if (adds) {
-      if (props.key === null) return "idempotency_key_required" as const
+      if (props.key === null) return new ValidationError("idempotency_key_required")
       const keySha256 = await FollowUpCodeValue.sha256Hex(`message:${props.key}`)
       const content = {
         message: props.message,
@@ -80,10 +79,10 @@ export class FollowUpWhistleblowingReport {
           replay.digest === digest &&
           replay.sequence !== null
           ? { sequence: replay.sequence }
-          : ("idempotency_key_reused" as const)
+          : new ConflictError("idempotency_key_reused")
       }
       const prior = await replayed()
-      if (prior === "idempotency_key_reused") return prior
+      if (prior instanceof ApplicationError) return prior
       if (prior) added = prior
       else {
         const sequence = await this.deps.messagesRepository.nextSequence(report.id)
@@ -109,14 +108,13 @@ export class FollowUpWhistleblowingReport {
           },
           this.deps.sealer,
         )
-        if (result === "message_conflict" || result === "whistleblowing_content_unavailable")
-          return result
-        if (result === "idempotency_conflict") {
+        if (result instanceof ApplicationError && result.code === "idempotency_conflict") {
           const again = await replayed()
-          if (again === null || again === "idempotency_key_reused")
-            return "idempotency_key_reused" as const
+          if (again === null) return new ConflictError("idempotency_key_reused")
+          if (again instanceof ApplicationError) return again
           added = again
-        } else added = { sequence }
+        } else if (result instanceof ApplicationError) return result
+        else added = { sequence }
       }
     } else {
       await this.deps.reportsRepository.recordFollowUp([

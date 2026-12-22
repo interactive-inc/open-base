@@ -2,9 +2,9 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { InternalError, UnauthorizedError } from "@/lib/http/errors"
 import { factory } from "@/api/http/factory"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
-import { systemProposalQuery } from "@/api/http/application-requests/lib/system-application-operation"
+import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
 import { readInboxBusinessCounts } from "@/api/http/inbox/read-inbox-business-counts"
 
 // @authorization authenticated - ログインしていれば誰でも読める。各inboxの件数は権限ごとに0へ潰す

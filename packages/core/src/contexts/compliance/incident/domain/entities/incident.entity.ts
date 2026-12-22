@@ -1,10 +1,6 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 
-export type IncidentFailure =
-  | "incident_revision_conflict"
-  | "incident_status_invalid"
-  | "incident_discovered_in_future"
-  | "incident_content_fixed"
 type IncidentCategories = {
   special_care: boolean
   financial_damage: boolean
@@ -68,13 +64,14 @@ export class IncidentEntity {
     previous: IncidentChange | null,
     input: IncidentChange,
     now: Date,
-  ): IncidentEntity | IncidentFailure {
+  ): IncidentEntity | ApplicationError {
     const next = new IncidentChange(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "incident_revision_conflict"
+      return new ConflictError("incident_revision_conflict")
     if (!previous) {
-      if (next.status !== "open") return "incident_status_invalid"
-      if (Date.parse(next.discovered_at) > now.getTime()) return "incident_discovered_in_future"
+      if (next.status !== "open") return new ConflictError("incident_status_invalid")
+      if (Date.parse(next.discovered_at) > now.getTime())
+        return new ConflictError("incident_discovered_in_future")
       return new IncidentEntity({
         id: next.id,
         baseRevision: next.expected_revision,
@@ -96,7 +93,7 @@ export class IncidentEntity {
       previous.discovered_at !== next.discovered_at ||
       JSON.stringify(previous.discoverer) !== JSON.stringify(next.discoverer)
     )
-      return "incident_content_fixed"
+      return new ConflictError("incident_content_fixed")
     return new IncidentEntity({
       id: next.id,
       baseRevision: next.expected_revision,

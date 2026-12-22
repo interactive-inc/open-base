@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
@@ -43,16 +45,16 @@ export class RecordOrganizationDepartment {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const department = DepartmentEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof department === "string") return department
+    if (department instanceof ApplicationError) return department
     if (!(await this.deps.organizationsRepository.exists(props.organization_id)))
-      return "organization_not_found"
+      return new NotFoundError("organization_not_found")
     const tree = await this.deps.departmentsRepository.readTree(props.organization_id)
-    if (tree === "overflow") return "organization_department_limit"
+    if (tree instanceof ApplicationError) return tree
     const others = tree.departments.filter((item) => item.id !== props.id)
     if (others.length >= OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS)
-      return "organization_department_limit"
+      return new ConflictError("organization_department_limit")
     const failure = checkDepartmentTreeService.checkDepartmentTree(props.organization_id, [
       ...others,
       {

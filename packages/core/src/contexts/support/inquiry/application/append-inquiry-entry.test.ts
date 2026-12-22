@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryEntryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-entry.repository"
@@ -72,48 +73,57 @@ test("経過は読んだ問い合わせの版が最新のままであること�
 
 test("記録済みの識別子、見えない問い合わせ、消去した問い合わせには足さない", async () => {
   const entry = entryOf(inquiry.id)
-  expect(
-    await new AppendInquiryEntry(unitContext, fake({ existing: entry }).context).execute({
-      ...entry,
-      key: "key",
-      canReadEscalated: false,
-    }),
-  ).toBe("inquiry_entry_exists")
-  expect(
-    await new AppendInquiryEntry(unitContext, fake({ inquiry: null }).context).execute({
-      ...entry,
-      key: "key",
-      canReadEscalated: false,
-    }),
-  ).toBe("inquiry_not_found")
-  expect(
-    await new AppendInquiryEntry(
-      unitContext,
-      fake({ current: { escalated: true } }).context,
-    ).execute({
-      ...entry,
-      key: "key",
-      canReadEscalated: false,
-    }),
-  ).toBe("inquiry_not_found")
-  expect(
-    await new AppendInquiryEntry(unitContext, fake({ current: { erased: true } }).context).execute({
-      ...entry,
-      key: "key",
-      canReadEscalated: true,
-    }),
-  ).toBe("inquiry_erased")
+  const inquiryEntryExists = await new AppendInquiryEntry(
+    unitContext,
+    fake({ existing: entry }).context,
+  ).execute({
+    ...entry,
+    key: "key",
+    canReadEscalated: false,
+  })
+  expect(inquiryEntryExists).toBeInstanceOf(ConflictError)
+  expect(inquiryEntryExists).toMatchObject({ code: "inquiry_entry_exists" })
+  const inquiryNotFound = await new AppendInquiryEntry(
+    unitContext,
+    fake({ inquiry: null }).context,
+  ).execute({
+    ...entry,
+    key: "key",
+    canReadEscalated: false,
+  })
+  expect(inquiryNotFound).toBeInstanceOf(NotFoundError)
+  expect(inquiryNotFound).toMatchObject({ code: "inquiry_not_found" })
+  const inquiryNotFound2 = await new AppendInquiryEntry(
+    unitContext,
+    fake({ current: { escalated: true } }).context,
+  ).execute({
+    ...entry,
+    key: "key",
+    canReadEscalated: false,
+  })
+  expect(inquiryNotFound2).toBeInstanceOf(NotFoundError)
+  expect(inquiryNotFound2).toMatchObject({ code: "inquiry_not_found" })
+  const inquiryErased = await new AppendInquiryEntry(
+    unitContext,
+    fake({ current: { erased: true } }).context,
+  ).execute({
+    ...entry,
+    key: "key",
+    canReadEscalated: true,
+  })
+  expect(inquiryErased).toBeInstanceOf(ConflictError)
+  expect(inquiryErased).toMatchObject({ code: "inquiry_erased" })
 })
 
 test("訂正は元の記録を読んで確かめ、同じ冪等キーで違う内容は拒否する", async () => {
   const original = entryOf(inquiry.id)
   const correction = entryOf(inquiry.id, { corrects_id: original.id })
-  expect(
-    await new AppendInquiryEntry(
-      unitContext,
-      fake({ corrected: original, alreadyCorrected: true }).context,
-    ).execute({ ...correction, key: "key", canReadEscalated: false }),
-  ).toBe("inquiry_entry_already_corrected")
+  const inquiryEntryAlreadyCorrected = await new AppendInquiryEntry(
+    unitContext,
+    fake({ corrected: original, alreadyCorrected: true }).context,
+  ).execute({ ...correction, key: "key", canReadEscalated: false })
+  expect(inquiryEntryAlreadyCorrected).toBeInstanceOf(ConflictError)
+  expect(inquiryEntryAlreadyCorrected).toMatchObject({ code: "inquiry_entry_already_corrected" })
   const replayed = fake({ replay: { snapshot: original, revision: 1 } })
   expect(
     await new AppendInquiryEntry(unitContext, replayed.context).execute({
@@ -125,12 +135,12 @@ test("訂正は元の記録を読んで確かめ、同じ冪等キーで違う�
     id: original.id,
     revision: 1,
   })
-  expect(
-    await new AppendInquiryEntry(unitContext, replayed.context).execute({
-      ...correction,
-      key: "key",
-      canReadEscalated: false,
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new AppendInquiryEntry(unitContext, replayed.context).execute({
+    ...correction,
+    key: "key",
+    canReadEscalated: false,
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(replayed.saved).toEqual([])
 })

@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { type PrivacyProvisionChange } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
 import { type PrivacyVerificationChange } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
 import { type PrivacyRequestChange } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
@@ -87,4 +88,9 @@ export function provisionOf(extra: Partial<PrivacyProvisionChange> = {}): Privac
     reason: "Provided with consent",
     ...extra,
   }
+}
+
+/** 失敗の種類と識別子を取り出す。失敗でなければ受け取った値をそのまま返し、検査で気付けるようにする。 */
+export function failureOf(value: unknown) {
+  return value instanceof ApplicationError ? [value.constructor, value.code] : value
 }

@@ -1,6 +1,9 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { MeetingEntity } from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
 
 type Deps = Readonly<{
@@ -39,9 +42,9 @@ export class RecordMeeting {
     if (replay)
       return sameJson(replay.snapshot.command, omitKeys(props, ["key", "employeeId", "now"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision)
-      return "stale_meeting_revision"
+      return new ConflictError("stale_meeting_revision")
     const references: WriteEffect[] = []
     const entity = MeetingEntity.change(
       previous,
@@ -50,9 +53,9 @@ export class RecordMeeting {
       props.now,
     )
     if (entity && props.action !== "cancel" && !(await this.deps.active([props.partner_id])))
-      return "participant_unavailable"
+      return new ConflictError("participant_unavailable")
     return entity
       ? this.deps.meetingRepository.save(entity, props.key, references)
-      : "invalid_meeting_transition"
+      : new ConflictError("invalid_meeting_transition")
   }
 }

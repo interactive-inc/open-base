@@ -1,13 +1,13 @@
 /**
  * application 層が返す失敗の基底。素の Error や { reason } 判別ユニオンを上位へ漏らさず、
- * code（機械判定用の安定した識別子。旧 reason に相当）と message（人間可読の説明）で表現する。
+ * code（機械判定用の安定した識別子）と message（人間可読の説明）で表現する。code を省くと message をそのまま識別子にする。
  * infrastructure が返した素エラーや DB の内部情報は options.cause に隠し、message には載せない。
  * interface 層は instanceof で HTTP ステータスへ翻訳し、message と code だけを応答に出す
  */
 export class ApplicationError extends Error {
   constructor(
     message: string,
-    readonly code: string,
+    readonly code: string = message,
     options?: ErrorOptions,
   ) {
     super(message, options)
@@ -20,7 +20,7 @@ export class ApplicationError extends Error {
  * 対象の資源が見つからない（HTTP 404 相当）
  */
 export class NotFoundError extends ApplicationError {
-  constructor(message: string, code: string, options?: ErrorOptions) {
+  constructor(message: string, code?: string, options?: ErrorOptions) {
     super(message, code, options)
 
     this.name = "NotFoundError"
@@ -31,7 +31,7 @@ export class NotFoundError extends ApplicationError {
  * 権限が無く操作を拒否する（HTTP 403 相当）
  */
 export class ForbiddenError extends ApplicationError {
-  constructor(message: string, code: string, options?: ErrorOptions) {
+  constructor(message: string, code?: string, options?: ErrorOptions) {
     super(message, code, options)
 
     this.name = "ForbiddenError"
@@ -42,7 +42,7 @@ export class ForbiddenError extends ApplicationError {
  * 資源の状態が操作と矛盾する（重複・遷移不可・利用中など。HTTP 409 相当）
  */
 export class ConflictError extends ApplicationError {
-  constructor(message: string, code: string, options?: ErrorOptions) {
+  constructor(message: string, code?: string, options?: ErrorOptions) {
     super(message, code, options)
 
     this.name = "ConflictError"
@@ -53,7 +53,7 @@ export class ConflictError extends ApplicationError {
  * 入力が不正で処理できない（HTTP 400 相当）
  */
 export class ValidationError extends ApplicationError {
-  constructor(message: string, code: string, options?: ErrorOptions) {
+  constructor(message: string, code?: string, options?: ErrorOptions) {
     super(message, code, options)
 
     this.name = "ValidationError"
@@ -64,7 +64,7 @@ export class ValidationError extends ApplicationError {
  * 入力の形式は正しいが内容を処理できない（HTTP 422 相当）
  */
 export class UnprocessableError extends ApplicationError {
-  constructor(message: string, code: string, options?: ErrorOptions) {
+  constructor(message: string, code?: string, options?: ErrorOptions) {
     super(message, code, options)
 
     this.name = "UnprocessableError"
@@ -75,7 +75,7 @@ export class UnprocessableError extends ApplicationError {
  * 要求または生成物が安全な処理上限を超える（HTTP 413 相当）
  */
 export class PayloadTooLargeError extends ApplicationError {
-  constructor(message: string, code: string, options?: ErrorOptions) {
+  constructor(message: string, code?: string, options?: ErrorOptions) {
     super(message, code, options)
 
     this.name = "PayloadTooLargeError"
@@ -83,10 +83,21 @@ export class PayloadTooLargeError extends ApplicationError {
 }
 
 /**
+ * 決めた回数を超えて試みた（HTTP 429 相当）
+ */
+export class TooManyRequestsError extends ApplicationError {
+  constructor(message: string, code?: string, options?: ErrorOptions) {
+    super(message, code, options)
+
+    this.name = "TooManyRequestsError"
+  }
+}
+
+/**
  * 必須の監査・外部依存を利用できず、安全に処理を継続できない（HTTP 503 相当）
  */
 export class UnavailableError extends ApplicationError {
-  constructor(message: string, code: string, options?: ErrorOptions) {
+  constructor(message: string, code?: string, options?: ErrorOptions) {
     super(message, code, options)
 
     this.name = "UnavailableError"

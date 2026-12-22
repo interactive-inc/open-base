@@ -1,7 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import { isDeletableBudget } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
+import { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 
 type Deps = Readonly<{
   budgetRepository: BudgetRepository
@@ -25,13 +26,18 @@ export class DeleteBudget {
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
     const found = await this.deps.budgetRepository.find(command.id, undefined)
-    if (!found) return "budget_unavailable"
-    if (!isDeletableBudget(found.latest.snapshot)) return "budget_confirmed_retained"
-    if (found.latest.revision !== command.expected_revision) return "budget_revision_conflict"
+    if (!found) return new NotFoundError("budget_unavailable")
+    if (!BudgetEntity.isDeletable(found.latest.snapshot))
+      return new ConflictError("budget_confirmed_retained")
+    if (found.latest.revision !== command.expected_revision)
+      return new ConflictError("budget_revision_conflict")
     const result = await this.deps.budgetRepository.delete(command)
-    if (result === "catalog_record_unavailable") return "budget_unavailable"
-    if (result === "catalog_record_referenced") return "budget_confirmed_retained"
-    if (typeof result === "string") return "budget_revision_conflict"
+    if (result instanceof NotFoundError)
+      return new NotFoundError("budget_unavailable", undefined, { cause: result })
+    if (result instanceof ConflictError && result.code === "catalog_record_referenced")
+      return new ConflictError("budget_confirmed_retained", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("budget_revision_conflict", undefined, { cause: result })
     return result
   }
 }

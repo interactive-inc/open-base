@@ -1,7 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { buildRequest, type ToolClient } from "../../lib/api-client"
+import { buildRequest } from "../../lib/build-request"
+import type { ToolClient } from "../../lib/api-client"
 
 type EndpointTokens = {
   token: string | null

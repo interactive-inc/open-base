@@ -1,3 +1,4 @@
+import { type ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import type { RegulationSnapshot } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 
@@ -39,15 +40,6 @@ export type RegulationEvent = Readonly<{
 /** 足す手続きの記録。識別子と記録した時刻は保存の側が付ける。 */
 export type PlannedRegulationEvent = Omit<RegulationEvent, "recorded_at">
 
-export type RegulationEventFailure =
-  | "regulation_not_found"
-  | "regulation_revision_not_found"
-  | "regulation_not_established"
-  | "regulation_event_in_future"
-  | "regulation_renewal_unavailable"
-  | "regulation_event_not_found"
-  | "regulation_event_not_retractable"
-
 export type RegulationEventFacts = Readonly<{
   /** 最新の版。無ければ規程が無い。 */
   head: RegulationSnapshot | null
@@ -84,21 +76,21 @@ function planRegulationEvent(
   id: string,
   command: RegulationEventCommand,
   facts: RegulationEventFacts,
-): PlannedRegulationEvent | RegulationEventFailure {
+): PlannedRegulationEvent | ApplicationError {
   const head = facts.head
   const target = facts.target
   const events = facts.events
   const today = facts.today
-  if (head === null) return "regulation_not_found"
+  if (head === null) return new NotFoundError("regulation_not_found")
   if (command.kind === "retracted") {
     const retracted = events.find((event) => event.id === command.event_id)
-    if (!retracted) return "regulation_event_not_found"
+    if (!retracted) return new NotFoundError("regulation_event_not_found")
     if (
       retracted.kind === "retracted" ||
       retracted.kind === "reminded" ||
       !isStandingEvent(retracted, events)
     )
-      return "regulation_event_not_retractable"
+      return new ConflictError("regulation_event_not_retractable")
     return {
       id,
       regulation_id: head.id,
@@ -111,7 +103,7 @@ function planRegulationEvent(
       retracts_id: retracted.id,
     }
   }
-  if (target === null) return "regulation_revision_not_found"
+  if (target === null) return new NotFoundError("regulation_revision_not_found")
   const base = {
     id,
     regulation_id: head.id,
@@ -122,10 +114,10 @@ function planRegulationEvent(
     retracts_id: null,
   }
   if (command.kind === "consulted") {
-    if (command.occurred_on > today) return "regulation_event_in_future"
+    if (command.occurred_on > today) return new ConflictError("regulation_event_in_future")
     return { ...base, kind: "consulted", occurred_on: command.occurred_on }
   }
-  if (target.status !== "established") return "regulation_not_established"
+  if (target.status !== "established") return new ConflictError("regulation_not_established")
   if (command.kind === "reminded") {
     const renewal = target.renewal
     if (
@@ -136,7 +128,7 @@ function planRegulationEvent(
       today > target.effective_until ||
       today < addDays(target.effective_until, -renewal.notice_days)
     )
-      return "regulation_renewal_unavailable"
+      return new ConflictError("regulation_renewal_unavailable")
     return {
       ...base,
       kind: "reminded",
@@ -144,7 +136,7 @@ function planRegulationEvent(
       employee_id: renewal.owner_employee_id,
     }
   }
-  if (command.occurred_on > today) return "regulation_event_in_future"
+  if (command.occurred_on > today) return new ConflictError("regulation_event_in_future")
   if (command.kind === "notified")
     return { ...base, kind: "notified", occurred_on: command.occurred_on, method: command.method }
   return { ...base, kind: "filed", occurred_on: command.occurred_on }

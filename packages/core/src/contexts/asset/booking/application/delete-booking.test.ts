@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
 import { expect, test } from "vitest"
@@ -39,24 +40,24 @@ test("本人の予約を読んだ版で消し、本人のほかには無い予�
     await new DeleteBooking(unitContext, {
       bookingRepository: repositoryFake(
         BookingRepository,
-        fake("catalog_record_unavailable").repository,
+        fake(new NotFoundError("catalog_record_unavailable")).repository,
       ),
     }).execute({
       ...command,
       employeeId: employee,
     }),
-  ).toBe("booking_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "booking_unavailable" })
   expect(
     await new DeleteBooking(unitContext, {
       bookingRepository: repositoryFake(
         BookingRepository,
-        fake("catalog_revision_conflict").repository,
+        fake(new ConflictError("catalog_revision_conflict")).repository,
       ),
     }).execute({
       ...command,
       employeeId: employee,
     }),
-  ).toBe("booking_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "booking_revision_conflict" })
   await expect(
     new DeleteBooking(unitContext, {
       bookingRepository: repositoryFake(BookingRepository, deleted.repository),

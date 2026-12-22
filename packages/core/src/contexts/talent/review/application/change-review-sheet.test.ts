@@ -6,12 +6,12 @@ import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastruct
 import { expect, test } from "vitest"
 import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
 import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
+import { ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 
 const at = "2026-10-01T00:00:00.000Z"
 const owner = crypto.randomUUID()
 const goal = { id: crypto.randomUUID(), title: "目標", success_criteria: "完了条件", weight: 100 }
-const sheet = ReviewSheetEntity.create(
+const created = ReviewSheetEntity.create(
   {
     id: crypto.randomUUID(),
     cycle_id: crypto.randomUUID(),
@@ -21,6 +21,8 @@ const sheet = ReviewSheetEntity.create(
   },
   at,
 )
+if (created instanceof ApplicationError) throw created
+const sheet = created
 const command = {
   idempotencyKey: crypto.randomUUID(),
   digest: "digest",
@@ -45,7 +47,7 @@ const previous = {
   updated_at: sheet.updatedAt,
 }
 
-function service(reveal: () => Promise<unknown>) {
+function service(refusal: NotFoundError | null) {
   const verified: unknown[][] = []
   const c = {} as Context
   const repository = new ReviewSheetRepository(c)
@@ -53,14 +55,12 @@ function service(reveal: () => Promise<unknown>) {
   repository.replay = async () => previous
   repository.verify = async (guards) => {
     verified.push([...guards])
+    return null
   }
   repository.guard = () => ({}) as D1PreparedStatement
   const access = new ReviewAccessAdapter(c)
   access.prepare = async () => ({ permissions: new Set<string>(), guards: [] })
-  access.revealReplay = async () => {
-    await reveal()
-    return { sheet, guards: [] }
-  }
+  access.revealReplay = async () => refusal ?? { sheet, guards: [] }
   const change = new ChangeReviewSheet(c, {
     reviewSheetRepository: repository,
     reviewWorkflowAdapter: new ReviewWorkflowAdapter(c),
@@ -71,14 +71,12 @@ function service(reveal: () => Promise<unknown>) {
 }
 
 test("同じ冪等キーの再送は、今もシートを読めることを確かめてから前の結果を返す", async () => {
-  const allowed = service(async () => {})
+  const allowed = service(null)
   expect(await allowed.change.execute({ ...input, id: sheet.id, command })).toEqual(previous)
   expect(allowed.verified).toHaveLength(1)
-  const refused = service(async () => {
-    throw new ReviewError(404, "sheet_not_found")
-  })
-  await expect(refused.change.execute({ ...input, id: sheet.id, command })).rejects.toMatchObject({
-    status: 404,
+  const refused = service(new NotFoundError("sheet_not_found"))
+  expect(await refused.change.execute({ ...input, id: sheet.id, command })).toMatchObject({
+    constructor: NotFoundError,
     code: "sheet_not_found",
   })
   expect(refused.verified).toEqual([])

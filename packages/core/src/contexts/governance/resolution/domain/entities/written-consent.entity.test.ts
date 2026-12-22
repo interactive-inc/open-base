@@ -1,3 +1,9 @@
+import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
 import { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
@@ -17,7 +23,7 @@ const saved = WrittenResolutionEntity.change(null, command, {
   articles: { revision: 1, board_written_resolution: true },
   consents: [],
 })
-if (typeof saved === "string") throw new Error(saved)
+if (saved instanceof ApplicationError) throw saved
 const proposal = {
   revision: 1,
   snapshot: {
@@ -47,66 +53,94 @@ test("対象者は同意を、監査役は異議を、提案中の最新の版�
   expect(
     WrittenConsentEntity.record(consentOf(command.id, auditor.id, { kind: "objection" }), context),
   ).toBeInstanceOf(WrittenConsentEntity)
-  expect(WrittenConsentEntity.record(consentOf(command.id, auditor.id), context)).toBe(
-    "resolution_written_target_invalid",
+  const resolutionWrittenTargetInvalid = WrittenConsentEntity.record(
+    consentOf(command.id, auditor.id),
+    context,
   )
-  expect(
-    WrittenConsentEntity.record(
-      consentOf(command.id, director1!.id, { kind: "objection" }),
-      context,
-    ),
-  ).toBe("resolution_written_target_invalid")
+  expect(resolutionWrittenTargetInvalid).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenTargetInvalid).toMatchObject({
+    code: "resolution_written_target_invalid",
+  })
+  const resolutionWrittenTargetInvalid2 = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id, { kind: "objection" }),
+    context,
+  )
+  expect(resolutionWrittenTargetInvalid2).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenTargetInvalid2).toMatchObject({
+    code: "resolution_written_target_invalid",
+  })
   const recorded = [consentOf(command.id, director1!.id)]
-  expect(
-    WrittenConsentEntity.record(consentOf(command.id, director1!.id), {
+  const resolutionWrittenTargetRecorded = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id),
+    {
       ...context,
       consents: recorded,
-    }),
-  ).toBe("resolution_written_target_recorded")
-  expect(
-    WrittenConsentEntity.record(
-      consentOf(command.id, director1!.id, { proposal_revision: 2 }),
-      context,
-    ),
-  ).toBe("resolution_written_revision_changed")
+    },
+  )
+  expect(resolutionWrittenTargetRecorded).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenTargetRecorded).toMatchObject({
+    code: "resolution_written_target_recorded",
+  })
+  const resolutionWrittenRevisionChanged = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id, { proposal_revision: 2 }),
+    context,
+  )
+  expect(resolutionWrittenRevisionChanged).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenRevisionChanged).toMatchObject({
+    code: "resolution_written_revision_changed",
+  })
 })
 
 test("決議になった提案、異議の述べられた提案、取り下げた提案には記録しない", () => {
   const all = [consentOf(command.id, director1!.id), consentOf(command.id, director2!.id)]
-  expect(
-    WrittenConsentEntity.record(consentOf(command.id, auditor.id, { kind: "objection" }), {
+  const resolutionWrittenResolved = WrittenConsentEntity.record(
+    consentOf(command.id, auditor.id, { kind: "objection" }),
+    {
       ...context,
       consents: all,
-    }),
-  ).toBe("resolution_written_resolved")
+    },
+  )
+  expect(resolutionWrittenResolved).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenResolved).toMatchObject({ code: "resolution_written_resolved" })
   const objected = [consentOf(command.id, auditor.id, { kind: "objection" })]
-  expect(
-    WrittenConsentEntity.record(consentOf(command.id, director1!.id), {
+  const resolutionWrittenObjected = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id),
+    {
       ...context,
       consents: objected,
-    }),
-  ).toBe("resolution_written_objected")
-  expect(
-    WrittenConsentEntity.record(consentOf(command.id, director1!.id), {
+    },
+  )
+  expect(resolutionWrittenObjected).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenObjected).toMatchObject({ code: "resolution_written_objected" })
+  const resolutionWrittenClosed = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id),
+    {
       ...context,
       proposal: { ...proposal, snapshot: { ...proposal.snapshot, status: "withdrawn" } },
-    }),
-  ).toBe("resolution_written_closed")
-  expect(
-    WrittenConsentEntity.record(consentOf(command.id, director1!.id), {
+    },
+  )
+  expect(resolutionWrittenClosed).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenClosed).toMatchObject({ code: "resolution_written_closed" })
+  const resolutionWrittenNotFound = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id),
+    {
       ...context,
       proposal: null,
-    }),
-  ).toBe("resolution_written_not_found")
+    },
+  )
+  expect(resolutionWrittenNotFound).toBeInstanceOf(NotFoundError)
+  expect(resolutionWrittenNotFound).toMatchObject({ code: "resolution_written_not_found" })
 })
 
 test("届いた日時は提案した日より前にも今より後にもせず、記録は人の本人に限る", () => {
-  expect(
-    WrittenConsentEntity.record(
-      consentOf(command.id, director1!.id, { declared_at: "2027-06-19T23:59:00+09:00" }),
-      context,
-    ),
-  ).toBe("resolution_written_declared_before_proposal")
+  const resolutionWrittenDeclaredBeforeProposal = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id, { declared_at: "2027-06-19T23:59:00+09:00" }),
+    context,
+  )
+  expect(resolutionWrittenDeclaredBeforeProposal).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenDeclaredBeforeProposal).toMatchObject({
+    code: "resolution_written_declared_before_proposal",
+  })
   // 会社の暦日では提案した日に届いている。
   expect(
     WrittenConsentEntity.record(
@@ -114,16 +148,23 @@ test("届いた日時は提案した日より前にも今より後にもせず�
       context,
     ),
   ).toBeInstanceOf(WrittenConsentEntity)
-  expect(
-    WrittenConsentEntity.record(
-      consentOf(command.id, director1!.id, { declared_at: "2027-06-30T13:00:00+09:00" }),
-      context,
-    ),
-  ).toBe("resolution_written_declared_in_future")
-  expect(
-    WrittenConsentEntity.record(consentOf(command.id, director1!.id), {
+  const resolutionWrittenDeclaredInFuture = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id, { declared_at: "2027-06-30T13:00:00+09:00" }),
+    context,
+  )
+  expect(resolutionWrittenDeclaredInFuture).toBeInstanceOf(ConflictError)
+  expect(resolutionWrittenDeclaredInFuture).toMatchObject({
+    code: "resolution_written_declared_in_future",
+  })
+  const resolutionHumanDecisionRequired = WrittenConsentEntity.record(
+    consentOf(command.id, director1!.id),
+    {
       ...context,
       decidedByHuman: false,
-    }),
-  ).toBe("resolution_human_decision_required")
+    },
+  )
+  expect(resolutionHumanDecisionRequired).toBeInstanceOf(ForbiddenError)
+  expect(resolutionHumanDecisionRequired).toMatchObject({
+    code: "resolution_human_decision_required",
+  })
 })

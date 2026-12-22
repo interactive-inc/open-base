@@ -1,10 +1,10 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ForbiddenError, ValidationError, type ApplicationError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { WhistleblowingContentResealAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-content-reseal.adapter"
 import type { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { isResealInput, type ResealResult } from "@open-base/core/lib/crypto/reseal"
-import { UnavailableError, ValidationError } from "@open-base/core/lib/errors"
 
 type Deps = Readonly<{
   sealer: JsonSealerPort
@@ -40,12 +40,10 @@ export class ResealWhistleblowingContent {
     Object.freeze(this)
   }
 
-  async execute(
-    props: Props,
-  ): Promise<ResealResult | ValidationError | UnavailableError | "whistleblowing_human_required"> {
+  async execute(props: Props): Promise<ResealResult | ApplicationError> {
     if (!isResealInput(omitKeys(props, ["actor"])))
       return new ValidationError("暗号化し直す入力が不正です", "whistleblowing_reseal_invalid")
-    if (!props.actor.decidedByHuman) return "whistleblowing_human_required"
+    if (!props.actor.decidedByHuman) return new ForbiddenError("whistleblowing_human_required")
     return this.deps.whistleblowingContentResealAdapter.reseal(
       omitKeys(props, ["actor"]),
       (reseal) =>

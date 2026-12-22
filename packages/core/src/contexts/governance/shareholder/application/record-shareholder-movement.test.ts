@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -91,26 +92,26 @@ test("同じ冪等キーの再送は記録済みの異動を返し、内容が�
     id: issuance.id,
     revision: 1,
   })
-  expect(
-    await new RecordShareholderMovement(unitContext, {
-      ...replayed.context,
-      ...preparation,
-    }).execute({
-      ...issuance,
-      note: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordShareholderMovement(unitContext, {
+    ...replayed.context,
+    ...preparation,
+  }).execute({
+    ...issuance,
+    note: "Other",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   const existing = fake(register, { existing: issuance })
-  expect(
-    await new RecordShareholderMovement(unitContext, {
-      ...existing.context,
-      ...preparation,
-    }).execute({
-      ...issuance,
-      key: "other",
-    }),
-  ).toBe("shareholder_movement_exists")
+  const shareholderMovementExists = await new RecordShareholderMovement(unitContext, {
+    ...existing.context,
+    ...preparation,
+  }).execute({
+    ...issuance,
+    key: "other",
+  })
+  expect(shareholderMovementExists).toBeInstanceOf(ConflictError)
+  expect(shareholderMovementExists).toMatchObject({ code: "shareholder_movement_exists" })
   expect([...replayed.saved, ...existing.saved]).toEqual([])
 })
 
@@ -118,11 +119,14 @@ test("負の持株と種類の合計の不一致は保存しない", async () =>
   const common = shareClassOf()
   const alice = shareholderOf()
   const { context, saved } = fake(registerOf({ classes: [[common]], shareholders: [[alice]] }))
-  expect(
-    await new RecordShareholderMovement(unitContext, { ...context, ...preparation }).execute({
-      ...movementOf("issuance", "2020-04-01", [lineOf(alice.id, common.id, 10)]),
-      key: "key",
-    }),
-  ).toBe("shareholder_class_total_mismatch")
+  const shareholderClassTotalMismatch = await new RecordShareholderMovement(unitContext, {
+    ...context,
+    ...preparation,
+  }).execute({
+    ...movementOf("issuance", "2020-04-01", [lineOf(alice.id, common.id, 10)]),
+    key: "key",
+  })
+  expect(shareholderClassTotalMismatch).toBeInstanceOf(ConflictError)
+  expect(shareholderClassTotalMismatch).toMatchObject({ code: "shareholder_class_total_mismatch" })
   expect(saved).toEqual([])
 })

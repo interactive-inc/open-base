@@ -1,7 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import type { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import type { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
 
@@ -58,8 +60,8 @@ export class RecordShareholderMovement {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "shareholder_movement_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("shareholder_movement_exists")
     const results = await Promise.all([
       this.deps.movementsRepository.readAll(),
       this.deps.classesRepository.readAll(),
@@ -76,7 +78,7 @@ export class RecordShareholderMovement {
       classes,
       shareholders,
     })
-    if (typeof movement === "string") return movement
+    if (movement instanceof ApplicationError) return movement
     return this.deps.movementsRepository.save(movement, props.key, [
       this.deps.movementsRepository.requireCount(movements.length),
     ])

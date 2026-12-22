@@ -40,7 +40,7 @@ import { registerResolutionTools } from "@/mcp/tools/resolution"
 import { registerPlanTools } from "@/mcp/tools/plan"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { apiRequest } from "@/mcp/lib/api-client.ts"
+import { apiRequest } from "@/mcp/lib/api-request.ts"
 import { organizationId, stepUpToken } from "@/mcp/lib/tool-inputs.ts"
 
 export function createToolServer(

@@ -1,5 +1,5 @@
+import { UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 
 const standardReviewEvaluationPolicy = {
   version: 1 as const,
@@ -72,9 +72,11 @@ export class ReviewEvaluationPolicyValue {
     Object.freeze(this)
   }
 
-  static create(input: unknown = standardReviewEvaluationPolicy) {
+  static create(
+    input: unknown = standardReviewEvaluationPolicy,
+  ): ReviewEvaluationPolicyValue | UnprocessableError {
     const parsed = reviewEvaluationPolicySchema.safeParse(input)
-    if (!parsed.success) throw new ReviewError(422, "invalid_evaluation_policy")
+    if (!parsed.success) return new UnprocessableError("invalid_evaluation_policy")
     parsed.data.scale.forEach(Object.freeze)
     parsed.data.sections.forEach(Object.freeze)
     Object.freeze(parsed.data.scale)
@@ -87,15 +89,16 @@ export class ReviewEvaluationPolicyValue {
     return Object.freeze({ version: this.version, scale: this.scale, sections: this.sections })
   }
 
-  validateGoals(goals: ReadonlyArray<Goal>, submitted: boolean) {
+  /** 目標の配分と区分を確かめる。問題が無ければ null。 */
+  validateGoals(goals: ReadonlyArray<Goal>, submitted: boolean): UnprocessableError | null {
     if (new Set(goals.map((goal) => goal.id)).size !== goals.length)
-      throw new ReviewError(422, "duplicate_goal")
+      return new UnprocessableError("duplicate_goal")
     if (
       goals.some((goal) => !Number.isInteger(goal.weight) || goal.weight < 1 || goal.weight > 100)
     )
-      throw new ReviewError(422, "invalid_goal_weights")
+      return new UnprocessableError("invalid_goal_weights")
     if (goals.some((goal) => !this.sections.some((section) => section.key === goal.section_key)))
-      throw new ReviewError(422, "unknown_evaluation_section")
+      return new UnprocessableError("unknown_evaluation_section")
     if (
       submitted &&
       this.sections.some(
@@ -105,23 +108,30 @@ export class ReviewEvaluationPolicyValue {
             .reduce((sum, goal) => sum + goal.weight, 0) !== 100,
       )
     )
-      throw new ReviewError(422, "goal_weights_must_total_100")
+      return new UnprocessableError("goal_weights_must_total_100")
+    return null
   }
 
-  validateScore(score: number) {
-    if (!this.scale.some((entry) => entry.value === score))
-      throw new ReviewError(422, "invalid_assessment")
+  /** 点数が評価尺度にあるかを確かめる。問題が無ければ null。 */
+  validateScore(score: number): UnprocessableError | null {
+    return this.scale.some((entry) => entry.value === score)
+      ? null
+      : new UnprocessableError("invalid_assessment")
   }
 
   summarize(goals: ReadonlyArray<Goal>, assessments: ReadonlyArray<Assessment>) {
-    this.validateGoals(goals, true)
+    const refused = this.validateGoals(goals, true)
+    if (refused) return refused
     if (
       new Set(assessments.map((assessment) => assessment.goal_id)).size !== goals.length ||
       assessments.length !== goals.length ||
       goals.some((goal) => !assessments.some((assessment) => assessment.goal_id === goal.id))
     )
-      throw new ReviewError(422, "assessments_must_cover_each_goal")
-    for (const assessment of assessments) this.validateScore(assessment.score)
+      return new UnprocessableError("assessments_must_cover_each_goal")
+    for (const assessment of assessments) {
+      const invalid = this.validateScore(assessment.score)
+      if (invalid) return invalid
+    }
     const sections = this.sections.map((section) => ({
       ...section,
       weighted_score: goals

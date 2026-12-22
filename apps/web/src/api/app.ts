@@ -3,7 +3,8 @@
 // middleware・エラーハンドラは手書きの api/app-base.ts が持つ。
 
 import { hc } from "hono/client"
-import { createAppBase, createRouteApp } from "@/api/app-base"
+import { createAppBase } from "@/api/app-base"
+import { createRouteApp } from "@/api/http/create-route-app"
 import * as route2 from "@/routes/accounting.budgets"
 import * as route0 from "@/routes/accounting.budgets.$budget"
 import * as route1 from "@/routes/accounting.budgets.$budget.variance"

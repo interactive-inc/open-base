@@ -1,10 +1,5 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { VehicleChangeValue } from "@open-base/core/asset/vehicle/domain/values/vehicle-change.value"
-
-export type VehicleFailure =
-  | "vehicle_first_revision_invalid"
-  | "vehicle_disposed"
-  | "vehicle_kind_fixed"
-  | "vehicle_effective_in_future"
 
 type Props = Readonly<{
   id: string
@@ -69,12 +64,13 @@ export class VehicleEntity {
     previous: VehicleChangeValue | null,
     input: VehicleChangeValue,
     context: Readonly<{ today: string }>,
-  ): VehicleEntity | VehicleFailure {
+  ): VehicleEntity | ApplicationError {
     const next = new VehicleChangeValue(input)
-    if (!previous && next.status === "disposed") return "vehicle_first_revision_invalid"
-    if (previous?.status === "disposed") return "vehicle_disposed"
-    if (previous && previous.kind !== next.kind) return "vehicle_kind_fixed"
-    if (next.effective_on > context.today) return "vehicle_effective_in_future"
+    if (!previous && next.status === "disposed")
+      return new ConflictError("vehicle_first_revision_invalid")
+    if (previous?.status === "disposed") return new ConflictError("vehicle_disposed")
+    if (previous && previous.kind !== next.kind) return new ConflictError("vehicle_kind_fixed")
+    if (next.effective_on > context.today) return new ConflictError("vehicle_effective_in_future")
     return new VehicleEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { BudgetSnapshot } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
 
@@ -37,12 +38,6 @@ export type BudgetVarianceInput = Readonly<{
   asOf: string
 }>
 
-export type BudgetVarianceFailure =
-  | "budget_not_confirmed"
-  | "budget_actuals_unattributed"
-  | "budget_account_unavailable"
-  | "budget_amount_out_of_range"
-
 export type BudgetVariance = Exclude<
   ReturnType<CompareBudgetActualsService["compareBudgetActuals"]>,
   string
@@ -65,8 +60,8 @@ export class CompareBudgetActualsService {
     const snapshot = input.budget.snapshot
     const revision = input.budget.revision
     if (snapshot.status !== "confirmed" || snapshot.confirmation?.revision !== revision)
-      return "budget_not_confirmed" as const
-    if (snapshot.scope.kind !== "company") return "budget_actuals_unattributed" as const
+      return new ConflictError("budget_not_confirmed")
+    if (snapshot.scope.kind !== "company") return new ConflictError("budget_actuals_unattributed")
     const months = budgetMonthRules.list(snapshot.fiscal_year)
     const closed = new Set(input.journal.closed_months.filter((month) => months.includes(month)))
     const accounts = new Map(input.journal.accounts.map((account) => [account.id, account]))
@@ -77,7 +72,7 @@ export class CompareBudgetActualsService {
       input.journal.totals.map((total) => [`${total.account_id}:${total.month}`, total]),
     )
     const ids = [...new Set(snapshot.lines.map((line) => line.account_id))]
-    if (ids.some((id) => !accounts.has(id))) return "budget_account_unavailable" as const
+    if (ids.some((id) => !accounts.has(id))) return new ConflictError("budget_account_unavailable")
 
     const rows = []
     for (const id of ids) {
@@ -117,7 +112,7 @@ export class CompareBudgetActualsService {
           ...sums,
         ].includes(null)
       )
-        return "budget_amount_out_of_range" as const
+        return new ConflictError("budget_amount_out_of_range")
       rows.push({
         account_id: id,
         account_revision: account.revision,

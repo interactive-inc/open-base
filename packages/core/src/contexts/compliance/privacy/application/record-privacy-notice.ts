@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PrivacyNoticeRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-notice.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyNoticeEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-notice.entity"
 
@@ -34,13 +36,13 @@ export class RecordPrivacyNotice {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "today"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const notice = PrivacyNoticeEntity.change(
       latest,
       omitKeys(props, ["key", "today"]),
       props.today,
     )
-    if (typeof notice === "string") return notice
+    if (notice instanceof ApplicationError) return notice
     return this.deps.noticesRepository.save(notice, props.key)
   }
 }

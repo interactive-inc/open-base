@@ -1,10 +1,13 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { PersonAmbiguousError } from "@open-base/core/external/person/domain/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { personFailure, PersonReferences } from "@/api/http/person-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { PersonReferences } from "@/api/http/external/person-references"
 import { personRegistrationSchema } from "@open-base/core/external/person/interface/person-registration.schema"
 import { RegisterPerson } from "@open-base/core/external/person/application/register-person"
 import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
@@ -35,9 +38,9 @@ export const POST = factory.createHandlers(
       newId: () => crypto.randomUUID(),
     })
     const result = await registerPerson.execute({ ...registration, key: key.data })
-    if (typeof result === "string") personFailure(result)
-    if ("failure" in result)
-      return c.json({ error: result.failure, person_ids: result.person_ids }, 409)
+    if (result instanceof PersonAmbiguousError)
+      return c.json({ error: result.message, code: result.code, person_ids: result.personIds }, 409)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

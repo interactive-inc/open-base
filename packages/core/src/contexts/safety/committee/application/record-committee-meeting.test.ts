@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -71,9 +72,9 @@ test("委員会は委員の在籍を同じバッチで確かめ、在籍しな�
   expect(
     await new RecordCommittee(unitContext, {
       ...fake().context,
-      checkEmployees: async () => "employee_not_found" as const,
+      checkEmployees: async () => new NotFoundError("employee_not_found"),
     }).execute({ ...committeeOf(), key: "key" }),
-  ).toBe("employee_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "employee_not_found" })
 })
 
 test("開催の記録は読んだ委員会の版を同じバッチで確かめ、無い委員会は拒否する", async () => {
@@ -95,11 +96,11 @@ test("開催の記録は読んだ委員会の版を同じバッチで確かめ�
       key: "key",
       context: { today },
     }),
-  ).toBe("committee_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "committee_not_found" })
   expect(
     await new RecordCommitteeMeeting(
       unitContext,
       fake({ committee: committeeOf(), meeting: meetingOf() }).context,
     ).execute({ ...meetingOf(), key: "key", context: { today } }),
-  ).toBe("catalog_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })

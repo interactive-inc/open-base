@@ -1,7 +1,9 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { PlanPhaseDeletionService } from "@open-base/core/work/plan/domain/services/plan-phase-deletion.service"
 
 const planPhaseDeletionService = new PlanPhaseDeletionService()
@@ -36,10 +38,12 @@ export class DeletePlanPhase {
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
     const phase = await this.deps.phasesRepository.latest(command.id)
-    if (!phase) return "plan_phase_unavailable"
-    if (phase.revision !== command.expected_revision) return "plan_phase_revision_conflict"
+    if (!phase) return new NotFoundError("plan_phase_unavailable")
+    if (phase.revision !== command.expected_revision)
+      return new ConflictError("plan_phase_revision_conflict")
     const projectId = phase.snapshot.project_id
-    if (!(await this.deps.isOpenProject(projectId))) return "plan_project_unavailable"
+    if (!(await this.deps.isOpenProject(projectId)))
+      return new ConflictError("plan_project_unavailable")
     const check = async () =>
       planPhaseDeletionService.checkPlanPhaseDeletion(
         (await this.deps.phasesRepository.graph(projectId)).phases.map((item) => item.snapshot),
@@ -51,8 +55,12 @@ export class DeletePlanPhase {
     const result = await this.deps.phasesRepository.delete(phase, [
       this.deps.requireOpenProject(projectId),
     ])
-    if (result === "reference_unavailable") return "plan_write_conflict"
-    if (result === "plan_phase_referenced") return (await check()) ?? "plan_write_conflict"
+    if (result instanceof ApplicationError && result.code === "reference_unavailable")
+      return new ConflictError("plan_write_conflict", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "plan_phase_referenced")
+      return (
+        (await check()) ?? new ConflictError("plan_write_conflict", undefined, { cause: result })
+      )
     return result
   }
 }

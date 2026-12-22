@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -23,9 +24,12 @@ export class DeleteInventoryItem {
 
   async execute(props: Props) {
     const result = await this.deps.inventoryItemRepository.delete(new RevisionToDelete(props))
-    if (result === "catalog_record_unavailable") return "inventory_item_unavailable"
-    if (result === "catalog_record_referenced") return "inventory_item_referenced"
-    if (typeof result === "string") return "inventory_item_revision_conflict"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("inventory_item_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
+      return new ConflictError("inventory_item_referenced", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("inventory_item_revision_conflict", undefined, { cause: result })
     return result
   }
 }

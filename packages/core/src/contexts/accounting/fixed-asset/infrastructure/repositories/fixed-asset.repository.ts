@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 import {
@@ -7,10 +7,9 @@ import {
   fixedAssetRevisions as assets,
 } from "@open-base/core/database/schema/accounting/fixed-asset/fixed-assets"
 import {
-  fixedAssetApprovalPayloadOf,
   fixedAssetSnapshotSchema,
-  type FixedAssetEntity,
   type FixedAssetSnapshot,
+  FixedAssetEntity,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
 import type { FixedAssetRunCandidate } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
 import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
@@ -120,7 +119,7 @@ export class FixedAssetRepository {
         ...snapshot,
         expected_revision: revision - 1,
       })
-      return { ...row, approval_payload: fixedAssetApprovalPayloadOf(parsed) }
+      return { ...row, approval_payload: FixedAssetEntity.approvalPayloadOf(parsed) }
     })
   }
 

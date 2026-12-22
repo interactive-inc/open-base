@@ -1,6 +1,5 @@
 import { parentMapHasCycle } from "@open-base/core/lib/period/parent-map-has-cycle"
-import { periodContainsDate, periodsOverlap } from "@open-base/core/lib/period/half-open-period"
-import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import type { WorkforcePeriodVersion } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
 import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -128,7 +127,7 @@ export class OrganizationStructureValue {
     const activePeriods = entity.activePeriods
     for (const entry of activePeriods.entries()) {
       for (const right of activePeriods.slice(entry[0] + 1)) {
-        if (!periodsOverlap(entry[1], right)) continue
+        if (!new HalfOpenPeriod(entry[1]).overlaps(right)) continue
         if (entry[1].organizationUnitId === right.organizationUnitId) {
           return OrganizationStructureValue.violation(
             "organization_unit_overlap",
@@ -153,11 +152,10 @@ export class OrganizationStructureValue {
     for (const child of activePeriods) {
       if (child.parentOrganizationUnitId === null) continue
       if (
-        !periodsContainPeriod(
+        !new HalfOpenPeriod(child).isCoveredBy(
           activePeriods.filter(
             (candidate) => candidate.organizationUnitId === child.parentOrganizationUnitId,
           ),
-          child,
         )
       ) {
         return OrganizationStructureValue.violation(
@@ -198,16 +196,18 @@ export class OrganizationStructureValue {
     organizationUnitId: OrganizationUnitId,
     period: WorkforcePeriodVersion,
   ): boolean {
-    return periodsContainPeriod(
+    return new HalfOpenPeriod(period).isCoveredBy(
       this.activePeriods.filter((unit) => unit.organizationUnitId === organizationUnitId),
-      period,
     )
   }
 
   private hasHierarchyCycleAt(date: CalendarDate): boolean {
     const parents = new Map<OrganizationUnitId, OrganizationUnitId>()
     for (const period of this.activePeriods) {
-      if (periodContainsDate(period, date) && period.parentOrganizationUnitId !== null) {
+      if (
+        new HalfOpenPeriod(period).containsDate(date) &&
+        period.parentOrganizationUnitId !== null
+      ) {
         parents.set(period.organizationUnitId, period.parentOrganizationUnitId)
       }
     }

@@ -1,6 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
-import { provisionOf, today } from "@open-base/core/compliance/privacy/test/privacy.test-support"
+import {
+  provisionOf,
+  today,
+  failureOf,
+} from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 test("保存の期限は記録の作り方と最後の提供の日から計算する", () => {
   const each = PrivacyProvisionEntity.change(null, provisionOf(), today)
@@ -26,39 +31,49 @@ test("保存の期限は記録の作り方と最後の提供の日から計算�
 
 test("記録の作り方と根拠、受領の確認が法の記録事項に合わなければ拒む", () => {
   expect(
-    PrivacyProvisionEntity.change(null, provisionOf({ first_provided_on: "2027-03-01" }), today),
-  ).toBe("privacy_provision_dates_invalid")
-  expect(
-    PrivacyProvisionEntity.change(
-      null,
-      provisionOf({ last_provided_on: "2027-05-01", first_provided_on: "2027-05-01" }),
-      today,
+    failureOf(
+      PrivacyProvisionEntity.change(null, provisionOf({ first_provided_on: "2027-03-01" }), today),
     ),
-  ).toBe("privacy_provision_in_future")
+  ).toEqual([ConflictError, "privacy_provision_dates_invalid"])
   expect(
-    PrivacyProvisionEntity.change(null, provisionOf({ recording_method: "contract" }), today),
-  ).toBe("privacy_provision_method_invalid")
-  expect(
-    PrivacyProvisionEntity.change(
-      null,
-      provisionOf({
-        recording_method: "contract",
-        contract_reference: "Agreement",
-        legal_basis: "opt_out",
-      }),
-      today,
+    failureOf(
+      PrivacyProvisionEntity.change(
+        null,
+        provisionOf({ last_provided_on: "2027-05-01", first_provided_on: "2027-05-01" }),
+        today,
+      ),
     ),
-  ).toBe("privacy_provision_method_invalid")
+  ).toEqual([ConflictError, "privacy_provision_in_future"])
   expect(
-    PrivacyProvisionEntity.change(
-      null,
-      provisionOf({ recording_method: "bulk", legal_basis: "opt_out" }),
-      today,
+    failureOf(
+      PrivacyProvisionEntity.change(null, provisionOf({ recording_method: "contract" }), today),
     ),
-  ).toBe("privacy_provision_method_invalid")
-  expect(PrivacyProvisionEntity.change(null, provisionOf({ direction: "received" }), today)).toBe(
-    "privacy_provision_acquisition_invalid",
-  )
+  ).toEqual([ConflictError, "privacy_provision_method_invalid"])
+  expect(
+    failureOf(
+      PrivacyProvisionEntity.change(
+        null,
+        provisionOf({
+          recording_method: "contract",
+          contract_reference: "Agreement",
+          legal_basis: "opt_out",
+        }),
+        today,
+      ),
+    ),
+  ).toEqual([ConflictError, "privacy_provision_method_invalid"])
+  expect(
+    failureOf(
+      PrivacyProvisionEntity.change(
+        null,
+        provisionOf({ recording_method: "bulk", legal_basis: "opt_out" }),
+        today,
+      ),
+    ),
+  ).toEqual([ConflictError, "privacy_provision_method_invalid"])
+  expect(
+    failureOf(PrivacyProvisionEntity.change(null, provisionOf({ direction: "received" }), today)),
+  ).toEqual([ConflictError, "privacy_provision_acquisition_invalid"])
   const received = provisionOf({
     direction: "received",
     acquisition: { method: "document", description: "Collected with consent at an event" },
@@ -66,9 +81,9 @@ test("記録の作り方と根拠、受領の確認が法の記録事項に合�
   expect(PrivacyProvisionEntity.change(null, received, today)).toBeInstanceOf(
     PrivacyProvisionEntity,
   )
-  expect(PrivacyProvisionEntity.change(null, { ...received, legal_basis: "opt_out" }, today)).toBe(
-    "privacy_provision_acquisition_invalid",
-  )
+  expect(
+    failureOf(PrivacyProvisionEntity.change(null, { ...received, legal_basis: "opt_out" }, today)),
+  ).toEqual([ConflictError, "privacy_provision_acquisition_invalid"])
   expect(
     PrivacyProvisionEntity.change(
       null,
@@ -80,26 +95,28 @@ test("記録の作り方と根拠、受領の確認が法の記録事項に合�
 
 test("向きは最初の版から変えない", () => {
   const first = PrivacyProvisionEntity.change(null, provisionOf(), today)
-  if (typeof first === "string") throw new Error(first)
+  if (first instanceof ApplicationError) throw first
   const stored = recordOf(first)
   expect(
-    PrivacyProvisionEntity.change(
-      stored,
-      {
-        ...provisionOf({
-          id: stored.id,
-          expected_revision: 1,
-          direction: "received",
-          acquisition: { method: "declaration", description: "Declared" },
-        }),
-      },
-      today,
+    failureOf(
+      PrivacyProvisionEntity.change(
+        stored,
+        {
+          ...provisionOf({
+            id: stored.id,
+            expected_revision: 1,
+            direction: "received",
+            acquisition: { method: "declaration", description: "Declared" },
+          }),
+        },
+        today,
+      ),
     ),
-  ).toBe("privacy_provision_direction_fixed")
+  ).toEqual([ConflictError, "privacy_provision_direction_fixed"])
   const { retain_until: _, ...command } = stored
-  expect(PrivacyProvisionEntity.change(stored, { ...command, expected_revision: 2 }, today)).toBe(
-    "privacy_provision_revision_conflict",
-  )
+  expect(
+    failureOf(PrivacyProvisionEntity.change(stored, { ...command, expected_revision: 2 }, today)),
+  ).toEqual([ConflictError, "privacy_provision_revision_conflict"])
 })
 
 function recordOf(entity: PrivacyProvisionEntity) {

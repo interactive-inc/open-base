@@ -1,21 +1,26 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
 import {
   incidentOf,
   nextOf,
   now,
+  failureOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 test("最初の版は対応中で、発見した日時を今より後にしない", () => {
   expect(IncidentEntity.change(null, incidentOf(), now)).toBeInstanceOf(IncidentEntity)
-  expect(IncidentEntity.change(null, incidentOf({ status: "closed" }), now)).toBe(
+  expect(failureOf(IncidentEntity.change(null, incidentOf({ status: "closed" }), now))).toEqual([
+    ConflictError,
     "incident_status_invalid",
-  )
+  ])
   expect(
-    IncidentEntity.change(null, incidentOf({ discovered_at: "2027-04-11T00:00:00.000Z" }), now),
-  ).toBe("incident_discovered_in_future")
-  expect(IncidentEntity.change(null, incidentOf({ expected_revision: 1 }), now)).toBe(
-    "incident_revision_conflict",
+    failureOf(
+      IncidentEntity.change(null, incidentOf({ discovered_at: "2027-04-11T00:00:00.000Z" }), now),
+    ),
+  ).toEqual([ConflictError, "incident_discovered_in_future"])
+  expect(failureOf(IncidentEntity.change(null, incidentOf({ expected_revision: 1 }), now))).toEqual(
+    [ConflictError, "incident_revision_conflict"],
   )
 })
 
@@ -28,18 +33,26 @@ test("発見した日時と発見者は変えず、種類、区分、状態は�
   })
   expect(IncidentEntity.change(first, changed, now)).toBeInstanceOf(IncidentEntity)
   expect(
-    IncidentEntity.change(first, nextOf(first, { discovered_at: "2027-04-09T00:00:00.000Z" }), now),
-  ).toBe("incident_content_fixed")
-  expect(
-    IncidentEntity.change(
-      first,
-      nextOf(first, { discoverer: { type: "text", description: "Someone else" } }),
-      now,
+    failureOf(
+      IncidentEntity.change(
+        first,
+        nextOf(first, { discovered_at: "2027-04-09T00:00:00.000Z" }),
+        now,
+      ),
     ),
-  ).toBe("incident_content_fixed")
-  expect(IncidentEntity.change(first, { ...changed, expected_revision: 3 }, now)).toBe(
-    "incident_revision_conflict",
-  )
+  ).toEqual([ConflictError, "incident_content_fixed"])
+  expect(
+    failureOf(
+      IncidentEntity.change(
+        first,
+        nextOf(first, { discoverer: { type: "text", description: "Someone else" } }),
+        now,
+      ),
+    ),
+  ).toEqual([ConflictError, "incident_content_fixed"])
+  expect(
+    failureOf(IncidentEntity.change(first, { ...changed, expected_revision: 3 }, now)),
+  ).toEqual([ConflictError, "incident_revision_conflict"])
 })
 
 test("影響を受けた記録は持ち主の種類、識別子、版の参照だけを受け付ける", () => {

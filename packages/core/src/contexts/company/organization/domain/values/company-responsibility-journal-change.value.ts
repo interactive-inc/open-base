@@ -1,4 +1,4 @@
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import {
@@ -68,7 +68,7 @@ export class CompanyResponsibilityJournalChangeValue {
             right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
         )[0]
       const active = props.periods.filter(
-        (period) => !period.isVoid && periodContainsDate(period, entry[1]),
+        (period) => !period.isVoid && new HalfOpenPeriod(period).containsDate(entry[1]),
       )
       if (active.length > 1) return new CompanyResourceValidationError("invalid_period")
       const state = active.length === 0 ? "void" : "active"

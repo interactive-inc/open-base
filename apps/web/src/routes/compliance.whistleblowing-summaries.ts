@@ -1,11 +1,9 @@
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import {
-  requireWhistleblowingHandler,
-  readWhistleblowingSummarySettings,
-} from "@/api/http/whistleblowing-access"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { requireWhistleblowingHandler } from "@/api/http/compliance/require-whistleblowing-handler"
+import { readWhistleblowingSummarySettings } from "@/api/http/compliance/read-whistleblowing-summary-settings"
 import { SuppressWhistleblowingSummaryService } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
 import { WhistleblowingSummaryAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-summary.adapter"
 

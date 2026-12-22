@@ -1,6 +1,7 @@
+import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
 import { type HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
 import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
@@ -18,7 +19,8 @@ import {
 } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
 import { HealthErasure } from "@open-base/core/safety/health/interface/operations/open-health-erasure"
-import { JsonSealer, sealRecord } from "@open-base/core/lib/crypto/json-sealer"
+import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
+import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 
 /** 試験のたびに作る鍵の一覧。実際の鍵をリポジトリに置かない。 */
@@ -160,11 +162,17 @@ test("受け持たない範囲の記録は一覧に出ず、読んでも無い�
 
 test("同意を得た結果は取り消していない実施の記録を指し、取り消した後は記録できない", async () => {
   const { record } = await setup()
-  expect(await record(resultOf())).toBe("stress_check_round_not_found")
+  expect(await record(resultOf())).toMatchObject({
+    constructor: NotFoundError,
+    code: "stress_check_round_not_found",
+  })
   await record(roundOf())
   expect(await record(resultOf())).toEqual({ id: resultOf().id, revision: 1 })
   await record(roundOf({ expected_revision: 1, status: "voided", reason: "Entered by mistake." }))
-  expect(await record(resultOf({ id: crypto.randomUUID() }))).toBe("stress_check_round_not_found")
+  expect(await record(resultOf({ id: crypto.randomUUID() }))).toMatchObject({
+    constructor: NotFoundError,
+    code: "stress_check_round_not_found",
+  })
 })
 
 test("triggerは更新、消去の行の無い削除、同意の無い結果、平文の意見と措置、項目の変更を拒否する", async () => {
@@ -207,7 +215,10 @@ test("書き込みは読んだ版が保存の時にも最新であることを�
   await record(interviewOf())
   const next = interviewOf({ expected_revision: 1, reason: "Result attached again." })
   expect(await record(next)).toEqual({ id: next.id, revision: 2 })
-  expect(await record({ ...next, reason: "Another change." })).toBe("catalog_write_conflict")
+  expect(await record({ ...next, reason: "Another change." })).toMatchObject({
+    constructor: ConflictError,
+    code: "catalog_write_conflict",
+  })
 })
 
 test("保存の期間を過ぎた記録だけを消し、消した記録には版を足せない", async () => {
@@ -382,7 +393,7 @@ test("鍵が無いか違えば、書き込みを断り、読み取りは平文�
         reason: "Changed.",
         key: crypto.randomUUID(),
       }),
-    ).toBe("health_record_content_unavailable")
+    ).toMatchObject({ constructor: UnavailableError, code: "health_record_content_unavailable" })
   }
   // 開けなかった読み取りは閲覧の記録に残さない。
   expect(await rows("SELECT count(*) AS total FROM health_access_events")).toEqual(before)
@@ -393,7 +404,7 @@ test("鍵が無いか違えば、書き込みを断り、読み取りは平文�
       recordsRepository: new HealthRecordRepository(createContext(db)),
       ...preparation,
     }).execute({ ...checkupOf({ id: crypto.randomUUID() }), key: crypto.randomUUID() }),
-  ).toBe("health_record_content_unavailable")
+  ).toMatchObject({ constructor: UnavailableError, code: "health_record_content_unavailable" })
   expect(await rows("SELECT count(*) AS total FROM health_record_revisions")).toEqual([
     { total: 1 },
   ])

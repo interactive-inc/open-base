@@ -1,9 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   ObjectiveMeasurementValue,
   type ObjectiveMeasurementCommand,
 } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { z } from "zod"
 import type { ObjectiveIndicatorSnapshot } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 
@@ -15,13 +16,6 @@ export const objectiveMeasurementSnapshotSchema = ObjectiveMeasurementValue.sche
   status: z.enum(["recorded", "void"]),
 })
 export type ObjectiveMeasurementSnapshot = z.infer<typeof objectiveMeasurementSnapshotSchema>
-
-export type ObjectiveMeasurementFailure =
-  | "objective_measurement_revision_conflict"
-  | "objective_measurement_void"
-  | "objective_indicator_unavailable"
-  | "objective_indicator_revised"
-  | "invalid_objective_measurement"
 
 /** 記録する時点の指標。合成側が読み、データベースのtriggerも同じ条件で確かめる。 */
 export type ObjectiveMeasurementDefinition = Readonly<{
@@ -95,18 +89,18 @@ export class ObjectiveMeasurementEntity {
     input: ObjectiveMeasurementCommand,
     definition: ObjectiveMeasurementDefinition,
     context: ObjectiveMeasurementContext,
-  ): ObjectiveMeasurementEntity | ObjectiveMeasurementFailure {
+  ): ObjectiveMeasurementEntity | ApplicationError {
     const next = new ObjectiveMeasurementValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "objective_measurement_revision_conflict"
-    if (previous?.status === "void") return "objective_measurement_void"
+      return new ConflictError("objective_measurement_revision_conflict")
+    if (previous?.status === "void") return new ConflictError("objective_measurement_void")
     const indicator = definition.indicator
     if (!previous) {
-      if (next.action !== "record") return "invalid_objective_measurement"
+      if (next.action !== "record") return new ConflictError("invalid_objective_measurement")
       if (!indicator || indicator.status !== "active" || indicator.id !== next.indicator_id)
-        return "objective_indicator_unavailable"
+        return new ConflictError("objective_indicator_unavailable")
       if (definition.latestRevision !== next.indicator_revision)
-        return "objective_indicator_revised"
+        return new ConflictError("objective_indicator_revised")
     } else {
       if (
         previous.id !== next.id ||
@@ -114,8 +108,9 @@ export class ObjectiveMeasurementEntity {
         previous.indicator_revision !== next.indicator_revision ||
         next.action === "record"
       )
-        return "invalid_objective_measurement"
-      if (!indicator || indicator.id !== next.indicator_id) return "objective_indicator_unavailable"
+        return new ConflictError("invalid_objective_measurement")
+      if (!indicator || indicator.id !== next.indicator_id)
+        return new ConflictError("objective_indicator_unavailable")
       if (next.action === "void") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
         const before = omitKeys(previous, [
@@ -126,14 +121,15 @@ export class ObjectiveMeasurementEntity {
           "objective_id",
           "recorded_by",
         ])
-        if (JSON.stringify(kept) !== JSON.stringify(before)) return "invalid_objective_measurement"
+        if (JSON.stringify(kept) !== JSON.stringify(before))
+          return new ConflictError("invalid_objective_measurement")
       }
     }
     if (
       objectiveFieldsRules.decimalScale(next.value) !== indicator.scale ||
       next.measured_on > context.today
     )
-      return "invalid_objective_measurement"
+      return new ConflictError("invalid_objective_measurement")
     return new ObjectiveMeasurementEntity({
       id: next.id,
       baseRevision: next.expected_revision,

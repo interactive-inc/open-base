@@ -4,7 +4,8 @@ import {
   type SystemWorkActor,
   type SystemWorkAuthentication,
 } from "@open-base/core/work/task/lib/work/system-work-actor-rules"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 

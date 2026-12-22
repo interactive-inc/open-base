@@ -1,4 +1,5 @@
-import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
 import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
 import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"

@@ -1,10 +1,11 @@
+import { UnavailableError } from "@open-base/core/lib/errors"
 import {
   healthRecordRules,
   type HealthRecord,
   type HealthRecordType,
 } from "@open-base/core/safety/health/lib/health-record-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health/health"
 import type {
@@ -13,14 +14,14 @@ import type {
 } from "@open-base/core/safety/health/domain/entities/health-record.entity"
 import type { HealthHandlerContext } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type { RevisionAccess } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type {
   HealthRecordSealContext,
   HealthRecordSealer,
 } from "@open-base/core/safety/health/interface/ports/health-record-sealer"
-import { openRecord, sealRecord } from "@open-base/core/lib/crypto/json-sealer"
-import { UnavailableError } from "@open-base/core/lib/errors"
+import { openRecord } from "@open-base/core/lib/crypto/open-record"
+import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 
 export type HealthRecordAccess = Omit<HealthHandlerContext, "db"> & HealthRecordSealContext
 
@@ -58,7 +59,7 @@ const bindingOf = (id: string, revision: number) => ({
 
 /** 暗号化した項目を開けないときの失敗。鍵が無いか違うか、暗号文が変えられている。 */
 const contentUnavailable = (cause?: unknown) =>
-  new UnavailableError("健康の記録を開けません", "health_record_content_unavailable", { cause })
+  new UnavailableError("health_record_content_unavailable", undefined, { cause })
 
 /** 保存した版を開いて読む。開けなければ失敗を返し、平文を返さない。 */
 async function openHealthRecord(
@@ -331,7 +332,7 @@ export class HealthRecordRepository {
     const next = snapshot.expected_revision + 1
     const plain = Object.keys(snapshot).filter((name) => !SEALED.includes(name))
     const stored = await sealRecord(access.contents, snapshot, plain, bindingOf(snapshot.id, next))
-    if (stored instanceof Error) return "health_record_content_unavailable" as const
+    if (stored instanceof Error) return contentUnavailable(stored)
     const expected = JSON.stringify(snapshot)
     return this.c.var.revisions
       .forActor(

@@ -1,10 +1,10 @@
 import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { InquiryReferences } from "@/api/http/inquiry-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { InquiryReferences } from "@/api/http/support/inquiry-references"
 import { InquiryDisclosureAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-disclosure.adapter"
 
 const querySchema = z.strictObject({

@@ -1,11 +1,8 @@
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   ResolutionArticlesValue,
   type ResolutionArticlesCommand,
 } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
-
-export type ResolutionArticlesFailure =
-  | "resolution_articles_revision_conflict"
-  | "resolution_articles_effective_backward"
 
 /** 保存した定款の定めの版。記録の識別子は会社に一つ。 */
 export type StoredResolutionArticles = ResolutionArticlesCommand & { id: string }
@@ -44,15 +41,23 @@ export class ResolutionArticlesEntity {
     Object.freeze(this)
   }
 
+  /** ある日に有効な版。版の昇順に並んだ版から、その日までに有効になった最後の版を選ぶ。無ければ null。 */
+  static selectEffective<T extends Pick<ResolutionArticlesCommand, "effective_on">>(
+    versions: ReadonlyArray<T>,
+    on: string,
+  ) {
+    return versions.filter((version) => version.effective_on <= on).at(-1) ?? null
+  }
+
   static change(
     previous: ResolutionArticlesCommand | null,
     input: ResolutionArticlesCommand,
-  ): ResolutionArticlesEntity | ResolutionArticlesFailure {
+  ): ResolutionArticlesEntity | ApplicationError {
     const command = new ResolutionArticlesValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== command.expected_revision)
-      return "resolution_articles_revision_conflict"
+      return new ConflictError("resolution_articles_revision_conflict")
     if (previous && command.effective_on < previous.effective_on)
-      return "resolution_articles_effective_backward"
+      return new ConflictError("resolution_articles_effective_backward")
     return new ResolutionArticlesEntity({
       baseRevision: command.expected_revision,
       boardWrittenResolution: command.board_written_resolution,
@@ -63,12 +68,4 @@ export class ResolutionArticlesEntity {
       id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID,
     })
   }
-}
-
-/** ある日に有効な版。版の昇順に並んだ版から、その日までに有効になった最後の版を選ぶ。無ければ null。 */
-export function articlesOn<T extends Pick<ResolutionArticlesCommand, "effective_on">>(
-  versions: ReadonlyArray<T>,
-  on: string,
-) {
-  return versions.filter((version) => version.effective_on <= on).at(-1) ?? null
 }

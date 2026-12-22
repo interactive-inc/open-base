@@ -1,7 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import {
-  accountUsableOn,
   type JournalAccountSnapshot,
+  JournalAccountEntity,
 } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
 
 export class CheckEntryAccountsService {
@@ -12,7 +13,7 @@ export class CheckEntryAccountsService {
   checkEntryAccounts(
     entry: Pick<EntryChangeValue, "entry_date" | "lines">,
     accounts: readonly JournalAccountSnapshot[],
-  ): "journal_account_invalid" | null {
+  ): ConflictError | null {
     const byCode = new Map(
       accounts
         .filter((account) => account.status === "active")
@@ -21,9 +22,10 @@ export class CheckEntryAccountsService {
     const usable = entry.lines.every((line) => {
       const account = byCode.get(line.account_code)
       return (
-        account !== undefined && accountUsableOn(account, line.sub_account_code, entry.entry_date)
+        account !== undefined &&
+        JournalAccountEntity.usableOn(account, line.sub_account_code, entry.entry_date)
       )
     })
-    return usable ? null : "journal_account_invalid"
+    return usable ? null : new ConflictError("journal_account_invalid")
   }
 }

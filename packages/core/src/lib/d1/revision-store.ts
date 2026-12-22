@@ -1,7 +1,7 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm"
 import { alias, QueryBuilder } from "drizzle-orm/sqlite-core"
-import { ForbiddenError } from "@open-base/core/lib/errors"
+import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type {
   CatalogHeadTable,
@@ -9,8 +9,8 @@ import type {
   CatalogQuery,
   CatalogRevisionTable,
   CatalogStorage,
-  RevisionAccess,
 } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -277,15 +277,15 @@ export class RevisionStore implements RevisionPort {
       if (prior)
         return (input.same ? await input.same(prior) : prior.snapshot_json === snapshot)
           ? { id: prior.record_id, revision: prior.revision }
-          : "idempotency_key_reused"
+          : new ConflictError("idempotency_key_reused")
       if (
         input.references?.length &&
         error instanceof Error &&
         /malformed JSON|integer overflow/i.test(error.message)
       )
-        return "reference_unavailable"
+        return new ConflictError("reference_unavailable")
       if (error instanceof Error && /constraint|catalog_revision_conflict/i.test(error.message))
-        return "catalog_write_conflict"
+        return new ConflictError("catalog_write_conflict")
       throw error
     }
   }
@@ -319,13 +319,7 @@ export class RevisionStore implements RevisionPort {
       /** 版を消した後に同じバッチで流す文。版が外部キーで指す、記録の識別子だけを持つ行を消すのに使う。 */
       trailing?: readonly D1PreparedStatement[]
     }>,
-  ): Promise<
-    | Readonly<{ id: string; deleted_revisions: number }>
-    | "catalog_record_unavailable"
-    | "catalog_revision_conflict"
-    | "catalog_record_referenced"
-    | "reference_unavailable"
-  > {
+  ): Promise<Readonly<{ id: string; deleted_revisions: number }> | NotFoundError | ConflictError> {
     const access = this.access
     const db = this.db
     const guards = access.guards
@@ -369,10 +363,11 @@ export class RevisionStore implements RevisionPort {
       ])
       const result = batch[0]
       const row = result?.results[0]
-      if (!row || row.owned !== 1) return "catalog_record_unavailable"
-      if (row.revision !== expected) return "catalog_revision_conflict"
-      if (/catalog_revision_retained/.test(error.message)) return "catalog_record_referenced"
-      if (/malformed JSON/i.test(error.message)) return "reference_unavailable"
+      if (!row || row.owned !== 1) return new NotFoundError("catalog_record_unavailable")
+      if (row.revision !== expected) return new ConflictError("catalog_revision_conflict")
+      if (/catalog_revision_retained/.test(error.message))
+        return new ConflictError("catalog_record_referenced")
+      if (/malformed JSON/i.test(error.message)) return new ConflictError("reference_unavailable")
       throw error
     }
   }

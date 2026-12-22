@@ -1,3 +1,4 @@
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
@@ -16,20 +17,24 @@ export class ReadSystemApprovalEvidence {
       visibleCompletionOperationKeys: [null],
     })
     const initial = await query.findByNumber(input.number)
-    if (initial instanceof Error) return "approval_unavailable" as const
-    if (!initial) return "approval_invalid" as const
+    if (initial instanceof Error)
+      return new UnavailableError("approval_unavailable", undefined, { cause: initial })
+    if (!initial) return new ConflictError("approval_invalid")
     const guard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: initial.caseId,
       accountId: input.accountId,
       at: input.at,
     })
-    if (guard instanceof Error) return "approval_unavailable" as const
+    if (guard instanceof Error)
+      return new UnavailableError("approval_unavailable", undefined, { cause: guard })
     const proposal = await query.findByNumber(input.number)
-    if (proposal instanceof Error) return "approval_unavailable" as const
+    if (proposal instanceof Error)
+      return new UnavailableError("approval_unavailable", undefined, { cause: proposal })
     if (!proposal || proposal.caseId !== initial.caseId || proposal.number !== input.number)
-      return "approval_invalid" as const
+      return new ConflictError("approval_invalid")
     const decisions = await query.listAttestations(proposal.caseId)
-    if (decisions instanceof Error) return "approval_unavailable" as const
+    if (decisions instanceof Error)
+      return new UnavailableError("approval_unavailable", undefined, { cause: decisions })
     return { proposal, decisions, guard: guard(input.at) }
   }
 }

@@ -1,3 +1,4 @@
+import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import {
   InquiryChangeValue,
   type StoredInquiry,
@@ -8,14 +9,6 @@ import { InquiryTransitionService } from "@open-base/core/support/inquiry/domain
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
 
 const inquiryTransitionService = new InquiryTransitionService()
-
-export type InquiryFailure =
-  | "inquiry_revision_conflict"
-  | "inquiry_content_fixed"
-  | "inquiry_status_invalid"
-  | "inquiry_transition_invalid"
-  | "inquiry_received_in_future"
-  | "inquiry_individual_number_detected"
 
 /** 版の自由記述。台帳にいない相手の名前と住所を含む。 */
 function freeTexts(command: InquiryChangeValue) {
@@ -79,15 +72,16 @@ export class InquiryEntity {
     previous: StoredInquiry | null,
     input: InquiryChangeValue,
     now: Date,
-  ): InquiryEntity | InquiryFailure {
+  ): InquiryEntity | ConflictError | UnprocessableError {
     const next = new InquiryChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "inquiry_revision_conflict"
+      return new ConflictError("inquiry_revision_conflict")
     if (freeTexts(next).some(individualNumberRules.containsIndividualNumber))
-      return "inquiry_individual_number_detected"
+      return new UnprocessableError("inquiry_individual_number_detected")
     if (!previous) {
-      if (next.status !== "new") return "inquiry_status_invalid"
-      if (Date.parse(next.received_at) > now.getTime()) return "inquiry_received_in_future"
+      if (next.status !== "new") return new ConflictError("inquiry_status_invalid")
+      if (Date.parse(next.received_at) > now.getTime())
+        return new ConflictError("inquiry_received_in_future")
       return new InquiryEntity({
         id: next.id,
         baseRevision: next.expected_revision,
@@ -111,9 +105,9 @@ export class InquiryEntity {
       previous.received_at !== next.received_at ||
       JSON.stringify(previous.requester) !== JSON.stringify(next.requester)
     )
-      return "inquiry_content_fixed"
+      return new ConflictError("inquiry_content_fixed")
     if (!inquiryTransitionService.canTransitionInquiry(previous.status, next.status))
-      return "inquiry_transition_invalid"
+      return new ConflictError("inquiry_transition_invalid")
     return new InquiryEntity({
       id: next.id,
       baseRevision: next.expected_revision,

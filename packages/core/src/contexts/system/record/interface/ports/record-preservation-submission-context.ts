@@ -1,9 +1,5 @@
 import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
-import type {
-  SystemClockContext,
-  SystemD1Context,
-  SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
 import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/services/decision-task.service"
@@ -13,11 +9,9 @@ import type { PreservedRecordSourceValue } from "@open-base/core/system/record/d
 import type { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 
 /** 所有元の取得資格・原文と、外部で解決した判断資格を明示的に受け取る。 */
-export type RecordPreservationSubmissionContext = SystemD1Context &
-  SystemDatabaseContext &
+export type RecordPreservationSubmissionContext = Context &
   SystemAttachmentStorageContext &
   SystemAttachmentScanContext &
-  SystemClockContext &
   Readonly<{
     source: Readonly<{
       ownerContext: string

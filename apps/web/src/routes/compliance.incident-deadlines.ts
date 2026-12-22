@@ -1,9 +1,9 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { incidentCalendar } from "@/api/http/incident-http"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
 import { ListDueIncidentDeadlines } from "@open-base/core/compliance/incident/interface/queries/list-due-incident-deadlines"
 import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/reporting/incident-deadlines"
 

@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
@@ -7,10 +8,7 @@ type Deps = Readonly<{
   recordSourceFreezeRepository: RecordSourceFreezeRepository
   authorization: Parameters<RecordSourceFreezeRepository["withAuthorization"]>[0]
 }>
-type Result =
-  | Readonly<{ kind: "created" | "replayed"; freeze: RecordSourceFreezeEntity }>
-  | "conflict"
-  | Error
+type Result = Readonly<{ kind: "created" | "replayed"; freeze: RecordSourceFreezeEntity }> | Error
 
 type Props = Readonly<{
   id: string
@@ -40,7 +38,9 @@ export class CreateRecordSourceFreeze {
     )
     if (existing instanceof Error) return existing
     if (existing !== null)
-      return existing.matchesCreation(command) ? { kind: "replayed", freeze: existing } : "conflict"
+      return existing.matchesCreation(command)
+        ? { kind: "replayed", freeze: existing }
+        : new ConflictError("conflict")
     const freeze = RecordSourceFreezeEntity.create({
       ...command,
       createdAt: props.now.toISOString(),
@@ -57,7 +57,7 @@ export class CreateRecordSourceFreeze {
       audit,
     )
     if (result === "written") return { kind: "created", freeze }
-    if (result instanceof Error) return result
+    if (!(result instanceof ConflictError)) return result
     const raced = await this.deps.recordSourceFreezeRepository.find(
       this.deps.authorization,
       command.id,
@@ -65,6 +65,6 @@ export class CreateRecordSourceFreeze {
     if (raced instanceof Error) return raced
     return raced !== null && raced.matchesCreation(command)
       ? { kind: "replayed", freeze: raced }
-      : "conflict"
+      : new ConflictError("conflict")
   }
 }

@@ -6,6 +6,7 @@ export const OIDC_CALLBACK_PATH = "/oidc/callback"
 
 /** CLIのサインインをブラウザへ引き継ぐBetter Authのendpoint。 */
 export const CLI_BROWSER_CODE_PATH = "/cli/browser-code"
+
 export const CLI_BROWSER_CALLBACK_PATH = "/cli/callback"
 
 export type AuthSessionMethod = "password" | "passkey" | "oidc" | "device"
@@ -24,43 +25,4 @@ export function readAuthSessionMethod(path: string | undefined): AuthSessionMeth
   // CLIから引き継いだセッションは、デバイス認証と同じく委任として扱い、直前の本人確認に使わせない。
   if (path === "/device/token" || path === CLI_BROWSER_CALLBACK_PATH) return "device"
   return null
-}
-
-/** デバイスの承認や再認証など、直前の本人確認が必要な操作で受け付けるサインインの新しさ。 */
-export const FRESH_SIGN_IN_MILLISECONDS = 5 * 60 * 1_000
-
-/**
- * セッションを作った認証の時刻。OIDCではIdPでの認証時刻が記録されていればそれを使い、
- * セッションの作成時刻より新しくは扱わない。
- */
-export function readSessionAuthenticatedAt(
-  session: Readonly<{ createdAt: Date; authenticatedAt?: unknown; authenticationMethod?: unknown }>,
-): Date | null {
-  const createdAt = new Date(session.createdAt).getTime()
-  const recorded = session.authenticatedAt
-  if (
-    session.authenticationMethod === "oidc" &&
-    (typeof recorded !== "number" || !Number.isSafeInteger(recorded))
-  )
-    return null
-  const authenticatedAt =
-    typeof recorded === "number" && Number.isSafeInteger(recorded)
-      ? Math.min(recorded, createdAt)
-      : createdAt
-  return new Date(authenticatedAt)
-}
-
-/** セッションが直前に人のサインイン（パスワード・パスキー・OIDC）で作られたものかを判定する。 */
-export function isFreshSignInSession(
-  session: Readonly<{ createdAt: Date; authenticationMethod?: unknown; authenticatedAt?: unknown }>,
-  now: Date,
-): boolean {
-  const method = session.authenticationMethod
-  const authenticatedAt = readSessionAuthenticatedAt(session)?.getTime() ?? Number.NaN
-  return (
-    (method === "password" || method === "passkey" || method === "oidc") &&
-    Number.isSafeInteger(authenticatedAt) &&
-    authenticatedAt <= now.getTime() &&
-    now.getTime() - authenticatedAt <= FRESH_SIGN_IN_MILLISECONDS
-  )
 }

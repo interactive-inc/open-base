@@ -1,3 +1,9 @@
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
@@ -6,7 +12,6 @@ import { type WhistleblowingExclusion } from "@open-base/core/compliance/whistle
 import { type WhistleblowingStatus } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import { expect, test } from "vitest"
-import { UnavailableError } from "@open-base/core/lib/errors"
 import { RecordWhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-exclusion"
 import {
   handlerAccess,
@@ -18,6 +23,7 @@ import {
   designee,
   proposer,
   reportId,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 type WhistleblowingReportState = Readonly<{
@@ -105,44 +111,54 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     }).execute({ ...exclusion, key: "key" }),
   ).toEqual({ id: exclusion.id, revision: 1 })
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...fake({ replay }).context,
-      ...fake().dependencies,
-    }).execute({ ...exclusion, reason: "Other.", key: "key" }),
-  ).toBe("idempotency_key_reused")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...fake({ replay }).context,
+        ...fake().dependencies,
+      }).execute({ ...exclusion, reason: "Other.", key: "key" }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
 })
 
 test("見つからない通報、古い版、外したままの記録、別の通報の記録は拒否する", async () => {
   const { dependencies } = fake()
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...fake({ report: null }).context,
-      ...dependencies,
-    }).execute({ ...exclusion, key: "key" }),
-  ).toBe("whistleblowing_report_not_found")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...fake({ report: null }).context,
+        ...dependencies,
+      }).execute({ ...exclusion, key: "key" }),
+    ),
+  ).toEqual([NotFoundError, "whistleblowing_report_not_found"])
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...fake({ current: { snapshot: exclusion, revision: 1 } }).context,
-      ...dependencies,
-    }).execute({ ...exclusion, key: "key" }),
-  ).toBe("catalog_write_conflict")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...fake({ current: { snapshot: exclusion, revision: 1 } }).context,
+        ...dependencies,
+      }).execute({ ...exclusion, key: "key" }),
+    ),
+  ).toEqual([ConflictError, "catalog_write_conflict"])
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...fake({ open: true }).context,
-      ...dependencies,
-    }).execute({ ...exclusion, key: "key" }),
-  ).toBe("whistleblowing_exclusion_exists")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...fake({ open: true }).context,
+        ...dependencies,
+      }).execute({ ...exclusion, key: "key" }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_exclusion_exists"])
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...fake({
-        current: {
-          snapshot: { ...exclusion, report_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" },
-          revision: 1,
-        },
-      }).context,
-      ...dependencies,
-    }).execute({ ...exclusion, expected_revision: 1, status: "lifted", key: "key" }),
-  ).toBe("whistleblowing_exclusion_content_fixed")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...fake({
+          current: {
+            snapshot: { ...exclusion, report_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" },
+            revision: 1,
+          },
+        }).context,
+        ...dependencies,
+      }).execute({ ...exclusion, expected_revision: 1, status: "lifted", key: "key" }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_exclusion_content_fixed"])
 })
 
 test("取り消しは外された本人には許さず、ほかの担当者には許す", async () => {
@@ -150,12 +166,14 @@ test("取り消しは外された本人には許さず、ほかの担当者に�
   const lifted = { ...exclusion, expected_revision: 1, status: "lifted" as const }
   const { context, dependencies } = fake({ current })
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...context,
-      ...dependencies,
-      actorEmployeeId: designee,
-    }).execute({ ...lifted, key: "key" }),
-  ).toBe("whistleblowing_exclusion_self_lift")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...context,
+        ...dependencies,
+        actorEmployeeId: designee,
+      }).execute({ ...lifted, key: "key" }),
+    ),
+  ).toEqual([ForbiddenError, "whistleblowing_exclusion_self_lift"])
   expect(
     await new RecordWhistleblowingExclusion(unitContext, { ...context, ...dependencies }).execute({
       ...lifted,
@@ -182,25 +200,33 @@ test("理由を開けないか暗号化できなければ、書かずに失敗�
     ),
   })
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...failing({ load: async () => unavailable }),
-      ...dependencies,
-    }).execute({ ...exclusion, key: "key" }),
-  ).toBe("whistleblowing_content_unavailable")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...failing({ load: async () => unavailable }),
+        ...dependencies,
+      }).execute({ ...exclusion, key: "key" }),
+    ),
+  ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...context,
-      reportsRepository: repositoryFake(WhistleblowingReportRevisionRepository, {
-        readState: async () => unavailable,
-      }),
-      ...dependencies,
-    }).execute({ ...exclusion, key: "key" }),
-  ).toBe("whistleblowing_content_unavailable")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...context,
+        reportsRepository: repositoryFake(WhistleblowingReportRevisionRepository, {
+          readState: async () => unavailable,
+        }),
+        ...dependencies,
+      }).execute({ ...exclusion, key: "key" }),
+    ),
+  ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
   expect(saved).toEqual([])
   expect(
-    await new RecordWhistleblowingExclusion(unitContext, {
-      ...failing({ save: async () => "whistleblowing_content_unavailable" as const }),
-      ...dependencies,
-    }).execute({ ...exclusion, key: "key" }),
-  ).toBe("whistleblowing_content_unavailable")
+    failureOf(
+      await new RecordWhistleblowingExclusion(unitContext, {
+        ...failing({
+          save: async () => new UnavailableError("whistleblowing_content_unavailable"),
+        }),
+        ...dependencies,
+      }).execute({ ...exclusion, key: "key" }),
+    ),
+  ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
 })

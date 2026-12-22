@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import { expect, test } from "vitest"
 import {
@@ -8,6 +9,15 @@ import {
   type ContractCommand,
   ContractChangeValue,
 } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const document = {
   attachment_id: crypto.randomUUID(),
@@ -46,7 +56,7 @@ const concluded: ContractCommand = {
 
 function apply(previous: ContractSnapshot | null, command: ContractCommand) {
   const result = ContractEntity.change(previous, command)
-  if (typeof result === "string") throw new Error(result)
+  if (result instanceof ApplicationError) throw result
   return result
 }
 
@@ -55,16 +65,20 @@ test("締結は最初の版だけで、更新の申し出の期限を判断の�
   expect(contract.deadlineOn).toBe("2027-03-01")
   expect(contract.addedDocuments).toEqual([document])
   expect(contract.counterpartyCheck).toBe("active")
-  expect(ContractEntity.change(null, { ...concluded, expected_revision: 1 })).toBe(
+  expectFailure(
+    ContractEntity.change(null, { ...concluded, expected_revision: 1 }),
+    ConflictError,
     "contract_revision_conflict",
   )
-  expect(
+  expectFailure(
     ContractEntity.change(ContractRepository.revisionOf(contract), {
       ...concluded,
       expected_revision: 1,
       reason: "Again",
     }),
-  ).toBe("invalid_contract_transition")
+    ConflictError,
+    "invalid_contract_transition",
+  )
   expect(
     apply(null, { ...concluded, renewal: { type: "none" }, ends_on: "2026-09-30" }).deadlineOn,
   ).toBe("2026-09-30")
@@ -104,9 +118,17 @@ test("変更は効力の日と内容の差を求め、開始日と相手を変�
     { change: { ...amended.change, effective_on: "2026-01-01" } },
     { counterparty_id: crypto.randomUUID() },
     { documents: [] },
-    { expected_revision: 2 },
   ])
-    expect(typeof ContractEntity.change(first, { ...amended, ...invalid })).toBe("string")
+    expectFailure(
+      ContractEntity.change(first, { ...amended, ...invalid }),
+      ConflictError,
+      "invalid_contract_transition",
+    )
+  expectFailure(
+    ContractEntity.change(first, { ...amended, expected_revision: 2 }),
+    ConflictError,
+    "contract_revision_conflict",
+  )
 })
 
 test("更新は前の期間の翌日から始め、期間のほかは変えない", () => {
@@ -120,15 +142,23 @@ test("更新は前の期間の翌日から始め、期間のほかは変えな�
     reason: "Not objected",
   } as const
   expect(apply(first, renewed).deadlineOn).toBe("2028-03-01")
-  expect(typeof ContractEntity.change(first, { ...renewed, starts_on: "2027-04-02" })).toBe(
-    "string",
+  expectFailure(
+    ContractEntity.change(first, { ...renewed, starts_on: "2027-04-02" }),
+    ConflictError,
+    "invalid_contract_transition",
   )
-  expect(typeof ContractEntity.change(first, { ...renewed, terms: "Other" })).toBe("string")
+  expectFailure(
+    ContractEntity.change(first, { ...renewed, terms: "Other" }),
+    ConflictError,
+    "invalid_contract_transition",
+  )
   const fixed = ContractRepository.revisionOf(
     apply(null, { ...concluded, renewal: { type: "none" } }),
   )
-  expect(typeof ContractEntity.change(fixed, { ...renewed, renewal: { type: "none" } })).toBe(
-    "string",
+  expectFailure(
+    ContractEntity.change(fixed, { ...renewed, renewal: { type: "none" } }),
+    ConflictError,
+    "invalid_contract_transition",
   )
 })
 
@@ -151,19 +181,23 @@ test("解約は期間の中の日で記録し、取消の後は版を足せな�
   expect(ended.deadlineOn).toBeNull()
   expect(ended.counterpartyCheck).toBe("none")
   for (const on of ["2026-03-31", "2027-04-01"])
-    expect(
-      typeof ContractEntity.change(first, {
+    expectFailure(
+      ContractEntity.change(first, {
         ...terminated,
         termination: { ...termination, terminated_on: on, notified_on: "2026-01-01" },
       }),
-    ).toBe("string")
-  expect(
-    typeof ContractEntity.change(ContractRepository.revisionOf(ended), {
+      ConflictError,
+      "invalid_contract_transition",
+    )
+  expectFailure(
+    ContractEntity.change(ContractRepository.revisionOf(ended), {
       ...concluded,
       expected_revision: 2,
       change: { type: "amended", agreed_on: "2026-10-01", effective_on: "2026-10-01" },
     }),
-  ).toBe("string")
+    ConflictError,
+    "invalid_contract_transition",
+  )
   const corrected = apply(ContractRepository.revisionOf(ended), {
     ...terminated,
     expected_revision: 2,
@@ -180,14 +214,16 @@ test("解約は期間の中の日で記録し、取消の後は版を足せな�
     change: { type: "voided" },
     reason: "Registered by mistake",
   })
-  expect(
+  expectFailure(
     ContractEntity.change(ContractRepository.revisionOf(voided), {
       ...concluded,
       expected_revision: 4,
       change: { type: "corrected" },
       reason: "Retry",
     }),
-  ).toBe("contract_voided")
+    ConflictError,
+    "contract_voided",
+  )
 })
 
 test("訂正は内容の差を求め、取引先の版を直すときだけ版を照合する", () => {
@@ -198,7 +234,11 @@ test("訂正は内容の差を求め、取引先の版を直すときだけ版�
     change: { type: "corrected" },
     reason: "Typo",
   } as const
-  expect(ContractEntity.change(first, corrected)).toBe("invalid_contract_transition")
+  expectFailure(
+    ContractEntity.change(first, corrected),
+    ConflictError,
+    "invalid_contract_transition",
+  )
   expect(apply(first, { ...corrected, reference: "C-002" }).counterpartyCheck).toBe("none")
   expect(
     apply(first, { ...corrected, counterparty_revision: 2, counterparty_name: "Renamed" })

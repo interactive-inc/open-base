@@ -1,11 +1,6 @@
-import { periodsOverlap, type HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
-import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import type { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
-
-export type AffiliationPeriodFailure =
-  | "affiliation_overlap"
-  | "affiliation_transfer_target_invalid"
-  | "affiliation_department_period_uncovered"
 
 type Affiliation = Pick<
   AffiliationChangeValue,
@@ -22,10 +17,8 @@ type Affiliation = Pick<
 export class CheckAffiliationPeriodsService {
   private static readonly halfOpen = (
     affiliation: Pick<Affiliation, "starts_on" | "ends_on">,
-  ): HalfOpenPeriod => ({
-    startsOn: affiliation.starts_on,
-    endsOn: affiliation.ends_on,
-  })
+  ): HalfOpenPeriod =>
+    new HalfOpenPeriod({ startsOn: affiliation.starts_on, endsOn: affiliation.ends_on })
 
   /**
    * 人物の所属をすべて受け取り、保存する所属と並べて確かめる。兼任はできるが、同じ人物、組織、部署（部署の無い所属
@@ -35,7 +28,7 @@ export class CheckAffiliationPeriodsService {
   checkPersonAffiliations(
     candidate: Affiliation,
     affiliations: readonly Affiliation[],
-  ): AffiliationPeriodFailure | null {
+  ): ConflictError | null {
     if (candidate.status === "voided") return null
     const others = affiliations.filter(
       (other) => other.id !== candidate.id && other.status === "active",
@@ -45,12 +38,11 @@ export class CheckAffiliationPeriodsService {
         other.person_id === candidate.person_id &&
         other.organization_id === candidate.organization_id &&
         other.department_id === candidate.department_id &&
-        periodsOverlap(
-          CheckAffiliationPeriodsService.halfOpen(other),
+        CheckAffiliationPeriodsService.halfOpen(other).overlaps(
           CheckAffiliationPeriodsService.halfOpen(candidate),
         ),
     )
-    if (overlaps) return "affiliation_overlap"
+    if (overlaps) return new ConflictError("affiliation_overlap")
     const ending = candidate.ending
     if (ending?.type === "transferred") {
       const next = others.find((other) => other.id === ending.next_id)
@@ -60,7 +52,7 @@ export class CheckAffiliationPeriodsService {
         next.organization_id !== candidate.organization_id ||
         next.starts_on !== candidate.ends_on
       )
-        return "affiliation_transfer_target_invalid"
+        return new ConflictError("affiliation_transfer_target_invalid")
     }
     return null
   }
@@ -70,9 +62,6 @@ export class CheckAffiliationPeriodsService {
     affiliation: Pick<Affiliation, "starts_on" | "ends_on">,
     departmentPeriods: readonly HalfOpenPeriod[],
   ) {
-    return periodsContainPeriod(
-      departmentPeriods,
-      CheckAffiliationPeriodsService.halfOpen(affiliation),
-    )
+    return CheckAffiliationPeriodsService.halfOpen(affiliation).isCoveredBy(departmentPeriods)
   }
 }

@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
@@ -41,7 +42,7 @@ test("確定のときだけ署名を読み、取締役会では全員の署名�
     signatures: [],
     decidedByHuman: true,
   })
-  if (typeof draft === "string") throw new Error(draft)
+  if (draft instanceof ApplicationError) throw draft
   let reads = 0
   const signed = meeting.attendees.map((attendee) => ({
     ...signatureOf(meeting, attendee.id, 1),
@@ -95,20 +96,30 @@ test("確定のときだけ署名を読み、取締役会では全員の署名�
     revision: 2,
   })
   expect(reads).toBe(0)
-  expect(
-    await new RecordMinutes(unitContext, context(signed.slice(1))).execute({
-      ...confirm,
-      key: "key",
-      decidedByHuman: true,
-    }),
-  ).toBe("resolution_minutes_signatures_missing")
-  expect(
-    await new RecordMinutes(unitContext, context(signed)).execute({
-      ...confirm,
-      key: "key",
-      decidedByHuman: false,
-    }),
-  ).toBe("resolution_human_decision_required")
+  const resolutionMinutesSignaturesMissing = await new RecordMinutes(
+    unitContext,
+    context(signed.slice(1)),
+  ).execute({
+    ...confirm,
+    key: "key",
+    decidedByHuman: true,
+  })
+  expect(resolutionMinutesSignaturesMissing).toBeInstanceOf(ConflictError)
+  expect(resolutionMinutesSignaturesMissing).toMatchObject({
+    code: "resolution_minutes_signatures_missing",
+  })
+  const resolutionHumanDecisionRequired = await new RecordMinutes(
+    unitContext,
+    context(signed),
+  ).execute({
+    ...confirm,
+    key: "key",
+    decidedByHuman: false,
+  })
+  expect(resolutionHumanDecisionRequired).toBeInstanceOf(ForbiddenError)
+  expect(resolutionHumanDecisionRequired).toMatchObject({
+    code: "resolution_human_decision_required",
+  })
   expect(
     await new RecordMinutes(unitContext, context(signed)).execute({
       ...confirm,

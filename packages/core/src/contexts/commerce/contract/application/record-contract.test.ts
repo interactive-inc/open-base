@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import { expect, test } from "vitest"
@@ -7,6 +8,15 @@ import {
   type ContractSnapshot,
 } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
 import type { ContractCommand } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const command: ContractCommand = {
   id: crypto.randomUUID(),
@@ -86,7 +96,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
     id: command.id,
     revision: 1,
   })
-  expect(
+  expectFailure(
     await new RecordContract(unitContext, {
       contractRepository: repositoryFake(ContractRepository, repository),
       prepareReferences: never,
@@ -95,7 +105,9 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
       terms: "Other",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+    ConflictError,
+    "idempotency_key_reused",
+  )
   expect(saved).toEqual([])
 })
 
@@ -120,5 +132,5 @@ test("古い版を前提にした変更は照合する前に競合として返�
     change: { type: "corrected" },
     key: "key",
   })
-  expect(result).toBe("contract_revision_conflict")
+  expectFailure(result, ConflictError, "contract_revision_conflict")
 })

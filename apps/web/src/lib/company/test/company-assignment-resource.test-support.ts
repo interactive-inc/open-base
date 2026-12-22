@@ -1,6 +1,6 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { expect } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
@@ -264,7 +264,9 @@ export async function createCompanyAssignmentResourceTestContext(
     const periods =
       snapshot.schedules
         .find((schedule) => schedule.employee.id === employeeId)
-        ?.assignments.filter((period) => !period.isVoid && periodContainsDate(period, date)) ?? []
+        ?.assignments.filter(
+          (period) => !period.isVoid && new HalfOpenPeriod(period).containsDate(date),
+        ) ?? []
     return {
       published: (await publicAssignments(date)).map(
         (resource) => resource.readNullableText("positionTitle") ?? null,

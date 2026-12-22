@@ -1,11 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { describe, expect, test } from "vitest"
 import {
-  BudgetEntity,
-  budgetApprovalPayloadOf,
-  budgetCommandOf,
-  requiresBudgetOrganizationUnit,
   type BudgetContext,
   type BudgetSnapshot,
+  BudgetEntity,
 } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 import {
@@ -32,7 +30,7 @@ function saved(
   extra: Partial<BudgetContext> = {},
 ) {
   const entity = BudgetEntity.change(previous, command, context(extra))
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return entity.toSnapshot()
 }
 
@@ -40,14 +38,14 @@ const next = (
   previous: BudgetSnapshot,
   extra: Partial<BudgetChangeValue>,
 ): Readonly<BudgetChangeValue> => ({
-  ...budgetCommandOf(previous),
+  ...BudgetEntity.commandOf(previous),
   expected_revision: previous.expected_revision + 1,
   ...extra,
 })
 
 /** 下書きを承認に回し、承認を受けて確定した版。 */
 function confirmed(draft: BudgetSnapshot, extra: Partial<BudgetContext> = {}) {
-  const payload = budgetApprovalPayloadOf(draft)!
+  const payload = BudgetEntity.approvalPayloadOf(draft)!
   return saved(draft, next(draft, { change: { type: "confirmed", application_number: 7 } }), {
     accountId: approver,
     approval: approvalFor(payload),
@@ -64,7 +62,7 @@ describe("下書き", () => {
       total_yen: 2250000,
       confirmation: null,
     })
-    expect(budgetApprovalPayloadOf(draft)).toEqual({
+    expect(BudgetEntity.approvalPayloadOf(draft)).toEqual({
       budget_action: "confirm",
       budget_record_id: draft.id,
       budget_record_revision: 1,
@@ -77,25 +75,30 @@ describe("下書き", () => {
       }),
     })
     const confirming = draftOf({ change: { type: "confirmed", application_number: 7 } })
-    expect(BudgetEntity.change(null, confirming, context())).toBe("invalid_budget_transition")
-    expect(BudgetEntity.change(null, draftOf({ expected_revision: 1 }), context())).toBe(
-      "budget_revision_conflict",
-    )
+    expect(BudgetEntity.change(null, confirming, context())).toMatchObject({
+      constructor: ConflictError,
+      code: "invalid_budget_transition",
+    })
+    expect(BudgetEntity.change(null, draftOf({ expected_revision: 1 }), context())).toMatchObject({
+      constructor: ConflictError,
+      code: "budget_revision_conflict",
+    })
   })
 
   test("年度と組織の単位は最初の版から変えず、古い版を前提にした版は競合にする", () => {
     const draft = saved(null, draftOf())
     const year = { starts_month: "2027-04", ends_month: "2028-02" }
-    expect(BudgetEntity.change(draft, next(draft, { fiscal_year: year }), context())).toBe(
-      "invalid_budget_transition",
+    expect(BudgetEntity.change(draft, next(draft, { fiscal_year: year }), context())).toMatchObject(
+      { constructor: ConflictError, code: "invalid_budget_transition" },
     )
     const scope = { kind: "organization" as const, organization_id: unitId }
-    expect(BudgetEntity.change(draft, next(draft, { scope }), context())).toBe(
-      "invalid_budget_transition",
-    )
+    expect(BudgetEntity.change(draft, next(draft, { scope }), context())).toMatchObject({
+      constructor: ConflictError,
+      code: "invalid_budget_transition",
+    })
     expect(
       BudgetEntity.change(draft, { ...next(draft, {}), expected_revision: 0 }, context()),
-    ).toBe("budget_revision_conflict")
+    ).toMatchObject({ constructor: ConflictError, code: "budget_revision_conflict" })
     expect(saved(draft, next(draft, { title: "Revised" }))).toMatchObject({ status: "draft" })
   })
 
@@ -104,9 +107,10 @@ describe("下書き", () => {
       null,
       draftOf({ fiscal_year: { starts_month: "2027-01", ends_month: "2027-12" } }),
     )
-    expect(BudgetEntity.change(null, draftOf(), context({ others: [other] }))).toBe(
-      "budget_period_taken",
-    )
+    expect(BudgetEntity.change(null, draftOf(), context({ others: [other] }))).toMatchObject({
+      constructor: ConflictError,
+      code: "budget_period_taken",
+    })
     const cancelled = saved(other, next(other, { change: { type: "cancelled" } }))
     expect(BudgetEntity.change(null, draftOf(), context({ others: [cancelled] }))).toBeInstanceOf(
       BudgetEntity,
@@ -140,42 +144,49 @@ describe("下書き", () => {
         { account_id: sales, month: "2027-05", amount_yen: 1 },
       ],
     })
-    expect(BudgetEntity.change(null, huge, context())).toBe("budget_amount_out_of_range")
+    expect(BudgetEntity.change(null, huge, context())).toMatchObject({
+      constructor: ConflictError,
+      code: "budget_amount_out_of_range",
+    })
   })
 })
 
 describe("確定と補正", () => {
   test("直前の下書きの版に結び付いた承認でだけ確定し、内容を変えない", () => {
     const draft = saved(null, draftOf())
-    const payload = budgetApprovalPayloadOf(draft)!
+    const payload = BudgetEntity.approvalPayloadOf(draft)!
     const confirm = next(draft, { change: { type: "confirmed", application_number: 7 } })
-    expect(BudgetEntity.change(draft, confirm, context())).toBe("budget_approval_invalid")
+    expect(BudgetEntity.change(draft, confirm, context())).toMatchObject({
+      constructor: ConflictError,
+      code: "budget_approval_invalid",
+    })
     expect(
       BudgetEntity.change(
         draft,
         confirm,
         context({ approval: approvalFor(payload, { number: 8 }) }),
       ),
-    ).toBe("budget_approval_invalid")
+    ).toMatchObject({ constructor: ConflictError, code: "budget_approval_invalid" })
     const stale = approvalFor({ ...payload, budget_record_revision: 2 })
-    expect(BudgetEntity.change(draft, confirm, context({ approval: stale }))).toBe(
-      "budget_approval_invalid",
-    )
+    expect(BudgetEntity.change(draft, confirm, context({ approval: stale }))).toMatchObject({
+      constructor: ConflictError,
+      code: "budget_approval_invalid",
+    })
     const changed = { ...confirm, title: "Changed while confirming" }
-    expect(BudgetEntity.change(draft, changed, context({ approval: approvalFor(payload) }))).toBe(
-      "invalid_budget_transition",
-    )
+    expect(
+      BudgetEntity.change(draft, changed, context({ approval: approvalFor(payload) })),
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_budget_transition" })
     const result = confirmed(draft)
     expect(result).toMatchObject({
       status: "confirmed",
       drafted_by: drafter,
       confirmation: { revision: 2, application_number: 7, organization_unit: null },
     })
-    expect(budgetApprovalPayloadOf(result)).toBeNull()
+    expect(BudgetEntity.approvalPayloadOf(result)).toBeNull()
     const twice = next(result, { change: { type: "confirmed", application_number: 7 } })
-    expect(BudgetEntity.change(result, twice, context({ approval: approvalFor(payload) }))).toBe(
-      "invalid_budget_transition",
-    )
+    expect(
+      BudgetEntity.change(result, twice, context({ approval: approvalFor(payload) })),
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_budget_transition" })
   })
 
   test("補正の下書きは前の確定の版を残し、承認を受けて確定すると新しい版が有効になる", () => {
@@ -188,7 +199,7 @@ describe("確定と補正", () => {
       drafted_by: approver,
       confirmation: { revision: 2 },
     })
-    const payload = budgetApprovalPayloadOf(amendment)!
+    const payload = BudgetEntity.approvalPayloadOf(amendment)!
     expect(payload.budget_record_revision).toBe(3)
     const second = saved(
       amendment,
@@ -206,21 +217,21 @@ describe("確定と補正", () => {
     const scope = { kind: "organization" as const, organization_id: unitId }
     const draft = saved(null, draftOf({ scope }))
     const command = draftOf({ scope })
-    expect(requiresBudgetOrganizationUnit(null, command)).toBe(true)
-    expect(requiresBudgetOrganizationUnit(draft, next(draft, {}))).toBe(false)
-    const payload = budgetApprovalPayloadOf(draft)!
+    expect(BudgetEntity.requiresOrganizationUnit(null, command)).toBe(true)
+    expect(BudgetEntity.requiresOrganizationUnit(draft, next(draft, {}))).toBe(false)
+    const payload = BudgetEntity.approvalPayloadOf(draft)!
     const confirm = next(draft, { change: { type: "confirmed", application_number: 7 } })
-    expect(requiresBudgetOrganizationUnit(draft, confirm)).toBe(true)
-    expect(BudgetEntity.change(draft, confirm, context({ approval: approvalFor(payload) }))).toBe(
-      "budget_organization_unavailable",
-    )
+    expect(BudgetEntity.requiresOrganizationUnit(draft, confirm)).toBe(true)
+    expect(
+      BudgetEntity.change(draft, confirm, context({ approval: approvalFor(payload) })),
+    ).toMatchObject({ constructor: ConflictError, code: "budget_organization_unavailable" })
     expect(
       BudgetEntity.change(
         draft,
         confirm,
         context({ approval: approvalFor(payload), organizationUnit: unitOf(crypto.randomUUID()) }),
       ),
-    ).toBe("budget_organization_unavailable")
+    ).toMatchObject({ constructor: ConflictError, code: "budget_organization_unavailable" })
     expect(
       confirmed(draft, { organizationUnit: unitOf() }).confirmation?.organization_unit,
     ).toEqual(unitOf())
@@ -236,19 +247,19 @@ describe("取消", () => {
         next(draft, { change: { type: "cancelled" }, lines: [] }),
         context(),
       ),
-    ).toBe("invalid_budget_transition")
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_budget_transition" })
     const cancelled = saved(draft, next(draft, { change: { type: "cancelled" } }))
     expect(cancelled.status).toBe("cancelled")
     expect(
       BudgetEntity.change(cancelled, next(cancelled, { change: { type: "drafted" } }), context()),
-    ).toBe("budget_cancelled")
+    ).toMatchObject({ constructor: ConflictError, code: "budget_cancelled" })
     const first = confirmed(saved(null, draftOf()))
     const amendment = saved(first, next(first, { change: { type: "drafted" } }))
     expect(
       BudgetEntity.change(first, next(first, { change: { type: "cancelled" } }), context()),
-    ).toBe("invalid_budget_transition")
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_budget_transition" })
     expect(
       BudgetEntity.change(amendment, next(amendment, { change: { type: "cancelled" } }), context()),
-    ).toBe("invalid_budget_transition")
+    ).toMatchObject({ constructor: ConflictError, code: "invalid_budget_transition" })
   })
 })

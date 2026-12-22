@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
 import { CheckAffiliationPeriodsService } from "@open-base/core/external/affiliation/domain/services/check-affiliation-periods.service"
 import type { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
@@ -71,14 +74,15 @@ export class RecordAffiliation {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const affiliation = AffiliationEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof affiliation === "string") return affiliation
+    if (affiliation instanceof ApplicationError) return affiliation
     const references: WriteEffect[] = []
     if (!latest) {
-      if (!(await this.deps.isKnownPerson(props.person_id))) return "person_not_found"
+      if (!(await this.deps.isKnownPerson(props.person_id)))
+        return new NotFoundError("person_not_found")
       if (!(await this.deps.isKnownOrganization(props.organization_id)))
-        return "organization_not_found"
+        return new NotFoundError("organization_not_found")
       references.push(
         this.deps.requireKnownPerson(props.person_id),
         this.deps.requireKnownOrganization(props.organization_id),
@@ -89,14 +93,14 @@ export class RecordAffiliation {
         props.organization_id,
         props.department_id,
       )
-      if (!department) return "department_not_found"
+      if (!department) return new NotFoundError("department_not_found")
       if (
         !checkAffiliationPeriodsService.isWithinDepartment(
           omitKeys(props, ["key"]),
           department.periods,
         )
       )
-        return "affiliation_department_period_uncovered"
+        return new ConflictError("affiliation_department_period_uncovered")
       references.push(
         this.deps.requireDepartmentRevision(
           props.organization_id,
@@ -106,7 +110,7 @@ export class RecordAffiliation {
       )
     }
     const affiliations = await this.deps.affiliationsRepository.readOfPerson(props.person_id)
-    if (affiliations === "overflow") return "affiliation_limit"
+    if (affiliations instanceof ApplicationError) return affiliations
     const failure = checkAffiliationPeriodsService.checkPersonAffiliations(
       omitKeys(props, ["key"]),
       affiliations,

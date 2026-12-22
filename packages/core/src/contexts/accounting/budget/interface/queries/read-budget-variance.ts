@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
@@ -28,12 +29,12 @@ export class ReadBudgetVariance {
 
   async execute(props: Props) {
     const found = await this.budgetRepository.find(props.id, props.revision)
-    if (!found) return "budget_unavailable" as const
+    if (!found) return new NotFoundError("budget_unavailable")
     const chosen = found.chosen
     if (!chosen || chosen.snapshot.confirmation?.revision !== chosen.revision)
-      return "budget_not_confirmed" as const
+      return new ConflictError("budget_not_confirmed")
     const snapshot = chosen.snapshot
-    if (snapshot.scope.kind !== "company") return "budget_actuals_unattributed" as const
+    if (snapshot.scope.kind !== "company") return new ConflictError("budget_actuals_unattributed")
     const journal = await this.readActuals({
       accountIds: [...new Set(snapshot.lines.map((line) => line.account_id))],
       months: budgetMonthRules.list(snapshot.fiscal_year),

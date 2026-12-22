@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { UnavailableError, UnprocessableError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   RoutineAccess,
@@ -40,13 +41,15 @@ export class RecordRoutineDefinition {
   }
   async execute(props: Props) {
     const guard = await this.deps.authority.execute({ accountIds: [], employeeCodes: [] })
-    if (guard instanceof Error) return "unavailable" as const
+    if (guard instanceof Error)
+      return new UnavailableError("routine_directory_unavailable", undefined, { cause: guard })
     const owner = await this.deps.employees.findById(
       restoreOpaqueWorkforceId("employee", props.owner_employee_id),
     )
-    if (owner instanceof Error) return "unavailable" as const
+    if (owner instanceof Error)
+      return new UnavailableError("routine_directory_unavailable", undefined, { cause: owner })
     if (props.status === "active" && owner?.employment?.status !== "ACTIVE")
-      return "active_owner_required" as const
+      return new UnprocessableError("active_owner_required")
     const access = { ...props.access, guards: [...props.access.guards, guard] }
     return this.deps.workExecutionRepository.saveDefinition(access, omitKeys(props, ["access"]))
   }

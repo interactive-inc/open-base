@@ -4,10 +4,10 @@ import { verifyApproval } from "@/api/http/verify-approval"
 import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { guardBootstrapSignInMethod } from "@/api/http/auth/guard-bootstrap-sign-in-method"
-import { authenticateSystemBearer } from "@/api/http/authenticate-system-bearer"
+import { authenticateSystemBearer } from "@/api/http/auth/authenticate-system-bearer"
 import { HTTPException } from "hono/http-exception"
 import { handleApiError } from "@/api/error-response/handle-api-error"
-import { companyValidationErrorMiddleware } from "@/api/http/company-validation-error-middleware"
+import { companyValidationErrorMiddleware } from "@/api/http/middlewares/company-validation-error-middleware"
 import { bodyLimit } from "hono/body-limit"
 import { cors } from "hono/cors"
 import { secureHeaders } from "hono/secure-headers"
@@ -19,13 +19,12 @@ import { readOnlyModeMiddleware } from "@/api/http/middlewares/read-only-mode-mi
 import { requestContextMiddleware } from "@/api/http/middlewares/request-context-middleware"
 import { factory } from "@/api/http/factory"
 import { auditNoStore } from "@/api/http/middlewares/audit-no-store"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import {
   CompanyActorValue,
   type CompanyCapability,
 } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants"
-import { controlHandlers } from "@/api/http/risk/control-operation"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** CORS_ORIGIN 未設定時に許可するローカル開発用 Origin。 */
@@ -199,23 +198,4 @@ export function createAppBase() {
       .use("/talent/*", companyAuthenticationMiddleware)
       .onError(handleApiError)
   )
-}
-
-const ROUTE_METHODS = ["get", "post", "put", "patch", "delete"] as const
-
-/**
- * 生成routeを型計算可能な単位へ分割して合成するための空のHono appを作る。
- * 登録する各 handler 列の最後を、`<METHOD> <path>` の危険度の宣言で包む（`api/http/risk`）。
- * 型は登録の関数のまま保ち、hc の型計算を変えない。
- */
-export function createRouteApp() {
-  const app = factory.createApp()
-  for (const method of ROUTE_METHODS) {
-    const register = app[method].bind(app) as (path: string, ...handlers: unknown[]) => unknown
-    Object.assign(app, {
-      [method]: (path: string, ...handlers: unknown[]) =>
-        register(path, ...controlHandlers(`${method.toUpperCase()} ${path}`, handlers)),
-    })
-  }
-  return app
 }

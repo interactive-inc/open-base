@@ -1,4 +1,4 @@
-import { type Context } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   type AuditSummaryDescriptorRow,
   type AuditSummaryDatabaseRow,

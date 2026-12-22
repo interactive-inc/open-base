@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
@@ -7,11 +8,7 @@ type Deps = Readonly<{
   recordSourceFreezeRepository: RecordSourceFreezeRepository
   authorization: Parameters<RecordSourceFreezeRepository["withAuthorization"]>[0]
 }>
-type Result =
-  | Readonly<{ kind: "released" | "replayed"; freeze: RecordSourceFreezeEntity }>
-  | "not_found"
-  | "conflict"
-  | Error
+type Result = Readonly<{ kind: "released" | "replayed"; freeze: RecordSourceFreezeEntity }> | Error
 
 type Props = Readonly<{
   id: string
@@ -45,12 +42,14 @@ export class ReleaseRecordSourceFreeze {
       existing.sourceNamespace !== command.sourceNamespace ||
       existing.ownerContext !== command.ownerContext
     )
-      return "not_found"
+      return new NotFoundError("not_found")
     const matches = (freeze: RecordSourceFreezeEntity) =>
       freeze.release?.actorAccountId === command.actorAccountId &&
       freeze.release.reason === command.reason
     if (existing.release !== null)
-      return matches(existing) ? { kind: "replayed", freeze: existing } : "conflict"
+      return matches(existing)
+        ? { kind: "replayed", freeze: existing }
+        : new ConflictError("conflict")
     const freeze = existing.lift({
       actorAccountId: command.actorAccountId,
       reason: command.reason,
@@ -67,12 +66,14 @@ export class ReleaseRecordSourceFreeze {
       existing,
     )
     if (result === "written") return { kind: "released", freeze }
-    if (result instanceof Error) return result
+    if (!(result instanceof ConflictError)) return result
     const raced = await this.deps.recordSourceFreezeRepository.find(
       this.deps.authorization,
       command.id,
     )
     if (raced instanceof Error) return raced
-    return raced !== null && matches(raced) ? { kind: "replayed", freeze: raced } : "conflict"
+    return raced !== null && matches(raced)
+      ? { kind: "replayed", freeze: raced }
+      : new ConflictError("conflict")
   }
 }

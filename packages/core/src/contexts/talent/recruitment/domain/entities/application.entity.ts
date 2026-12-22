@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
@@ -29,14 +30,6 @@ export const applicationSnapshotSchema = ApplicationChangeValue.applicationField
   .refine(ApplicationChangeValue.isConsistentApplication, "inconsistent application")
 export type ApplicationSnapshot = ApplicationChangeValue & Derived
 
-export type ApplicationFailure =
-  | "recruitment_application_revision_conflict"
-  | "recruitment_selector_required"
-  | "recruitment_posting_closed"
-  | "recruitment_offer_approval_invalid"
-  | "recruitment_offer_terms_too_long"
-  | "invalid_recruitment_application_transition"
-
 export type ApplicationContext = Readonly<{
   accountId: string
   employeeId: string
@@ -49,32 +42,6 @@ export type ApplicationContext = Readonly<{
 
 /** 申請の本文の上限。承認の画面に一度に出せる大きさに抑える。 */
 const MAX_TERMS_LENGTH = 10000
-
-/** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
-export function applicationCommandOf(
-  snapshot: ApplicationSnapshot,
-): Readonly<ApplicationChangeValue> {
-  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-  return ApplicationChangeValue.schema.parse(Object.fromEntries(entries))
-}
-
-/**
- * 承認の申請の本文にする内定の案。候補者の氏名や連絡先を入れず、応募の識別子と条件だけを渡す。
- * 承認の記録はSystemに残り、候補者の消去の対象にならないため。
- */
-export function applicationApprovalPayload(snapshot: ApplicationSnapshot) {
-  if (snapshot.status !== "offer_proposed" || snapshot.offer === null) return null
-  return {
-    application_id: snapshot.id,
-    application_revision: snapshot.expected_revision + 1,
-    offer_terms: JSON.stringify({
-      posting_id: snapshot.posting_id,
-      posting_revision: snapshot.posting_revision,
-      offer: snapshot.offer,
-      condition_differences: snapshot.condition_differences,
-    }),
-  }
-}
 
 /** 暦日を日数だけ進める。日付は `YYYY-MM-DD` の UTC の暦日として扱う。 */
 function addDays(date: string, days: number) {
@@ -190,20 +157,20 @@ export class ApplicationEntity {
     previous: ApplicationSnapshot | null,
     input: ApplicationChangeValue,
     context: ApplicationContext,
-  ): ApplicationEntity | ApplicationFailure {
+  ): ApplicationEntity | ApplicationError {
     const next = new ApplicationChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "recruitment_application_revision_conflict"
+      return new ConflictError("recruitment_application_revision_conflict")
     const posting = context.posting
     if (
       posting.snapshot.id !== next.posting_id ||
       !posting.snapshot.selectors.includes(context.employeeId)
     )
-      return "recruitment_selector_required"
+      return new ForbiddenError("recruitment_selector_required")
     if (previous) {
       if (previous.id !== next.id || previous.status === "handed_over")
-        return "invalid_recruitment_application_transition"
-      const command = applicationCommandOf(previous)
+        return new ConflictError("invalid_recruitment_application_transition")
+      const command = ApplicationEntity.commandOf(previous)
       if (
         !applicationTransitionService.allowsApplicationTransition(
           command,
@@ -212,9 +179,9 @@ export class ApplicationEntity {
           context.employeeId,
         )
       )
-        return "invalid_recruitment_application_transition"
+        return new ConflictError("invalid_recruitment_application_transition")
     } else {
-      if (posting.snapshot.status !== "open") return "recruitment_posting_closed"
+      if (posting.snapshot.status !== "open") return new ConflictError("recruitment_posting_closed")
       if (
         next.change.type !== "applied" ||
         next.posting_revision !== posting.revision ||
@@ -222,11 +189,12 @@ export class ApplicationEntity {
         next.evaluations.length > 0 ||
         next.offer !== null
       )
-        return "invalid_recruitment_application_transition"
+        return new ConflictError("invalid_recruitment_application_transition")
     }
-    if (context.shown.id !== next.posting_id) return "invalid_recruitment_application_transition"
+    if (context.shown.id !== next.posting_id)
+      return new ConflictError("invalid_recruitment_application_transition")
     const approval = ApplicationEntity.approve(previous, next, context.approval)
-    if (approval === "recruitment_offer_approval_invalid") return approval
+    if (approval instanceof ApplicationError) return approval
     const snapshot = applicationSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -256,9 +224,9 @@ export class ApplicationEntity {
             ),
       erase_due_on: ApplicationEntity.eraseDueOn(previous, next, posting.snapshot.retention_days),
     })
-    const payload = applicationApprovalPayload(snapshot)
+    const payload = ApplicationEntity.approvalPayload(snapshot)
     if (payload && payload.offer_terms.length > MAX_TERMS_LENGTH)
-      return "recruitment_offer_terms_too_long"
+      return new ConflictError("recruitment_offer_terms_too_long")
     return new ApplicationEntity({
       id: snapshot.id,
       baseRevision: snapshot.expected_revision,
@@ -283,6 +251,30 @@ export class ApplicationEntity {
     })
   }
 
+  /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
+  static commandOf(snapshot: ApplicationSnapshot): Readonly<ApplicationChangeValue> {
+    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+    return ApplicationChangeValue.schema.parse(Object.fromEntries(entries))
+  }
+
+  /**
+   * 承認の申請の本文にする内定の案。候補者の氏名や連絡先を入れず、応募の識別子と条件だけを渡す。
+   * 承認の記録はSystemに残り、候補者の消去の対象にならないため。
+   */
+  static approvalPayload(snapshot: ApplicationSnapshot) {
+    if (snapshot.status !== "offer_proposed" || snapshot.offer === null) return null
+    return {
+      application_id: snapshot.id,
+      application_revision: snapshot.expected_revision + 1,
+      offer_terms: JSON.stringify({
+        posting_id: snapshot.posting_id,
+        posting_revision: snapshot.posting_revision,
+        offer: snapshot.offer,
+        condition_differences: snapshot.condition_differences,
+      }),
+    }
+  }
+
   /** 内定の版では、直前の案の版を本文にした承認を確かめる。それ以外の版は直前の承認を引き継ぐ。 */
   private static approve(
     previous: ApplicationSnapshot | null,
@@ -290,9 +282,9 @@ export class ApplicationEntity {
     approval: ApprovedSubmission | null,
   ) {
     if (next.change.type !== "offered") return previous?.approval ?? null
-    const payload = previous && applicationApprovalPayload(previous)
+    const payload = previous && ApplicationEntity.approvalPayload(previous)
     if (!payload || !approval?.matches(next.change.application_number, payload))
-      return "recruitment_offer_approval_invalid" as const
+      return new ConflictError("recruitment_offer_approval_invalid")
     return {
       application_number: next.change.application_number,
       offer_revision: payload.application_revision,

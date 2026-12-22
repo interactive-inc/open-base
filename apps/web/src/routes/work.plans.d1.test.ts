@@ -1,4 +1,6 @@
-import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
@@ -347,8 +349,10 @@ test("両方が循環の無い依存の図を読んだ後に保存しても、�
         }),
     ),
   )
-  expect(results.filter((result) => typeof result === "object")).toHaveLength(1)
-  expect(results.filter((result) => typeof result === "string")).toEqual(["plan_dependency_cycle"])
+  expect(results.filter((result) => !(result instanceof ApplicationError))).toHaveLength(1)
+  expect(results.filter((result) => result instanceof ApplicationError)).toMatchObject([
+    { constructor: ConflictError, code: "plan_dependency_cycle" },
+  ])
 })
 
 test("作業報告は工程の担当者が今日までの日に一件だけ記録し、本人だけが訂正し、工数を書き換えない", async () => {
@@ -440,7 +444,7 @@ test("完了した案件には工程も作業報告も足せず、読んだ後�
       ...phase(project.id),
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_project_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
 })
 
 test("参照、管理、記録の権限と前提の機能を分け、版の更新と参照の残る工程の削除はデータベースが拒否する", async () => {

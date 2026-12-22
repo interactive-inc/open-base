@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OrganizationNoteRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-note.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -25,8 +26,9 @@ export class DeleteOrganizationNote {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.organizationId,
     )
-    if (result === "catalog_record_unavailable") return "organization_note_not_found"
-    if (typeof result === "string") return "organization_note_revision_conflict"
-    return result
+    if (!(result instanceof ApplicationError)) return result
+    if (result.code === "catalog_record_unavailable")
+      return new NotFoundError("organization_note_not_found", undefined, { cause: result })
+    return new ConflictError("organization_note_revision_conflict", undefined, { cause: result })
   }
 }

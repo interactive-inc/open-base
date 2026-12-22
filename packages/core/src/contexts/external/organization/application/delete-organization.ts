@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
@@ -35,9 +37,11 @@ export class DeleteOrganization {
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "organization_not_found"
-    if (result === "catalog_revision_conflict") return "organization_revision_conflict"
-    if (typeof result === "string") return "organization_referenced"
-    return result
+    if (!(result instanceof ApplicationError)) return result
+    if (result.code === "catalog_record_unavailable")
+      return new NotFoundError("organization_not_found", undefined, { cause: result })
+    if (result.code === "catalog_revision_conflict")
+      return new ConflictError("organization_revision_conflict", undefined, { cause: result })
+    return new ConflictError("organization_referenced", undefined, { cause: result })
   }
 }

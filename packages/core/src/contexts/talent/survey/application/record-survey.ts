@@ -1,6 +1,9 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { SurveyRepository } from "@open-base/core/talent/survey/infrastructure/repositories/survey.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { SurveyEntity } from "@open-base/core/talent/survey/domain/entities/survey.entity"
 
 type Deps = Readonly<{
@@ -37,9 +40,9 @@ export class RecordSurvey {
     if (replay)
       return sameJson(replay.snapshot.command, omitKeys(props, ["key", "employeeId", "now"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision)
-      return "stale_survey_revision"
+      return new ConflictError("stale_survey_revision")
     const references: WriteEffect[] = []
     const entity = SurveyEntity.change(
       previous,
@@ -52,9 +55,9 @@ export class RecordSurvey {
       ["draft", "open"].includes(props.action) &&
       !(await this.deps.active(props.participants))
     )
-      return "participant_unavailable"
+      return new ConflictError("participant_unavailable")
     return entity
       ? this.deps.surveyRepository.save(entity, props.key, references)
-      : "invalid_survey_transition"
+      : new ConflictError("invalid_survey_transition")
   }
 }

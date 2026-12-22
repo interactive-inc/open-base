@@ -1,10 +1,9 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  ArticleEntity,
-  isDecisionArticle,
-} from "@open-base/core/knowledge/document/domain/entities/article.entity"
+import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
 
 type Deps = Readonly<{
   active: (ids: string[]) => Promise<boolean>
@@ -76,25 +75,25 @@ export class RecordArticle {
         props.expected_revision === expected_revision &&
         props.reason === reason &&
         (action !== "draft" || sameJson(props.content, content))
-      return same ? { id, revision: replay.revision } : "idempotency_key_reused"
+      return same ? { id, revision: replay.revision } : new ConflictError("idempotency_key_reused")
     }
     if (
       props.reason === undefined &&
-      (isDecisionArticle(previous?.content) || isDecisionArticle(props.content))
+      (ArticleEntity.isDecision(previous?.content) || ArticleEntity.isDecision(props.content))
     )
-      return "article_reason_required"
+      return new ConflictError("article_reason_required")
     const entity = ArticleEntity.change(
       previous,
       omitKeys(props, ["key", "employeeId", "canVerify"]),
       props.employeeId,
       props.canVerify,
     )
-    if (!entity) return "article_unavailable"
+    if (!entity) return new ConflictError("article_unavailable")
     if (
       (props.action === "draft" || props.action === "publish") &&
       !(await this.deps.active(entity.content.readers))
     )
-      return "article_unavailable"
+      return new ConflictError("article_unavailable")
     return this.deps.articleRepository.save(entity, props.key)
   }
 }

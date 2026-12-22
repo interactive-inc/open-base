@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingNoticeRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-notice.repository"
 import { type WhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
@@ -8,6 +9,7 @@ import type { WhistleblowingNoticeEntity } from "@open-base/core/compliance/whis
 import {
   noticeOf,
   today,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 function fake(current: WhistleblowingNotice | null = null) {
@@ -48,13 +50,15 @@ test("周知の記録は読んだ版を同じバッチで確かめて版を足�
   ).toEqual({ id: notice.id, revision: 1 })
   expect(saved).toEqual([[guardOf(`${notice.id}:0`)]])
   expect(
-    await new RecordWhistleblowingNotice(unitContext, fake(notice).context).execute({
-      ...notice,
-      key: "key",
-      context: {
-        today,
-        decidedByHuman: true,
-      },
-    }),
-  ).toBe("catalog_write_conflict")
+    failureOf(
+      await new RecordWhistleblowingNotice(unitContext, fake(notice).context).execute({
+        ...notice,
+        key: "key",
+        context: {
+          today,
+          decidedByHuman: true,
+        },
+      }),
+    ),
+  ).toEqual([ConflictError, "catalog_write_conflict"])
 })

@@ -1,3 +1,4 @@
+import { UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   ReadCompanyOfficers,
@@ -22,14 +23,18 @@ export class ResolutionOfficerAdapter {
       officerIds: officers.map((officer) => officer.officer_id),
       effectiveOn,
     })
-    if (terms instanceof Error) return "company_officer_unavailable" as const
+    if (terms instanceof Error)
+      return new UnavailableError("company_officer_unavailable", undefined, { cause: terms })
     const service = new ResolutionReferencesService()
     const failure = service.validateOfficerTerms(officers, terms)
     if (failure) return failure
     const representatives = officers.some((officer) => officer.kind === "director")
       ? await directory.execute({ organizationId, kinds: ["representative-director"], effectiveOn })
       : new Map<string, CompanyOfficer>()
-    if (representatives instanceof Error) return "company_officer_unavailable" as const
+    if (representatives instanceof Error)
+      return new UnavailableError("company_officer_unavailable", undefined, {
+        cause: representatives,
+      })
     return service.freezeOfficers(officers, terms, representatives)
   }
 }

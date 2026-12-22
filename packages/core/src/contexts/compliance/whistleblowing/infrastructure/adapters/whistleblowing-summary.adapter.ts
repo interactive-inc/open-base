@@ -7,7 +7,7 @@ import {
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingSummaryCounts } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
 import type { WhistleblowingHandlerContext } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
-import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
+import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export type WhistleblowingSummaryQuery = Readonly<{
@@ -56,7 +56,7 @@ export class WhistleblowingSummaryAdapter {
                 AS corrected
             FROM ${reports} report
             WHERE json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${kinds}))
-              AND report.id NOT IN (${excludedReportIds(access.employeeId)})
+              AND report.id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(access.employeeId)})
           )
           WHERE year BETWEEN ${query.fromYear} AND ${query.toYear}
           GROUP BY year`,

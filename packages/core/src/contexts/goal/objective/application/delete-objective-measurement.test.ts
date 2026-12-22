@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
@@ -77,19 +78,19 @@ test("記録した人と目標の管理者は実績値を消せ、他の閲覧�
       ...command,
       viewer: as(viewer),
     }),
-  ).toBe("objective_manager_required")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_manager_required" })
   expect(
     await new DeleteObjectiveMeasurement(unitContext, context).execute({
       ...command,
       viewer: as(crypto.randomUUID()),
     }),
-  ).toBe("objective_measurement_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "objective_measurement_unavailable" })
   expect(
     await new DeleteObjectiveMeasurement(unitContext, context).execute({
       ...command,
       expected_revision: 2,
       viewer: as(owner),
     }),
-  ).toBe("objective_measurement_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_measurement_revision_conflict" })
   expect(deleted).toEqual([recorder, owner])
 })

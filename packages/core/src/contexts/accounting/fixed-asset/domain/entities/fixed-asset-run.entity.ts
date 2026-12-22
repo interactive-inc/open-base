@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { depreciationInputRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/depreciation-input-rules"
 import { z } from "zod"
 import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
@@ -7,10 +8,8 @@ import {
   type FixedAssetJournalLine,
   depreciationLineRules,
 } from "@open-base/core/accounting/fixed-asset/lib/depreciation-line-rules"
-import {
-  ruleOf,
-  type FixedAssetSnapshot,
-} from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
+import { type FixedAssetSnapshot } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
+import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
 import {
   type DepreciationState,
   DepreciationCalculator,
@@ -41,13 +40,6 @@ export const fixedAssetRunSnapshotSchema = FixedAssetRunChangeValue.schema.safeE
 )
 export type FixedAssetRunSnapshot = z.infer<typeof fixedAssetRunSnapshotSchema>
 
-export type FixedAssetRunFailure =
-  | "fixed_asset_run_empty"
-  | "fixed_asset_sme_cap_exceeded"
-  | "fixed_asset_rule_unavailable"
-  | "fixed_asset_amount_out_of_range"
-  | `${string}:${string}`
-
 /** 償却を記録する候補。資産の最新の版と、最後に記録した償却。 */
 export type FixedAssetRunCandidate = Readonly<{
   snapshot: FixedAssetSnapshot
@@ -63,35 +55,6 @@ export type FixedAssetRunContext = Readonly<{
   /** 候補が上限を超えたか。 */
   remaining: boolean
 }>
-
-export function fixedAssetRunCommandOf(
-  snapshot: FixedAssetRunSnapshot,
-): Readonly<FixedAssetRunChangeValue> {
-  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-  return FixedAssetRunChangeValue.schema.parse(Object.fromEntries(entries))
-}
-
-/** 償却の仕訳の下書きの行。償却額の合計を借方の減価償却費と貸方の減価償却累計額に置く。 */
-export function runJournalLines(snapshot: FixedAssetRunSnapshot): FixedAssetJournalLine[] {
-  return depreciationLineRules.journalLinesOf([
-    { role: "depreciation", side: "debit", amount_yen: snapshot.total_yen },
-    { role: "accumulated", side: "credit", amount_yen: snapshot.total_yen },
-  ])
-}
-
-/** 償却の記録から起こす仕訳の下書き。下書きを結んでいなければ null。 */
-export function runJournalDraft(snapshot: FixedAssetRunSnapshot): FixedAssetJournalDraft | null {
-  const entry = snapshot.journal_entry
-  if (!entry) return null
-  return {
-    entry_id: entry.id,
-    entry_date: snapshot.entry_date,
-    description: `減価償却 ${snapshot.through_month}`,
-    lines: runJournalLines(snapshot),
-    source: { context: "fixed_asset_depreciation", record_id: snapshot.id, revision: 1 },
-    reason: "固定資産の償却の記録から起こした下書き",
-  }
-}
 
 type Props = Readonly<{
   id: string
@@ -160,19 +123,51 @@ export class FixedAssetRunEntity {
     }
   }
 
+  static commandOf(snapshot: FixedAssetRunSnapshot): Readonly<FixedAssetRunChangeValue> {
+    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+    return FixedAssetRunChangeValue.schema.parse(Object.fromEntries(entries))
+  }
+
+  /** 償却の仕訳の下書きの行。償却額の合計を借方の減価償却費と貸方の減価償却累計額に置く。 */
+  private static journalLinesOf(snapshot: FixedAssetRunSnapshot): FixedAssetJournalLine[] {
+    return depreciationLineRules.journalLinesOf([
+      { role: "depreciation", side: "debit", amount_yen: snapshot.total_yen },
+      { role: "accumulated", side: "credit", amount_yen: snapshot.total_yen },
+    ])
+  }
+
+  /** 償却の記録から起こす仕訳の下書き。下書きを結んでいなければ null。 */
+  static journalDraftOf(snapshot: FixedAssetRunSnapshot): FixedAssetJournalDraft | null {
+    const entry = snapshot.journal_entry
+    if (!entry) return null
+    return {
+      entry_id: entry.id,
+      entry_date: snapshot.entry_date,
+      description: `減価償却 ${snapshot.through_month}`,
+      lines: FixedAssetRunEntity.journalLinesOf(snapshot),
+      source: { context: "fixed_asset_depreciation", record_id: snapshot.id, revision: 1 },
+      reason: "固定資産の償却の記録から起こした下書き",
+    }
+  }
+
+  /** 記録できない資産を識別子に添えて示す。 */
+  private static failureFor(assetId: string, cause: ApplicationError) {
+    return new ConflictError(`${cause.code}:${assetId}`, undefined, { cause })
+  }
+
   static plan(
     input: FixedAssetRunChangeValue,
     candidates: readonly FixedAssetRunCandidate[],
     context: FixedAssetRunContext,
-  ): FixedAssetRunEntity | FixedAssetRunFailure {
+  ): FixedAssetRunEntity | ConflictError {
     const command = new FixedAssetRunChangeValue(input)
     const lines: FixedAssetRunLine[] = []
     let sme = 0
-    let smeRule: ReturnType<typeof ruleOf> | null = null
+    let smeRule: ReturnType<typeof FixedAssetRuleResolver.resolveFixedAssetRule> | null = null
     for (const candidate of candidates.slice(0, FixedAssetRunChangeValue.MAX_RUN_LINES)) {
       const snapshot = candidate.snapshot
-      const rule = ruleOf(snapshot)
-      if (typeof rule === "string") return `${rule}:${snapshot.id}`
+      const rule = FixedAssetRuleResolver.resolveFixedAssetRule(snapshot)
+      if (rule instanceof ApplicationError) return FixedAssetRunEntity.failureFor(snapshot.id, rule)
       const line = DepreciationCalculator.computeDepreciation({
         content: snapshot,
         rule,
@@ -180,13 +175,13 @@ export class FixedAssetRunEntity {
         fiscalYear: command.fiscal_year,
         through: command.through_month,
       })
-      if (typeof line === "string") return `${line}:${snapshot.id}`
+      if (line instanceof ApplicationError) return FixedAssetRunEntity.failureFor(snapshot.id, line)
       if (!line) continue
       if (snapshot.method === "immediate_sme") {
         sme += line.amount_yen
         if (
           smeRule === null ||
-          (typeof smeRule !== "string" &&
+          (!(smeRule instanceof ApplicationError) &&
             (rule.sme_annual_cap_yen ?? 0) < (smeRule.sme_annual_cap_yen ?? 0))
         )
           smeRule = rule
@@ -198,15 +193,21 @@ export class FixedAssetRunEntity {
         ...line,
       })
     }
-    if (lines.length === 0) return "fixed_asset_run_empty"
+    if (lines.length === 0) return new ConflictError("fixed_asset_run_empty")
     let smeCap: number | null = null
-    if (sme > 0 && smeRule && typeof smeRule !== "string" && smeRule.sme_annual_cap_yen !== null) {
+    if (
+      sme > 0 &&
+      smeRule &&
+      !(smeRule instanceof ApplicationError) &&
+      smeRule.sme_annual_cap_yen !== null
+    ) {
       const cap = SmallAssetCap.checkSmeCap(smeRule, command.fiscal_year, context.smeUsedYen, sme)
       if (cap) return cap
       smeCap = SmallAssetCap.smeCapOf(smeRule.sme_annual_cap_yen, command.fiscal_year)
     }
     const total = lines.reduce((sum, line) => sum + BigInt(line.amount_yen), 0n)
-    if (total > BigInt(Number.MAX_SAFE_INTEGER)) return "fixed_asset_amount_out_of_range"
+    if (total > BigInt(Number.MAX_SAFE_INTEGER))
+      return new ConflictError("fixed_asset_amount_out_of_range")
     const fields: Readonly<FixedAssetRunSnapshot> = fixedAssetRunSnapshotSchema.parse({
       id: command.id,
       expected_revision: command.expected_revision,

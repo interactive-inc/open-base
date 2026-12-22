@@ -1,5 +1,7 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { RecordVehicle } from "@open-base/core/asset/vehicle/application/record-vehicle"
@@ -80,7 +82,7 @@ test("車両を版で残し、再送は同じ版を返し、登録番号で検�
       key,
       context: { today },
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   const listed = await vehicles.list({ search: "000 x", history: false, offset: 0, limit: 10 })
   expect(listed).toEqual([
     expect.objectContaining({ id: vehicleId, registration_number: "SAMPLE 000 X 00-01" }),
@@ -102,7 +104,7 @@ test("手放していない車両どうしで登録番号を重ねず、手放�
       key: crypto.randomUUID(),
       context: { today },
     }),
-  ).toBe("catalog_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
   await new RecordVehicle(unitContext, { vehicleRepository: vehicles }).execute({
     ...vehicleOf({ expected_revision: 1, status: "disposed", reason: "Lease ended." }),
     key: crypto.randomUUID(),
@@ -140,7 +142,7 @@ test("読んだ版が保存の前に変わっていれば競合にする", async
       key: crypto.randomUUID(),
       context: { today },
     }),
-  ).toBe("reference_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "reference_unavailable" })
 })
 
 test("triggerは種類の変更、手放した車両への版、更新を拒否し、台帳に無い車両の参照を取り消す", async () => {
@@ -203,7 +205,7 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
       ...command,
       expected_revision: 1,
     }),
-  ).toBe("vehicle_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "vehicle_revision_conflict" })
   expect(
     await new DeleteVehicle(createContext(db), {
       vehicleRepository: vehicles,
@@ -219,7 +221,7 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
       vehicleRepository: vehicles,
       ...preparation,
     }).execute(command),
-  ).toBe("vehicle_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "vehicle_unavailable" })
   expect(await audited()).toEqual(["vehicle.record.deleted"])
 
   const driving = {
@@ -270,7 +272,7 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
         id: vehicle.id,
         expected_revision: 1,
       }),
-    ).toBe("vehicle_referenced")
+    ).toMatchObject({ constructor: ConflictError, code: "vehicle_referenced" })
   expect(await vehicles.readState(logged.id)).not.toBeNull()
   expect(await audited()).toEqual(["vehicle.record.deleted"])
 })

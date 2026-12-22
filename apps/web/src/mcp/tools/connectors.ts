@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
+import { readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { segment } from "@/mcp/lib/segment"
 import { intentNote, pathId, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/)

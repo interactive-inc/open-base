@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
+import { readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { segment } from "@/mcp/lib/segment"
 import { intentNote, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
 
 const outcome = z.enum(["succeeded", "denied", "failed"])

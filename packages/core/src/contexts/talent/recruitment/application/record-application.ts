@@ -1,12 +1,17 @@
+import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
 import type { ApplicationRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/application.repository"
 import type { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  ApplicationEntity,
-  applicationCommandOf,
-} from "@open-base/core/talent/recruitment/domain/entities/application.entity"
+import { ApplicationEntity } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
 
 type Deps = Readonly<{
   applicationsRepository: ApplicationRepository
@@ -120,18 +125,18 @@ export class RecordApplication {
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
     if (replay)
-      return sameJson(applicationCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(ApplicationEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
-      return "recruitment_application_revision_conflict"
+      return new ConflictError("recruitment_application_revision_conflict")
     const posting = await this.deps.postingsRepository.read(
       props.posting_id,
       props.posting_revision,
     )
-    if (!posting) return "recruitment_posting_not_found"
+    if (!posting) return new NotFoundError("recruitment_posting_not_found")
     if (!posting.latest.snapshot.selectors.includes(this.deps.employeeId))
-      return "recruitment_selector_required"
+      return new ForbiddenError("recruitment_selector_required")
     const authorization =
       props.change.type === "offered" && latest?.proposed_by && recordedAt
         ? await this.deps.authorize(props.change.application_number, latest.proposed_by, recordedAt)
@@ -143,14 +148,14 @@ export class RecordApplication {
       shown: posting.shown,
       approval: authorization?.approval ?? null,
     })
-    if (typeof application === "string") return application
+    if (application instanceof ApplicationError) return application
     const handover = application.handover
     if (
       props.change.type === "handed_over" &&
       handover &&
       !(await this.deps.employeeExists(handover.employee_id))
     )
-      return "recruitment_handover_employee_not_found"
+      return new ConflictError("recruitment_handover_employee_not_found")
     return this.deps.applicationsRepository.save(application, props.key, [
       ...(authorization ? [authorization.guard] : []),
       this.deps.postingsRepository.requireLatest(props.posting_id, posting.latest.revision),

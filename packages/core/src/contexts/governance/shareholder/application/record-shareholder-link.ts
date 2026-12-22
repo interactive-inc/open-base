@@ -1,7 +1,10 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
 import type { ShareholderLinkRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-link.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { ShareholderLinkEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-link.entity"
 
 type Deps = Readonly<{
@@ -18,9 +21,7 @@ export type ShareholderLinkReferences<Effect extends object> = Readonly<{
   /** 要求が人の本人から来たか。 */
   decidedByHuman: boolean
   /** 相手が記録されているかを確かめ、保存と同じバッチに並べる文を返す。 */
-  checkSubject: (
-    subject: ShareholderSubject,
-  ) => Promise<"person_not_found" | "organization_not_found" | readonly Effect[]>
+  checkSubject: (subject: ShareholderSubject) => Promise<NotFoundError | readonly Effect[]>
 }>
 
 type Props = Readonly<{
@@ -55,15 +56,15 @@ export class RecordShareholderLink {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.shareholder_id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if (!(await this.deps.shareholdersRepository.readLatest(props.shareholder_id)))
-      return "shareholder_not_found"
+      return new NotFoundError("shareholder_not_found")
     const link = ShareholderLinkEntity.change(latest, omitKeys(props, ["key"]), {
       decidedByHuman: this.deps.decidedByHuman,
     })
-    if (typeof link === "string") return link
+    if (link instanceof ApplicationError) return link
     const references = props.subject === null ? [] : await this.deps.checkSubject(props.subject)
-    if (typeof references === "string") return references
+    if (references instanceof ApplicationError) return references
     return this.deps.linksRepository.save(link, props.key, references)
   }
 }

@@ -1,9 +1,11 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { journalAccountInputSchema } from "@/lib/journal/journal-account-input"
 import { RecordJournalAccount } from "@open-base/core/accounting/journal/application/record-journal-account"
@@ -41,7 +43,7 @@ export const POST = factory.createHandlers(
       journalAccountRepository,
     })
     const result = await recordJournalAccount.execute({ ...command, key: key.data })
-    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

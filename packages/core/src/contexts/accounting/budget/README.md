@@ -8,12 +8,12 @@
 - 年度は1か月から12か月、組織の単位は会社全体かCompanyの組織の単位で、どちらも最初の版から変えない。同じ組織の単位で年度が重なる、取り消していない予算は一つだけ。明細は科目と月ごとに一行で、月は年度に入る。
 - 確定は直前の下書きの版の内容を変えず、承認を受けた申請番号と、組織の単位の予算ではその日の組織の単位の版を `confirmation` に固定する。補正の下書きは `confirmation` を引き継ぐので、確定するまで前の確定の版が有効なまま残る。
 - 取消は一度も確定していない下書きだけ。取り消した予算には版を足さない。
-- 一度も確定していない予算は全ての版ごと消せる（`application/delete-budget`）。確定の版が一つでもある予算は、`budget_no_delete` のtriggerも削除を拒否する。下書きと取消の理由は省け、確定と補正の下書きの理由は `requiresBudgetReason` と `budget_reason_kept` のtriggerが求める。
+- 一度も確定していない予算は全ての版ごと消せる（`application/delete-budget`）。確定の版が一つでもある予算は、`budget_no_delete` のtriggerも削除を拒否する。下書きと取消の理由は省け、確定と補正の下書きの理由は `BudgetEntity` と `budget_reason_kept` のtriggerが求める。
 - 明細の月と重複と合計、年度と組織の単位の固定、年度の重なり、下書きからの確定と取消、`confirmation` の引き継ぎは、ドメインとtriggerの両方で確かめる。更新もtriggerが拒否する。明細はtriggerの中で `json_each` で展開する。
 
 ## 承認
 
-ドメインが申請の本文（`lib/budget-approval-rules.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認を取得する処理は合成側（`apps/web/src/api/http/budget-integration.ts`）が持つ。手続きは `BUDGET_APPROVAL_PROCEDURE`。
+ドメインが申請の本文（`lib/budget-approval-rules.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認を取得する処理は合成側（`apps/web/src/api/http/accounting/budget-integration.ts`）が持つ。手続きは `BUDGET_APPROVAL_PROCEDURE`。
 
 ## 予実
 

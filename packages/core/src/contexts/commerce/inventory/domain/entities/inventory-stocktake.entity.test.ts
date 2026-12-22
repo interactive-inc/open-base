@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import { expect, test } from "vitest"
 import { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"
@@ -10,6 +11,15 @@ import {
   receiptOf,
   stocktakeOf,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 function counted() {
   const item = itemOf()
@@ -39,7 +49,7 @@ test("数えている途中の版は調整を作らず、確定の版は帳簿�
   const ledger = ledgerOf({ items: [item, other], locations: [main], movements: [receipt] })
   const counting = InventoryStocktakeEntity.change(null, draft, ledger)
   expect(counting).toBeInstanceOf(InventoryStocktakeEntity)
-  if (typeof counting !== "string") expect(counting.adjustment).toBeNull()
+  if (!(counting instanceof ApplicationError)) expect(counting.adjustment).toBeNull()
 
   const withDraft = ledgerOf({
     items: [item, other],
@@ -49,7 +59,7 @@ test("数えている途中の版は調整を作らず、確定の版は帳簿�
   })
   const fixedRevision = fix(draft)
   const fixed = InventoryStocktakeEntity.change(draft, fixedRevision, withDraft)
-  if (typeof fixed === "string") throw new Error(fixed)
+  if (fixed instanceof ApplicationError) throw fixed
   expect(InventoryMovementRepository.revisionOf(fixed.adjustment!)).toMatchObject({
     id: fixedRevision.adjustment_id,
     kind: "adjustment",
@@ -68,7 +78,7 @@ test("数えている途中の版は調整を作らず、確定の版は帳簿�
     })),
   }
   const balanced = InventoryStocktakeEntity.change(draft, fix(matching), withDraft)
-  if (typeof balanced === "string") throw new Error(balanced)
+  if (balanced instanceof ApplicationError) throw balanced
   expect(balanced.adjustment).toBeNull()
 })
 
@@ -85,7 +95,7 @@ test("確定の後の訂正は確定の版で、そのときの帳簿の数と�
       movements: [receipt],
     }),
   )
-  if (typeof firstAdjustment === "string" || !firstAdjustment.adjustment) throw new Error()
+  if (firstAdjustment instanceof ApplicationError || !firstAdjustment.adjustment) throw new Error()
   const ledger = ledgerOf({
     items: [item, other],
     locations: [main],
@@ -100,31 +110,39 @@ test("確定の後の訂正は確定の版で、そのときの帳簿の数と�
     reason: "Recount",
   }
   const corrected = InventoryStocktakeEntity.change(first, correction, ledger)
-  if (typeof corrected === "string") throw new Error(corrected)
+  if (corrected instanceof ApplicationError) throw corrected
   expect(InventoryMovementRepository.revisionOf(corrected.adjustment!)).toMatchObject({
     stocktake: { id: draft.id, revision: 3 },
     lines: [{ item_id: item.id, quantity: 1 }],
   })
-  expect(
+  expectFailure(
     InventoryStocktakeEntity.change(
       first,
       { ...correction, status: "counting", adjustment_id: null },
       ledger,
     ),
-  ).toBe("inventory_stocktake_fixed")
-  expect(
+    ConflictError,
+    "inventory_stocktake_fixed",
+  )
+  expectFailure(
     InventoryStocktakeEntity.change(
       first,
       { ...correction, adjustment_id: first.adjustment_id },
       ledger,
     ),
-  ).toBe("inventory_stocktake_adjustment_reused")
-  expect(
+    ConflictError,
+    "inventory_stocktake_adjustment_reused",
+  )
+  expectFailure(
     InventoryStocktakeEntity.change(first, { ...correction, counted_on: "2027-01-30" }, ledger),
-  ).toBe("inventory_stocktake_identity_fixed")
-  expect(
+    ConflictError,
+    "inventory_stocktake_identity_fixed",
+  )
+  expectFailure(
     InventoryStocktakeEntity.change(first, { ...correction, expected_revision: 1 }, ledger),
-  ).toBe("inventory_stocktake_revision_conflict")
+    ConflictError,
+    "inventory_stocktake_revision_conflict",
+  )
 })
 
 test("同じ置き場と日の二つ目の棚卸、未来の日の確定、後の日に確定した棚卸がある確定を拒む", () => {
@@ -137,20 +155,26 @@ test("同じ置き場と日の二つ目の棚卸、未来の日の確定、後�
     stocktakes: [draft, later, laterFixed],
     movements: [receipt],
   })
-  expect(
+  expectFailure(
     InventoryStocktakeEntity.change(null, stocktakeOf(main.id, "2027-01-31", []), ledger),
-  ).toBe("inventory_stocktake_duplicate")
-  expect(InventoryStocktakeEntity.change(draft, fix(draft), ledger)).toBe(
+    ConflictError,
+    "inventory_stocktake_duplicate",
+  )
+  expectFailure(
+    InventoryStocktakeEntity.change(draft, fix(draft), ledger),
+    ConflictError,
     "inventory_stocktake_superseded",
   )
   const future = stocktakeOf(main.id, "2027-04-11", [{ item_id: item.id, counted_quantity: 1 }])
-  expect(
+  expectFailure(
     InventoryStocktakeEntity.change(
       future,
       fix(future),
       ledgerOf({ items: [item], locations: [main], stocktakes: [future] }),
     ),
-  ).toBe("inventory_stocktake_in_future")
+    ConflictError,
+    "inventory_stocktake_in_future",
+  )
 })
 
 test("差異の調整が後の日の在庫を負にする確定を拒む", () => {
@@ -162,7 +186,9 @@ test("差異の調整が後の日の在庫を負にする確定を拒む", () =>
     stocktakes: [draft],
     movements: [receipt, issued],
   })
-  expect(InventoryStocktakeEntity.change(draft, fix(draft), ledger)).toBe(
+  expectFailure(
+    InventoryStocktakeEntity.change(draft, fix(draft), ledger),
+    ConflictError,
     "inventory_on_hand_negative",
   )
 })

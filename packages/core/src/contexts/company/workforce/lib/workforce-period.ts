@@ -7,7 +7,7 @@ import {
   type CalendarDate,
   CalendarDateValue,
 } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 
 function activeWorkforcePeriods<TPeriod extends WorkforcePeriodVersion>(
   periods: ReadonlyArray<TPeriod>,
@@ -52,7 +52,7 @@ function isWorkforceScheduleActiveAt(
   return activeWorkforcePeriods(schedule.statuses).some(
     (status) =>
       (status.status === "ACTIVE" || status.status === "ON_LEAVE") &&
-      periodContainsDate(status, date),
+      new HalfOpenPeriod(status).containsDate(date),
   )
 }
 

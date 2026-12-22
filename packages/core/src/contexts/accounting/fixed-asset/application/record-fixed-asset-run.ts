@@ -1,14 +1,13 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import type { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { summaryOf } from "@open-base/core/accounting/fixed-asset/lib/runs/utils"
 import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
-import {
-  FixedAssetRunEntity,
-  fixedAssetRunCommandOf,
-  runJournalDraft,
-} from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
+import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
 import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
 import type { FixedAssetJournalDraft } from "@open-base/core/accounting/fixed-asset/lib/depreciation-line-rules"
 
@@ -25,7 +24,10 @@ export type FixedAssetRunReferences<Effect extends object> = Readonly<{
   /** 仕訳の下書きを作る準備。仕訳の勘定科目を設定していなければ null。 */
   journal: Readonly<{
     entryId: string
-    open: (draft: FixedAssetJournalDraft, key: string) => Promise<readonly Effect[] | string>
+    open: (
+      draft: FixedAssetJournalDraft,
+      key: string,
+    ) => Promise<readonly Effect[] | ApplicationError>
   }> | null
 }>
 
@@ -56,12 +58,12 @@ export class RecordFixedAssetRun {
     const replay = loaded.replay
     const latest = loaded.latest
     if (replay)
-      return sameJson(fixedAssetRunCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(FixedAssetRunEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? summaryOf(replay.snapshot, replay.revision)
-        : "idempotency_key_reused"
-    if (latest) return "fixed_asset_run_revision_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if (latest) return new ConflictError("fixed_asset_run_revision_conflict")
     const period = await this.deps.openPeriod(fixedAssetMonthRules.lastDayOf(props.through_month))
-    if (period === "closed") return "fixed_asset_period_closed"
+    if (period === "closed") return new ConflictError("fixed_asset_period_closed")
     const candidates = await this.deps.fixedAssetRepository.candidates(
       props.through_month,
       FixedAssetRunChangeValue.MAX_RUN_LINES + 1,
@@ -72,19 +74,19 @@ export class RecordFixedAssetRun {
       smeUsedYen: sme ? await this.deps.fixedAssetRepository.smeUsage(props.fiscal_year) : 0,
       remaining: false,
     })
-    if (typeof run === "string") return run
+    if (run instanceof ApplicationError) return run
     const references: WriteEffect[] = [period]
     if (run.smeCapYen !== null && run.smeAddingYen > 0)
       references.push(
         this.deps.fixedAssetRepository.smeGuard(props.fiscal_year, run.smeAddingYen, run.smeCapYen),
       )
-    const draft = runJournalDraft(run.toSnapshot())
+    const draft = FixedAssetRunEntity.journalDraftOf(run.toSnapshot())
     if (draft && this.deps.journal) {
       const statements = await this.deps.journal.open(draft, props.key)
-      if (typeof statements === "string") return statements
+      if (statements instanceof ApplicationError) return statements
       references.push(...statements)
     }
     const saved = await this.deps.fixedAssetRunRepository.save(run, props.key, references)
-    return typeof saved === "string" ? saved : summaryOf(run.toSnapshot(), saved.revision)
+    return saved instanceof ApplicationError ? saved : summaryOf(run.toSnapshot(), saved.revision)
   }
 }

@@ -1,14 +1,13 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql } from "drizzle-orm"
 import {
   recruitmentApplicationRevisions as applications,
   recruitmentPostingRevisions as postings,
 } from "@open-base/core/database/schema/talent/recruitment/recruitments"
 import {
-  applicationApprovalPayload,
   applicationSnapshotSchema,
-  type ApplicationEntity,
+  ApplicationEntity,
   type ApplicationSnapshot,
 } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
@@ -54,7 +53,7 @@ export class ApplicationRepository {
         ...snapshot,
         expected_revision: revision - 1,
       })
-      return { ...row, approval_payload: applicationApprovalPayload(parsed) }
+      return { ...row, approval_payload: ApplicationEntity.approvalPayload(parsed) }
     })
   }
 

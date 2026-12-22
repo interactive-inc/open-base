@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { type WhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 import { expect, test } from "vitest"
 import {
@@ -8,6 +9,7 @@ import {
   designee,
   proposer,
   reportId,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const exclusionOf = (patch: Partial<WhistleblowingExclusion> = {}): WhistleblowingExclusion => ({
@@ -32,36 +34,47 @@ test("本人の申し出は自分だけを外し、ほかの担当者の記録�
   expect(
     WhistleblowingExclusionEntity.change(null, self, { ...asOther, actorEmployeeId: designee }),
   ).toBeInstanceOf(WhistleblowingExclusionEntity)
-  expect(WhistleblowingExclusionEntity.change(null, self, asOther)).toBe(
+  expect(failureOf(WhistleblowingExclusionEntity.change(null, self, asOther))).toEqual([
+    ConflictError,
     "whistleblowing_exclusion_basis_mismatch",
-  )
+  ])
   expect(
-    WhistleblowingExclusionEntity.change(null, exclusionOf(), {
-      ...asOther,
-      actorEmployeeId: designee,
-    }),
-  ).toBe("whistleblowing_exclusion_basis_mismatch")
+    failureOf(
+      WhistleblowingExclusionEntity.change(null, exclusionOf(), {
+        ...asOther,
+        actorEmployeeId: designee,
+      }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_exclusion_basis_mismatch"])
   expect(WhistleblowingExclusionEntity.change(null, exclusionOf(), asOther)).toBeInstanceOf(
     WhistleblowingExclusionEntity,
   )
   expect(
-    WhistleblowingExclusionEntity.change(null, exclusionOf(), {
-      ...asOther,
-      targetDesignated: false,
-    }),
-  ).toBe("whistleblowing_exclusion_target_not_handler")
+    failureOf(
+      WhistleblowingExclusionEntity.change(null, exclusionOf(), {
+        ...asOther,
+        targetDesignated: false,
+      }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_exclusion_target_not_handler"])
   expect(
-    WhistleblowingExclusionEntity.change(null, exclusionOf(), { ...asOther, openExists: true }),
-  ).toBe("whistleblowing_exclusion_exists")
+    failureOf(
+      WhistleblowingExclusionEntity.change(null, exclusionOf(), { ...asOther, openExists: true }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_exclusion_exists"])
   expect(
-    WhistleblowingExclusionEntity.change(null, exclusionOf(), {
-      ...asOther,
-      decidedByHuman: false,
-    }),
-  ).toBe("whistleblowing_human_handler_required")
+    failureOf(
+      WhistleblowingExclusionEntity.change(null, exclusionOf(), {
+        ...asOther,
+        decidedByHuman: false,
+      }),
+    ),
+  ).toEqual([ForbiddenError, "whistleblowing_human_handler_required"])
   expect(
-    WhistleblowingExclusionEntity.change(null, exclusionOf({ status: "lifted" }), asOther),
-  ).toBe("whistleblowing_exclusion_transition_invalid")
+    failureOf(
+      WhistleblowingExclusionEntity.change(null, exclusionOf({ status: "lifted" }), asOther),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_exclusion_transition_invalid"])
 })
 
 test("取り消しはほかの担当者の記録だけで、外された本人も本人の申し出も取り消せない", () => {
@@ -70,30 +83,38 @@ test("取り消しはほかの担当者の記録だけで、外された本人�
     WhistleblowingExclusionEntity,
   )
   expect(
-    WhistleblowingExclusionEntity.change(exclusionOf(), lifted, {
-      ...asOther,
-      actorEmployeeId: designee,
-    }),
-  ).toBe("whistleblowing_exclusion_self_lift")
-  expect(
-    WhistleblowingExclusionEntity.change(
-      exclusionOf({ basis: "self_declared" }),
-      { ...lifted, basis: "self_declared" },
-      asOther,
+    failureOf(
+      WhistleblowingExclusionEntity.change(exclusionOf(), lifted, {
+        ...asOther,
+        actorEmployeeId: designee,
+      }),
     ),
-  ).toBe("whistleblowing_exclusion_self_declared_permanent")
+  ).toEqual([ForbiddenError, "whistleblowing_exclusion_self_lift"])
   expect(
-    WhistleblowingExclusionEntity.change(
-      exclusionOf(),
-      { ...lifted, employee_id: proposer },
-      asOther,
+    failureOf(
+      WhistleblowingExclusionEntity.change(
+        exclusionOf({ basis: "self_declared" }),
+        { ...lifted, basis: "self_declared" },
+        asOther,
+      ),
     ),
-  ).toBe("whistleblowing_exclusion_content_fixed")
+  ).toEqual([ConflictError, "whistleblowing_exclusion_self_declared_permanent"])
   expect(
-    WhistleblowingExclusionEntity.change(
-      exclusionOf({ expected_revision: 1, status: "lifted" }),
-      { ...lifted, expected_revision: 2 },
-      asOther,
+    failureOf(
+      WhistleblowingExclusionEntity.change(
+        exclusionOf(),
+        { ...lifted, employee_id: proposer },
+        asOther,
+      ),
     ),
-  ).toBe("whistleblowing_exclusion_transition_invalid")
+  ).toEqual([ConflictError, "whistleblowing_exclusion_content_fixed"])
+  expect(
+    failureOf(
+      WhistleblowingExclusionEntity.change(
+        exclusionOf({ expected_revision: 1, status: "lifted" }),
+        { ...lifted, expected_revision: 2 },
+        asOther,
+      ),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_exclusion_transition_invalid"])
 })

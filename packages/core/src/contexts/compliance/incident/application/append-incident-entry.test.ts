@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import { IncidentEntryRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-entry.repository"
@@ -14,6 +15,7 @@ import {
   entryOf,
   incidentOf,
   now,
+  failureOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const incident = incidentOf({ expected_revision: 1 })
@@ -59,37 +61,45 @@ test("経過は読んだ事故の版が最新のままであることを同じ�
 test("事故が無ければ、同じ識別子の経過があれば、終了した事故には足さない", async () => {
   const entry = entryOf(incident.id)
   expect(
-    await new AppendIncidentEntry(unitContext, fake({ incident: null }).context).execute({
-      ...entry,
-      key: "key",
-      now,
-    }),
-  ).toBe("incident_not_found")
+    failureOf(
+      await new AppendIncidentEntry(unitContext, fake({ incident: null }).context).execute({
+        ...entry,
+        key: "key",
+        now,
+      }),
+    ),
+  ).toEqual([NotFoundError, "incident_not_found"])
   expect(
-    await new AppendIncidentEntry(unitContext, fake({ existing: entry }).context).execute({
-      ...entry,
-      key: "key",
-      now,
-    }),
-  ).toBe("incident_entry_exists")
+    failureOf(
+      await new AppendIncidentEntry(unitContext, fake({ existing: entry }).context).execute({
+        ...entry,
+        key: "key",
+        now,
+      }),
+    ),
+  ).toEqual([ConflictError, "incident_entry_exists"])
   expect(
-    await new AppendIncidentEntry(
-      unitContext,
-      fake({ incident: { ...incident, status: "closed" } }).context,
-    ).execute({ ...entry, key: "key", now }),
-  ).toBe("incident_closed")
+    failureOf(
+      await new AppendIncidentEntry(
+        unitContext,
+        fake({ incident: { ...incident, status: "closed" } }).context,
+      ).execute({ ...entry, key: "key", now }),
+    ),
+  ).toEqual([ConflictError, "incident_closed"])
 })
 
 test("訂正は元の記録を読んで同じ種類か確かめ、再送は記録済みの経過を返す", async () => {
   const original = entryOf(incident.id)
   const correction = entryOf(incident.id, { corrects_id: original.id, kind: "recovery" })
   expect(
-    await new AppendIncidentEntry(unitContext, fake({ corrected: original }).context).execute({
-      ...correction,
-      key: "key",
-      now,
-    }),
-  ).toBe("incident_correction_kind_mismatch")
+    failureOf(
+      await new AppendIncidentEntry(unitContext, fake({ corrected: original }).context).execute({
+        ...correction,
+        key: "key",
+        now,
+      }),
+    ),
+  ).toEqual([ConflictError, "incident_correction_kind_mismatch"])
   const replayed = fake({ replay: { snapshot: original, revision: 1 } })
   expect(
     await new AppendIncidentEntry(unitContext, replayed.context).execute({
@@ -102,11 +112,13 @@ test("訂正は元の記録を読んで同じ種類か確かめ、再送は記�
     revision: 1,
   })
   expect(
-    await new AppendIncidentEntry(unitContext, replayed.context).execute({
-      ...original,
-      body: "Other",
-      key: "key",
-      now,
-    }),
-  ).toBe("idempotency_key_reused")
+    failureOf(
+      await new AppendIncidentEntry(unitContext, replayed.context).execute({
+        ...original,
+        body: "Other",
+        key: "key",
+        now,
+      }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
 })

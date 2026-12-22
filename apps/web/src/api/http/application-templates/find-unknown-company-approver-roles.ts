@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { OpenRoleDirectory } from "@open-base/core/system/authorization/interface/operations/open-role-directory"
 
 export async function findUnknownCompanyApproverRoles(

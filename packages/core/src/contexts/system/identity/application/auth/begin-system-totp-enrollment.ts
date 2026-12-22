@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemTotpCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-totp-credential.entity"
@@ -67,10 +68,10 @@ export class BeginSystemTotpEnrollment {
       { kind: "begin", credential },
       [],
     )
-    if (written instanceof Error) return written
-    if (written === "conflict") {
+    if (written instanceof ConflictError) {
       return Object.freeze({ kind: "rejected" as const, reason: "already_enabled" as const })
     }
+    if (written instanceof Error) return written
 
     return Object.freeze({
       secret,

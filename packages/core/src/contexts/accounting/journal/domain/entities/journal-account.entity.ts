@@ -1,4 +1,6 @@
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
 
@@ -15,12 +17,6 @@ export type JournalAccountSnapshot = Readonly<{
   change: { type: "registered" } | { type: "updated" } | { type: "voided" }
   reason: string
 }>
-export type JournalAccountFailure =
-  | "journal_account_revision_conflict"
-  | "journal_account_voided"
-  | "journal_account_code_taken"
-  | "invalid_journal_account_transition"
-
 function contentOf(source: AccountChangeValue) {
   const rest = omitKeys(source, ["expected_revision", "status", "change", "reason"])
 
@@ -110,19 +106,28 @@ export class JournalAccountEntity {
     }
   }
 
+  /** 科目と補助科目がその日に使えるか。取り消した科目は使えない。 */
+  static usableOn(account: JournalAccountSnapshot, subAccountCode: string | null, on: string) {
+    if (account.status !== "active" || !journalFieldRules.isValidOn(account, on)) return false
+    if (subAccountCode === null) return true
+    const sub = account.sub_accounts.find((item) => item.code === subAccountCode)
+    return sub !== undefined && journalFieldRules.isValidOn(sub, on)
+  }
+
   static change(
     previous: JournalAccountSnapshot | null,
     input: AccountChangeValue,
     context: Readonly<{ codeTaken: boolean }>,
-  ): JournalAccountEntity | JournalAccountFailure {
+  ): JournalAccountEntity | ConflictError {
     const next = new AccountChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "journal_account_revision_conflict"
-    if (previous?.status === "voided") return "journal_account_voided"
-    if (previous && previous.id !== next.id) return "invalid_journal_account_transition"
-    if (!previous && context.codeTaken) return "journal_account_code_taken"
+      return new ConflictError("journal_account_revision_conflict")
+    if (previous?.status === "voided") return new ConflictError("journal_account_voided")
+    if (previous && previous.id !== next.id)
+      return new ConflictError("invalid_journal_account_transition")
+    if (!previous && context.codeTaken) return new ConflictError("journal_account_code_taken")
     const allowed = previous ? allowsTransition(previous, next) : next.change.type === "registered"
-    if (!allowed) return "invalid_journal_account_transition"
+    if (!allowed) return new ConflictError("invalid_journal_account_transition")
     return new JournalAccountEntity({
       id: next.id,
       expectedRevision: next.expected_revision,
@@ -137,16 +142,4 @@ export class JournalAccountEntity {
       reason: next.reason,
     })
   }
-}
-
-/** 科目と補助科目がその日に使えるか。取り消した科目は使えない。 */
-export function accountUsableOn(
-  account: JournalAccountSnapshot,
-  subAccountCode: string | null,
-  on: string,
-) {
-  if (account.status !== "active" || !journalFieldRules.isValidOn(account, on)) return false
-  if (subAccountCode === null) return true
-  const sub = account.sub_accounts.find((item) => item.code === subAccountCode)
-  return sub !== undefined && journalFieldRules.isValidOn(sub, on)
 }

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { CandidateErasureRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/candidate-erasure.repository"
 import { expect, test } from "vitest"
@@ -63,7 +64,7 @@ test("期限を過ぎた候補者を消去し、再送は記録済みの消去�
       basis: "candidate_request",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(replay.saved).toEqual([])
 })
 
@@ -74,11 +75,11 @@ test("消去済みの候補者と、期限前の候補者は消さない", async
       ...command,
       key: "other",
     }),
-  ).toBe("recruitment_candidate_erased")
+  ).toMatchObject({ constructor: ConflictError, code: "recruitment_candidate_erased" })
   expect(
     await new EraseCandidate(
       unitContext,
       fake({ targets: [{ ...target, erase_due_on: "2026-12-03" }] }).context,
     ).execute({ ...command, key: "other" }),
-  ).toBe("recruitment_erasure_not_due")
+  ).toMatchObject({ constructor: ConflictError, code: "recruitment_erasure_not_due" })
 })

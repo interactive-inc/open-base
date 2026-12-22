@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { InventoryValuationRules } from "@open-base/core/commerce/inventory/lib/valuation/inventory-valuation.rule"
 
 export type ValuationEntry = Readonly<{
@@ -9,12 +10,6 @@ export type ValuationEntry = Readonly<{
   quantity: number
   unit_cost_yen: number | null
 }>
-
-export type InventoryValuationFailure =
-  | "inventory_valuation_rule_unavailable"
-  | "inventory_valuation_cost_missing"
-  | "inventory_valuation_negative"
-  | "inventory_valuation_opening_required"
 
 /**
  * 品目の評価。数量と金額は品目のすべての置き場の合計で、移動は数えない。単価は `amount_yen / quantity` の比で返し、
@@ -58,25 +53,27 @@ export class InventoryValuationCalculator {
   static computeMovingAverage(
     entries: readonly ValuationEntry[],
     asOf: string,
-  ): InventoryValuation | InventoryValuationFailure {
+  ): InventoryValuation | ConflictError {
     const rule = InventoryValuationRules.inventoryValuationRuleOn(asOf)
-    if (!rule?.methods.includes("moving_average")) return "inventory_valuation_rule_unavailable"
+    if (!rule?.methods.includes("moving_average"))
+      return new ConflictError("inventory_valuation_rule_unavailable")
     let quantity = 0
     let amount = 0n
     for (const entry of InventoryValuationCalculator.orderEntries(entries)) {
       if (entry.effective_on > asOf || entry.kind === "transfer") continue
       if (entry.kind === "receipt") {
-        if (entry.unit_cost_yen === null) return "inventory_valuation_cost_missing"
-        if (quantity < 0) return "inventory_valuation_negative"
+        if (entry.unit_cost_yen === null)
+          return new ConflictError("inventory_valuation_cost_missing")
+        if (quantity < 0) return new ConflictError("inventory_valuation_negative")
         amount += BigInt(entry.unit_cost_yen) * BigInt(entry.quantity)
         quantity += entry.quantity
       } else if (entry.quantity > 0) {
-        if (quantity <= 0) return "inventory_valuation_cost_missing"
+        if (quantity <= 0) return new ConflictError("inventory_valuation_cost_missing")
         amount += InventoryValuationCalculator.share(amount, entry.quantity, quantity)
         quantity += entry.quantity
       } else {
         const out = -entry.quantity
-        if (out > quantity) return "inventory_valuation_negative"
+        if (out > quantity) return new ConflictError("inventory_valuation_negative")
         amount =
           out === quantity ? 0n : amount - InventoryValuationCalculator.share(amount, out, quantity)
         quantity -= out
@@ -103,9 +100,10 @@ export class InventoryValuationCalculator {
   static computeTotalAverage(
     entries: readonly ValuationEntry[],
     period: Readonly<{ starts_on: string; ends_on: string; opening_amount_yen: number | null }>,
-  ): InventoryValuation | InventoryValuationFailure {
+  ): InventoryValuation | ConflictError {
     const rule = InventoryValuationRules.inventoryValuationRuleOn(period.ends_on)
-    if (!rule?.methods.includes("total_average")) return "inventory_valuation_rule_unavailable"
+    if (!rule?.methods.includes("total_average"))
+      return new ConflictError("inventory_valuation_rule_unavailable")
     let opening = 0
     let closing = 0
     let acquired = 0
@@ -118,17 +116,17 @@ export class InventoryValuationCalculator {
         continue
       }
       if (entry.kind !== "receipt") continue
-      if (entry.unit_cost_yen === null) return "inventory_valuation_cost_missing"
+      if (entry.unit_cost_yen === null) return new ConflictError("inventory_valuation_cost_missing")
       acquired += entry.quantity
       cost += BigInt(entry.unit_cost_yen) * BigInt(entry.quantity)
     }
-    if (opening < 0 || closing < 0) return "inventory_valuation_negative"
+    if (opening < 0 || closing < 0) return new ConflictError("inventory_valuation_negative")
     if (opening > 0 && period.opening_amount_yen === null)
-      return "inventory_valuation_opening_required"
+      return new ConflictError("inventory_valuation_opening_required")
     const total = opening + acquired
     const amount = BigInt(opening > 0 ? (period.opening_amount_yen ?? 0) : 0) + cost
     if (total === 0) {
-      if (closing !== 0) return "inventory_valuation_cost_missing"
+      if (closing !== 0) return new ConflictError("inventory_valuation_cost_missing")
       return {
         method: "total_average",
         rule_version: rule.id,

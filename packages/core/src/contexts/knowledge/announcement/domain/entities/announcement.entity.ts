@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { z } from "zod"
 import {
   AnnouncementChangeValue,
@@ -19,12 +20,6 @@ export const announcementSnapshotSchema = AnnouncementChangeValue.schema.extend(
     .nullable(),
 })
 export type AnnouncementSnapshot = z.infer<typeof announcementSnapshotSchema>
-
-export type AnnouncementFailure =
-  | "announcement_revision_conflict"
-  | "announcement_withdrawn"
-  | "announcement_ended"
-  | "invalid_announcement_transition"
 
 /** 版の記録の項目。内容が同じかを比べるときは除く。 */
 const RECORD_FIELDS = new Set(["expected_revision", "change", "reason"])
@@ -155,18 +150,19 @@ export class AnnouncementEntity {
     previous: AnnouncementSnapshot | null,
     input: AnnouncementChangeValue,
     context: Readonly<{ today: string; recipients: readonly AnnouncementRecipient[] | null }>,
-  ): AnnouncementEntity | AnnouncementFailure {
+  ): AnnouncementEntity | ApplicationError {
     const next = new AnnouncementChangeValue(input)
     const revision = next.expected_revision + 1
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "announcement_revision_conflict"
-    if (previous?.status === "withdrawn") return "announcement_withdrawn"
-    if (previous && previous.id !== next.id) return "invalid_announcement_transition"
+      return new ConflictError("announcement_revision_conflict")
+    if (previous?.status === "withdrawn") return new ConflictError("announcement_withdrawn")
+    if (previous && previous.id !== next.id)
+      return new ConflictError("invalid_announcement_transition")
     const type = next.change.type
     if (!previous)
       return type === "drafted"
         ? AnnouncementEntity.fromVersion(AnnouncementEntity.draft(next), null)
-        : "invalid_announcement_transition"
+        : new ConflictError("invalid_announcement_transition")
     const before = commandOf(previous)
     // 理由は版ごとに書くので、取り下げの版に前の版の理由を引き継がない。
     const kept = omitKeys(previous, ["reason"])
@@ -188,13 +184,13 @@ export class AnnouncementEntity {
             },
             null,
           )
-        : "invalid_announcement_transition"
+        : new ConflictError("invalid_announcement_transition")
     if (previous.status === "draft") {
       if (type === "revised")
         return AnnouncementEntity.fromVersion(AnnouncementEntity.draft(next), null)
       if (type !== "published" || !context.recipients?.length)
-        return "invalid_announcement_transition"
-      if (next.ends_on < context.today) return "announcement_ended"
+        return new ConflictError("invalid_announcement_transition")
+      if (next.ends_on < context.today) return new ConflictError("announcement_ended")
       return AnnouncementEntity.fromVersion(
         {
           id: next.id,
@@ -215,9 +211,9 @@ export class AnnouncementEntity {
       )
     }
     if (type !== "amended" || !sameContent(before, next, AMENDABLE) || sameContent(before, next))
-      return "invalid_announcement_transition"
+      return new ConflictError("invalid_announcement_transition")
     if (next.ends_on < context.today || next.ends_on < (previous.published_on ?? ""))
-      return "announcement_ended"
+      return new ConflictError("announcement_ended")
     const rewritten = before.title !== next.title || before.body !== next.body
     return AnnouncementEntity.fromVersion(
       {

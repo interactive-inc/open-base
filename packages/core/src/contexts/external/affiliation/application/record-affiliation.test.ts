@@ -1,9 +1,11 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import { expect, test } from "vitest"
 import {
@@ -23,10 +25,10 @@ function fake(
   state: {
     latest?: Readonly<AffiliationChangeValue>
     replay?: { snapshot: Readonly<AffiliationChangeValue>; revision: number }
-    affiliations?: AffiliationChangeValue[] | "overflow"
+    affiliations?: AffiliationChangeValue[] | ConflictError
     person?: boolean
     organization?: boolean
-    department?: { revision: number; periods: { startsOn: string; endsOn: string | null }[] } | null
+    department?: { revision: number; periods: HalfOpenPeriod[] } | null
   } = {},
 ) {
   const saved: Array<{
@@ -51,7 +53,7 @@ function fake(
     isKnownOrganization: async () => state.organization ?? true,
     readDepartmentPeriods: async () =>
       state.department === undefined
-        ? { revision: 2, periods: [{ startsOn: "2027-04-01", endsOn: null }] }
+        ? { revision: 2, periods: [new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: null })] }
         : state.department,
     requireKnownPerson: () => statement("person"),
     requireKnownOrganization: () => statement("organization"),
@@ -108,12 +110,25 @@ test("記録されていない人物、組織、部署と、部署の期間の�
       key: "key",
     })
   }
-  expect(await run({ person: false })).toBe("person_not_found")
-  expect(await run({ organization: false })).toBe("organization_not_found")
-  expect(await run({ department: null })).toBe("department_not_found")
-  expect(
-    await run({ department: { revision: 1, periods: [{ startsOn: "2027-05-01", endsOn: null }] } }),
-  ).toBe("affiliation_department_period_uncovered")
+  const personNotFound = await run({ person: false })
+  expect(personNotFound).toBeInstanceOf(NotFoundError)
+  expect(personNotFound).toMatchObject({ code: "person_not_found" })
+  const organizationNotFound = await run({ organization: false })
+  expect(organizationNotFound).toBeInstanceOf(NotFoundError)
+  expect(organizationNotFound).toMatchObject({ code: "organization_not_found" })
+  const departmentNotFound = await run({ department: null })
+  expect(departmentNotFound).toBeInstanceOf(NotFoundError)
+  expect(departmentNotFound).toMatchObject({ code: "department_not_found" })
+  const affiliationDepartmentPeriodUncovered = await run({
+    department: {
+      revision: 1,
+      periods: [new HalfOpenPeriod({ startsOn: "2027-05-01", endsOn: null })],
+    },
+  })
+  expect(affiliationDepartmentPeriodUncovered).toBeInstanceOf(ConflictError)
+  expect(affiliationDepartmentPeriodUncovered).toMatchObject({
+    code: "affiliation_department_period_uncovered",
+  })
 })
 
 test("取り消す所属は部署の期間を読まない", async () => {
@@ -132,23 +147,23 @@ test("取り消す所属は部署の期間を読まない", async () => {
 test("重なる所属と、人物の所属が多すぎる場合を拒否する", async () => {
   const current = affiliationOf()
   const overlapping = fake({ affiliations: [current] })
-  expect(
-    await new RecordAffiliation(unitContext, {
-      ...overlapping.context,
-      ...overlapping.preparation,
-    }).execute({ ...affiliationOf(), key: "key" }),
-  ).toBe("affiliation_overlap")
+  const affiliationOverlap = await new RecordAffiliation(unitContext, {
+    ...overlapping.context,
+    ...overlapping.preparation,
+  }).execute({ ...affiliationOf(), key: "key" })
+  expect(affiliationOverlap).toBeInstanceOf(ConflictError)
+  expect(affiliationOverlap).toMatchObject({ code: "affiliation_overlap" })
   expect(overlapping.saved).toEqual([])
-  const many = fake({ affiliations: "overflow" })
-  expect(
-    await new RecordAffiliation(unitContext, {
-      ...many.context,
-      ...many.preparation,
-    }).execute({
-      ...affiliationOf(),
-      key: "key",
-    }),
-  ).toBe("affiliation_limit")
+  const many = fake({ affiliations: new ConflictError("affiliation_limit") })
+  const affiliationLimit = await new RecordAffiliation(unitContext, {
+    ...many.context,
+    ...many.preparation,
+  }).execute({
+    ...affiliationOf(),
+    key: "key",
+  })
+  expect(affiliationLimit).toBeInstanceOf(ConflictError)
+  expect(affiliationLimit).toMatchObject({ code: "affiliation_limit" })
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
@@ -163,12 +178,15 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     id: affiliation.id,
     revision: 1,
   })
-  expect(
-    await new RecordAffiliation(unitContext, { ...context, ...preparation }).execute({
-      ...affiliation,
-      title: "Director",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordAffiliation(unitContext, {
+    ...context,
+    ...preparation,
+  }).execute({
+    ...affiliation,
+    title: "Director",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(saved).toEqual([])
 })

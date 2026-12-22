@@ -1,3 +1,4 @@
+import { UnprocessableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
@@ -69,7 +70,8 @@ export class ReadPostedAccountTotals {
     for (const row of sums?.results ?? []) {
       const debit = toYen(row.debit)
       const credit = toYen(row.credit)
-      if (debit === null || credit === null) return "journal_amount_out_of_range" as const
+      if (debit === null || credit === null)
+        return new UnprocessableError("journal_amount_out_of_range")
       totals.push({
         account_id: z.string().parse(row.account_id),
         month: monthSchema.parse(row.month),

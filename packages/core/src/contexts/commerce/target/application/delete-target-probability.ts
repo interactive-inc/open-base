@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -22,9 +23,12 @@ export class DeleteTargetProbability {
 
   async execute(props: Props) {
     const result = await this.deps.targetProbabilityRepository.delete(new RevisionToDelete(props))
-    if (result === "catalog_record_unavailable") return "target_probability_unavailable"
-    if (result === "catalog_revision_conflict") return "target_probability_revision_conflict"
-    if (typeof result === "string") return "target_probability_referenced"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("target_probability_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+      return new ConflictError("target_probability_revision_conflict", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("target_probability_referenced", undefined, { cause: result })
     return result
   }
 }

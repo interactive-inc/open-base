@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError, UnprocessableError } from "@open-base/core/lib/errors"
 import {
   InquiryEntryValue,
   type InquiryEntryChange,
@@ -5,13 +6,6 @@ import {
 } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
 import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
-
-export type InquiryEntryFailure =
-  | "inquiry_closed"
-  | "inquiry_entry_correction_not_found"
-  | "inquiry_entry_correction_kind_mismatch"
-  | "inquiry_entry_already_corrected"
-  | "inquiry_individual_number_detected"
 
 /** 追記するときに読む、問い合わせと訂正する記録の状態。 */
 export type InquiryEntryContext = Readonly<{
@@ -56,17 +50,18 @@ export class InquiryEntryEntity {
   static append(
     input: InquiryEntryChange,
     context: InquiryEntryContext,
-  ): InquiryEntryEntity | InquiryEntryFailure {
+  ): InquiryEntryEntity | ConflictError | NotFoundError | UnprocessableError {
     const next = new InquiryEntryValue(input)
     if (individualNumberRules.containsIndividualNumber(next.body))
-      return "inquiry_individual_number_detected"
-    if (context.status === "closed") return "inquiry_closed"
+      return new UnprocessableError("inquiry_individual_number_detected")
+    if (context.status === "closed") return new ConflictError("inquiry_closed")
     if (next.corrects_id !== null) {
       const corrected = context.corrected
       if (!corrected || corrected.inquiry_id !== next.inquiry_id)
-        return "inquiry_entry_correction_not_found"
-      if (corrected.kind !== next.kind) return "inquiry_entry_correction_kind_mismatch"
-      if (context.alreadyCorrected) return "inquiry_entry_already_corrected"
+        return new NotFoundError("inquiry_entry_correction_not_found")
+      if (corrected.kind !== next.kind)
+        return new ConflictError("inquiry_entry_correction_kind_mismatch")
+      if (context.alreadyCorrected) return new ConflictError("inquiry_entry_already_corrected")
     }
     return new InquiryEntryEntity({
       id: next.id,

@@ -1,5 +1,7 @@
-import type { WriteEffect, Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 
@@ -41,20 +43,22 @@ export class RecordPerson {
     if (replay)
       return PersonEntity.isSameRequest(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const candidate = PersonEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof candidate === "string") return candidate
+    if (candidate instanceof ApplicationError) return candidate
     const emails = candidate.claimedEmails(latest)
     const guard = emails.length > 0 ? await this.deps.externalEmailGuard(emails) : undefined
     const person = candidate.refuseInternalEmail(guard === null)
-    if (typeof person === "string") return person
+    if (person instanceof ApplicationError) return person
     const links = person.claimedLinks(latest)
     if (
       links.length > 0 &&
       (await this.deps.peopleRepository.findByLinks(links)).some((holder) => holder.id !== props.id)
     )
-      return "person_link_taken"
+      return new ConflictError("person_link_taken")
     const saved = await this.deps.peopleRepository.save(person, props.key, guard ? [guard] : [])
-    return saved === "reference_unavailable" ? "person_internal_email" : saved
+    return saved instanceof ApplicationError && saved.code === "reference_unavailable"
+      ? new ConflictError("person_internal_email", undefined, { cause: saved })
+      : saved
   }
 }

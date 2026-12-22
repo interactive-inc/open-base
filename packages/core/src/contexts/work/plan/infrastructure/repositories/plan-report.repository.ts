@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { planReportRevisions as reports } from "@open-base/core/database/schema/work/plan/plans"
@@ -157,6 +158,8 @@ export class PlanReportRepository {
       owner: sql`json_extract(${reports.snapshotJson}, '$.reporter_id') = ${report.snapshot.reporter_id}`,
       references,
     })
-    return typeof result === "string" ? ("reference_unavailable" as const) : result
+    return result instanceof ApplicationError
+      ? new ConflictError("reference_unavailable", undefined, { cause: result })
+      : result
   }
 }

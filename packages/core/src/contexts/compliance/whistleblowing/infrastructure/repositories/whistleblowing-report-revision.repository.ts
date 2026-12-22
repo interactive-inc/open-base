@@ -1,10 +1,12 @@
+import { toWhistleblowingRevisionAccess } from "@open-base/core/compliance/whistleblowing/lib/to-whistleblowing-revision-access"
+import { UnavailableError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingReportRevisionValue,
   type WhistleblowingStatus,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import {
   whistleblowingEntries as entries,
@@ -18,18 +20,17 @@ import type {
   WhistleblowingRecordReference,
 } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type { RevisionAccess } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
+import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import type {
   WhistleblowingContentContext,
   WhistleblowingContentSealer,
 } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
-import { openWhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
-import { openWhistleblowingReporterMessage } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-reporter-message.repository"
-import { openWhistleblowingSubmission } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
-import { openRecord, sealRecord } from "@open-base/core/lib/crypto/json-sealer"
-import { UnavailableError } from "@open-base/core/lib/errors"
+import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
+import { WhistleblowingReporterMessageRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-reporter-message.repository"
+import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
+import { openRecord } from "@open-base/core/lib/crypto/open-record"
+import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 
 export type WhistleblowingReportAccess = Omit<WhistleblowingHandlerContext, "db"> &
   WhistleblowingContentContext
@@ -60,10 +61,6 @@ async function openRevision(
   return parsed.success ? parsed.data : new Error("whistleblowing_report_revision_invalid")
 }
 
-/** 読み取りの中に開けない値があれば返す失敗。鍵が無いか違うか、暗号文が変えられている。 */
-export const contentUnavailable = (cause?: unknown) =>
-  new UnavailableError("通報の中身を開けません", "whistleblowing_content_unavailable", { cause })
-
 /**
  * 担当者の一覧の絞り込み。状態と種類だけで、通報者、名前、本文、部署、期間では絞らない。
  */
@@ -90,21 +87,6 @@ type Summary = Readonly<{
   revision: number
 }>
 
-/** 担当者の読み書きを、資格と指定を確かめる文と監査の一行と同じバッチに並べる。 */
-export function revisionAccessOf(
-  access: Omit<WhistleblowingHandlerContext, "db">,
-  audit: readonly D1PreparedStatement[],
-): RevisionAccess {
-  return {
-    guards: access.guards,
-    accountId: access.accountId,
-    requestId: access.requestId,
-    now: access.now,
-    disclose: async () => {},
-    audit: () => audit,
-  }
-}
-
 /**
  * 担当者が読む通報と、担当者が足す通報の版。受け持つ種類の通報のうち、担当者が外されていない通報だけを扱い、読んだ識別子と版を返す前に通報の監査に
  * 残す。監査に残せなければ返さない。
@@ -123,7 +105,7 @@ export class WhistleblowingReportRevisionRepository {
           AS revision
       FROM ${reports} report
       WHERE json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${kinds}))
-        AND report.id NOT IN (${excludedReportIds(access.employeeId)})
+        AND report.id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(access.employeeId)})
     ) WHERE ${where}`
   }
 
@@ -203,7 +185,11 @@ export class WhistleblowingReportRevisionRepository {
       received_on: string
       content_json: string
     }>
-    const submission = await openWhistleblowingSubmission(access.contents, id, source.content_json)
+    const submission = await WhistleblowingReportRepository.openSubmission(
+      access.contents,
+      id,
+      source.content_json,
+    )
     const versions = await Promise.all(
       revisionRows.map(async (source) => {
         const metadata = omitKeys(source, ["snapshot_json"])
@@ -221,7 +207,7 @@ export class WhistleblowingReportRevisionRepository {
       entryRows.map(async (source) => {
         const metadata = omitKeys(source, ["snapshot_json"])
 
-        const opened = await openWhistleblowingEntry(access.contents, {
+        const opened = await WhistleblowingEntryRepository.openEntry(access.contents, {
           record_id: metadata.record_id,
           snapshot_json: source.snapshot_json,
         })
@@ -234,7 +220,7 @@ export class WhistleblowingReportRevisionRepository {
       messageRows.map(async (source) => {
         const metadata = omitKeys(source, ["content_json"])
 
-        const opened = await openWhistleblowingReporterMessage(
+        const opened = await WhistleblowingReporterMessageRepository.openMessage(
           access.contents,
           id,
           metadata.sequence,
@@ -246,7 +232,10 @@ export class WhistleblowingReportRevisionRepository {
     const failed = [submission, ...versions, ...recordedEntries, ...reporterMessages].find(
       (value) => value instanceof Error,
     )
-    if (failed || submission instanceof Error) return contentUnavailable(failed)
+    if (failed || submission instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: failed,
+      })
     await this.disclose(
       "read",
       id,
@@ -288,8 +277,15 @@ export class WhistleblowingReportRevisionRepository {
     const row = result?.results[0] as Summary | undefined
     const source = content?.results[0] as { content_json: string } | undefined
     if (!row || !source) return null
-    const opened = await openWhistleblowingSubmission(access.contents, id, source.content_json)
-    if (opened instanceof Error) return contentUnavailable(opened)
+    const opened = await WhistleblowingReportRepository.openSubmission(
+      access.contents,
+      id,
+      source.content_json,
+    )
+    if (opened instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: opened,
+      })
     return { kind: row.kind, status: row.status, revision: row.revision }
   }
 
@@ -305,11 +301,13 @@ export class WhistleblowingReportRevisionRepository {
   /** 同じ冪等キーで記録した版。開けなければ失敗を返す。 */
   async load(id: string, key: string, access: WhistleblowingReportAccess) {
     const replay = (
-      await this.c.var.revisions.forActor(revisionAccessOf(access, [])).load(revisions, {
-        id,
-        key,
-        compare: "latest",
-      })
+      await this.c.var.revisions
+        .forActor(toWhistleblowingRevisionAccess(access, []))
+        .load(revisions, {
+          id,
+          key,
+          compare: "latest",
+        })
     ).replay
     if (!replay) return null
     const snapshot = await openRevision(
@@ -317,7 +315,10 @@ export class WhistleblowingReportRevisionRepository {
       JSON.parse(replay.snapshot_json).id,
       replay,
     )
-    if (snapshot instanceof Error) return contentUnavailable(snapshot)
+    if (snapshot instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: snapshot,
+      })
     return { snapshot, revision: replay.revision }
   }
 
@@ -339,11 +340,14 @@ export class WhistleblowingReportRevisionRepository {
       PLAIN,
       bindingOf(id, next),
     )
-    if (stored instanceof Error) return "whistleblowing_content_unavailable" as const
+    if (stored instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: stored,
+      })
     const expected = JSON.stringify(this.toRecord(revision))
     return this.c.var.revisions
       .forActor(
-        revisionAccessOf(access, [
+        toWhistleblowingRevisionAccess(access, [
           access.record("revised", id, [{ type: "report_revision", id, revision: next }]),
         ]),
       )

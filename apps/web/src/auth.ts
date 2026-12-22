@@ -1,4 +1,5 @@
-import { isEnabledAuthPath, requiresCurrentSession } from "./api/http/auth/auth-path-policy.ts"
+import { isEnabledAuthPath } from "./api/http/auth/auth-path-policy.ts"
+import { requiresCurrentSession } from "./api/http/auth/requires-current-session.ts"
 import { syncPasswordCredential } from "./api/http/auth/sync-password-credential.ts"
 import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { verifyPassword } from "@open-base/core/system/identity/lib/auth/verify-password"
@@ -6,11 +7,8 @@ import { passkey } from "@better-auth/passkey"
 import { bearer, deviceAuthorization } from "better-auth/plugins"
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 import type { BetterAuthOptions } from "better-auth"
-import {
-  BASE_CLI_CLIENT_ID,
-  isFreshSignInSession,
-  readAuthSessionMethod,
-} from "./api/http/auth/auth-session-method.ts"
+import { BASE_CLI_CLIENT_ID, readAuthSessionMethod } from "./api/http/auth/auth-session-method.ts"
+import { isFreshSignInSession } from "./api/http/auth/is-fresh-sign-in-session.ts"
 import { ensureAuthUser } from "./api/http/auth/ensure-auth-user.ts"
 import { cliBrowserSignIn } from "./api/http/auth/cli-browser-sign-in-plugin.ts"
 import { oidcSignIn } from "./api/http/auth/oidc-sign-in-plugin.ts"
@@ -275,7 +273,7 @@ function readDatabase(env: Record<string, unknown>): D1Database {
 }
 
 async function passwordAccounts(database: D1Database) {
-  const execution = await import("@open-base/core/lib/database/execution-context")
+  const execution = await import("@open-base/core/lib/database/create-context")
   const credentialsModule =
     await import("@open-base/core/system/identity/infrastructure/adapters/auth/system-password-credential.adapter")
   const query =

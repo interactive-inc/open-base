@@ -1,13 +1,12 @@
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
-import {
-  PurchaseEntity,
-  purchaseCommandOf,
-  purchaseNoticeDocument,
-} from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
+import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 
 type Deps = Readonly<{
   accountId: string
@@ -142,11 +141,11 @@ export class RecordPurchase {
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
     if (replay)
-      return sameJson(purchaseCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(PurchaseEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
-      return "purchase_revision_conflict"
+      return new ConflictError("purchase_revision_conflict")
     let authorization = null
     if (props.change.type === "ordered" && latest && recordedAt) {
       authorization = await this.deps.approval.execute({
@@ -157,17 +156,21 @@ export class RecordPurchase {
         procedure: this.deps.procedure,
         at: this.deps.at,
       })
-      if (authorization === "approval_unavailable") return "purchase_approval_unavailable"
-      if (authorization === "approval_invalid") return "purchase_approval_invalid"
+      if (authorization instanceof UnavailableError)
+        return new UnavailableError("purchase_approval_unavailable", undefined, {
+          cause: authorization,
+        })
+      if (authorization instanceof ApplicationError)
+        return new ConflictError("purchase_approval_invalid", undefined, { cause: authorization })
       this.deps.onApproved()
     }
-    const document = purchaseNoticeDocument(props)
+    const document = PurchaseEntity.noticeDocument(props)
     const purchase = PurchaseEntity.change(latest, omitKeys(props, ["key"]), {
       accountId: this.deps.accountId,
       approval: authorization?.approval ?? null,
       noticeDigest: document === null ? null : await toSha256Hex(document),
     })
-    if (typeof purchase === "string") return purchase
+    if (purchase instanceof ApplicationError) return purchase
     return this.deps.purchaseRepository.save(purchase, props.key, [
       ...(authorization ? [authorization.guard] : []),
       ...(purchase.checksReferences ? this.deps.references(purchase) : []),

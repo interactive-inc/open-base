@@ -1,15 +1,13 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import {
-  requireWhistleblowingHandler,
-  whistleblowingContentUnavailable,
-  whistleblowingFailure,
-} from "@/api/http/whistleblowing-access"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { requireWhistleblowingHandler } from "@/api/http/compliance/require-whistleblowing-handler"
 import { RecordWhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-exclusion"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { WhistleblowingExclusionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-exclusion.repository"
@@ -25,11 +23,11 @@ export const GET = factory.createHandlers(
     const handler = await requireWhistleblowingHandler(c, "exclusions_listed", report)
     const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(c)
     const state = await whistleblowingReportRevisionRepository.readState(report, handler)
-    if (state instanceof Error) whistleblowingContentUnavailable()
+    if (state instanceof ApplicationError) throw toHttpException(state)
     if (!state) throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
     const whistleblowingExclusionRepository = new WhistleblowingExclusionRepository(c)
     const data = await whistleblowingExclusionRepository.list(report, handler)
-    if (data instanceof Error) whistleblowingContentUnavailable()
+    if (data instanceof ApplicationError) throw toHttpException(data)
     return c.json({ data })
   },
 )
@@ -59,7 +57,7 @@ export const POST = factory.createHandlers(
       designationReadAdapter,
     })
     const result = await recordWhistleblowingExclusion.execute({ ...command, key: key.data })
-    if (typeof result === "string") whistleblowingFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

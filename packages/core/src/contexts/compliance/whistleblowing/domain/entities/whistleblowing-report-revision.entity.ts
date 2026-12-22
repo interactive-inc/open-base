@@ -1,12 +1,9 @@
+import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingReportRevisionValue,
   type WhistleblowingReportRevision,
   type WhistleblowingStatus,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
-
-export type WhistleblowingReportFailure =
-  | "whistleblowing_status_unchanged"
-  | "whistleblowing_human_handler_required"
 
 type Props = Readonly<{
   id: string
@@ -40,10 +37,10 @@ export class WhistleblowingReportRevisionEntity {
     current: WhistleblowingStatus,
     input: WhistleblowingReportRevision,
     context: Readonly<{ decidedByHuman: boolean }>,
-  ): WhistleblowingReportRevisionEntity | WhistleblowingReportFailure {
+  ): WhistleblowingReportRevisionEntity | ApplicationError {
     const next = new WhistleblowingReportRevisionValue(input)
-    if (!context.decidedByHuman) return "whistleblowing_human_handler_required"
-    if (next.status === current) return "whistleblowing_status_unchanged"
+    if (!context.decidedByHuman) return new ForbiddenError("whistleblowing_human_handler_required")
+    if (next.status === current) return new ConflictError("whistleblowing_status_unchanged")
     return new WhistleblowingReportRevisionEntity({
       id: next.id,
       baseRevision: next.expected_revision,

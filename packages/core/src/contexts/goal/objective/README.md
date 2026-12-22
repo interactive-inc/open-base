@@ -13,7 +13,7 @@
 
 ## 閲覧と管理
 
-- 閲覧の範囲は `domain/services/objective-visibility.service` と `infrastructure/repositories/lib/objective-scope-sql` が同じ条件で表す。登録した人、責任者、明示した閲覧者と、範囲に組織を含めたときの担当の組織を主務とする人。範囲は最新の版で決め、一覧の問い合わせで絞るので、範囲の外の人には過去の版、指標、実績値も返さない。
+- 閲覧の範囲は `domain/services/objective-visibility.service` と `infrastructure/repositories/lib/visible-objective-sql` が同じ条件で表す。登録した人、責任者、明示した閲覧者と、範囲に組織を含めたときの担当の組織を主務とする人。範囲は最新の版で決め、一覧の問い合わせで絞るので、範囲の外の人には過去の版、指標、実績値も返さない。
 - 目標の変更と指標の書き込みは、登録した人と今の責任者だけ。指標と実績値の保存には、目標が有効で管理できるか閲覧できることを確かめる文を同じバッチに並べ、読んだ後に目標が閉じられたり範囲が変わったりすれば保存を取り消す。
 - 目標と指標を消せるのは、目標の最新の版の登録した人と今の責任者。実績値を消せるのは、最新の版を記録した人と目標を管理できる人。閉じた目標、取り消した目標、廃止した指標、取り消した実績値も消せる。
 - 上位の目標は、閲覧できる有効な目標の最新の版に限る。上位をたどった目標の版が保存まで変わらないことを同じバッチで確かめ、同時の付け替えでも循環を作らない。
@@ -24,7 +24,7 @@
 
 - 担当の組織はCompanyの `open-organization-units` で今日の期間にあるか、責任者と新しく加えた閲覧者は `open-company-employee-directory` で今日在籍しているかを読む。読む人の主務の組織も同じ名簿で読む（`company/workforce/interface/operations/employee-directory.ts`）。
 - 目標を消すときは、`work/project` と `commerce/target` の `interface/queries/require-objective-unreferenced-by-projects` と `interface/queries/require-objective-unreferenced-by-targets` の文を合成側が削除と同じバッチに並べ、どれかの版が目標を指していれば `objective_referenced` で断る。
-- 他のcontextが上位の目標を参照するときは、`interface/queries/require-visible-objective` の文を参照する側の保存と同じバッチに並べる。指定の版があり、最新の版が有効で、参照する人が閲覧の範囲に入らなければ全体を取り消す。いまは `work/project` と `commerce/target` が使う（`apps/web/src/api/http/objective-reference.ts`）。
+- 他のcontextが上位の目標を参照するときは、`interface/queries/require-visible-objective` の文を参照する側の保存と同じバッチに並べる。指定の版があり、最新の版が有効で、参照する人が閲覧の範囲に入らなければ全体を取り消す。いまは `work/project` と `commerce/target` が使う（`apps/web/src/api/http/goal/objective-reference.ts`）。
 
 ## 検証
 

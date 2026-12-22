@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyVerificationRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-verification.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
 
@@ -47,17 +49,17 @@ export class RecordPrivacyVerification {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "privacy_verification_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("privacy_verification_exists")
     const state = await this.deps.requestsRepository.readState(props.request_id)
-    if (!state) return "privacy_request_not_found"
+    if (!state) return new NotFoundError("privacy_request_not_found")
     const verification = PrivacyVerificationEntity.record(omitKeys(props, ["key"]), {
       status: state.request.status,
       hasAgent: state.request.agent !== null,
       now: this.deps.now,
       recordedByHuman: this.deps.recordedByHuman,
     })
-    if (typeof verification === "string") return verification
+    if (verification instanceof ApplicationError) return verification
     return this.deps.verificationsRepository.save(verification, props.key, [
       this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
     ])

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import type { SystemTotpLoginChallengeRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-login-challenge.repository"
 import type { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
@@ -151,8 +152,9 @@ export class CompleteSystemTotpLogin {
           : this.deps.systemAuditEventRepository.prepareAppend(recoveryCodeUsed)),
       ],
     )
+    if (written instanceof ConflictError)
+      return this.rejected("invalid_challenge", challenge.accountId)
     if (written instanceof Error) return written
-    if (written === "conflict") return this.rejected("invalid_challenge", challenge.accountId)
 
     await this.deps.rateLimit.resetSecondFactor({ accountId: challenge.accountId })
 

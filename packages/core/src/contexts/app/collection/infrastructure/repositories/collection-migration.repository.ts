@@ -5,7 +5,7 @@ import type { AppMigration } from "@open-base/core/app/collection/domain/values/
 import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
 import type { AppRow } from "@open-base/core/app/collection/domain/entities/app-change.entity"
 import { MigrateRecordsService } from "@open-base/core/app/collection/domain/services/migrate-records.service"
-import { projectFields } from "@open-base/core/app/collection/infrastructure/repositories/project-record"
+import { projectFields } from "@open-base/core/app/collection/infrastructure/repositories/project-fields"
 import {
   collectionEmployeeLinks,
   collectionMigrationRows,

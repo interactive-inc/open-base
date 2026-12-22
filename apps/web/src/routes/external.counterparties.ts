@@ -1,11 +1,13 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordCustomer } from "@open-base/core/external/counterparty/application/record-customer"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { counterpartyFailure, CounterpartyReferences } from "@/api/http/counterparty-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { CounterpartyReferences } from "@/api/http/external/counterparty-references"
 import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -44,7 +46,7 @@ export const POST = factory.createHandlers(
       ...references.subjects,
     })
     const result = await recordCustomer.execute({ ...command, key: key.data })
-    if (typeof result === "string") counterpartyFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

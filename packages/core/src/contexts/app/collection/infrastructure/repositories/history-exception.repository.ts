@@ -1,3 +1,4 @@
+import { ForbiddenError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HistoryExceptionEntity } from "@open-base/core/app/collection/domain/entities/history-exception.entity"
 import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
@@ -40,7 +41,7 @@ export class HistoryExceptionRepository {
   }
   async save(access: ExceptionAccess, exception: HistoryExceptionEntity) {
     if (!(exception instanceof HistoryExceptionEntity) || access.actor !== exception.actor)
-      return "forbidden" as const
+      return new ForbiddenError("", "forbidden")
     const actor = exception.actor
     const now = exception.now
     const metadata = exception.metadata
@@ -103,7 +104,7 @@ ORDER BY e.sequence DESC LIMIT 21`,
         ),
       )
     const audit = access.auditRead(appId, "exception." + action, metadata)
-    if (!audit.length) return "forbidden" as const
+    if (!audit.length) return new ForbiddenError("", "forbidden")
     try {
       const result = await db.batch<{ sequence: number; recorded_at: number; snapshot: string }>([
         ...guards,
@@ -128,7 +129,7 @@ ORDER BY e.sequence DESC LIMIT 21`,
           error.message,
         )
       )
-        return "forbidden" as const
+        return new ForbiddenError("", "forbidden", { cause: error })
       throw error
     }
   }

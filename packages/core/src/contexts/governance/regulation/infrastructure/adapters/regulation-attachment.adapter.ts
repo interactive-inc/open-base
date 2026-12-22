@@ -1,3 +1,4 @@
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 import type { RegulationDocument } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
@@ -23,8 +24,10 @@ export class RegulationAttachmentAdapter {
     })
     if (prepared instanceof Error) {
       if (prepared.kind === "unexpected" || prepared.kind === "unavailable")
-        return "regulation_document_unavailable" as const
-      return "regulation_document_invalid" as const
+        return new UnavailableError("regulation_document_unavailable", undefined, {
+          cause: prepared,
+        })
+      return new ConflictError("regulation_document_invalid", undefined, { cause: prepared })
     }
     return [...prepared.guards, ...prepared.effects]
   }

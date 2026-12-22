@@ -1,11 +1,12 @@
-import { resolutionFailure } from "@/api/http/resolution-failure"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RecordMinutesSignature } from "@open-base/core/governance/resolution/application/record-minutes-signature"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 import { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
@@ -41,7 +42,7 @@ export const POST = factory.createHandlers(
       key: key.data,
       now: actor.now,
     })
-    if (typeof result === "string") resolutionFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

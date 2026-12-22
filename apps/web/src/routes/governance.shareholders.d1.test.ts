@@ -1,4 +1,5 @@
-import { createContext, withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { recordExternalOrganization } from "@tests/external-subject"

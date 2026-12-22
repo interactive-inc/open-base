@@ -1,12 +1,12 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  isNonCompliance,
-  PrivacyRequestEntity,
-} from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
+import { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
 import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 
 const isIdentityVerifiedService = new IsIdentityVerifiedService()
@@ -18,7 +18,7 @@ type Deps = Readonly<{
   /** 請求者が台帳にいることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。台帳にいない人は確かめない。 */
   checkRequester: (
     requester: PrivacyRequester,
-  ) => Promise<readonly WriteEffect[] | PrivacyRequesterFailure>
+  ) => Promise<readonly WriteEffect[] | ApplicationError>
   /** 申請番号の承認を、案を書いた版を記録した人とその時刻で確かめる。 */
   authorize: (
     number: number,
@@ -27,8 +27,6 @@ type Deps = Readonly<{
   ) => Promise<{ approval: ApprovedSubmission; guard: WriteEffect }>
   requestsRepository: PrivacyRequestRepository
 }>
-
-export type PrivacyRequesterFailure = "person_not_found" | "employee_not_found"
 
 type Props = Readonly<{
   id: string
@@ -105,11 +103,14 @@ export class RecordPrivacyRequest {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const latest = state?.request ?? null
     const applicationNumber = props.response?.application_number ?? null
     const authorization =
-      state && latest?.proposal && isNonCompliance(props.status) && applicationNumber !== null
+      state &&
+      latest?.proposal &&
+      PrivacyRequestEntity.isNonCompliance(props.status) &&
+      applicationNumber !== null
         ? await this.deps.authorize(applicationNumber, state.actorAccountId, state.recordedAt)
         : null
     const request = PrivacyRequestEntity.change(latest, omitKeys(props, ["key"]), {
@@ -123,11 +124,11 @@ export class RecordPrivacyRequest {
         : false,
       approval: authorization?.approval ?? null,
     })
-    if (typeof request === "string") return request
+    if (request instanceof ApplicationError) return request
     const references: WriteEffect[] = authorization ? [authorization.guard] : []
     if (!latest) {
       const requester = await this.deps.checkRequester(props.requester)
-      if (typeof requester === "string") return requester
+      if (requester instanceof ApplicationError) return requester
       references.push(...requester)
     }
     return this.deps.requestsRepository.save(request, props.key, references)

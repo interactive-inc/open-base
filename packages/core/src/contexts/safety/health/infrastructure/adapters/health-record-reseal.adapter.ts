@@ -2,11 +2,9 @@ import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health/health"
-import {
-  countSealedRows,
-  resealSealedRows,
-  type SealedRowsTarget,
-} from "@open-base/core/lib/d1/reseal-sealed-rows"
+import { countSealedRows } from "@open-base/core/lib/d1/count-sealed-rows"
+import { resealSealedRows } from "@open-base/core/lib/d1/reseal-sealed-rows"
+import type { SealedRowsTarget } from "@open-base/core/lib/d1/sealed-rows-target"
 
 /** 封筒を持つ表。記録の版の暗号文は記録の識別子と版に結び付く。 */
 const TARGETS: ReadonlyArray<SealedRowsTarget> = [

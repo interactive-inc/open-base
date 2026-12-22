@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
 
 type Deps = Readonly<{
@@ -64,29 +67,29 @@ export class RecordTarget {
       const stored = omitKeys(replay.record, ["created_by", "status"])
       return sameJson(stored, command)
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const target = TargetEntity.change(latest, command, {
       employeeId: this.deps.employeeId,
     })
-    if (typeof target === "string") return target
+    if (target instanceof ApplicationError) return target
     if (target.checksScope) {
       const scope = command.scope
       if (
         scope.kind === "organization" &&
         !(await this.deps.isActiveOrganization(scope.organization_id))
       )
-        return "target_organization_unavailable"
+        return new ConflictError("target_organization_unavailable")
       if (scope.kind === "employee" && !(await this.deps.areActiveEmployees([scope.employee_id])))
-        return "target_employee_unavailable"
+        return new ConflictError("target_employee_unavailable")
     }
     if (target.checksOwner && !(await this.deps.areActiveEmployees([command.owner_id])))
-      return "target_owner_unavailable"
+      return new ConflictError("target_owner_unavailable")
     if (
       target.addedViewers.length > 0 &&
       !(await this.deps.areActiveEmployees(target.addedViewers))
     )
-      return "target_viewer_unavailable"
+      return new ConflictError("target_viewer_unavailable")
     const references: WriteEffect[] = []
     if (target.checksObjective && command.objective)
       references.push(await this.deps.requireObjective(command.objective))

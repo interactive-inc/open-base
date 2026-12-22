@@ -1,13 +1,12 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { budgetRevisions as budgets } from "@open-base/core/database/schema/accounting/budget/budgets"
 import {
-  budgetApprovalPayloadOf,
   budgetSnapshotSchema,
-  type BudgetEntity,
   type BudgetSnapshot,
+  BudgetEntity,
 } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import { type BudgetScope } from "@open-base/core/accounting/budget/lib/budget-scope-rules"
 import { type BudgetFiscalYear } from "@open-base/core/accounting/budget/lib/budget-fiscal-year-rules"
@@ -67,7 +66,7 @@ export class BudgetRepository {
         "request_id",
       ])
       const parsed = budgetSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
-      return { ...row, approval_payload: budgetApprovalPayloadOf(parsed) }
+      return { ...row, approval_payload: BudgetEntity.approvalPayloadOf(parsed) }
     })
   }
 

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -40,7 +41,7 @@ export class AcknowledgeAnnouncement {
         replay.revision === revision &&
         replay.employee_id === props.viewer.employeeId
         ? replay
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if (existing) return existing
     const latest = await this.deps.announcementsRepository.latest(props.id)
     const failure = announcementAcknowledgmentService.acknowledgmentFailure(

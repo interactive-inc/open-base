@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type {
@@ -7,7 +8,6 @@ import type {
 import type { RegulationApprovalPayload } from "@open-base/core/governance/regulation/lib/regulation-approval-rules"
 import {
   RegulationEntity,
-  regulationApprovalPayloadOf,
   type RegulationSnapshot,
 } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 
@@ -91,8 +91,8 @@ export function establishedOf(
   previous: RegulationSnapshot | null = null,
 ) {
   const drafted = RegulationEntity.change(previous, draft, { accountId: drafter, approval: null })
-  if (typeof drafted === "string") throw new Error(drafted)
-  const payload = regulationApprovalPayloadOf(toRegulationRecord(drafted))
+  if (drafted instanceof ApplicationError) throw drafted
+  const payload = RegulationEntity.approvalPayloadOf(toRegulationRecord(drafted))
   if (!payload) throw new Error("not a draft")
   const established = RegulationEntity.change(
     toRegulationRecord(drafted),
@@ -104,7 +104,7 @@ export function establishedOf(
     },
     { accountId: drafter, approval: approvalFor(payload) },
   )
-  if (typeof established === "string") throw new Error(established)
+  if (established instanceof ApplicationError) throw established
   return { drafted: toRegulationRecord(drafted), established: toRegulationRecord(established) }
 }
 

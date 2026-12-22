@@ -31,7 +31,7 @@ export type SystemWorkflowWriter = Readonly<{
       createdByAccountId: AccountId
       cancelledAt: Date
     }>,
-  ): Promise<true | "not_found" | "not_pending" | Error>
+  ): Promise<true | Error>
   reassign(
     input: Readonly<{
       caseId: string
@@ -40,5 +40,5 @@ export type SystemWorkflowWriter = Readonly<{
       reassignedAt: Date
       replacement: SystemDecisionTaskBundle
     }>,
-  ): Promise<true | "not_pending" | Error>
+  ): Promise<true | Error>
 }>

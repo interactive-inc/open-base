@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -34,7 +35,7 @@ function fake(
   state: {
     latest?: PlanReportVersion | null
     open?: boolean
-    result?: { id: string; deleted_revisions: number } | "reference_unavailable"
+    result?: { id: string; deleted_revisions: number } | ConflictError
   } = {},
 ) {
   const reads: string[] = []
@@ -81,7 +82,7 @@ test("他の人の報告、古い版、締めた案件、読んだ後の変更�
       ...others.context,
       ...others.preparation,
     }).execute(command),
-  ).toBe("plan_report_unavailable")
+  ).toMatchObject({ constructor: NotFoundError, code: "plan_report_unavailable" })
   const stale = fake()
   expect(
     await new DeletePlanReport(unitContext, {
@@ -91,20 +92,20 @@ test("他の人の報告、古い版、締めた案件、読んだ後の変更�
       ...command,
       expected_revision: 1,
     }),
-  ).toBe("plan_report_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_report_revision_conflict" })
   const closed = fake({ open: false })
   expect(
     await new DeletePlanReport(unitContext, {
       ...closed.context,
       ...closed.preparation,
     }).execute(command),
-  ).toBe("plan_project_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
   for (const item of [others, stale, closed]) expect(item.deleted).toEqual([])
-  const raced = fake({ result: "reference_unavailable" })
+  const raced = fake({ result: new ConflictError("reference_unavailable") })
   expect(
     await new DeletePlanReport(unitContext, {
       ...raced.context,
       ...raced.preparation,
     }).execute(command),
-  ).toBe("plan_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_write_conflict" })
 })

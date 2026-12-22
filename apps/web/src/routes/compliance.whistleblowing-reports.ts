@@ -3,8 +3,8 @@ import { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistl
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { requireWhistleblowingHandler } from "@/api/http/whistleblowing-access"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { requireWhistleblowingHandler } from "@/api/http/compliance/require-whistleblowing-handler"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 
 const querySchema = z.strictObject({

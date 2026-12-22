@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { describe, expect, test } from "vitest"
 import { CheckDepartmentTreeService } from "@open-base/core/external/organization/domain/services/check-department-tree.service"
 import {
@@ -34,8 +35,16 @@ describe("部署の木", () => {
       organization_id: otherOrganizationId,
     })
     const child = departmentOf(b, [periodOf("2027-04-01", null, { parent_id: a })])
-    expect(check(foreign, child)).toBe("department_parent_outside_organization")
-    expect(check(child)).toBe("department_parent_outside_organization")
+    const departmentParentOutsideOrganization = check(foreign, child)
+    expect(departmentParentOutsideOrganization).toBeInstanceOf(ConflictError)
+    expect(departmentParentOutsideOrganization).toMatchObject({
+      code: "department_parent_outside_organization",
+    })
+    const departmentParentOutsideOrganization2 = check(child)
+    expect(departmentParentOutsideOrganization2).toBeInstanceOf(ConflictError)
+    expect(departmentParentOutsideOrganization2).toMatchObject({
+      code: "department_parent_outside_organization",
+    })
   })
 
   test("子の期間が親の期間からはみ出せば拒否し、続く親の期間で覆えば受け付ける", () => {
@@ -43,14 +52,22 @@ describe("部署の木", () => {
       ending: { type: "closed" },
     })
     const child = departmentOf(b, [periodOf("2027-04-01", null, { parent_id: a })])
-    expect(check(parent, child)).toBe("department_parent_period_uncovered")
+    const departmentParentPeriodUncovered = check(parent, child)
+    expect(departmentParentPeriodUncovered).toBeInstanceOf(ConflictError)
+    expect(departmentParentPeriodUncovered).toMatchObject({
+      code: "department_parent_period_uncovered",
+    })
     const renamed = departmentOf(a, [
       periodOf("2027-04-01", "2028-04-01"),
       periodOf("2028-04-01", null, { name: "Renamed" }),
     ])
     expect(check(renamed, child)).toBeNull()
     const early = departmentOf(b, [periodOf("2027-03-01", null, { parent_id: a })])
-    expect(check(renamed, early)).toBe("department_parent_period_uncovered")
+    const departmentParentPeriodUncovered2 = check(renamed, early)
+    expect(departmentParentPeriodUncovered2).toBeInstanceOf(ConflictError)
+    expect(departmentParentPeriodUncovered2).toMatchObject({
+      code: "department_parent_period_uncovered",
+    })
   })
 
   test("どの日にも親をたどって同じ部署に戻らない", () => {
@@ -60,7 +77,9 @@ describe("部署の木", () => {
       periodOf("2028-04-01", null, { parent_id: b }),
     ])
     const second = departmentOf(b, [periodOf("2027-04-01", null, { parent_id: a })])
-    expect(check(first, second)).toBe("department_cycle")
+    const departmentCycle = check(first, second)
+    expect(departmentCycle).toBeInstanceOf(ConflictError)
+    expect(departmentCycle).toMatchObject({ code: "department_cycle" })
     // b を同じ日に組織の直下へ移せば循環しない。
     const moved = departmentOf(b, [
       periodOf("2027-04-01", "2028-04-01", { parent_id: a }),
@@ -74,10 +93,15 @@ describe("部署の木", () => {
       ending: { type: "merged", into_id: b },
     })
     expect(check(merged, departmentOf(b, [periodOf("2027-04-01", null)]))).toBeNull()
-    expect(check(merged, departmentOf(b, [periodOf("2028-05-01", null)]))).toBe(
-      "department_merge_target_invalid",
+    const departmentMergeTargetInvalid = check(
+      merged,
+      departmentOf(b, [periodOf("2028-05-01", null)]),
     )
-    expect(check(merged)).toBe("department_merge_target_invalid")
+    expect(departmentMergeTargetInvalid).toBeInstanceOf(ConflictError)
+    expect(departmentMergeTargetInvalid).toMatchObject({ code: "department_merge_target_invalid" })
+    const departmentMergeTargetInvalid2 = check(merged)
+    expect(departmentMergeTargetInvalid2).toBeInstanceOf(ConflictError)
+    expect(departmentMergeTargetInvalid2).toMatchObject({ code: "department_merge_target_invalid" })
   })
 
   test("ある日の組織図はその日の名称と親で部署を返す", () => {

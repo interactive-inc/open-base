@@ -5,8 +5,10 @@ import { z } from "zod"
 import { OIDC_CALLBACK_PATH } from "./auth-session-method.ts"
 import { ensureAuthUser } from "./ensure-auth-user.ts"
 import { sameOriginPath } from "./same-origin-path.ts"
-import { discoverOidcProvider, exchangeOidcCode, verifyOidcIdToken } from "./oidc-provider.ts"
-import { readOidcConfiguration } from "./sign-in-method.ts"
+import { discoverOidcProvider } from "./oidc-provider.ts"
+import { exchangeOidcCode } from "./exchange-oidc-code.ts"
+import { verifyOidcIdToken } from "./verify-oidc-id-token.ts"
+import { readOidcConfiguration } from "./read-oidc-configuration.ts"
 
 const STATE_LIFETIME_SECONDS = 10 * 60
 const STATE_COOKIE = "oidc_state"

@@ -7,11 +7,10 @@ import {
   CalendarDateValue,
 } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { type OrganizationUnitId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { periodContainsDate, periodsOverlap } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { parentMapHasCycle } from "@open-base/core/lib/period/parent-map-has-cycle"
 import { OrganizationInvariantViolationValue } from "@open-base/core/company/organization/domain/values/organization-invariant-violation.value"
 import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
-import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 
 function findActiveOrganizationUnitOn(
   periods: readonly OrganizationUnitPeriod[],
@@ -20,7 +19,9 @@ function findActiveOrganizationUnitOn(
 ): OrganizationUnitPeriod | undefined {
   return periods.find(
     (period) =>
-      period.organizationUnitId === id && !period.isVoid && periodContainsDate(period, on),
+      period.organizationUnitId === id &&
+      !period.isVoid &&
+      new HalfOpenPeriod(period).containsDate(on),
   )
 }
 
@@ -53,7 +54,7 @@ function organizationUnitHierarchyHasCycleAt(
 ): boolean {
   const parents = new Map<OrganizationUnitId, OrganizationUnitId>()
   for (const period of periods) {
-    if (periodContainsDate(period, date) && period.parentOrganizationUnitId !== null) {
+    if (new HalfOpenPeriod(period).containsDate(date) && period.parentOrganizationUnitId !== null) {
       parents.set(period.organizationUnitId, period.parentOrganizationUnitId)
     }
   }
@@ -65,7 +66,7 @@ function validateOrganizationUnitOverlaps(
 ): OrganizationInvariantViolation | null {
   for (const entry of periods.entries()) {
     for (const right of periods.slice(entry[0] + 1)) {
-      if (!periodsOverlap(entry[1], right)) continue
+      if (!new HalfOpenPeriod(entry[1]).overlaps(right)) continue
       if (entry[1].organizationUnitId === right.organizationUnitId) {
         return new OrganizationInvariantViolationValue({
           code: "organization_unit_overlap",
@@ -95,12 +96,11 @@ function validateOrganizationUnitParents(
   for (const child of periods) {
     if (child.parentOrganizationUnitId === null) continue
     if (
-      !periodsContainPeriod(
+      !new HalfOpenPeriod(child).isCoveredBy(
         periods.filter(
           (candidate) =>
             !candidate.isVoid && candidate.organizationUnitId === child.parentOrganizationUnitId,
         ),
-        child,
       )
     ) {
       return new OrganizationInvariantViolationValue({

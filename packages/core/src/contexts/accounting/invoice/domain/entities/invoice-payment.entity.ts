@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
 import { invoiceFieldRules } from "@open-base/core/accounting/invoice/lib/invoice-field-rules"
@@ -25,21 +26,6 @@ export type InvoiceReceivableTarget = Readonly<{
   counterparty_id: string
   outstanding_minor: number
 }>
-
-export type InvoicePaymentFailure =
-  | "invoice_payment_revision_conflict"
-  | "invoice_payment_final"
-  | "invalid_invoice_payment_transition"
-  | "invoice_allocation_invalid"
-  | "invoice_overallocated"
-
-/** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
-export function invoicePaymentCommandOf(
-  snapshot: InvoicePaymentSnapshot,
-): Readonly<PaymentChangeValue> {
-  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-  return PaymentChangeValue.schema.parse(Object.fromEntries(entries))
-}
 
 /** 受け取った事実は変えない。版を足して変えられるのは消し込みだけ。 */
 function keepsReceipt(previous: PaymentChangeValue, next: PaymentChangeValue) {
@@ -129,20 +115,28 @@ export class InvoicePaymentEntity {
     }
   }
 
+  /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
+  static commandOf(snapshot: InvoicePaymentSnapshot): Readonly<PaymentChangeValue> {
+    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+    return PaymentChangeValue.schema.parse(Object.fromEntries(entries))
+  }
+
   static change(
     previous: InvoicePaymentSnapshot | null,
     input: PaymentChangeValue,
     targets: readonly InvoiceReceivableTarget[],
-  ): InvoicePaymentEntity | InvoicePaymentFailure {
+  ): InvoicePaymentEntity | ConflictError {
     const next = new PaymentChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "invoice_payment_revision_conflict"
-    if (previous?.status === "voided") return "invoice_payment_final"
-    if (previous && previous.id !== next.id) return "invalid_invoice_payment_transition"
+      return new ConflictError("invoice_payment_revision_conflict")
+    if (previous?.status === "voided") return new ConflictError("invoice_payment_final")
+    if (previous && previous.id !== next.id)
+      return new ConflictError("invalid_invoice_payment_transition")
     const allowed = previous
-      ? next.change.type !== "recorded" && keepsReceipt(invoicePaymentCommandOf(previous), next)
+      ? next.change.type !== "recorded" &&
+        keepsReceipt(InvoicePaymentEntity.commandOf(previous), next)
       : next.change.type === "recorded"
-    if (!allowed) return "invalid_invoice_payment_transition"
+    if (!allowed) return new ConflictError("invalid_invoice_payment_transition")
     for (const allocation of next.allocations) {
       const target = targets.find((item) => item.id === allocation.invoice_id)
       if (
@@ -151,8 +145,9 @@ export class InvoicePaymentEntity {
         target.status !== "issued" ||
         target.counterparty_id !== next.counterparty.id
       )
-        return "invoice_allocation_invalid"
-      if (allocation.amount_minor > target.outstanding_minor) return "invoice_overallocated"
+        return new ConflictError("invoice_allocation_invalid")
+      if (allocation.amount_minor > target.outstanding_minor)
+        return new ConflictError("invoice_overallocated")
     }
     const allocated = invoiceFieldRules.sumMinor(
       next.allocations.map((allocation) => allocation.amount_minor),

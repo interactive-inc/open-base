@@ -1,4 +1,5 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
@@ -55,6 +56,7 @@ test("records only assigned agent executions and retains idempotent history afte
     reason: "Register work",
   })
   const created = await repository.saveDefinition(definitions, definition)
+  if (created instanceof ApplicationError) throw created
   expect(await repository.saveDefinition(definitions, definition)).toEqual(created)
   const run = executionInput.parse({
     id: crypto.randomUUID(),
@@ -65,9 +67,10 @@ test("records only assigned agent executions and retains idempotent history afte
     outcome: "succeeded",
     summary: "Completed",
   })
-  await expect(repository.record(accessFor(unrelated.accountId), run)).rejects.toThrow(
-    "work_execution_conflict",
-  )
+  expect(await repository.record(accessFor(unrelated.accountId), run)).toMatchObject({
+    constructor: ConflictError,
+    code: "work_execution_conflict",
+  })
   const agent = accessFor(assigned.accountId)
   const [first, second] = await Promise.all([
     repository.record(agent, run),
@@ -80,9 +83,11 @@ test("records only assigned agent executions and retains idempotent history afte
     ai_assisted: true,
     trigger: "scheduled",
   })
-  await expect(repository.record(agent, { ...run, summary: "Different" })).rejects.toThrow(
-    "work_execution_conflict",
-  )
+  if (manual instanceof ApplicationError) throw manual
+  expect(await repository.record(agent, { ...run, summary: "Different" })).toMatchObject({
+    constructor: ConflictError,
+    code: "work_execution_conflict",
+  })
   await repository.saveDefinition(definitions, {
     ...definition,
     expected_revision: 1,
@@ -91,9 +96,10 @@ test("records only assigned agent executions and retains idempotent history afte
     reason: "Retire work",
   })
   expect(await repository.record(agent, run)).toEqual(first)
-  await expect(repository.record(agent, { ...run, id: crypto.randomUUID() })).rejects.toThrow(
-    "work_execution_conflict",
-  )
+  expect(await repository.record(agent, { ...run, id: crypto.randomUUID() })).toMatchObject({
+    constructor: ConflictError,
+    code: "work_execution_conflict",
+  })
   expect(
     await repository.executions(definitions, {
       tag: "customer",
@@ -156,9 +162,10 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
     reason: "Retire",
   })
 
-  await expect(repository.deleteDefinition(access, trial.slug, 1)).rejects.toThrow(
-    "work_execution_conflict",
-  )
+  expect(await repository.deleteDefinition(access, trial.slug, 1)).toMatchObject({
+    constructor: ConflictError,
+    code: "work_execution_conflict",
+  })
   expect(await repository.deleteDefinition(access, trial.slug, 2)).toEqual({
     slug: trial.slug,
     deleted_revisions: 2,
@@ -185,16 +192,18 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
       summary: "Completed",
     }),
   )
-  await expect(repository.deleteDefinition(access, used.slug, 1)).rejects.toThrow(
-    "work_execution_definition_has_runs",
-  )
+  expect(await repository.deleteDefinition(access, used.slug, 1)).toMatchObject({
+    constructor: ConflictError,
+    code: "work_execution_definition_has_runs",
+  })
   await expect(
     database.prepare("DELETE FROM routine_definitions WHERE slug = ?").bind(used.slug).run(),
   ).rejects.toThrow("work_execution_definition_retained")
   // 古い版を前提にすれば、実行履歴ごとでも消さない。
-  await expect(repository.deleteDefinition(access, used.slug, 2, true)).rejects.toThrow(
-    "work_execution_conflict",
-  )
+  expect(await repository.deleteDefinition(access, used.slug, 2, true)).toMatchObject({
+    constructor: ConflictError,
+    code: "work_execution_conflict",
+  })
   expect(await repository.deleteDefinition(access, used.slug, 1, true)).toEqual({
     slug: used.slug,
     deleted_revisions: 1,
@@ -260,9 +269,10 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
   await repository.record(access, original)
   await repository.record(access, correction)
 
-  await expect(repository.deleteRun(access, owner.accountId, original.id)).rejects.toThrow(
-    "work_execution_run_has_corrections",
-  )
+  expect(await repository.deleteRun(access, owner.accountId, original.id)).toMatchObject({
+    constructor: ConflictError,
+    code: "work_execution_run_has_corrections",
+  })
   expect(await repository.deleteRun(access, owner.accountId, crypto.randomUUID())).toBeNull()
   expect(await repository.deleteRun(access, owner.accountId, correction.id)).toEqual({
     id: correction.id,
@@ -339,6 +349,7 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
     reason: "Rename",
   })
   const created = await repository.saveDefinition(access, target)
+  if (created instanceof ApplicationError) throw created
   await repository.saveDefinition(access, {
     ...target,
     expected_revision: 1,
@@ -370,51 +381,51 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
   const recorded = audits.length
 
   // 同じ定義どうし、移す先が無いか利用停止の定義、読んだ後に変わった版は断り、何も変えない。
-  await expect(
-    repository.replaceDefinition({
+  expect(
+    await repository.replaceDefinition({
       access,
       slug: old.slug,
       expected_revision: 2,
       target_slug: old.slug,
       target_expected_revision: 2,
     }),
-  ).rejects.toThrow("work_execution_replace_same_definition")
-  await expect(
-    repository.replaceDefinition({
+  ).toMatchObject({ constructor: ConflictError, code: "work_execution_replace_same_definition" })
+  expect(
+    await repository.replaceDefinition({
       access,
       slug: old.slug,
       expected_revision: 2,
       target_slug: "example-missing",
       target_expected_revision: 1,
     }),
-  ).rejects.toThrow("work_execution_replace_target_not_found")
-  await expect(
-    repository.replaceDefinition({
+  ).toMatchObject({ constructor: ConflictError, code: "work_execution_replace_target_not_found" })
+  expect(
+    await repository.replaceDefinition({
       access,
       slug: old.slug,
       expected_revision: 2,
       target_slug: retired.slug,
       target_expected_revision: 2,
     }),
-  ).rejects.toThrow("work_execution_replace_target_retired")
-  await expect(
-    repository.replaceDefinition({
+  ).toMatchObject({ constructor: ConflictError, code: "work_execution_replace_target_retired" })
+  expect(
+    await repository.replaceDefinition({
       access,
       slug: old.slug,
       expected_revision: 1,
       target_slug: target.slug,
       target_expected_revision: 2,
     }),
-  ).rejects.toThrow("work_execution_conflict")
-  await expect(
-    repository.replaceDefinition({
+  ).toMatchObject({ constructor: ConflictError, code: "work_execution_conflict" })
+  expect(
+    await repository.replaceDefinition({
       access,
       slug: old.slug,
       expected_revision: 2,
       target_slug: target.slug,
       target_expected_revision: 1,
     }),
-  ).rejects.toThrow("work_execution_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "work_execution_conflict" })
   expect(
     await repository.replaceDefinition({
       access,

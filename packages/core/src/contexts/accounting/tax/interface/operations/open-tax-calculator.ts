@@ -1,3 +1,4 @@
+import { UnprocessableError } from "@open-base/core/lib/errors"
 import { InvoiceTaxCalculator } from "@open-base/core/accounting/tax/lib/consumption-tax/calculate-invoice-tax"
 import { TaxDeductionCalculator } from "@open-base/core/accounting/tax/lib/consumption-tax/determine-deduction"
 import { TaxRateResolver } from "@open-base/core/accounting/tax/lib/consumption-tax/resolve-tax-rate"
@@ -15,7 +16,7 @@ export class TaxCalculator {
     const parsed = taxLineRules.invoiceTaxInputSchema.safeParse(input)
     return parsed.success
       ? InvoiceTaxCalculator.calculateInvoiceTax(parsed.data)
-      : ("tax_input_invalid" as const)
+      : new UnprocessableError("tax_input_invalid")
   }
 
   /** 一つの仕入の控除できる割合。相手の登録の有無は取引の日付で判定した結果を渡す。 */
@@ -23,7 +24,7 @@ export class TaxCalculator {
     const parsed = taxDeductionInputRules.taxDeductionInputSchema.safeParse(input)
     return parsed.success
       ? TaxDeductionCalculator.determineDeduction(parsed.data)
-      : ("tax_input_invalid" as const)
+      : new UnprocessableError("tax_input_invalid")
   }
 
   /** 取引の日付と課税期間の初日で選ぶ規則の版。版の無い日付はnull。 */

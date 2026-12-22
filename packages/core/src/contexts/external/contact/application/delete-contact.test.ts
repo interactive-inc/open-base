@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -12,12 +13,10 @@ const command = { id, expected_revision: 2 }
 const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 
 function fake(
-  result:
-    | { id: string; deleted_revisions: number }
-    | "catalog_record_unavailable"
-    | "catalog_revision_conflict"
-    | "catalog_record_referenced"
-    | "reference_unavailable" = { id, deleted_revisions: 2 },
+  result: { id: string; deleted_revisions: number } | NotFoundError | ConflictError = {
+    id,
+    deleted_revisions: 2,
+  },
 ) {
   const deleted: unknown[] = []
   const context = {
@@ -46,30 +45,30 @@ test("理由も参照の確かめも削除と同じバッチに並べて、全�
 })
 
 test("無い記録、古い版、参照が残る記録を符号で分ける", async () => {
-  expect(
-    await new DeleteContact(unitContext, {
-      ...fake("catalog_record_unavailable").context,
-      unreferenced: () => [unreferenced],
-    }).execute(command),
-  ).toBe("contact_not_found")
-  expect(
-    await new DeleteContact(unitContext, {
-      ...fake("catalog_revision_conflict").context,
-      unreferenced: () => [unreferenced],
-    }).execute(command),
-  ).toBe("contact_revision_conflict")
-  expect(
-    await new DeleteContact(unitContext, {
-      ...fake("catalog_record_referenced").context,
-      unreferenced: () => [unreferenced],
-    }).execute(command),
-  ).toBe("contact_consent_retained")
-  expect(
-    await new DeleteContact(unitContext, {
-      ...fake("reference_unavailable").context,
-      unreferenced: () => [unreferenced],
-    }).execute(command),
-  ).toBe("contact_referenced")
+  const contactNotFound = await new DeleteContact(unitContext, {
+    ...fake(new NotFoundError("catalog_record_unavailable")).context,
+    unreferenced: () => [unreferenced],
+  }).execute(command)
+  expect(contactNotFound).toBeInstanceOf(NotFoundError)
+  expect(contactNotFound).toMatchObject({ code: "contact_not_found" })
+  const contactRevisionConflict = await new DeleteContact(unitContext, {
+    ...fake(new ConflictError("catalog_revision_conflict")).context,
+    unreferenced: () => [unreferenced],
+  }).execute(command)
+  expect(contactRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(contactRevisionConflict).toMatchObject({ code: "contact_revision_conflict" })
+  const contactConsentRetained = await new DeleteContact(unitContext, {
+    ...fake(new ConflictError("catalog_record_referenced")).context,
+    unreferenced: () => [unreferenced],
+  }).execute(command)
+  expect(contactConsentRetained).toBeInstanceOf(ConflictError)
+  expect(contactConsentRetained).toMatchObject({ code: "contact_consent_retained" })
+  const contactReferenced = await new DeleteContact(unitContext, {
+    ...fake(new ConflictError("reference_unavailable")).context,
+    unreferenced: () => [unreferenced],
+  }).execute(command)
+  expect(contactReferenced).toBeInstanceOf(ConflictError)
+  expect(contactReferenced).toMatchObject({ code: "contact_referenced" })
   await expect(
     new DeleteContact(unitContext, {
       ...fake().context,

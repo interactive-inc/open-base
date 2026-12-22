@@ -1,10 +1,12 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { OrganizationAmbiguousError } from "@open-base/core/external/organization/domain/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { organizationFailure } from "@/api/http/organization-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { organizationRegistrationSchema } from "@open-base/core/external/organization/interface/organization-registration.schema"
 import { RegisterOrganization } from "@open-base/core/external/organization/application/register-organization"
 import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
@@ -29,9 +31,12 @@ export const POST = factory.createHandlers(
       newId: () => crypto.randomUUID(),
     })
     const result = await registerOrganization.execute({ ...registration, key: key.data })
-    if (typeof result === "string") organizationFailure(result)
-    if ("failure" in result)
-      return c.json({ error: result.failure, organization_ids: result.organization_ids }, 409)
+    if (result instanceof OrganizationAmbiguousError)
+      return c.json(
+        { error: result.message, code: result.code, organization_ids: result.organizationIds },
+        409,
+      )
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

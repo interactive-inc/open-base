@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose"
 import type { Bindings } from "@/bindings"
+import { isLocal } from "@/worker/is-local"
 
 export type Environment = Bindings & {
   ACCESS_MODE?: string
@@ -9,6 +10,7 @@ export type Environment = Bindings & {
   CONNECTION_PROFILE?: string
   BETTER_AUTH_SECRET?: string
 }
+
 let cache: { issuer: string; keys: JWTVerifyGetKey } | undefined
 
 function keysFor(issuer: string) {
@@ -19,15 +21,6 @@ function keysFor(issuer: string) {
     }
   }
   return cache.keys
-}
-
-export function isLocal(env: Environment) {
-  return (
-    env.ACCESS_MODE === "local" &&
-    ["https://base.localhost", "http://127.0.0.1:18787", "http://localhost:18787"].includes(
-      env.API_ORIGIN ?? "",
-    )
-  )
 }
 
 export async function checkAccess(request: Request, env: Environment, getKeys = keysFor) {

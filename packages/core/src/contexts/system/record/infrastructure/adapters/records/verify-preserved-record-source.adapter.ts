@@ -1,9 +1,5 @@
 import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
-import type {
-  Context,
-  SystemD1Context,
-  SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
 import { BuildPreservedRecordRetentionGuardAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/build-preserved-record-retention-guard.adapter"
 import { PreservedRecordRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record.repository"
@@ -13,8 +9,7 @@ import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain
 import { DisclosePreservedRecordContent } from "@open-base/core/system/record/interface/queries/disclose-preserved-record-content"
 import { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
 
-type OperationOptions = SystemD1Context &
-  SystemDatabaseContext &
+type OperationOptions = Context &
   SystemAttachmentStorageContext &
   Readonly<{
     assertions: ReadonlyArray<D1PreparedStatement>

@@ -1,13 +1,12 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { RegulationAttachmentAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-attachment.adapter"
 import type { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  RegulationEntity,
-  regulationCommandOf,
-  requiresRegulationRenewalOwner,
-} from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 
 type Deps = Readonly<{
   accountId: string
@@ -72,19 +71,19 @@ export class RecordRegulation {
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
     if (replay)
-      return sameJson(regulationCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(RegulationEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
-      return "regulation_revision_conflict"
+      return new ConflictError("regulation_revision_conflict")
     const change = props.change
     const renewal = props.renewal
     if (
-      requiresRegulationRenewalOwner(latest, props) &&
+      RegulationEntity.requiresRenewalOwner(latest, props) &&
       renewal !== null &&
       !(await this.deps.isActiveEmployee(renewal.owner_employee_id))
     )
-      return "regulation_renewal_owner_unavailable"
+      return new ConflictError("regulation_renewal_owner_unavailable")
     const authorization =
       change.type === "established" && latest?.status === "draft" && recordedAt
         ? await this.deps.authorize(change.application_number, latest.drafted_by, recordedAt)
@@ -93,7 +92,7 @@ export class RecordRegulation {
       accountId: this.deps.accountId,
       approval: authorization?.approval ?? null,
     })
-    if (typeof regulation === "string") return regulation
+    if (regulation instanceof ApplicationError) return regulation
     const references = authorization ? [authorization.guard] : []
     if (regulation.addedDocuments.length > 0) {
       const documents = await this.deps.attachmentAdapter.documents({
@@ -101,7 +100,7 @@ export class RecordRegulation {
         accountId: this.deps.accountId,
         now: this.deps.now,
       })
-      if (typeof documents === "string") return documents
+      if (documents instanceof ApplicationError) return documents
       references.push(...documents)
     }
     return this.deps.regulationsRepository.save(regulation, props.key, references)

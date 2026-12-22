@@ -1,4 +1,4 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
@@ -771,7 +771,6 @@ test("従業員の添付がすべて保全されていれば、消去の申請�
     now: new Date(),
   })
   expect(preserved).not.toBeInstanceOf(Error)
-  expect(preserved).not.toBe("conflict")
   await prepareReview(fixture, call, "privacy_erasure")
   const own = await receive({
     kind: "erasure",

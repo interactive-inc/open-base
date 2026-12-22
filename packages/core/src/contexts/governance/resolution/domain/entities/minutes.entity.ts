@@ -1,28 +1,20 @@
 import {
+  type ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
+import {
   MinutesChangeValue,
   type StoredMinutesCommand,
 } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import {
   minutesSignaturesRules,
   type StoredMinutesSignature,
 } from "@open-base/core/governance/resolution/lib/minutes-signatures-rules"
-
-export type MinutesFailure =
-  | "resolution_minutes_revision_conflict"
-  | "resolution_meeting_not_found"
-  | "resolution_meeting_not_held"
-  | "resolution_minutes_author_invalid"
-  | "resolution_minutes_correction_invalid"
-  | "resolution_minutes_draft_required"
-  | "resolution_minutes_content_changed"
-  | "resolution_minutes_meeting_changed"
-  | "resolution_minutes_results_missing"
-  | "resolution_minutes_results_changed"
-  | "resolution_minutes_signatures_missing"
-  | "resolution_human_decision_required"
 
 /** 記録した議事録の版。 */
 export type MinutesVersion = Readonly<{ revision: number; snapshot: StoredMinutesCommand }>
@@ -102,17 +94,27 @@ export class MinutesEntity {
     Object.freeze(this)
   }
 
+  /** 保存した版から、受け取った内容だけを取り出す。 */
+  static commandOf(stored: StoredMinutesCommand): Readonly<MinutesChangeValue> {
+    const command = omitKeys(stored, [
+      "meeting_revision",
+      "resolution_revisions",
+      "corrects_revision",
+    ])
+    return command
+  }
+
   static change(
     previous: MinutesVersion | null,
     input: MinutesChangeValue,
     context: MinutesContext,
-  ): MinutesEntity | MinutesFailure {
+  ): MinutesEntity | ApplicationError {
     const command = new MinutesChangeValue(input)
     if ((previous?.revision ?? 0) !== command.expected_revision)
-      return "resolution_minutes_revision_conflict"
+      return new ConflictError("resolution_minutes_revision_conflict")
     const meeting = context.meeting
-    if (!meeting) return "resolution_meeting_not_found"
-    if (meeting.snapshot.status !== "held") return "resolution_meeting_not_held"
+    if (!meeting) return new NotFoundError("resolution_meeting_not_found")
+    if (meeting.snapshot.status !== "held") return new ConflictError("resolution_meeting_not_held")
     if (
       command.author_attendee_id !== null &&
       (meeting.snapshot.body === "audit_board" ||
@@ -120,18 +122,19 @@ export class MinutesEntity {
           (attendee) => attendee.id === command.author_attendee_id && attendee.kind === "director",
         ))
     )
-      return "resolution_minutes_author_invalid"
+      return new ConflictError("resolution_minutes_author_invalid")
 
     let correctsRevision: number | null = null
     if (!previous) {
-      if (command.correction_reason !== null) return "resolution_minutes_correction_invalid"
+      if (command.correction_reason !== null)
+        return new ConflictError("resolution_minutes_correction_invalid")
     } else if (previous.snapshot.status === "confirmed") {
       if (command.correction_reason === null || command.status !== "draft")
-        return "resolution_minutes_correction_invalid"
+        return new ConflictError("resolution_minutes_correction_invalid")
       correctsRevision = previous.revision
     } else {
       if (command.correction_reason !== previous.snapshot.correction_reason)
-        return "resolution_minutes_correction_invalid"
+        return new ConflictError("resolution_minutes_correction_invalid")
       correctsRevision = previous.snapshot.corrects_revision
     }
 
@@ -146,14 +149,15 @@ export class MinutesEntity {
 
     if (command.status === "confirmed") {
       if (!previous || previous.snapshot.status !== "draft")
-        return "resolution_minutes_draft_required"
+        return new ConflictError("resolution_minutes_draft_required")
       if (content(previous.snapshot) !== content(command))
-        return "resolution_minutes_content_changed"
+        return new ConflictError("resolution_minutes_content_changed")
       if (previous.snapshot.meeting_revision !== meeting.revision)
-        return "resolution_minutes_meeting_changed"
-      if (resolutions.length !== agenda.size) return "resolution_minutes_results_missing"
+        return new ConflictError("resolution_minutes_meeting_changed")
+      if (resolutions.length !== agenda.size)
+        return new ConflictError("resolution_minutes_results_missing")
       if (JSON.stringify(previous.snapshot.resolution_revisions) !== JSON.stringify(resolutions))
-        return "resolution_minutes_results_changed"
+        return new ConflictError("resolution_minutes_results_changed")
       if (
         meetingBodyRules.minutesRequireSignatures(meeting.snapshot.body) &&
         minutesSignaturesRules.unsignedSigners(
@@ -162,8 +166,8 @@ export class MinutesEntity {
           context.signatures,
         ).length > 0
       )
-        return "resolution_minutes_signatures_missing"
-      if (!context.decidedByHuman) return "resolution_human_decision_required"
+        return new ConflictError("resolution_minutes_signatures_missing")
+      if (!context.decidedByHuman) return new ForbiddenError("resolution_human_decision_required")
     }
 
     const fields = MinutesChangeValue.storedMinutesSchema.parse({
@@ -197,14 +201,4 @@ export class MinutesEntity {
       correctionReason: fields.correction_reason,
     })
   }
-}
-
-/** 保存した版から、受け取った内容だけを取り出す。 */
-export function minutesCommandOf(stored: StoredMinutesCommand): Readonly<MinutesChangeValue> {
-  const command = omitKeys(stored, [
-    "meeting_revision",
-    "resolution_revisions",
-    "corrects_revision",
-  ])
-  return command
 }

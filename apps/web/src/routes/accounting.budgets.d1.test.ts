@@ -1,4 +1,5 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
@@ -503,7 +504,7 @@ test("予実は確定した版と締めた月の計上した仕訳だけを比�
       expect.anything(),
     ],
   })
-  if (typeof totals === "string") throw new Error(totals)
+  if (totals instanceof ApplicationError) throw totals
   expect(totals.accounts.map((item) => item.id).sort()).toEqual([sales.id, supplies.id].sort())
   const april = totals.totals.find(
     (item) => item.account_id === sales.id && item.month === "2027-04",

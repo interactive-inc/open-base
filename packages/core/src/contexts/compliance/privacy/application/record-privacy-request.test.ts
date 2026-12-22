@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { type PrivacyRequestChange } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
@@ -16,6 +17,7 @@ import {
   nextOf,
   now,
   requestOf,
+  failureOf,
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 type PrivacyRequestState = Readonly<{
@@ -30,7 +32,7 @@ function fake(
   input: {
     state?: PrivacyRequestState
     replay?: { snapshot: PrivacyRequestChange; revision: number }
-    requester?: "person_not_found"
+    requester?: NotFoundError
   } = {},
 ) {
   const saved: Array<{
@@ -81,13 +83,15 @@ test("最初の版は請求者を確かめ、確かめた条件を保存と同�
     revision: 1,
   })
   expect(saved[0]?.references).toEqual([guardOf("requester")])
-  const missing = fake({ requester: "person_not_found" })
+  const missing = fake({ requester: new NotFoundError("person_not_found") })
   expect(
-    await new RecordPrivacyRequest(unitContext, {
-      ...missing.context,
-      ...missing.dependencies,
-    }).execute({ ...request, key: "key" }),
-  ).toBe("person_not_found")
+    failureOf(
+      await new RecordPrivacyRequest(unitContext, {
+        ...missing.context,
+        ...missing.dependencies,
+      }).execute({ ...request, key: "key" }),
+    ),
+  ).toEqual([NotFoundError, "person_not_found"])
   expect(missing.saved).toEqual([])
 })
 
@@ -137,11 +141,13 @@ test("対応済みは本人確認を済ませてからにし、代理人がい�
   })
   const missing = fake({ state: stateOf(working) })
   expect(
-    await new RecordPrivacyRequest(unitContext, {
-      ...missing.context,
-      ...missing.dependencies,
-    }).execute({ ...responded, key: "key" }),
-  ).toBe("privacy_identity_unverified")
+    failureOf(
+      await new RecordPrivacyRequest(unitContext, {
+        ...missing.context,
+        ...missing.dependencies,
+      }).execute({ ...responded, key: "key" }),
+    ),
+  ).toEqual([ConflictError, "privacy_identity_unverified"])
   const verified = fake({
     state: stateOf(working, { verification: { requester: "verified", agent: "verified" } }),
   })
@@ -169,11 +175,13 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     revision: 1,
   })
   expect(
-    await new RecordPrivacyRequest(unitContext, { ...context, ...dependencies }).execute({
-      ...request,
-      reason: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+    failureOf(
+      await new RecordPrivacyRequest(unitContext, { ...context, ...dependencies }).execute({
+        ...request,
+        reason: "Other",
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
   expect(saved).toEqual([])
 })

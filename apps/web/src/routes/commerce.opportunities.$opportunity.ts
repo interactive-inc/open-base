@@ -1,10 +1,11 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { CommerceReferences } from "@/api/http/commerce-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { CommerceReferences } from "@/api/http/commerce/commerce-references"
 import { DeleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 
@@ -31,10 +32,7 @@ export const DELETE = factory.createHandlers(
       id: c.req.valid("param").opportunity,
       ...c.req.valid("query"),
     })
-    if (typeof result === "string")
-      throw new HTTPException(/_(not_found|unavailable)$/.test(result) ? 404 : 409, {
-        message: result,
-      })
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

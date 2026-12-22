@@ -1,9 +1,5 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
-
-export type AffiliationFailure =
-  | "affiliation_revision_conflict"
-  | "affiliation_subject_fixed"
-  | "affiliation_voided"
 
 type Props = Readonly<{
   id: string
@@ -54,11 +50,11 @@ export class AffiliationEntity {
   static change(
     previous: AffiliationChangeValue | null,
     input: AffiliationChangeValue,
-  ): AffiliationEntity | AffiliationFailure {
+  ): AffiliationEntity | ConflictError {
     const next = new AffiliationChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "affiliation_revision_conflict"
-    if (previous?.status === "voided") return "affiliation_voided"
+      return new ConflictError("affiliation_revision_conflict")
+    if (previous?.status === "voided") return new ConflictError("affiliation_voided")
     if (
       previous &&
       (previous.id !== next.id ||
@@ -66,7 +62,7 @@ export class AffiliationEntity {
         previous.organization_id !== next.organization_id ||
         previous.department_id !== next.department_id)
     )
-      return "affiliation_subject_fixed"
+      return new ConflictError("affiliation_subject_fixed")
     return new AffiliationEntity({
       id: next.id,
       baseRevision: next.expected_revision,

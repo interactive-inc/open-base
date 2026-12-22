@@ -1,13 +1,12 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import {
-  requireWhistleblowingHandler,
-  whistleblowingFailure,
-} from "@/api/http/whistleblowing-access"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { requireWhistleblowingHandler } from "@/api/http/compliance/require-whistleblowing-handler"
 import { AppendWhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/application/append-whistleblowing-entry"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
@@ -33,7 +32,7 @@ export const POST = factory.createHandlers(
       key: key.data,
       context: handler,
     })
-    if (typeof result === "string") whistleblowingFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

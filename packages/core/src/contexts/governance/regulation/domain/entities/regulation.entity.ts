@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
@@ -47,48 +48,6 @@ export const regulationSnapshotSchema = RegulationChangeValue.regulationFieldsSc
     "inconsistent regulation",
   )
 export type RegulationSnapshot = z.infer<typeof regulationSnapshotSchema>
-
-export type RegulationFailure =
-  | "regulation_revision_conflict"
-  | "invalid_regulation_transition"
-  | "regulation_cancelled"
-  | "regulation_amendment_summary_required"
-  | "regulation_effective_from_not_after_previous"
-  | "regulation_approval_invalid"
-
-/** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
-export function regulationCommandOf(snapshot: RegulationSnapshot): Readonly<RegulationChangeValue> {
-  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-  return RegulationChangeValue.schema.parse(Object.fromEntries(entries))
-}
-
-/** 下書きの版を承認に回す本文。下書きでなければ無い。 */
-export function regulationApprovalPayloadOf(snapshot: RegulationSnapshot) {
-  if (snapshot.status !== "draft") return null
-  return regulationApprovalRules.regulationApprovalPayload(snapshot, {
-    kind: snapshot.kind,
-    title: snapshot.title,
-    version: (snapshot.established?.version ?? 0) + 1,
-    effective_from: snapshot.effective_from,
-    effective_until: snapshot.effective_until,
-    body_length: snapshot.body.length,
-    limits: snapshot.limits.length,
-    documents: snapshot.documents.length,
-    amendment_summary: snapshot.amendment_summary,
-  })
-}
-
-/** 更新の担当者の在籍をCompanyで確かめる版か。下書きで担当者を新しく決めたか変えたときに確かめる。 */
-export function requiresRegulationRenewalOwner(
-  previous: RegulationSnapshot | null,
-  command: RegulationChangeValue,
-) {
-  return (
-    command.change.type === "drafted" &&
-    command.renewal !== null &&
-    previous?.renewal?.owner_employee_id !== command.renewal.owner_employee_id
-  )
-}
 
 const contentOf = (value: RegulationChangeValue | RegulationSnapshot) =>
   JSON.stringify([
@@ -212,36 +171,69 @@ export class RegulationEntity {
     Object.freeze(this)
   }
 
+  /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
+  static commandOf(snapshot: RegulationSnapshot): Readonly<RegulationChangeValue> {
+    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+    return RegulationChangeValue.schema.parse(Object.fromEntries(entries))
+  }
+
+  /** 下書きの版を承認に回す本文。下書きでなければ無い。 */
+  static approvalPayloadOf(snapshot: RegulationSnapshot) {
+    if (snapshot.status !== "draft") return null
+    return regulationApprovalRules.regulationApprovalPayload(snapshot, {
+      kind: snapshot.kind,
+      title: snapshot.title,
+      version: (snapshot.established?.version ?? 0) + 1,
+      effective_from: snapshot.effective_from,
+      effective_until: snapshot.effective_until,
+      body_length: snapshot.body.length,
+      limits: snapshot.limits.length,
+      documents: snapshot.documents.length,
+      amendment_summary: snapshot.amendment_summary,
+    })
+  }
+
+  /** 更新の担当者の在籍をCompanyで確かめる版か。下書きで担当者を新しく決めたか変えたときに確かめる。 */
+  static requiresRenewalOwner(previous: RegulationSnapshot | null, command: RegulationChangeValue) {
+    return (
+      command.change.type === "drafted" &&
+      command.renewal !== null &&
+      previous?.renewal?.owner_employee_id !== command.renewal.owner_employee_id
+    )
+  }
+
   static change(
     previous: RegulationSnapshot | null,
     input: RegulationChangeValue,
     context: RegulationContext,
-  ): RegulationEntity | RegulationFailure {
+  ): RegulationEntity | ApplicationError {
     const next = new RegulationChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "regulation_revision_conflict"
-    if (previous?.status === "cancelled") return "regulation_cancelled"
+      return new ConflictError("regulation_revision_conflict")
+    if (previous?.status === "cancelled") return new ConflictError("regulation_cancelled")
     if (previous && (previous.id !== next.id || previous.kind !== next.kind))
-      return "invalid_regulation_transition"
-    if (!previous && next.change.type !== "drafted") return "invalid_regulation_transition"
+      return new ConflictError("invalid_regulation_transition")
+    if (!previous && next.change.type !== "drafted")
+      return new ConflictError("invalid_regulation_transition")
     const established = previous?.established ?? null
     const type = next.change.type
     if (type === "drafted") {
       if (established === null && next.amendment_summary !== null)
-        return "invalid_regulation_transition"
+        return new ConflictError("invalid_regulation_transition")
       if (established !== null && next.amendment_summary === null)
-        return "regulation_amendment_summary_required"
+        return new ConflictError("regulation_amendment_summary_required")
     } else {
       if (previous?.status !== "draft" || contentOf(previous) !== contentOf(next))
-        return "invalid_regulation_transition"
-      if (type === "cancelled" && established !== null) return "invalid_regulation_transition"
+        return new ConflictError("invalid_regulation_transition")
+      if (type === "cancelled" && established !== null)
+        return new ConflictError("invalid_regulation_transition")
     }
     if (established !== null && next.effective_from <= established.effective_from)
-      return "regulation_effective_from_not_after_previous"
+      return new ConflictError("regulation_effective_from_not_after_previous")
     const added = addedDocuments(previous, next)
-    if (!added) return "invalid_regulation_transition"
+    if (!added) return new ConflictError("invalid_regulation_transition")
     const confirmed = RegulationEntity.establish(previous, next, context)
-    if (typeof confirmed === "string") return confirmed
+    if (confirmed instanceof ApplicationError) return confirmed
     const fields = regulationSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -291,9 +283,9 @@ export class RegulationEntity {
   ) {
     const established = previous?.established ?? null
     if (next.change.type !== "established") return established
-    const payload = previous && regulationApprovalPayloadOf(previous)
+    const payload = previous && RegulationEntity.approvalPayloadOf(previous)
     if (!payload || !context.approval?.matches(next.change.application_number, payload))
-      return "regulation_approval_invalid" as const
+      return new ConflictError("regulation_approval_invalid")
     return {
       version: (established?.version ?? 0) + 1,
       revision: next.expected_revision + 1,

@@ -1,13 +1,12 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { journalPeriodRevisions as periods } from "@open-base/core/database/schema/accounting/journal/journals"
 import {
-  journalPeriodApprovalPayload,
   journalPeriodSnapshotSchema,
-  type JournalPeriodEntity,
   type JournalPeriodSnapshot,
+  JournalPeriodEntity,
 } from "@open-base/core/accounting/journal/domain/entities/journal-period.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -41,7 +40,7 @@ export class JournalPeriodRepository {
         ...snapshot,
         expected_revision: revision - 1,
       })
-      return { ...row, approval_payload: journalPeriodApprovalPayload(parsed) }
+      return { ...row, approval_payload: JournalPeriodEntity.approvalPayloadOf(parsed) }
     })
   }
 

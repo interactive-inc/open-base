@@ -12,7 +12,7 @@ import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-dat
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { ReadCompanyOfficers } from "@open-base/core/company/officer/interface/queries/read-company-officers"
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { GET, POST } from "@/routes/company.officers"
 import { POST as POST_PEOPLE } from "@/routes/company.people"
 import { employedApiFixture } from "@tests/employed-api"

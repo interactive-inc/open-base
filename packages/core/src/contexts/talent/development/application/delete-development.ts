@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { DevelopmentRepository } from "@open-base/core/talent/development/infrastructure/repositories/development.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -22,8 +23,10 @@ export class DeleteDevelopment {
 
   async execute(props: Props) {
     const result = await this.deps.developmentRepository.delete(new RevisionToDelete(props))
-    if (result === "catalog_record_unavailable") return "development_unavailable"
-    if (typeof result === "string") return "stale_development_revision"
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+      return new NotFoundError("development_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("stale_development_revision", undefined, { cause: result })
     return result
   }
 }

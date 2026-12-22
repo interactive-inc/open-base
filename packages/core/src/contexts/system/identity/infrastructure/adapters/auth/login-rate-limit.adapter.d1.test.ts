@@ -1,8 +1,4 @@
-import {
-  createContext,
-  type SystemClockContext,
-  type SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { afterEach, describe, expect, vi, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
@@ -18,12 +14,10 @@ const MAX_ATTEMPTS_PER_IP = 50
 const binding = await createLocalD1Database()
 const db = drizzle(binding, { schema })
 function createRateLimit(database: DrizzleD1Database<typeof schema>) {
-  const context: SystemDatabaseContext & SystemClockContext = {
-    var: { database, now: () => new Date() },
-  }
+  const context = createContext(binding)
   return new LoginRateLimitAdapter({
-    env: createContext(binding).env,
-    var: { ...createContext(binding).var, ...context.var },
+    env: context.env,
+    var: { ...context.var, database, now: () => new Date() },
   })
 }
 const rateLimit = createRateLimit(db)

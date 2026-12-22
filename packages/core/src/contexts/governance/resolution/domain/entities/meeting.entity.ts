@@ -1,3 +1,4 @@
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   storedMeetingRules,
   type StoredMeetingCommand,
@@ -11,18 +12,10 @@ import {
   type AgendaItem,
   type MeetingAttendee,
 } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
 
 const resolutionReferencesService = new ResolutionReferencesService()
-
-export type MeetingFailure =
-  | "resolution_meeting_revision_conflict"
-  | "resolution_meeting_body_fixed"
-  | "resolution_meeting_closed"
-  | "resolution_meeting_status_invalid"
-  | "resolution_meeting_held_in_future"
-  | "resolution_officer_holder_duplicate"
 
 /** 記録した会議の版。 */
 export type MeetingVersion = Readonly<{ revision: number; snapshot: StoredMeetingCommand }>
@@ -90,22 +83,30 @@ export class MeetingEntity {
     Object.freeze(this)
   }
 
+  /** 保存した版から、受け取った内容だけを取り出す。冪等な再送で受け取った内容と比べるため。 */
+  static commandOf(stored: StoredMeetingCommand): Readonly<MeetingChangeValue> {
+    const command = omitKeys(stored, ["frozen"])
+    return command
+  }
+
   static change(
     previous: MeetingVersion | null,
     input: MeetingChangeValue,
     context: MeetingContext,
-  ): MeetingEntity | MeetingFailure {
+  ): MeetingEntity | ApplicationError {
     const command = new MeetingChangeValue(input)
     if ((previous?.revision ?? 0) !== command.expected_revision)
-      return "resolution_meeting_revision_conflict"
+      return new ConflictError("resolution_meeting_revision_conflict")
     if (previous) {
-      if (previous.snapshot.body !== command.body) return "resolution_meeting_body_fixed"
-      if (previous.snapshot.status === "cancelled") return "resolution_meeting_closed"
+      if (previous.snapshot.body !== command.body)
+        return new ConflictError("resolution_meeting_body_fixed")
+      if (previous.snapshot.status === "cancelled")
+        return new ConflictError("resolution_meeting_closed")
       if (previous.snapshot.status === "held" && command.status !== "held")
-        return "resolution_meeting_status_invalid"
+        return new ConflictError("resolution_meeting_status_invalid")
     }
     if (command.status === "held" && command.held_on > context.today)
-      return "resolution_meeting_held_in_future"
+      return new ConflictError("resolution_meeting_held_in_future")
     if (
       !resolutionReferencesService.frozenMatchesReferences(
         resolutionReferencesService.meetingReferences(command),
@@ -114,7 +115,7 @@ export class MeetingEntity {
     )
       throw new Error("frozen references do not match the attendees")
     if (frozenReferencesRules.duplicateOfficerHolders(context.frozen.officers).length > 0)
-      return "resolution_officer_holder_duplicate"
+      return new ConflictError("resolution_officer_holder_duplicate")
     const next = storedMeetingRules.schema.parse({
       id: command.id,
       expected_revision: command.expected_revision,
@@ -150,10 +151,4 @@ export class MeetingEntity {
       reason: next.reason,
     })
   }
-}
-
-/** 保存した版から、受け取った内容だけを取り出す。冪等な再送で受け取った内容と比べるため。 */
-export function meetingCommandOf(stored: StoredMeetingCommand): Readonly<MeetingChangeValue> {
-  const command = omitKeys(stored, ["frozen"])
-  return command
 }

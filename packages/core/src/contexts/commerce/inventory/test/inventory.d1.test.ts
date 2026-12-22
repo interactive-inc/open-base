@@ -1,4 +1,5 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { RecordInventoryMovement } from "@open-base/core/commerce/inventory/application/record-inventory-movement"
 import { ReadInventoryOnHand } from "@open-base/core/commerce/inventory/interface/queries/read-inventory-on-hand"
@@ -20,6 +21,15 @@ import {
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
 import { setupInventory } from "@open-base/core/commerce/inventory/test/inventory-d1.test-support"
 import { RequireOfferingUnreferencedByInventory } from "@open-base/core/commerce/inventory/interface/queries/require-offering-unreferenced-by-inventory"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const key = () => crypto.randomUUID()
 const preparation = { today }
@@ -107,19 +117,23 @@ test("入出庫を増減の行に分け、ある日の在庫を置き場ごと�
     id: receipt.id,
     revision: 1,
   })
-  expect(
+  expectFailure(
     await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
       ...receipt,
       reason: "Changed",
       key: receiptKey,
     }),
-  ).toBe("idempotency_key_reused")
-  expect(
+    ConflictError,
+    "idempotency_key_reused",
+  )
+  expectFailure(
     await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
       ...receipt,
       key: key(),
     }),
-  ).toBe("inventory_movement_exists")
+    ConflictError,
+    "inventory_movement_exists",
+  )
   const transfer = transferOf(main.id, shop.id, "2027-01-12", [{ item_id: item.id, quantity: 4 }])
   expect(
     await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
@@ -169,12 +183,14 @@ test("負の在庫になる入出庫は、ドメインを通さずに書いて�
     key: key(),
   })
   const backdated = issueOf(main.id, "2027-01-15", [{ item_id: item.id, quantity: 1 }])
-  expect(
+  expectFailure(
     await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
       ...backdated,
       key: key(),
     }),
-  ).toBe("inventory_on_hand_negative")
+    ConflictError,
+    "inventory_on_hand_negative",
+  )
   await expect(insertRaw(db, "inventory_movements", accountId, backdated)).rejects.toThrow(
     /inventory_on_hand_negative/,
   )
@@ -279,9 +295,11 @@ test("在庫が残る置き場の閉鎖と、単位を変える品目の版をtr
     status: "closed" as const,
     effective_on: "2027-02-01",
   }
-  expect(
+  expectFailure(
     await new RecordInventoryLocation(createContext(db), c).execute({ ...close, key: key() }),
-  ).toBe("inventory_location_not_empty")
+    ConflictError,
+    "inventory_location_not_empty",
+  )
   await expect(insertRaw(db, "inventory_location_revisions", accountId, close)).rejects.toThrow(
     /inventory_location_not_empty/,
   )
@@ -350,12 +368,14 @@ test("棚卸を確定すると差異の調整を足し、数えた日までの�
   ])
 
   const late = receiptOf(main.id, "2027-01-31", [{ item_id: item.id, quantity: 1 }])
-  expect(
+  expectFailure(
     await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
       ...late,
       key: key(),
     }),
-  ).toBe("inventory_period_counted")
+    ConflictError,
+    "inventory_period_counted",
+  )
   await expect(insertRaw(db, "inventory_movements", accountId, late)).rejects.toThrow(
     /inventory_period_counted/,
   )
@@ -398,7 +418,7 @@ test("棚卸を確定すると差異の調整を足し、数えた日までの�
   ).toMatchObject({
     balances: [{ quantity: 9 }],
   })
-  expect(
+  expectFailure(
     await new RecordInventoryStocktake(createContext(db), { ...c, ...preparation }).execute({
       ...correction,
       expected_revision: 3,
@@ -406,7 +426,9 @@ test("棚卸を確定すると差異の調整を足し、数えた日までの�
       adjustment_id: null,
       key: key(),
     }),
-  ).toBe("inventory_stocktake_fixed")
+    ConflictError,
+    "inventory_stocktake_fixed",
+  )
   await expect(
     db.prepare("UPDATE inventory_stocktake_revisions SET recorded_at = ''").run(),
   ).rejects.toThrow(/catalog_revision_immutable/)
@@ -541,18 +563,22 @@ test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指�
     ...receipt,
     key: key(),
   })
-  expect(
+  expectFailure(
     await new DeleteInventoryLocation(createContext(db), c).execute({
       id: main.id,
       expected_revision: 2,
     }),
-  ).toBe("inventory_location_referenced")
-  expect(
+    ConflictError,
+    "inventory_location_referenced",
+  )
+  expectFailure(
     await new DeleteInventoryItem(createContext(db), c).execute({
       id: item.id,
       expected_revision: 1,
     }),
-  ).toBe("inventory_item_referenced")
+    ConflictError,
+    "inventory_item_referenced",
+  )
   await expect(
     db.prepare("DELETE FROM inventory_location_revisions WHERE record_id = ?").bind(main.id).run(),
   ).rejects.toThrow(/inventory_location_referenced/)
@@ -565,19 +591,23 @@ test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指�
     key: key(),
   })
   expect(counted).toMatchObject({ revision: 1 })
-  expect(
+  expectFailure(
     await new DeleteInventoryLocation(createContext(db), c).execute({
       id: shop.id,
       expected_revision: 1,
     }),
-  ).toBe("inventory_location_referenced")
+    ConflictError,
+    "inventory_location_referenced",
+  )
   // 何も指さない品目と置き場は消せる。
-  expect(
+  expectFailure(
     await new DeleteInventoryItem(createContext(db), c).execute({
       id: spare.id,
       expected_revision: 2,
     }),
-  ).toBe("inventory_item_revision_conflict")
+    ConflictError,
+    "inventory_item_revision_conflict",
+  )
   expect(
     await new DeleteInventoryItem(createContext(db), c).execute({
       id: spare.id,
@@ -587,12 +617,14 @@ test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指�
     id: spare.id,
     deleted_revisions: 1,
   })
-  expect(
+  expectFailure(
     await new DeleteInventoryItem(createContext(db), c).execute({
       id: spare.id,
       expected_revision: 1,
     }),
-  ).toBe("inventory_item_unavailable")
+    NotFoundError,
+    "inventory_item_unavailable",
+  )
   const unused = locationOf({ name: "Unused" })
   await new RecordInventoryLocation(createContext(db), c).execute({ ...unused, key: key() })
   expect(

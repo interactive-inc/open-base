@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -47,15 +48,15 @@ export class EraseInquiry {
   async execute(props: Props) {
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
     if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated))
-      return "inquiry_not_found"
+      return new NotFoundError("inquiry_not_found")
     const loaded = await this.deps.erasuresRepository.load(props.inquiry_id, props.key)
     const replay = loaded.replay
     const erased = loaded.erased
     if (replay)
       return replay.inquiry_id === props.inquiry_id && replay.basis === props.basis
         ? replay
-        : "idempotency_key_reused"
-    if (erased) return "inquiry_erased"
+        : new ConflictError("idempotency_key_reused")
+    if (erased) return new ConflictError("inquiry_erased")
     const erasure = InquiryErasureEntity.plan(
       omitKeys(props, ["key"]),
       {
@@ -66,7 +67,7 @@ export class EraseInquiry {
       this.deps.today,
       this.deps.retentionDays,
     )
-    if (typeof erasure === "string") return erasure
+    if (erasure instanceof ApplicationError) return erasure
     return this.deps.erasuresRepository.save(erasure, props.key)
   }
 }

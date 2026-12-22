@@ -1,3 +1,4 @@
+import type { ApplicationError } from "@open-base/core/lib/errors"
 import {
   privacyActionRules,
   type StoredPrivacyAction,
@@ -5,7 +6,6 @@ import {
 import {
   PrivacyActionService,
   type PrivacyActionContext,
-  type PrivacyActionFailure,
 } from "@open-base/core/compliance/privacy/domain/services/privacy-action.service"
 
 const privacyActionService = new PrivacyActionService()
@@ -86,7 +86,7 @@ export class PrivacyActionEntity {
   static record(
     input: StoredPrivacyAction,
     context: PrivacyActionContext,
-  ): PrivacyActionEntity | PrivacyActionFailure {
+  ): PrivacyActionEntity | ApplicationError {
     const next = Object.freeze(privacyActionRules.storedPrivacyActionSchema.parse(input))
     const failure = privacyActionService.checkPrivacyAction(
       context,

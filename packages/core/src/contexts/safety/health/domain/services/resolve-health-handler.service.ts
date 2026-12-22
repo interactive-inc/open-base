@@ -1,8 +1,9 @@
+import { ForbiddenError } from "@open-base/core/lib/errors"
 import {
   type HealthDesignation,
   type HealthScope,
 } from "@open-base/core/safety/health/lib/health-designation-rules"
-import { isEffectiveHealthDesignation } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
+import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 
 /** 要求の主体について、合成側が認証の結果とCompanyの名簿から確かめた事実。 */
 export type HealthRequester = Readonly<{
@@ -30,11 +31,13 @@ export class ResolveHealthHandlerService {
    * 持つ範囲を返す。ロール、技術的な権限、管理者、監査の閲覧、例外の権限、人の代理のAI、自律のAI、他のサービスはどれも
    * 根拠にしない。権限の一覧はこの判定に渡さない。
    */
-  resolveHealthHandler(requester: HealthRequester): HealthHandlerGrant | "health_handler_required" {
+  resolveHealthHandler(requester: HealthRequester): HealthHandlerGrant | ForbiddenError {
     if (!requester.human || requester.machine || !requester.activeEmployee)
-      return "health_handler_required"
-    const effective = requester.designations.filter(isEffectiveHealthDesignation)
-    if (effective.length === 0) return "health_handler_required"
+      return new ForbiddenError("health_handler_required")
+    const effective = requester.designations.filter((designation) =>
+      HealthDesignationEntity.isEffective(designation),
+    )
+    if (effective.length === 0) return new ForbiddenError("health_handler_required")
     return {
       scopes: new Set(effective.flatMap((designation) => designation.scopes)),
       designationIds: effective.map((designation) => designation.id),

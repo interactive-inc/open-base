@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
 import { type HealthDesignation } from "@open-base/core/safety/health/lib/health-designation-rules"
@@ -54,7 +55,7 @@ const preparation = {
   actorEmployeeId: crypto.randomUUID(),
   decidedByHuman: true,
   checkEmployee: async (employeeId: string) =>
-    employeeId === designee ? [guardOf("employee")] : ("employee_not_found" as const),
+    employeeId === designee ? [guardOf("employee")] : new NotFoundError("employee_not_found"),
   authorize: async (number: number, author: string, submittedAt: string) => {
     authorized.push([number, author, submittedAt])
     return {
@@ -87,13 +88,13 @@ test("案は在籍を同じバッチで確かめて残し、同じ従業員の�
       ...designationOf(),
       key: "key",
     }),
-  ).toBe("health_designation_open")
+  ).toMatchObject({ constructor: ConflictError, code: "health_designation_open" })
   expect(
     await new RecordHealthDesignation(unitContext, { ...fake().context, ...preparation }).execute({
       ...designationOf({ employee_id: crypto.randomUUID() }),
       key: "key",
     }),
-  ).toBe("employee_not_found")
+  ).toMatchObject({ constructor: NotFoundError, code: "employee_not_found" })
 })
 
 test("指定は案を書いた人と時刻で承認を確かめ、版と承認の文を同じバッチに並べる", async () => {
@@ -139,13 +140,13 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...designationOf({ reason: "Other." }),
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(
     await new RecordHealthDesignation(unitContext, {
       ...fake({ current: designationOf() }).context,
       ...preparation,
     }).execute({ ...designationOf(), key: "key" }),
-  ).toBe("catalog_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })
 
 test("AIの要求は指定の案も記録しない", async () => {
@@ -155,5 +156,5 @@ test("AIの要求は指定の案も記録しない", async () => {
       ...preparation,
       decidedByHuman: false,
     }).execute({ ...designationOf(), key: "key" }),
-  ).toBe("health_designation_human_required")
+  ).toMatchObject({ constructor: ForbiddenError, code: "health_designation_human_required" })
 })

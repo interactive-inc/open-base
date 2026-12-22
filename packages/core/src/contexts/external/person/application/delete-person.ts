@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
@@ -35,9 +37,11 @@ export class DeletePerson {
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "person_not_found"
-    if (result === "catalog_revision_conflict") return "person_revision_conflict"
-    if (typeof result === "string") return "person_referenced"
-    return result
+    if (!(result instanceof ApplicationError)) return result
+    if (result.code === "catalog_record_unavailable")
+      return new NotFoundError("person_not_found", undefined, { cause: result })
+    if (result.code === "catalog_revision_conflict")
+      return new ConflictError("person_revision_conflict", undefined, { cause: result })
+    return new ConflictError("person_referenced", undefined, { cause: result })
   }
 }

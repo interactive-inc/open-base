@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { type ObjectiveMeasurementCommand } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 import { expect, test } from "vitest"
 import { ObjectiveMeasurementEntity } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
@@ -41,7 +42,7 @@ test("記録は指標の最新の版を指し、値を指標の桁数で書き�
   })
   expect(
     ObjectiveMeasurementEntity.change(null, recorded, { ...current, latestRevision: 3 }, context),
-  ).toBe("objective_indicator_revised")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_indicator_revised" })
   expect(
     ObjectiveMeasurementEntity.change(
       null,
@@ -49,10 +50,10 @@ test("記録は指標の最新の版を指し、値を指標の桁数で書き�
       { indicator: { ...indicator, status: "retired" }, latestRevision: 2 },
       context,
     ),
-  ).toBe("objective_indicator_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_indicator_unavailable" })
   expect(
     ObjectiveMeasurementEntity.change(null, { ...recorded, value: "18.50" }, current, context),
-  ).toBe("invalid_objective_measurement")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_measurement" })
   expect(
     ObjectiveMeasurementEntity.change(
       null,
@@ -60,12 +61,12 @@ test("記録は指標の最新の版を指し、値を指標の桁数で書き�
       current,
       context,
     ),
-  ).toBe("invalid_objective_measurement")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_measurement" })
 })
 
 test("定義を改定した後も、訂正は記録した時点の指標の版のまま行い、記録した人を版ごとに残す", () => {
   const first = ObjectiveMeasurementEntity.change(null, recorded, current, context)
-  if (typeof first === "string") throw new Error(first)
+  if (first instanceof ApplicationError) throw first
   const corrector = { ...context, employeeId: crypto.randomUUID() }
   const revised = { indicator, latestRevision: 3 }
   const correct = {
@@ -98,12 +99,12 @@ test("定義を改定した後も、訂正は記録した時点の指標の版�
       revised,
       corrector,
     ),
-  ).toBe("invalid_objective_measurement")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_measurement" })
 })
 
 test("取消は内容を変えず、取り消した実績値には版を足さない", () => {
   const first = ObjectiveMeasurementEntity.change(null, recorded, current, context)
-  if (typeof first === "string") throw new Error(first)
+  if (first instanceof ApplicationError) throw first
   const voiding = { ...recorded, expected_revision: 1, action: "void" as const, reason: "Mistake" }
   expect(
     ObjectiveMeasurementEntity.change(
@@ -112,14 +113,14 @@ test("取消は内容を変えず、取り消した実績値には版を足さ�
       current,
       context,
     ),
-  ).toBe("invalid_objective_measurement")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_measurement" })
   const voided = ObjectiveMeasurementEntity.change(
     toObjectiveMeasurementRecord(first),
     voiding,
     current,
     context,
   )
-  if (typeof voided === "string") throw new Error(voided)
+  if (voided instanceof ApplicationError) throw voided
   expect(voided.status).toBe("void")
   expect(
     ObjectiveMeasurementEntity.change(
@@ -128,7 +129,7 @@ test("取消は内容を変えず、取り消した実績値には版を足さ�
       current,
       context,
     ),
-  ).toBe("objective_measurement_void")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_measurement_void" })
 })
 
 function toObjectiveMeasurementRecord(value: ObjectiveMeasurementEntity) {

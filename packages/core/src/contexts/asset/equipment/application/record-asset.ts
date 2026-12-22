@@ -1,6 +1,9 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { AssetEntity } from "@open-base/core/asset/equipment/domain/entities/asset.entity"
 
 type Deps = Readonly<{
@@ -43,7 +46,7 @@ export class RecordAsset {
       return performed_by === props.employeeId &&
         sameJson(stored, omitKeys(props, ["key", "employeeId", "now"]))
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const entity = AssetEntity.change(
       original,
@@ -56,7 +59,7 @@ export class RecordAsset {
       (props.action === "lend" &&
         (!props.holder_id || !(await this.deps.isActive(props.holder_id))))
     )
-      return "asset_unavailable"
+      return new ConflictError("asset_unavailable")
     return this.deps.assetRepository.save(
       entity,
       props.key,

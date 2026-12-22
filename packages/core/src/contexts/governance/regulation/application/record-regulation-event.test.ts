@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { RegulationRenewalAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-renewal.adapter"
 import {
   fakeWriteEffect,
@@ -52,7 +53,7 @@ function fake(
         _key: string,
         effects: readonly object[],
       ) => {
-        if (state.changed) return "regulation_changed" as const
+        if (state.changed) return new ConflictError("regulation_changed")
         saved.push({ event, head, effects })
         return { ...event, recorded_at: "2028-03-10T00:00:00.000Z" }
       },
@@ -104,12 +105,14 @@ test("知らせる記録は担当者のアカウントへの通知を同じバ�
   expect(saved[0]!.effects).toEqual([notification])
   expect(notified).toEqual([`account:${established.title}`])
   const missing = fake({ recipient: null })
-  expect(
-    await new RecordRegulationEvent(unitContext, {
-      ...missing.context,
-      ...missing.dependencies,
-    }).execute({ regulationId: established.id, ...remind, key: "key" }),
-  ).toBe("regulation_renewal_owner_unavailable")
+  const regulationRenewalOwnerUnavailable = await new RecordRegulationEvent(unitContext, {
+    ...missing.context,
+    ...missing.dependencies,
+  }).execute({ regulationId: established.id, ...remind, key: "key" })
+  expect(regulationRenewalOwnerUnavailable).toBeInstanceOf(ConflictError)
+  expect(regulationRenewalOwnerUnavailable).toMatchObject({
+    code: "regulation_renewal_owner_unavailable",
+  })
   expect(missing.saved).toEqual([])
 })
 
@@ -139,29 +142,29 @@ test("同じ鍵の再送は保存済みの記録を返し、違う手続きは�
       ...replayed.dependencies,
     }).execute({ regulationId: established.id, ...notice, key: "key" }),
   ).toEqual(prior)
-  expect(
-    await new RecordRegulationEvent(unitContext, {
-      ...replayed.context,
-      ...replayed.dependencies,
-    }).execute({
-      regulationId: established.id,
-      ...notice,
-      occurred_on: "2027-03-29",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordRegulationEvent(unitContext, {
+    ...replayed.context,
+    ...replayed.dependencies,
+  }).execute({
+    regulationId: established.id,
+    ...notice,
+    occurred_on: "2027-03-29",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   const missing = fake({ head: null })
-  expect(
-    await new RecordRegulationEvent(unitContext, {
-      ...missing.context,
-      ...missing.dependencies,
-    }).execute({ regulationId: established.id, ...notice, key: "key" }),
-  ).toBe("regulation_not_found")
+  const regulationNotFound = await new RecordRegulationEvent(unitContext, {
+    ...missing.context,
+    ...missing.dependencies,
+  }).execute({ regulationId: established.id, ...notice, key: "key" })
+  expect(regulationNotFound).toBeInstanceOf(NotFoundError)
+  expect(regulationNotFound).toMatchObject({ code: "regulation_not_found" })
   const changed = fake({ changed: true })
-  expect(
-    await new RecordRegulationEvent(unitContext, {
-      ...changed.context,
-      ...changed.dependencies,
-    }).execute({ regulationId: established.id, ...notice, key: "key" }),
-  ).toBe("regulation_changed")
+  const regulationChanged = await new RecordRegulationEvent(unitContext, {
+    ...changed.context,
+    ...changed.dependencies,
+  }).execute({ regulationId: established.id, ...notice, key: "key" })
+  expect(regulationChanged).toBeInstanceOf(ConflictError)
+  expect(regulationChanged).toMatchObject({ code: "regulation_changed" })
 })

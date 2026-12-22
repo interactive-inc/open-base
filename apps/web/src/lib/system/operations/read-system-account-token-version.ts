@@ -1,4 +1,4 @@
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"

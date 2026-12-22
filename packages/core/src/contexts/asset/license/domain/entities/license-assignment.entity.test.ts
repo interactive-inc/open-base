@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import { expect, test } from "vitest"
@@ -34,33 +35,33 @@ test("割当は有効な契約に空いた席があり、同じ従業員に回�
     assignedBy: context.employeeId,
     revokedBy: null,
   })
-  expect(LicenseAssignmentEntity.assign(assignment, { ...free, assigned: 2 }, context)).toBe(
-    "license_seats_exhausted",
-  )
-  expect(LicenseAssignmentEntity.assign(assignment, { ...free, held: true }, context)).toBe(
-    "license_already_assigned",
-  )
+  expect(
+    LicenseAssignmentEntity.assign(assignment, { ...free, assigned: 2 }, context),
+  ).toMatchObject({ constructor: ConflictError, code: "license_seats_exhausted" })
+  expect(
+    LicenseAssignmentEntity.assign(assignment, { ...free, held: true }, context),
+  ).toMatchObject({ constructor: ConflictError, code: "license_already_assigned" })
   expect(
     LicenseAssignmentEntity.assign(
       assignment,
       { ...free, license: { ...license, status: "ended" } },
       context,
     ),
-  ).toBe("license_unavailable")
-  expect(LicenseAssignmentEntity.assign(assignment, { ...free, license: null }, context)).toBe(
-    "license_unavailable",
-  )
+  ).toMatchObject({ constructor: ConflictError, code: "license_unavailable" })
+  expect(
+    LicenseAssignmentEntity.assign(assignment, { ...free, license: null }, context),
+  ).toMatchObject({ constructor: ConflictError, code: "license_unavailable" })
   expect(
     LicenseAssignmentEntity.assign({ ...assignment, assigned_on: "2027-01-11" }, free, context),
-  ).toBe("invalid_license_assignment")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
   expect(
     LicenseAssignmentEntity.assign({ ...assignment, revoked_on: "2027-01-06" }, free, context),
-  ).toBe("invalid_license_assignment")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
 })
 
 test("回収は割り当てた内容を変えず、回収した日と担当者を足す", () => {
   const assigned = LicenseAssignmentEntity.assign(assignment, free, context)
-  if (typeof assigned === "string") throw new Error(assigned)
+  if (assigned instanceof ApplicationError) throw assigned
   const revoke = { ...assignment, expected_revision: 1 as const, revoked_on: "2027-01-09" }
   const other = { today: "2027-01-10", employeeId: crypto.randomUUID() }
   expect(
@@ -76,22 +77,23 @@ test("回収は割り当てた内容を変えず、回収した日と担当者�
       { ...revoke, employee_id: crypto.randomUUID() },
       other,
     ),
-  ).toBe("invalid_license_assignment")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
   expect(
     LicenseAssignmentEntity.revoke(
       LicenseAssignmentRepository.revisionOf(assigned),
       { ...revoke, revoked_on: null },
       other,
     ),
-  ).toBe("invalid_license_assignment")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
   expect(
     LicenseAssignmentEntity.revoke(
       LicenseAssignmentRepository.revisionOf(assigned),
       { ...revoke, revoked_on: "2027-01-11" },
       other,
     ),
-  ).toBe("invalid_license_assignment")
-  expect(LicenseAssignmentEntity.revoke(null, revoke, other)).toBe(
-    "license_assignment_revision_conflict",
-  )
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
+  expect(LicenseAssignmentEntity.revoke(null, revoke, other)).toMatchObject({
+    constructor: ConflictError,
+    code: "license_assignment_revision_conflict",
+  })
 })

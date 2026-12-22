@@ -1,4 +1,5 @@
-import type { Context, WriteEffect } from "./execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 
 /** ポートだけを使う単体テストで、意図しないDBへのアクセスを検出する。 */
 export const unitContext: Context = {

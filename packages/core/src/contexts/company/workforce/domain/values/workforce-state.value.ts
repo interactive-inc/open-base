@@ -1,6 +1,6 @@
 import { workforcePeriod } from "@open-base/core/company/workforce/lib/workforce-period"
 import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
-import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
@@ -48,7 +48,7 @@ export class WorkforceStateValue {
       (period.endsOn === null ||
         (CalendarDateValue.isValid(period.endsOn) && period.startsOn < period.endsOn)) &&
       !period.isVoid &&
-      periodContainsDate(period, asOf)
+      new HalfOpenPeriod(period).containsDate(asOf)
     )
   }
 
@@ -127,7 +127,9 @@ export class WorkforceStateValue {
     asOf: CalendarDate,
   ): WorkforceStateProps | WorkforceStateResolutionError {
     const employments = schedule.employments.filter((period) => !period.isVoid)
-    const currentEmployments = employments.filter((period) => periodContainsDate(period, asOf))
+    const currentEmployments = employments.filter((period) =>
+      new HalfOpenPeriod(period).containsDate(asOf),
+    )
     if (currentEmployments.length > 1) {
       return new WorkforceStateResolutionError("employment_state_ambiguous")
     }
@@ -155,7 +157,7 @@ export class WorkforceStateValue {
       (period) =>
         !period.isVoid &&
         period.employmentId === employment.employmentId &&
-        periodContainsDate(period, asOf),
+        new HalfOpenPeriod(period).containsDate(asOf),
     )
     if (statuses.length === 0) {
       return new WorkforceStateResolutionError("status_state_missing")
@@ -169,7 +171,7 @@ export class WorkforceStateValue {
         (period) =>
           !period.isVoid &&
           period.employmentId === employment.employmentId &&
-          periodContainsDate(period, asOf),
+          new HalfOpenPeriod(period).containsDate(asOf),
       )
       .sort(workforcePeriod.compareWorkforcePeriods)
     const primaryAssignments = assignments.filter(
@@ -193,7 +195,7 @@ export class WorkforceStateValue {
           (period) =>
             !period.isVoid &&
             period.employmentId === employment.employmentId &&
-            periodContainsDate(period, asOf),
+            new HalfOpenPeriod(period).containsDate(asOf),
         )
         .sort(workforcePeriod.compareWorkforcePeriods),
     })

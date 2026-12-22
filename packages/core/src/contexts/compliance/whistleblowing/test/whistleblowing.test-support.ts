@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { type WhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
 import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
 import { type WhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
@@ -112,4 +113,9 @@ export function approvalOf(body: Record<string, string | number>, number = 7) {
   })
   if (!approval) throw new Error("approval fixture invalid")
   return approval
+}
+
+/** 失敗の種類と識別子を取り出す。失敗でなければ受け取った値をそのまま返し、検査で気付けるようにする。 */
+export function failureOf(value: unknown) {
+  return value instanceof ApplicationError ? [value.constructor, value.code] : value
 }

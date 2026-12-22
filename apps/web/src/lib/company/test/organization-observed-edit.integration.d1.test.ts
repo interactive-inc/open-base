@@ -1,5 +1,6 @@
 import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
-import { type Context, createContext } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
 import { UpdateOrganizationUnit } from "@open-base/core/company/organization/application/organization/update-organization-unit"

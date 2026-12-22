@@ -1,4 +1,5 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { describe, expect, test } from "vitest"
 import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/workflow/publish-system-procedure"
@@ -93,7 +94,7 @@ describe("System procedure application", () => {
       createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
       createdAt: new Date(100),
     })
-    if (initial instanceof Error || initial === "revision_conflict") throw initial
+    if (initial instanceof Error) throw initial
 
     const results = await Promise.all([
       publish.execute({
@@ -122,8 +123,11 @@ describe("System procedure application", () => {
       }),
     ])
 
-    expect(results.filter((result) => result === "revision_conflict")).toHaveLength(1)
-    expect(results.filter((result) => result !== "revision_conflict")).toHaveLength(1)
+    const rejected = results.filter((result) => result instanceof Error)
+    expect(rejected).toHaveLength(1)
+    expect(rejected[0]).toBeInstanceOf(ConflictError)
+    expect(rejected[0]).toMatchObject({ code: "revision_conflict" })
+    expect(results.filter((result) => !(result instanceof Error))).toHaveLength(1)
     expect(
       await fixture.database
         .prepare("SELECT count(*) AS count FROM system_procedure_definition_revisions")
@@ -148,7 +152,7 @@ describe("System procedure application", () => {
       createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
       createdAt: new Date(100),
     })
-    if (definition instanceof Error || definition === "revision_conflict") throw definition
+    if (definition instanceof Error) throw definition
     const retired = await fixture.repository.retire({
       key: definition.key,
       expectedRevision: 1,

@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { SelectAnnouncementRecipientsService } from "@open-base/core/knowledge/announcement/domain/services/select-announcement-recipients.service"
 
@@ -35,26 +36,32 @@ test("全員、主務の組織、従業員の指定から、在籍者だけを�
 })
 
 test("在籍していない人の指定、誰も当たらない指定、上限を超える指定を拒否する", () => {
-  expect(
+  const announcementAudienceUnavailable =
     selectAnnouncementRecipientsService.selectAnnouncementRecipients(
       { type: "employees", employee_ids: [a, crypto.randomUUID()] },
       candidates,
-    ),
-  ).toBe("announcement_audience_unavailable")
-  expect(
+    )
+  expect(announcementAudienceUnavailable).toBeInstanceOf(ConflictError)
+  expect(announcementAudienceUnavailable).toMatchObject({
+    code: "announcement_audience_unavailable",
+  })
+  const announcementAudienceEmpty =
     selectAnnouncementRecipientsService.selectAnnouncementRecipients(
       { type: "organization_units", organization_unit_ids: [crypto.randomUUID()] },
       candidates,
-    ),
-  ).toBe("announcement_audience_empty")
-  expect(
-    selectAnnouncementRecipientsService.selectAnnouncementRecipients({ type: "all" }, []),
-  ).toBe("announcement_audience_empty")
+    )
+  expect(announcementAudienceEmpty).toBeInstanceOf(ConflictError)
+  expect(announcementAudienceEmpty).toMatchObject({ code: "announcement_audience_empty" })
+  const announcementAudienceEmpty2 =
+    selectAnnouncementRecipientsService.selectAnnouncementRecipients({ type: "all" }, [])
+  expect(announcementAudienceEmpty2).toBeInstanceOf(ConflictError)
+  expect(announcementAudienceEmpty2).toMatchObject({ code: "announcement_audience_empty" })
   const many = Array.from({ length: 1001 }, () => ({
     employeeId: crypto.randomUUID(),
     organizationUnitId: null,
   }))
-  expect(
-    selectAnnouncementRecipientsService.selectAnnouncementRecipients({ type: "all" }, many),
-  ).toBe("announcement_audience_too_large")
+  const announcementAudienceTooLarge =
+    selectAnnouncementRecipientsService.selectAnnouncementRecipients({ type: "all" }, many)
+  expect(announcementAudienceTooLarge).toBeInstanceOf(ConflictError)
+  expect(announcementAudienceTooLarge).toMatchObject({ code: "announcement_audience_too_large" })
 })

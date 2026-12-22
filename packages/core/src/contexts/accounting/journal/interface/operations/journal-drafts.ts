@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
 import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
@@ -43,7 +44,7 @@ export class JournalDrafts {
 
   private async plan(input: unknown, key: string) {
     const parsed = journalDraftSchema.safeParse(input)
-    if (!parsed.success) return "journal_draft_invalid" as const
+    if (!parsed.success) return new ConflictError("journal_draft_invalid")
     const sources = {
       ...this.options,
       authorize: () => Promise.reject(new Error("journal drafts are never posted here")),
@@ -60,7 +61,7 @@ export class JournalDrafts {
    */
   async prepare(input: unknown, key: string) {
     const planned = await this.plan(input, key)
-    if (typeof planned === "string") return planned
+    if (planned instanceof ApplicationError) return planned
     if ("replay" in planned) return { ...planned.replay, statements: [] }
     const snapshot = planned.entry.toSnapshot()
     return {
@@ -73,7 +74,7 @@ export class JournalDrafts {
   /** 下書きだけを保存する。 */
   async save(input: unknown, key: string) {
     const planned = await this.plan(input, key)
-    if (typeof planned === "string") return planned
+    if (planned instanceof ApplicationError) return planned
     if ("replay" in planned) return planned.replay
     return this.entries.save(planned.entry, key, planned.references)
   }

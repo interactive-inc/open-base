@@ -1,14 +1,14 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
 import type { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
 import type { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
 import type { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
 import type { ResolutionArticlesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-articles.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import {
-  WrittenResolutionEntity,
-  writtenResolutionCommandOf,
-} from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
-import { articlesOn } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
 import {
   ResolutionReferencesService,
   type ShareholderFreeze,
@@ -63,9 +63,9 @@ export class RecordWrittenResolution {
     const replay = loaded.replay
     const latest = loaded.latest
     if (replay)
-      return sameJson(writtenResolutionCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(WrittenResolutionEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const results = await Promise.all([
       latest ? this.deps.consentsRepository.readFor(props.id) : [],
       props.body === "board" ? this.deps.articlesRepository.readAll() : [],
@@ -74,10 +74,10 @@ export class RecordWrittenResolution {
     const articles = results[1]
     const references = resolutionReferencesService.writtenReferences(props)
     const officers = await this.deps.officerAdapter.freeze(references.officers, props.proposed_on)
-    if (typeof officers === "string") return officers
+    if (officers instanceof ApplicationError) return officers
     const prepared = await this.deps.freezeShareholders(references.shareholders, props.proposed_on)
-    if (typeof prepared === "string") return prepared
-    const effective = articlesOn(articles, props.proposed_on)
+    if (prepared instanceof ApplicationError) return prepared
+    const effective = ResolutionArticlesEntity.selectEffective(articles, props.proposed_on)
     const proposal = WrittenResolutionEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       frozen: { officers, shareholders: prepared.shareholders },
@@ -89,7 +89,7 @@ export class RecordWrittenResolution {
         : null,
       consents,
     })
-    if (typeof proposal === "string") return proposal
+    if (proposal instanceof ApplicationError) return proposal
     return this.deps.proposalsRepository.save(proposal, props.key, prepared.statements)
   }
 }

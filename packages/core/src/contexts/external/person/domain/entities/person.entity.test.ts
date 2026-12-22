@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 import { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
@@ -28,8 +29,10 @@ test("人物は連絡先を持たず、版は一つずつ足す", () => {
     false,
   )
   const first = PersonEntity.change(null, person)
-  if (typeof first === "string") throw new Error(first)
-  expect(PersonEntity.change(toPersonRecord(first), person)).toBe("person_revision_conflict")
+  if (first instanceof ApplicationError) throw new Error(first.code)
+  const personRevisionConflict = PersonEntity.change(toPersonRecord(first), person)
+  expect(personRevisionConflict).toBeInstanceOf(ConflictError)
+  expect(personRevisionConflict).toMatchObject({ code: "person_revision_conflict" })
   expect(
     PersonEntity.change(toPersonRecord(first), {
       ...person,
@@ -41,31 +44,34 @@ test("人物は連絡先を持たず、版は一つずつ足す", () => {
 
 test("メモの人物は変えず、取り下げたメモには版を足さない", () => {
   const first = PersonNoteEntity.change(null, note)
-  if (typeof first === "string") throw new Error(first)
-  expect(
-    PersonNoteEntity.change(toPersonNoteRecord(first), {
-      ...note,
-      expected_revision: 1,
-      person_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-    }),
-  ).toBe("person_note_subject_fixed")
+  if (first instanceof ApplicationError) throw new Error(first.code)
+  const personNoteSubjectFixed = PersonNoteEntity.change(toPersonNoteRecord(first), {
+    ...note,
+    expected_revision: 1,
+    person_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  })
+  expect(personNoteSubjectFixed).toBeInstanceOf(ConflictError)
+  expect(personNoteSubjectFixed).toMatchObject({ code: "person_note_subject_fixed" })
   const retracted = PersonNoteEntity.change(toPersonNoteRecord(first), {
     ...note,
     expected_revision: 1,
     status: "retracted",
   })
-  if (typeof retracted === "string") throw new Error(retracted)
-  expect(
-    PersonNoteEntity.change(toPersonNoteRecord(retracted), { ...note, expected_revision: 2 }),
-  ).toBe("person_note_retracted")
+  if (retracted instanceof ApplicationError) throw new Error(retracted.code)
+  const personNoteRetracted = PersonNoteEntity.change(toPersonNoteRecord(retracted), {
+    ...note,
+    expected_revision: 2,
+  })
+  expect(personNoteRetracted).toBeInstanceOf(ConflictError)
+  expect(personNoteRetracted).toMatchObject({ code: "person_note_retracted" })
 })
 
 test("人物の別名と外部リンクは省くと引き継ぎ、登録は氏名と読みを変えずに足りない分だけを足す", () => {
   const mail = { kind: "email", id: "you@example.com" }
   const first = PersonEntity.change(null, { ...person, aliases: ["A. Example"], links: [mail] })
-  if (typeof first === "string") throw new Error(first)
+  if (first instanceof ApplicationError) throw new Error(first.code)
   const next = PersonEntity.change(toPersonRecord(first), { ...person, expected_revision: 1 })
-  if (typeof next === "string") throw new Error(next)
+  if (next instanceof ApplicationError) throw new Error(next.code)
   expect(toPersonRecord(next)).toMatchObject({ aliases: ["A. Example"], links: [mail] })
   expect(
     PersonEntity.isSameRequest(toPersonRecord(first), { ...person, aliases: ["A. Example"] }),
@@ -82,7 +88,7 @@ test("人物の別名と外部リンクは省くと引き継ぎ、登録は氏�
     ...registration,
     name: "Alexander Example",
   })
-  if (absorbed === null || typeof absorbed === "string") throw new Error("not absorbed")
+  if (absorbed === null || absorbed instanceof ApplicationError) throw new Error("not absorbed")
   expect(toPersonRecord(absorbed)).toMatchObject({
     name: "Alex Example",
     kana: null,

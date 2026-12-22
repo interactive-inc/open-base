@@ -3,7 +3,7 @@ import {
   type ResolutionArticlesCommand,
 } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { z } from "zod"

@@ -4,7 +4,7 @@ import {
 } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
 import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import { privacyProvisionRevisions as provisions } from "@open-base/core/database/schema/compliance/privacy/privacy"
 import type { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"

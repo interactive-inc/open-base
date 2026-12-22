@@ -2,7 +2,7 @@ import { ShareholderRepository } from "@open-base/core/governance/shareholder/in
 import { ShareholderLinkRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-link.repository"
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { shareholderRegisterRules } from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
 
 type Props = Readonly<{ id: string; personal: boolean }>

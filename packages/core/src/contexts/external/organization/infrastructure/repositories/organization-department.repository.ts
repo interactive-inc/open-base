@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
@@ -50,7 +51,7 @@ export class OrganizationDepartmentRepository {
 
   /**
    * 組織のすべての部署の最新の版と、組織の部署の版の数を一度に読む。版の数は、保存までに別の要求が部署を変えて
-   * いないかを `requireTreeUnchanged` で確かめるのに使う。上限を超える組織では `overflow` を返す。
+   * いないかを `requireTreeUnchanged` で確かめるのに使う。上限を超える組織では `organization_department_limit` の失敗を返す。
    */
   async readTree(organizationId: string) {
     const latest = alias(departments, "latest")
@@ -77,7 +78,7 @@ export class OrganizationDepartmentRepository {
     const count = batch2[1]
     const found = rows?.results ?? []
     if (found.length > OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS)
-      return "overflow" as const
+      return new ConflictError("organization_department_limit")
     return { departments: found.map(parse), revisions: count?.results[0]?.revisions ?? 0 }
   }
 

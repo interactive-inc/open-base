@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import type { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ShareClassEntity } from "@open-base/core/governance/shareholder/domain/entities/share-class.entity"
 
@@ -38,12 +40,12 @@ export class RecordShareClass {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const latestMovementOn = await this.deps.movementsRepository.readLatestEffectiveOn()
     const shareClass = ShareClassEntity.change(latest, omitKeys(props, ["key"]), {
       latestMovementOn,
     })
-    if (typeof shareClass === "string") return shareClass
+    if (shareClass instanceof ApplicationError) return shareClass
     return this.deps.classesRepository.save(shareClass, props.key)
   }
 }

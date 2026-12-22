@@ -1,4 +1,6 @@
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
@@ -61,48 +63,12 @@ export const expenseSnapshotSchema = ExpenseChangeValue.fieldsSchema
   .refine((expense) => expense.inputs.length === expense.evidence.length, "expense inputs")
 export type ExpenseSnapshot = ExpenseChangeValue & Derived
 
-export type ExpenseFailure =
-  | "expense_revision_conflict"
-  | "expense_final"
-  | "invalid_expense_transition"
-  | "expense_claimant_only"
-  | "expense_settlement_forbidden"
-  | "expense_self_settlement"
-  | "expense_tax_mismatch"
-  | "expense_evidence_received_after_input"
-  | "expense_correction_invalid"
-  | "expense_approval_invalid"
-
 /** 取り消した経費を直して申請し直すときの、元の経費の最新の版。 */
 export type ExpenseCorrectedTarget = Readonly<{
   status: ExpenseChangeValue["status"]
   claimant_account_id: string
   attachment_ids: readonly string[]
 }>
-
-/** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
-export function expenseCommandOf(snapshot: ExpenseSnapshot): Readonly<ExpenseChangeValue> {
-  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-  return ExpenseChangeValue.schema.parse(Object.fromEntries(entries))
-}
-
-/** 下書きの版は承認を、承認した版は取消を申請する本文。他の版は申請に回せない。 */
-export function expenseApprovalPayloadOf(snapshot: ExpenseSnapshot) {
-  const action =
-    snapshot.status === "draft" ? "approve" : snapshot.status === "approved" ? "void" : null
-  if (action === null) return null
-  return expenseApprovalRules.payload(action, snapshot, {
-    claimant: snapshot.claimant.employee_id,
-    spent_on: snapshot.spent_on,
-    payee: snapshot.payee.name,
-    supplier: snapshot.supplier.status,
-    purpose: snapshot.purpose,
-    total_minor: snapshot.total_minor,
-    tax_minor: snapshot.tax_result.tax_minor,
-    evidence_count: snapshot.evidence.length,
-    corrects: snapshot.corrects?.expense_id ?? null,
-  })
-}
 
 function contentOf(source: ExpenseChangeValue) {
   const rest = omitKeys(source, ["expected_revision", "status", "change", "reason"])
@@ -304,14 +270,38 @@ export class ExpenseEntity {
     }
   }
 
+  /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
+  static commandOf(snapshot: ExpenseSnapshot): Readonly<ExpenseChangeValue> {
+    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+    return ExpenseChangeValue.schema.parse(Object.fromEntries(entries))
+  }
+
+  /** 下書きの版は承認を、承認した版は取消を申請する本文。他の版は申請に回せない。 */
+  static approvalPayloadOf(snapshot: ExpenseSnapshot) {
+    const action =
+      snapshot.status === "draft" ? "approve" : snapshot.status === "approved" ? "void" : null
+    if (action === null) return null
+    return expenseApprovalRules.payload(action, snapshot, {
+      claimant: snapshot.claimant.employee_id,
+      spent_on: snapshot.spent_on,
+      payee: snapshot.payee.name,
+      supplier: snapshot.supplier.status,
+      purpose: snapshot.purpose,
+      total_minor: snapshot.total_minor,
+      tax_minor: snapshot.tax_result.tax_minor,
+      evidence_count: snapshot.evidence.length,
+      corrects: snapshot.corrects?.expense_id ?? null,
+    })
+  }
+
   static change(
     previous: ExpenseSnapshot | null,
     input: ExpenseChangeValue,
     context: ExpenseContext,
-  ): ExpenseEntity | ExpenseFailure {
+  ): ExpenseEntity | ConflictError {
     const next = new ExpenseChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "expense_revision_conflict"
+      return new ConflictError("expense_revision_conflict")
     if (
       previous &&
       (previous.status === "voided" ||
@@ -321,11 +311,11 @@ export class ExpenseEntity {
           next.change.type !== "reimbursed" &&
           next.change.type !== "voided"))
     )
-      return "expense_final"
-    if (previous && previous.id !== next.id) return "invalid_expense_transition"
-    const prior = previous ? expenseCommandOf(previous) : null
+      return new ConflictError("expense_final")
+    if (previous && previous.id !== next.id) return new ConflictError("invalid_expense_transition")
+    const prior = previous ? ExpenseEntity.commandOf(previous) : null
     const allowed = prior ? allowsTransition(prior, next) : next.change.type === "drafted"
-    if (!allowed) return "invalid_expense_transition"
+    if (!allowed) return new ConflictError("invalid_expense_transition")
     const claimant = previous?.claimant ?? {
       account_id: context.accountId,
       employee_id: context.employeeId,
@@ -342,27 +332,29 @@ export class ExpenseEntity {
         input_days: expenseFieldRules.daysBetween(item.received_on, context.today),
       })),
     ]
-    if (inputs.some((item) => item.input_days < 0)) return "expense_evidence_received_after_input"
+    if (inputs.some((item) => item.input_days < 0))
+      return new ConflictError("expense_evidence_received_after_input")
     const computed = drafting ? taxingSchema.safeParse(context.drafting) : null
-    if (computed && !computed.success) return "expense_tax_mismatch"
+    if (computed && !computed.success) return new ConflictError("expense_tax_mismatch")
     const taxing = computed?.data ?? {
       supplier: previous?.supplier,
       tax: previous?.tax_result,
       deductions: previous?.deductions,
       tax_period: previous?.tax_period ?? null,
     }
-    if (!taxing.supplier || !taxing.tax || !taxing.deductions) return "invalid_expense_transition"
+    if (!taxing.supplier || !taxing.tax || !taxing.deductions)
+      return new ConflictError("invalid_expense_transition")
     if (computed && new ReconcileExpenseTaxService().reconcileExpenseTax(next, computed.data))
-      return "expense_tax_mismatch"
+      return new ConflictError("expense_tax_mismatch")
     const corrected = type === "drafted" && next.corrects ? context.corrected : null
     if (
       type === "drafted" &&
       next.corrects &&
       (corrected?.status !== "voided" || corrected.claimant_account_id !== claimant.account_id)
     )
-      return "expense_correction_invalid"
+      return new ConflictError("expense_correction_invalid")
     const approval = ExpenseEntity.approve(previous, next, context.approval)
-    if (approval === "expense_approval_invalid") return approval
+    if (approval instanceof ApplicationError) return approval
     const snapshot = expenseSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -431,15 +423,15 @@ export class ExpenseEntity {
     switch (next.change.type) {
       case "drafted":
       case "revised":
-        return own ? null : ("expense_claimant_only" as const)
+        return own ? null : new ConflictError("expense_claimant_only")
       case "approved":
       case "discarded":
-        return own || context.settles ? null : ("expense_settlement_forbidden" as const)
+        return own || context.settles ? null : new ConflictError("expense_settlement_forbidden")
       case "reimbursed":
-        if (!context.settles) return "expense_settlement_forbidden" as const
-        return own ? ("expense_self_settlement" as const) : null
+        if (!context.settles) return new ConflictError("expense_settlement_forbidden")
+        return own ? new ConflictError("expense_self_settlement") : null
       case "voided":
-        return context.settles ? null : ("expense_settlement_forbidden" as const)
+        return context.settles ? null : new ConflictError("expense_settlement_forbidden")
     }
   }
 
@@ -450,9 +442,9 @@ export class ExpenseEntity {
     approval: ApprovedSubmission | null,
   ) {
     if (next.change.type !== "approved" && next.change.type !== "voided") return null
-    const payload = previous && expenseApprovalPayloadOf(previous)
+    const payload = previous && ExpenseEntity.approvalPayloadOf(previous)
     if (!payload || !approval?.matches(next.change.application_number, payload))
-      return "expense_approval_invalid" as const
+      return new ConflictError("expense_approval_invalid")
     return {
       application_number: next.change.application_number,
       expense_revision: payload.expense_record_revision,

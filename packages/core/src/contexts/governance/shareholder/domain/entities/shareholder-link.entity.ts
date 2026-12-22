@@ -1,12 +1,8 @@
+import { type ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import {
   ShareholderLinkValue,
   type ShareholderLinkCommand,
 } from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
-
-export type ShareholderLinkFailure =
-  | "shareholder_link_revision_conflict"
-  | "shareholder_human_decision_required"
-  | "shareholder_link_unchanged"
 
 type Props = Readonly<{
   shareholderId: string
@@ -46,13 +42,13 @@ export class ShareholderLinkEntity {
     previous: ShareholderLinkCommand | null,
     input: ShareholderLinkCommand,
     context: Readonly<{ decidedByHuman: boolean }>,
-  ): ShareholderLinkEntity | ShareholderLinkFailure {
+  ): ShareholderLinkEntity | ApplicationError {
     const next = new ShareholderLinkValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "shareholder_link_revision_conflict"
-    if (!context.decidedByHuman) return "shareholder_human_decision_required"
+      return new ConflictError("shareholder_link_revision_conflict")
+    if (!context.decidedByHuman) return new ForbiddenError("shareholder_human_decision_required")
     if (JSON.stringify(previous?.subject ?? null) === JSON.stringify(next.subject))
-      return "shareholder_link_unchanged"
+      return new ConflictError("shareholder_link_unchanged")
     return new ShareholderLinkEntity({
       shareholderId: next.shareholder_id,
       baseRevision: next.expected_revision,

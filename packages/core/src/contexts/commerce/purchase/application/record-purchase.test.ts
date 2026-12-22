@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import {
   fakeWriteEffect,
@@ -10,8 +11,6 @@ import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
 import {
   PurchaseEntity,
-  purchaseApprovalPayload,
-  purchaseNoticeDocument,
   type PurchaseSnapshot,
 } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import {
@@ -20,6 +19,15 @@ import {
   requested,
   requester,
 } from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 const guard = fakeWriteEffect({ kind: "approval-guard" })
 const reference = fakeWriteEffect({ kind: "reference" })
@@ -51,7 +59,7 @@ function dependencies(accountId: string = requester) {
   const approval = repositoryFake(VerifyApprovedSubmission, {
     execute: async (input) => {
       calls.push([input.number, input.author, input.submittedAt])
-      return { approval: approvalFor(purchaseApprovalPayload(requested)!), guard }
+      return { approval: approvalFor(PurchaseEntity.approvalPayload(requested)!), guard }
     },
   })
   const deps = {
@@ -71,7 +79,7 @@ function requestSnapshot() {
     approval: null,
     noticeDigest: null,
   })
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return PurchaseRepository.revisionOf(entity)
 }
 
@@ -113,7 +121,9 @@ test("発注は依頼した人と依頼の版の時刻で承認を確かめ、�
   })
   expect(calls).toEqual([[7, requester, "2026-05-01T00:00:00Z"]])
   expect(saved[0]?.references).toEqual([guard, reference])
-  expect(saved[0]?.purchase.noticeDigest).toBe(await toSha256Hex(purchaseNoticeDocument(command)!))
+  expect(saved[0]?.purchase.noticeDigest).toBe(
+    await toSha256Hex(PurchaseEntity.noticeDocument(command)!),
+  )
   expect(saved[0]?.purchase.requestedBy).toBe(requester)
 })
 
@@ -139,7 +149,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
     id: requested.id,
     revision: 1,
   })
-  expect(
+  expectFailure(
     await new RecordPurchase(unitContext, {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
       ...never,
@@ -148,7 +158,9 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
       name: "Other",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+    ConflictError,
+    "idempotency_key_reused",
+  )
   expect(saved).toEqual([])
 })
 
@@ -160,7 +172,7 @@ test("古い版を前提にした書込みは承認を確かめる前に競合�
   }
   const { repository } = fake({ latest, recordedAt: "2026-05-01T00:00:00Z" })
   const { deps, calls } = dependencies()
-  expect(
+  expectFailure(
     await new RecordPurchase(unitContext, {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
       ...deps,
@@ -168,6 +180,8 @@ test("古い版を前提にした書込みは承認を確かめる前に競合�
       ...ordered(),
       key: "key",
     }),
-  ).toBe("purchase_revision_conflict")
+    ConflictError,
+    "purchase_revision_conflict",
+  )
   expect(calls).toEqual([])
 })

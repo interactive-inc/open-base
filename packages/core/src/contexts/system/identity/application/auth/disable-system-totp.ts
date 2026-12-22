@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import type { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -93,9 +94,9 @@ export class DisableSystemTotp {
       { kind: "delete", previous: credential },
       this.deps.systemAuditEventRepository.prepareAppend(event),
     )
-    if (written instanceof Error) return written
-    if (written === "conflict")
+    if (written instanceof ConflictError)
       return Object.freeze({ kind: "rejected" as const, reason: "invalid_code" as const })
+    if (written instanceof Error) return written
 
     await this.deps.rateLimit.resetSecondFactor({ accountId: props.accountId })
 

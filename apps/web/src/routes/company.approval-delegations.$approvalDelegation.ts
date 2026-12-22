@@ -1,7 +1,7 @@
 import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
 import { activeDelegations } from "@/api/http/approval-delegations/active-delegations"
 import { validateIntParam } from "@/lib/http/validate-int-param"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 
 // @authorization owner - 委任元本人だけが取消できる

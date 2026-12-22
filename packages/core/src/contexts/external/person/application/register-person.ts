@@ -1,4 +1,7 @@
-import type { WriteEffect, Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { PersonAmbiguousError } from "@open-base/core/external/person/domain/errors"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
 import { receiptOf } from "@open-base/core/external/person/lib/registration/utils"
@@ -18,12 +21,6 @@ type Deps = Readonly<{
 }>
 
 type Request = Readonly<{ registration: PersonRegistration; key: string; digest: string }>
-
-/** 渡した外部リンクが別々の人物に付いている。どれかを選ばず、何も書かない。 */
-export type PersonAmbiguity = Readonly<{
-  failure: "person_ambiguous"
-  person_ids: string[]
-}>
 
 /** 読んでから書くまでに別の要求が書いたときに、読み直す回数。 */
 const ATTEMPTS = 3
@@ -69,12 +66,12 @@ export class RegisterPerson {
       key: props.key,
       digest: await toSha256Hex(JSON.stringify(registration)),
     }
-    let failure = "catalog_write_conflict"
+    let failure: ApplicationError = new ConflictError("catalog_write_conflict")
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const prior = await this.deps.registrationsRepository.find(props.key)
       if (prior) return prior.replay(request.digest)
       const result = await this.attemptRegistration(request)
-      if (typeof result !== "string" || !RETRYABLE.has(result)) return result
+      if (!(result instanceof ApplicationError) || !RETRYABLE.has(result.code)) return result
       failure = result
     }
     return failure
@@ -86,19 +83,16 @@ export class RegisterPerson {
       await this.deps.peopleRepository.disclose(
         matches.map((match) => ({ id: match.id, revision: match.expected_revision + 1 })),
       )
-      return {
-        failure: "person_ambiguous",
-        person_ids: matches.map((match) => match.id),
-      } satisfies PersonAmbiguity
+      return new PersonAmbiguousError(matches.map((match) => match.id))
     }
     const existing = matches[0]
     const id = existing?.id ?? this.deps.newId()
     const replay = (await this.deps.peopleRepository.load(id, request.key)).replay
-    if (replay) return "idempotency_key_reused"
+    if (replay) return new ConflictError("idempotency_key_reused")
     if (!existing)
       return this.save(request, PersonEntity.register(id, request.registration), null, "created")
     const absorbed = PersonEntity.absorb(existing, request.registration)
-    if (typeof absorbed === "string") return absorbed
+    if (absorbed instanceof ApplicationError) return absorbed
     if (absorbed) return this.save(request, absorbed, existing, "updated")
     const revision = existing.expected_revision + 1
     await this.deps.peopleRepository.disclose([{ id, revision }])
@@ -116,18 +110,19 @@ export class RegisterPerson {
     const emails = candidate.claimedEmails(previous)
     const guard = emails.length > 0 ? await this.deps.externalEmailGuard(emails) : undefined
     const person = candidate.refuseInternalEmail(guard === null)
-    if (typeof person === "string") return person
+    if (person instanceof ApplicationError) return person
     const id = person.id
     const expected_revision = person.baseRevision
     const receipt = receiptOf(request, id, expected_revision + 1, outcome)
     const saved = await this.deps.peopleRepository.save(person, request.key, guard ? [guard] : [], [
       this.deps.registrationsRepository.prepareSave(receipt),
     ])
-    if (saved === "reference_unavailable") return "person_internal_email"
-    if (saved === "idempotency_key_reused")
+    if (saved instanceof ApplicationError && saved.code === "reference_unavailable")
+      return new ConflictError("person_internal_email", undefined, { cause: saved })
+    if (saved instanceof ApplicationError && saved.code === "idempotency_key_reused")
       return (
         (await this.deps.registrationsRepository.find(request.key))?.replay(request.digest) ?? saved
       )
-    return typeof saved === "string" ? saved : receipt.result
+    return saved instanceof ApplicationError ? saved : receipt.result
   }
 }

@@ -5,7 +5,7 @@ import {
 } from "@open-base/core/company/organization/domain/values/organization-change.value"
 import { type EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { type PersonnelActionProjection } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
-import { type Context } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   CompanyOperationError,
   CompanyValidationError,

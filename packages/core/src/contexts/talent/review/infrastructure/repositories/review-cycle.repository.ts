@@ -1,9 +1,9 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, desc, eq } from "drizzle-orm"
 import { reviewCycles } from "@open-base/core/database/schema/talent/review/review"
 import type { ReviewCommand } from "@open-base/core/talent/review/interface/ports/review-context"
 import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export class ReviewCycleRepository {
@@ -25,9 +25,13 @@ export class ReviewCycleRepository {
       .orderBy(desc(reviewCycles.createdAt), asc(reviewCycles.id))
       .limit(limit)
       .offset(offset)
-    return rows.map((row) =>
-      toReviewCycleRecord(ReviewCycleEntity.create(JSON.parse(row.snapshotJson))),
-    )
+    const records = []
+    for (const row of rows) {
+      const record = restoreRecord(row.snapshotJson)
+      if (record instanceof ApplicationError) return record
+      records.push(record)
+    }
+    return records
   }
   private async findByIdempotencyKey(accountId: string, key: string) {
     const row = (
@@ -54,10 +58,9 @@ export class ReviewCycleRepository {
     const db = this.c.env.DB
     const prior = await this.findByIdempotencyKey(accountId, command.idempotencyKey)
     if (prior !== null) {
-      if (prior.commandDigest !== command.digest)
-        throw new ReviewError(409, "idempotency_key_reused")
+      if (prior.commandDigest !== command.digest) return new ConflictError("idempotency_key_reused")
       await db.batch([...guards])
-      return toReviewCycleRecord(ReviewCycleEntity.create(JSON.parse(prior.snapshotJson)))
+      return restoreRecord(prior.snapshotJson)
     }
     try {
       await db.batch([
@@ -76,16 +79,21 @@ export class ReviewCycleRepository {
           }),
         ),
       ])
-    } catch {
+    } catch (error) {
       const replay = await this.findByIdempotencyKey(accountId, command.idempotencyKey)
       if (replay?.commandDigest === command.digest) {
         await db.batch([...guards])
-        return toReviewCycleRecord(ReviewCycleEntity.create(JSON.parse(replay.snapshotJson)))
+        return restoreRecord(replay.snapshotJson)
       }
-      throw new ReviewError(409, "cycle_write_conflict")
+      return new ConflictError("cycle_write_conflict", undefined, { cause: error })
     }
     return toReviewCycleRecord(cycle)
   }
+}
+
+function restoreRecord(snapshotJson: string) {
+  const cycle = ReviewCycleEntity.create(JSON.parse(snapshotJson))
+  return cycle instanceof ApplicationError ? cycle : toReviewCycleRecord(cycle)
 }
 
 function toReviewCycleRecord(value: ReviewCycleEntity) {

@@ -1,5 +1,6 @@
 import { SettingsFile } from "../cli/lib/config/settings-file"
-import { buildRequest, type ToolClient } from "./src/mcp/lib/api-client"
+import { buildRequest } from "./src/mcp/lib/build-request"
+import type { ToolClient } from "./src/mcp/lib/api-client"
 import { connectStdio } from "./src/mcp/lib/stdio"
 
 const origin = "https://base.localhost"

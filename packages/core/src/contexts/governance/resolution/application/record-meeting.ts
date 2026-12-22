@@ -1,15 +1,15 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import {
   ResolutionReferencesService,
   type ShareholderFreeze,
 } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
-import {
-  MeetingEntity,
-  meetingCommandOf,
-} from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
+import { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 
 const resolutionReferencesService = new ResolutionReferencesService()
 
@@ -95,19 +95,19 @@ export class RecordMeeting {
     const replay = loaded.replay
     const latest = loaded.latest
     if (replay)
-      return sameJson(meetingCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(MeetingEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const references = resolutionReferencesService.meetingReferences(props)
     const officers = await this.deps.officerAdapter.freeze(references.officers, props.held_on)
-    if (typeof officers === "string") return officers
+    if (officers instanceof ApplicationError) return officers
     const prepared = await this.deps.freezeShareholders(references.shareholders, props.held_on)
-    if (typeof prepared === "string") return prepared
+    if (prepared instanceof ApplicationError) return prepared
     const meeting = MeetingEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       frozen: { officers, shareholders: prepared.shareholders },
     })
-    if (typeof meeting === "string") return meeting
+    if (meeting instanceof ApplicationError) return meeting
     return this.deps.meetingsRepository.save(meeting, props.key, prepared.statements)
   }
 }

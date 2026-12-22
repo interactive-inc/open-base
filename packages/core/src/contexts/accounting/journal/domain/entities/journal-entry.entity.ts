@@ -1,4 +1,6 @@
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
@@ -39,38 +41,8 @@ export const journalEntrySnapshotSchema = EntryChangeValue.fieldsSchema
   .refine(EntryChangeValue.isConsistent, "inconsistent journal entry")
 export type JournalEntrySnapshot = EntryChangeValue & Derived
 
-export type JournalEntryFailure =
-  | "journal_entry_revision_conflict"
-  | "journal_entry_final"
-  | "invalid_journal_entry_transition"
-  | "journal_account_invalid"
-  | "journal_tax_mismatch"
-  | "journal_period_closed"
-  | "journal_approval_invalid"
-  | "journal_correction_invalid"
-  | "journal_replacement_unreversed"
-
 /** 一度に紐付ける証憑の上限。添付の確認は一度に10件までを扱う。 */
 const MAX_ADDED_EVIDENCE = 10
-
-/** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
-export function journalEntryCommandOf(snapshot: JournalEntrySnapshot): Readonly<EntryChangeValue> {
-  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-  return EntryChangeValue.schema.parse(Object.fromEntries(entries))
-}
-
-/** 下書きの版を計上する申請の本文。下書きの版だけが申請に回せる。 */
-export function journalEntryApprovalPayload(snapshot: JournalEntrySnapshot) {
-  if (snapshot.status !== "draft") return null
-  return journalApprovalRules.payload("post", snapshot, {
-    entry_date: snapshot.entry_date,
-    description: snapshot.description,
-    total_minor: snapshot.total_minor,
-    line_count: snapshot.lines.length,
-    counterparty: snapshot.counterparty?.name ?? null,
-    corrects: snapshot.corrects ? `${snapshot.corrects.kind}:${snapshot.corrects.entry_id}` : null,
-  })
-}
 
 function contentOf(source: EntryChangeValue) {
   const rest = omitKeys(source, ["expected_revision", "status", "change", "reason"])
@@ -231,20 +203,42 @@ export class JournalEntryEntity {
     }
   }
 
+  /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
+  static commandOf(snapshot: JournalEntrySnapshot): Readonly<EntryChangeValue> {
+    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+    return EntryChangeValue.schema.parse(Object.fromEntries(entries))
+  }
+
+  /** 下書きの版を計上する申請の本文。下書きの版だけが申請に回せる。 */
+  static approvalPayloadOf(snapshot: JournalEntrySnapshot) {
+    if (snapshot.status !== "draft") return null
+    return journalApprovalRules.payload("post", snapshot, {
+      entry_date: snapshot.entry_date,
+      description: snapshot.description,
+      total_minor: snapshot.total_minor,
+      line_count: snapshot.lines.length,
+      counterparty: snapshot.counterparty?.name ?? null,
+      corrects: snapshot.corrects
+        ? `${snapshot.corrects.kind}:${snapshot.corrects.entry_id}`
+        : null,
+    })
+  }
+
   static change(
     previous: JournalEntrySnapshot | null,
     input: EntryChangeValue,
     context: JournalEntryContext,
-  ): JournalEntryEntity | JournalEntryFailure {
+  ): JournalEntryEntity | ConflictError {
     const next = new EntryChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "journal_entry_revision_conflict"
-    if (previous && previous.status !== "draft") return "journal_entry_final"
-    if (previous && previous.id !== next.id) return "invalid_journal_entry_transition"
-    const prior = previous ? journalEntryCommandOf(previous) : null
+      return new ConflictError("journal_entry_revision_conflict")
+    if (previous && previous.status !== "draft") return new ConflictError("journal_entry_final")
+    if (previous && previous.id !== next.id)
+      return new ConflictError("invalid_journal_entry_transition")
+    const prior = previous ? JournalEntryEntity.commandOf(previous) : null
     const allowed = prior ? allowsTransition(prior, next) : next.change.type === "drafted"
     const added = addedEvidence(prior, next)
-    if (!allowed || added === null) return "invalid_journal_entry_transition"
+    if (!allowed || added === null) return new ConflictError("invalid_journal_entry_transition")
     const drafting = next.change.type === "drafted" || next.change.type === "revised"
     if (next.change.type !== "discarded") {
       const failure =
@@ -253,13 +247,14 @@ export class JournalEntryEntity {
       if (failure) return failure
     }
     const parsed = drafting ? journalTaxRules.resultSchema.nullable().safeParse(context.tax) : null
-    if (parsed && !parsed.success) return "journal_tax_mismatch"
+    if (parsed && !parsed.success) return new ConflictError("journal_tax_mismatch")
     const tax = parsed ? parsed.data : (previous?.tax_result ?? null)
     if (parsed && new ReconcileEntryTaxService().reconcileEntryTax(next, tax))
-      return "journal_tax_mismatch"
-    if (next.change.type === "posted" && context.closed) return "journal_period_closed"
+      return new ConflictError("journal_tax_mismatch")
+    if (next.change.type === "posted" && context.closed)
+      return new ConflictError("journal_period_closed")
     const approval = JournalEntryEntity.approve(previous, next, context.approval)
-    if (approval === "journal_approval_invalid") return approval
+    if (approval instanceof ApplicationError) return approval
     const snapshot = journalEntrySnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -309,9 +304,9 @@ export class JournalEntryEntity {
     approval: ApprovedSubmission | null,
   ) {
     if (next.change.type !== "posted") return null
-    const payload = previous && journalEntryApprovalPayload(previous)
+    const payload = previous && JournalEntryEntity.approvalPayloadOf(previous)
     if (!payload || !approval?.matches(next.change.application_number, payload))
-      return "journal_approval_invalid" as const
+      return new ConflictError("journal_approval_invalid")
     return {
       application_number: next.change.application_number,
       entry_revision: payload.journal_record_revision,

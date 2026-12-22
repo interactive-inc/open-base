@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { receiptOf } from "@open-base/core/external/person/lib/registration/utils"
 
@@ -7,6 +8,8 @@ test.each(["created", "updated", "unchanged"] as const)(
     const receipt = receiptOf({ key: "key", digest: "digest" }, "target", 3, outcome)
     expect(receipt.idempotencyKey).toBe("key")
     expect(receipt.replay("digest")).toEqual({ id: "target", revision: 3, outcome })
-    expect(receipt.replay("other")).toBe("idempotency_key_reused")
+    const idempotencyKeyReused = receipt.replay("other")
+    expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+    expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   },
 )

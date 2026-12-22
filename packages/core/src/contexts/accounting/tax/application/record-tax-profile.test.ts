@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -51,7 +52,7 @@ function fake(state: {
 
 function snapshot() {
   const entity = TaxProfileEntity.change(null, command)
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return entity.toSnapshot()
 }
 
@@ -97,7 +98,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
       name: "Other",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(saved).toEqual([])
 })
 
@@ -114,6 +115,6 @@ test("古い版を前提にした書込みは照合を準備する前に競合�
       ...command,
       key: "key",
     }),
-  ).toBe("tax_profile_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "tax_profile_revision_conflict" })
   expect(saved).toEqual([])
 })

@@ -9,11 +9,10 @@ import {
   type ObjectiveSnapshot,
 } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import {
-  manageableObjectiveSql,
-  referencedObjectiveSql,
-  visibleObjectiveSql,
-} from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-scope-sql"
+import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/latest-objective-sql"
+import { objectiveManagerSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-manager-sql"
+import { referencedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/referenced-objective-sql"
+import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -122,7 +121,13 @@ export class ObjectiveRepository {
 
   /** 目標の最新の版が有効で、記録する人が登録した人か今の責任者であることを、保存と同じバッチで確かめる文。 */
   requireManageable(objectiveId: string, employeeId: string) {
-    return batchGuard(this.c.env.DB, manageableObjectiveSql(sql`${objectiveId}`, employeeId))
+    return batchGuard(
+      this.c.env.DB,
+      latestObjectiveSql(
+        sql`${objectiveId}`,
+        sql`json_extract(scope.snapshot_json, '$.status') = 'active' AND ${objectiveManagerSql(employeeId)}`,
+      ),
+    )
   }
 
   /** たどった上位の目標の最新の版が、保存するまで変わらないことを確かめる文。同時の付け替えによる循環を防ぐ。 */

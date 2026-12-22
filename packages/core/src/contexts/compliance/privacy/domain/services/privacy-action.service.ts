@@ -1,3 +1,4 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   type PrivacyDisclosureSource,
   type StoredPrivacyAction,
@@ -7,11 +8,6 @@ import {
   type PrivacyRequestStatus,
 } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import { privacyTransitionRules } from "@open-base/core/compliance/privacy/lib/privacy-transition-rules"
-
-export type PrivacyActionFailure =
-  | "privacy_request_closed"
-  | "privacy_identity_unverified"
-  | "privacy_action_kind_mismatch"
 
 /** 対応を記録するときに読む、請求の最新の版と本人確認。 */
 export type PrivacyActionContext = Readonly<{
@@ -53,14 +49,12 @@ export class PrivacyActionService {
   /**
    * 請求に応じた対応を記録できるか。終えた請求には記録せず、本人確認を済ませるまでは書き出しも引き渡しも記録もしない。
    */
-  checkPrivacyAction(
-    context: PrivacyActionContext,
-    action: ActionShape,
-  ): PrivacyActionFailure | null {
+  checkPrivacyAction(context: PrivacyActionContext, action: ActionShape): ApplicationError | null {
     if (privacyTransitionRules.isPrivacyRequestFinal(context.status))
-      return "privacy_request_closed"
-    if (!context.verified) return "privacy_identity_unverified"
-    if (!this.allowed(context.kind, action)) return "privacy_action_kind_mismatch"
+      return new ConflictError("privacy_request_closed")
+    if (!context.verified) return new ConflictError("privacy_identity_unverified")
+    if (!this.allowed(context.kind, action))
+      return new ConflictError("privacy_action_kind_mismatch")
     return null
   }
 

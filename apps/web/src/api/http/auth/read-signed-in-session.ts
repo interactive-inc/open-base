@@ -1,6 +1,6 @@
 import type { SignInMethod } from "./sign-in-method"
 import type { SystemSignedInSession } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
-import { readSessionAuthenticatedAt } from "@/api/http/auth/auth-session-method"
+import { readSessionAuthenticatedAt } from "@/api/http/auth/read-session-authenticated-at"
 
 type BetterAuthState = Readonly<{
   session: Readonly<{

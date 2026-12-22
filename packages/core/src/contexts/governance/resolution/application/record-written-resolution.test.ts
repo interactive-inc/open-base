@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
@@ -43,16 +44,16 @@ test("取締役会の提案は提案した日に有効な定款の定めの版�
   const freezeShareholders = async () => ({ shareholders: [], statements: [] })
   const consents = { readFor: async () => [] }
   const later = { readAll: async () => [article(1, "2027-07-01", true)] }
-  expect(
-    await new RecordWrittenResolution(unitContext, {
-      proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
-      consentsRepository: repositoryFake(WrittenConsentRepository, consents),
-      articlesRepository: repositoryFake(ResolutionArticlesRepository, later),
-      today,
-      officerAdapter,
-      freezeShareholders,
-    }).execute({ ...command, key: "key" }),
-  ).toBe("resolution_articles_not_provided")
+  const resolutionArticlesNotProvided = await new RecordWrittenResolution(unitContext, {
+    proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
+    consentsRepository: repositoryFake(WrittenConsentRepository, consents),
+    articlesRepository: repositoryFake(ResolutionArticlesRepository, later),
+    today,
+    officerAdapter,
+    freezeShareholders,
+  }).execute({ ...command, key: "key" })
+  expect(resolutionArticlesNotProvided).toBeInstanceOf(ConflictError)
+  expect(resolutionArticlesNotProvided).toMatchObject({ code: "resolution_articles_not_provided" })
   const articles = {
     readAll: async () => [article(1, "2027-04-01", true), article(2, "2027-07-01", false)],
   }

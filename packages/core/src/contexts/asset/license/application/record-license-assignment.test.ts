@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
@@ -87,7 +88,7 @@ test("割り当てるときは席の空きと従業員の在籍を確かめる",
       licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, full.store),
       ...full.preparation,
     }).execute({ ...command, key: "key" }),
-  ).toBe("license_seats_exhausted")
+  ).toMatchObject({ constructor: ConflictError, code: "license_seats_exhausted" })
   expect(full.checked).toEqual([])
   const absent = fake({ active: false })
   expect(
@@ -95,7 +96,7 @@ test("割り当てるときは席の空きと従業員の在籍を確かめる",
       licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, absent.store),
       ...absent.preparation,
     }).execute({ ...command, key: "key" }),
-  ).toBe("license_assignee_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "license_assignee_unavailable" })
   expect(absent.saved).toEqual([])
 })
 
@@ -127,7 +128,7 @@ test("回収は在籍を問わず、割り当てた担当者を残して回収�
       ...revoke,
       key: "key",
     }),
-  ).toBe("license_assignment_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "license_assignment_revision_conflict" })
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
@@ -153,6 +154,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       reason: "Other",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(saved).toEqual([])
 })

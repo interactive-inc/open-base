@@ -1,3 +1,4 @@
+import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
 import {
   assignmentFieldsSchema,
@@ -16,13 +17,6 @@ export const licenseAssignmentSnapshotSchema = assignmentFieldsSchema
   .refine(isOrderedAssignment, "revoked before assigned")
   .refine((value) => (value.revoked_on === null) === (value.revoked_by === null), "revocation")
 export type LicenseAssignmentSnapshot = z.infer<typeof licenseAssignmentSnapshotSchema>
-
-export type LicenseAssignmentFailure =
-  | "license_assignment_revision_conflict"
-  | "license_unavailable"
-  | "license_seats_exhausted"
-  | "license_already_assigned"
-  | "invalid_license_assignment"
 
 /** 割り当てる時点の契約と席の状況。合成側が読み、データベースのtriggerも同じ条件で確かめる。 */
 export type LicenseSeatUsage = Readonly<{
@@ -84,15 +78,16 @@ export class LicenseAssignmentEntity {
     input: LicenseAssignmentChangeValue,
     usage: LicenseSeatUsage,
     context: LicenseAssignmentContext,
-  ): LicenseAssignmentEntity | LicenseAssignmentFailure {
+  ): LicenseAssignmentEntity | ApplicationError {
     const next = new LicenseAssignmentChangeValue(input)
-    if (next.expected_revision !== 0) return "license_assignment_revision_conflict"
+    if (next.expected_revision !== 0)
+      return new ConflictError("license_assignment_revision_conflict")
     if (next.revoked_on !== null || next.assigned_on > context.today)
-      return "invalid_license_assignment"
+      return new ConflictError("invalid_license_assignment")
     if (usage.license?.status !== "active" || usage.license.id !== next.license_id)
-      return "license_unavailable"
-    if (usage.held) return "license_already_assigned"
-    if (usage.assigned >= usage.license.seats) return "license_seats_exhausted"
+      return new ConflictError("license_unavailable")
+    if (usage.held) return new ConflictError("license_already_assigned")
+    if (usage.assigned >= usage.license.seats) return new ConflictError("license_seats_exhausted")
     const fields: Readonly<LicenseAssignmentSnapshot> = Object.freeze({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -121,10 +116,10 @@ export class LicenseAssignmentEntity {
     previous: LicenseAssignmentSnapshot | null,
     input: LicenseAssignmentChangeValue,
     context: LicenseAssignmentContext,
-  ): LicenseAssignmentEntity | LicenseAssignmentFailure {
+  ): LicenseAssignmentEntity | ApplicationError {
     const next = new LicenseAssignmentChangeValue(input)
     if (!previous || previous.expected_revision + 1 !== next.expected_revision)
-      return "license_assignment_revision_conflict"
+      return new ConflictError("license_assignment_revision_conflict")
     if (
       previous.revoked_on !== null ||
       previous.id !== next.id ||
@@ -134,7 +129,7 @@ export class LicenseAssignmentEntity {
       next.revoked_on === null ||
       next.revoked_on > context.today
     )
-      return "invalid_license_assignment"
+      return new ConflictError("invalid_license_assignment")
     const fields: Readonly<LicenseAssignmentSnapshot> = Object.freeze({
       id: next.id,
       expected_revision: next.expected_revision,

@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentJudgmentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-judgment.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentJudgmentEntity } from "@open-base/core/compliance/incident/domain/entities/incident-judgment.entity"
 
@@ -43,9 +45,9 @@ export class RecordIncidentJudgment {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "now", "decidedByHuman"]))
         ? { id: props.incident_id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const state = await this.deps.incidentsRepository.readState(props.incident_id)
-    if (!state) return "incident_not_found"
+    if (!state) return new NotFoundError("incident_not_found")
     const judgment = IncidentJudgmentEntity.change(
       latest,
       omitKeys(props, ["key", "now", "decidedByHuman"]),
@@ -57,7 +59,7 @@ export class RecordIncidentJudgment {
         discoveredAt: state.incident.discovered_at,
       },
     )
-    if (typeof judgment === "string") return judgment
+    if (judgment instanceof ApplicationError) return judgment
     return this.deps.judgmentsRepository.save(judgment, props.key, [
       this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
     ])

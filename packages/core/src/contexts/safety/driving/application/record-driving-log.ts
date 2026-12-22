@@ -1,6 +1,9 @@
+import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
 import type { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
 
 type Deps = Readonly<{
@@ -16,12 +19,12 @@ type Deps = Readonly<{
    */
   checkEmployees: (
     employeeIds: readonly string[],
-  ) => Promise<readonly WriteEffect[] | "employee_not_found">
+  ) => Promise<readonly WriteEffect[] | NotFoundError>
   /**
    * 車両が社用車の台帳にあることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。社用車の
    * `interface/queries/require-registered-vehicle` を使う。
    */
-  checkVehicle: (vehicleId: string) => Promise<readonly WriteEffect[] | "vehicle_not_found">
+  checkVehicle: (vehicleId: string) => Promise<readonly WriteEffect[] | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -58,17 +61,18 @@ export class RecordDrivingLog {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if ((state?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if ((state?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const log = DrivingLogEntity.change(state?.log ?? null, omitKeys(props, ["key"]), {
       today: this.deps.today,
       now: this.deps.now,
     })
-    if (typeof log === "string") return log
+    if (log instanceof ApplicationError) return log
     const employees = await this.deps.checkEmployees([props.driver_employee_id])
-    if (typeof employees === "string") return employees
+    if (employees instanceof ApplicationError) return employees
     const vehicle = await this.deps.checkVehicle(props.vehicle_id)
-    if (typeof vehicle === "string") return vehicle
+    if (vehicle instanceof ApplicationError) return vehicle
     const references = [...employees, ...vehicle]
     if (state) references.push(this.deps.logsRepository.requireRevision(props.id, state.revision))
     return this.deps.logsRepository.save(log, props.key, references)

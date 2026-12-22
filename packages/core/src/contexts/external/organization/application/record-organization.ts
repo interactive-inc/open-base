@@ -1,4 +1,5 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
@@ -40,15 +41,15 @@ export class RecordOrganization {
     if (replay)
       return OrganizationEntity.isSameRequest(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const organization = OrganizationEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof organization === "string") return organization
+    if (organization instanceof ApplicationError) return organization
     const claimed = organization.claimedCorporateNumber(latest)
     if (
       claimed &&
       (await this.deps.organizationsRepository.isCorporateNumberTaken(props.id, claimed))
     )
-      return "organization_corporate_number_taken"
+      return new ConflictError("organization_corporate_number_taken")
     const links = organization.claimedLinks(latest)
     if (
       links.length > 0 &&
@@ -56,7 +57,7 @@ export class RecordOrganization {
         (holder) => holder.id !== props.id,
       )
     )
-      return "organization_link_taken"
+      return new ConflictError("organization_link_taken")
     const references = claimed
       ? [this.deps.organizationsRepository.requireCorporateNumberFree(props.id, claimed)]
       : []

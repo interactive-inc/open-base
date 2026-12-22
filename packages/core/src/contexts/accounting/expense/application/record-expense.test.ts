@@ -1,9 +1,10 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
 import { expect, test } from "vitest"
 import {
@@ -11,11 +12,9 @@ import {
   type ExpenseReferences,
 } from "@open-base/core/accounting/expense/application/record-expense"
 import {
-  ExpenseEntity,
-  expenseApprovalPayloadOf,
-  expenseCommandOf,
   type ExpenseCorrectedTarget,
   type ExpenseSnapshot,
+  ExpenseEntity,
 } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 import type { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import {
@@ -104,7 +103,7 @@ function preparation(overrides: Partial<ExpenseReferences<WriteEffect>> = {}) {
 
 function approving(draft: ExpenseSnapshot): Readonly<ExpenseChangeValue> {
   return {
-    ...expenseCommandOf(draft),
+    ...ExpenseEntity.commandOf(draft),
     expected_revision: 1,
     status: "approved",
     change: { type: "approved", application_number: 7 },
@@ -146,20 +145,20 @@ test("登録番号が登録情報と合わない、計算できない下書き�
     "expense_tax_mismatch",
   ] as const) {
     const { store, saved } = fake()
-    const { prepare } = preparation({ draft: async () => failure })
+    const { prepare } = preparation({ draft: async () => new ConflictError(failure) })
     expect(
       await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
         ...draftOf(),
         key: crypto.randomUUID(),
       }),
-    ).toBe(failure)
+    ).toMatchObject({ constructor: ConflictError, code: failure })
     expect(saved).toEqual([])
   }
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、古い版の前提は競合にする", async () => {
   const draft = draftSnapshot()
-  const command = expenseCommandOf(draft)
+  const command = ExpenseEntity.commandOf(draft)
   const replay = fake({ replay: { snapshot: draft, revision: 1 } })
   const { prepare, calls } = preparation()
   expect(
@@ -177,7 +176,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       purpose: "Other",
       key: crypto.randomUUID(),
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(calls).toEqual([])
   const stale = fake({ latest: draft })
   expect(
@@ -185,12 +184,12 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("expense_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "expense_revision_conflict" })
 })
 
 test("承認の版は立て替えた本人の申請の承認を確かめ、承認の確認と仕訳の下書きを同じバッチに並べる", async () => {
   const draft = draftSnapshot()
-  const approval = approvalFor(expenseApprovalPayloadOf(draft)!)!
+  const approval = approvalFor(ExpenseEntity.approvalPayloadOf(draft)!)!
   const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation({
     accountId: settler,
@@ -216,18 +215,18 @@ test("承認の版は立て替えた本人の申請の承認を確かめ、承�
 
 test("仕訳の下書きを作れなければ承認の版も保存しない", async () => {
   const draft = draftSnapshot()
-  const approval = approvalFor(expenseApprovalPayloadOf(draft)!)!
+  const approval = approvalFor(ExpenseEntity.approvalPayloadOf(draft)!)!
   const { store, saved } = fake({ latest: draft })
   const { prepare } = preparation({
     authorize: async () => ({ approval, guard }),
-    effects: async () => "journal_account_invalid",
+    effects: async () => new ConflictError("journal_account_invalid"),
   })
   expect(
     await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
       ...approving(draft),
       key: crypto.randomUUID(),
     }),
-  ).toBe("journal_account_invalid")
+  ).toMatchObject({ constructor: ConflictError, code: "journal_account_invalid" })
   expect(saved).toEqual([])
 })
 
@@ -243,7 +242,7 @@ test("取り消した経費を直す申請は元の経費を読み、取り消�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("expense_correction_invalid")
+  ).toMatchObject({ constructor: ConflictError, code: "expense_correction_invalid" })
   expect(missing.reads).toEqual([["corrected", original]])
   const voided = fake({
     corrected: { status: "voided", claimant_account_id: claimant, attachment_ids: [] },

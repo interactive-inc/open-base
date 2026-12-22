@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
@@ -14,6 +15,7 @@ import {
   proposer,
   stateOf,
   today,
+  failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 function fake(
@@ -58,7 +60,7 @@ const dependencies = {
   decidedByHuman: true,
   employeeAdapter: repositoryFake(WhistleblowingEmployeeAdapter, {
     requireEmployee: async (employeeId) =>
-      employeeId === designee ? [guardOf("employee")] : "employee_not_found",
+      employeeId === designee ? [guardOf("employee")] : new NotFoundError("employee_not_found"),
   }),
   authorize: async (number: number, author: string, submittedAt: string) => {
     authorized.push([number, author, submittedAt])
@@ -87,20 +89,24 @@ test("案は在籍を同じバッチで確かめて残し、同じ従業員の�
   })
   expect(saved[0]?.references).toEqual([guardOf("employee")])
   expect(
-    await new RecordWhistleblowingDesignation(unitContext, {
-      ...fake({ open: true }).context,
-      ...dependencies,
-    }).execute({ ...designationOf(), key: "key" }),
-  ).toBe("whistleblowing_designation_open")
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...fake({ open: true }).context,
+        ...dependencies,
+      }).execute({ ...designationOf(), key: "key" }),
+    ),
+  ).toEqual([ConflictError, "whistleblowing_designation_open"])
   expect(
-    await new RecordWhistleblowingDesignation(unitContext, {
-      ...fake().context,
-      ...dependencies,
-    }).execute({
-      ...designationOf({ employee_id: crypto.randomUUID() }),
-      key: "key",
-    }),
-  ).toBe("employee_not_found")
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...fake().context,
+        ...dependencies,
+      }).execute({
+        ...designationOf({ employee_id: crypto.randomUUID() }),
+        key: "key",
+      }),
+    ),
+  ).toEqual([NotFoundError, "employee_not_found"])
 })
 
 test("指定は案を書いた人とその時刻で承認を確かめ、承認の照合と版の確認を同じバッチに並べる", async () => {
@@ -132,18 +138,22 @@ test("指定は案を書いた人とその時刻で承認を確かめ、承認�
 
 test("人の本人でなければ、読んだ版が古ければ、再送の内容が違えば拒否する", async () => {
   expect(
-    await new RecordWhistleblowingDesignation(unitContext, {
-      ...fake().context,
-      ...dependencies,
-      decidedByHuman: false,
-    }).execute({ ...designationOf(), key: "key" }),
-  ).toBe("whistleblowing_designation_human_required")
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...fake().context,
+        ...dependencies,
+        decidedByHuman: false,
+      }).execute({ ...designationOf(), key: "key" }),
+    ),
+  ).toEqual([ForbiddenError, "whistleblowing_designation_human_required"])
   expect(
-    await new RecordWhistleblowingDesignation(unitContext, {
-      ...fake({ current: designationOf() }).context,
-      ...dependencies,
-    }).execute({ ...designationOf(), key: "key" }),
-  ).toBe("catalog_write_conflict")
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...fake({ current: designationOf() }).context,
+        ...dependencies,
+      }).execute({ ...designationOf(), key: "key" }),
+    ),
+  ).toEqual([ConflictError, "catalog_write_conflict"])
   const replayed = fake({ replay: { snapshot: designationOf(), revision: 1 } })
   expect(
     await new RecordWhistleblowingDesignation(unitContext, {
@@ -155,12 +165,14 @@ test("人の本人でなければ、読んだ版が古ければ、再送の内�
     }),
   ).toEqual({ id: designationOf().id, revision: 1 })
   expect(
-    await new RecordWhistleblowingDesignation(unitContext, {
-      ...replayed.context,
-      ...dependencies,
-    }).execute({
-      ...designationOf({ reason: "Other" }),
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+    failureOf(
+      await new RecordWhistleblowingDesignation(unitContext, {
+        ...replayed.context,
+        ...dependencies,
+      }).execute({
+        ...designationOf({ reason: "Other" }),
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
 })

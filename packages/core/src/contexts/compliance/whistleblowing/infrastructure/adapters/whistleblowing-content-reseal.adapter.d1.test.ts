@@ -1,13 +1,10 @@
-import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { WhistleblowingContentReseal } from "@open-base/core/compliance/whistleblowing/interface/operations/open-whistleblowing-content-reseal"
-import {
-  JsonSealer,
-  openRecord,
-  sealRecord,
-  type JsonSealerPort,
-} from "@open-base/core/lib/crypto/json-sealer"
+import { JsonSealer, type JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
+import { openRecord } from "@open-base/core/lib/crypto/open-record"
+import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { UnavailableError } from "@open-base/core/lib/errors"
 
@@ -225,7 +222,7 @@ test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵�
   const results = []
   for (let round = 0; round < 10; round += 1) {
     const result = await reseal.reseal({ fromKeyId: 1, limit: 3 }, actor)
-    if (result instanceof Error || typeof result === "string") throw new Error(String(result))
+    if (result instanceof Error) throw result
     results.push(result)
     if (result.toKeyId === null) break
   }

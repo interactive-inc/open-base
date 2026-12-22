@@ -1,9 +1,8 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   OrganizationChangeValue,
   type DepartmentCommand,
 } from "@open-base/core/external/organization/domain/values/organization-change.value"
-
-export type DepartmentFailure = "department_revision_conflict" | "department_organization_fixed"
 
 type Props = Readonly<{
   id: string
@@ -44,12 +43,12 @@ export class DepartmentEntity {
   static change(
     previous: DepartmentCommand | null,
     input: DepartmentCommand,
-  ): DepartmentEntity | DepartmentFailure {
+  ): DepartmentEntity | ConflictError {
     const next = Object.freeze(OrganizationChangeValue.departmentCommandSchema.parse(input))
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "department_revision_conflict"
+      return new ConflictError("department_revision_conflict")
     if (previous && (previous.id !== next.id || previous.organization_id !== next.organization_id))
-      return "department_organization_fixed"
+      return new ConflictError("department_organization_fixed")
     return new DepartmentEntity({
       id: next.id,
       baseRevision: next.expected_revision,

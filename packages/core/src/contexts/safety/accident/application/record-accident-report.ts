@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { AccidentRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident.repository"
 import type { AccidentReportRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident-report.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccidentReportEntity } from "@open-base/core/safety/accident/domain/entities/accident-report.entity"
 
@@ -44,8 +46,9 @@ export class RecordAccidentReport {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if ((state?.revision ?? 0) !== props.expected_revision) return "catalog_write_conflict"
+        : new ConflictError("idempotency_key_reused")
+    if ((state?.revision ?? 0) !== props.expected_revision)
+      return new ConflictError("catalog_write_conflict")
     const accidents = await this.deps.accidentsRepository.readStates(props.accident_ids)
     const report = AccidentReportEntity.change(
       state?.report ?? null,
@@ -55,7 +58,7 @@ export class RecordAccidentReport {
         accidents: accidents.map((entry) => entry.accident),
       },
     )
-    if (typeof report === "string") return report
+    if (report instanceof ApplicationError) return report
     const references = accidents.map((entry) =>
       this.deps.accidentsRepository.requireRevision(entry.accident.id, entry.revision),
     )

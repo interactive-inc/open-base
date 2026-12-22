@@ -1,3 +1,4 @@
+import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ReviewSession } from "@open-base/core/talent/review/interface/ports/review-context"
 import {
@@ -8,7 +9,6 @@ import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastruct
 import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
 import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 
 /** Systemの担当案件を、現在も判断資格のある評価シートだけへ絞るread model。 */
@@ -16,6 +16,7 @@ export class ReviewInboxAdapter {
   constructor(private readonly c: Context) {}
   async list(session: ReviewSession, limit: number, offset: number, cycleId?: string) {
     const access = await new ReviewAccessAdapter(this.c).prepare(session, "review:read")
+    if (access instanceof ApplicationError) return access
     const proposals = await new OpenSystemProposals(this.c)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
       .list({
@@ -31,7 +32,8 @@ export class ReviewInboxAdapter {
         offset,
         at: session.now(),
       })
-    if (proposals instanceof Error) throw new ReviewError(503, "review_inbox_unavailable")
+    if (proposals instanceof Error)
+      return new UnavailableError("review_inbox_unavailable", undefined, { cause: proposals })
     const data = [],
       guards = [...access.guards],
       repository = new ReviewSheetRepository(this.c)
@@ -45,6 +47,7 @@ export class ReviewInboxAdapter {
       )
         continue
       const sheet = await repository.find(payload.sheet_id)
+      if (sheet instanceof ApplicationError) return sheet
       if (
         sheet === null ||
         sheet.approval?.proposal_id !== proposal.proposalId ||
@@ -62,7 +65,8 @@ export class ReviewInboxAdapter {
         accountId: session.actor.accountId,
         at: session.now(),
       })
-      if (caseGuard instanceof Error) throw new ReviewError(503, "review_authority_unavailable")
+      if (caseGuard instanceof Error)
+        return new UnavailableError("review_authority_unavailable", undefined, { cause: caseGuard })
       const prepared = await new AuthorizeCompanyProcedureDecision(this.c).execute({
         proposal,
         decisionTarget: {
@@ -101,7 +105,8 @@ export class ReviewInboxAdapter {
         decision_target: target,
       })
     }
-    await repository.verify(guards)
+    const changed = await repository.verify(guards)
+    if (changed) return changed
     return {
       data,
       limit,

@@ -1,3 +1,4 @@
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { describe, expect, test } from "vitest"
 import { OfficerChangeEntity } from "@open-base/core/company/officer/domain/entities/officer-change.entity"
 import {
@@ -29,7 +30,9 @@ describe("OfficerChangeEntity", () => {
       capabilities: ["company:read", "company:write"],
       permissions: ["org:write", "master:org:write"],
     })
-    expect(OfficerChangeEntity.plan("register", actor, change())).toBe("forbidden")
+    expect(OfficerChangeEntity.plan("register", actor, change())).toBeInstanceOf(
+      CompanyForbiddenError,
+    )
   })
 
   test("refuses another organization", () => {
@@ -39,7 +42,7 @@ describe("OfficerChangeEntity", () => {
         officerActor(),
         change([officerResource({ organizationId: "01900060-0000-7000-8000-b4069a636599" })]),
       ),
-    ).toBe("forbidden")
+    ).toBeInstanceOf(CompanyForbiddenError)
   })
 
   test("refuses other resource types in the same change", () => {

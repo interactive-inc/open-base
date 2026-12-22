@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -53,13 +54,13 @@ export class SystemTotpCredentialRepository {
   }
 
   /**
-   * 登録を書き込む。条件に合う行が無ければ（有効な登録の上書き、並行する更新）`conflict` を返す。
+   * 登録を書き込む。条件に合う行が無ければ（有効な登録の上書き、並行する更新）`conflict` の ConflictError を返す。
    * `extraStatements` はログインの challenge の消費のように、同じbatchで確定させたい文である。
    */
   async write(
     write: SystemTotpCredentialWrite,
     extraStatements: ReadonlyArray<D1PreparedStatement>,
-  ): Promise<"written" | "conflict" | Error> {
+  ): Promise<"written" | Error> {
     try {
       const statements = [...this.prepare(write), ...extraStatements]
       const results = await this.c.env.DB.batch(statements)
@@ -69,7 +70,8 @@ export class SystemTotpCredentialRepository {
 
       return "written"
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) return "conflict"
+      if (caught instanceof Error && caught.message.includes("malformed JSON"))
+        return new ConflictError("conflict", undefined, { cause: caught })
 
       return caught instanceof Error ? caught : new Error("failed to write TOTP credential")
     }

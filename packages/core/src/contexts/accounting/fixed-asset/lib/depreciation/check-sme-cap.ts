@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { FixedAssetRule } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
 import {
   type FiscalYear,
@@ -24,9 +25,9 @@ export class SmallAssetCap {
     used: number,
     adding: number,
   ) {
-    if (rule.sme_annual_cap_yen === null) return "fixed_asset_rule_unavailable" as const
+    if (rule.sme_annual_cap_yen === null) return new ConflictError("fixed_asset_rule_unavailable")
     return used + adding > SmallAssetCap.smeCapOf(rule.sme_annual_cap_yen, year)
-      ? ("fixed_asset_sme_cap_exceeded" as const)
+      ? new ConflictError("fixed_asset_sme_cap_exceeded")
       : null
   }
 }

@@ -1,6 +1,9 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { LeaveRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { LeaveEntity } from "@open-base/core/attendance/leave/domain/entities/leave.entity"
 
 type Deps = Readonly<{
@@ -40,9 +43,9 @@ export class RecordLeave {
         omitKeys(props, ["key", "employeeId", "now", "zone"]),
       )
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision)
-      return "stale_leave_revision"
+      return new ConflictError("stale_leave_revision")
     const references: WriteEffect[] = []
     const entity = LeaveEntity.change(
       previous,
@@ -53,6 +56,6 @@ export class RecordLeave {
     )
     return entity
       ? this.deps.leaveRepository.save(entity, props.key, references)
-      : "invalid_leave_transition"
+      : new ConflictError("invalid_leave_transition")
   }
 }

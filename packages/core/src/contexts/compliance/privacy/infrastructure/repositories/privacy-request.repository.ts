@@ -5,7 +5,7 @@ import {
   type PrivacyRequestStatus,
 } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { sql, type SQL } from "drizzle-orm"
 import {
   privacyRequestRevisions as requests,
@@ -23,7 +23,7 @@ const parse = (row: { snapshot_json: string }) =>
   PrivacyRequestValue.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 請求の対象（請求者か代理人）の、最後の本人確認の結果。記録した順で最後のものを使う。 */
-export function latestVerification(requestId: SQL, subject: "requester" | "agent") {
+function latestVerification(requestId: SQL, subject: "requester" | "agent") {
   return sql`(SELECT json_extract(v.snapshot_json, '$.result') FROM ${verifications} v
     WHERE json_extract(v.snapshot_json, '$.request_id') = ${requestId}
       AND json_extract(v.snapshot_json, '$.subject') = ${subject}

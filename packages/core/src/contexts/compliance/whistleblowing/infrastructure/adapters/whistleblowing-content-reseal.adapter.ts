@@ -8,11 +8,9 @@ import {
   whistleblowingReporterMessages as messages,
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
-import {
-  countSealedRows,
-  resealSealedRows,
-  type SealedRowsTarget,
-} from "@open-base/core/lib/d1/reseal-sealed-rows"
+import { countSealedRows } from "@open-base/core/lib/d1/count-sealed-rows"
+import { resealSealedRows } from "@open-base/core/lib/d1/reseal-sealed-rows"
+import type { SealedRowsTarget } from "@open-base/core/lib/d1/sealed-rows-target"
 
 /**
  * 封筒を持つ表と、暗号文を結び付けた行。通報は版0、通報者が足した情報は情報の番号、版と記録と除外は行の版に結び付く。

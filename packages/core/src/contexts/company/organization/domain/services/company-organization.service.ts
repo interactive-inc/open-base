@@ -1,6 +1,6 @@
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
 import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
-import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
@@ -16,11 +16,13 @@ export class CompanyOrganizationService {
     organizationUnitId: string,
     activeUnits: ReadonlyArray<ResourceRevisionValue>,
   ): boolean {
-    return periodsContainPeriod(
+    return new HalfOpenPeriod({
+      startsOn: resource.effectiveFrom,
+      endsOn: resource.effectiveTo,
+    }).isCoveredBy(
       activeUnits
         .filter((unit) => unit.readText("organizationUnitId") === organizationUnitId)
         .map((unit) => ({ startsOn: unit.effectiveFrom, endsOn: unit.effectiveTo })),
-      { startsOn: resource.effectiveFrom, endsOn: resource.effectiveTo },
     )
   }
 
@@ -49,10 +51,10 @@ export class CompanyOrganizationService {
           { startsOn: version.effectiveFrom, endsOn: next && (!end || next < end) ? next : end },
         ]
       })
-      return periodsContainPeriod(active, {
+      return new HalfOpenPeriod({
         startsOn: resource.effectiveFrom,
         endsOn: resource.effectiveTo,
-      })
+      }).isCoveredBy(active)
     }
   }
 

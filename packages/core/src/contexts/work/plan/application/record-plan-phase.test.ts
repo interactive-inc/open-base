@@ -1,10 +1,11 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import { expect, test } from "vitest"
 import {
@@ -54,10 +55,7 @@ const snapshot = (extra: Partial<PlanPhaseSnapshot> = {}): PlanPhaseSnapshot => 
 })
 const open = fakeWriteEffect({ name: "open" })
 
-type SaveResult =
-  | { id: string; revision: number }
-  | "catalog_write_conflict"
-  | "reference_unavailable"
+type SaveResult = { id: string; revision: number } | ConflictError
 
 function fake(
   state: {
@@ -105,7 +103,7 @@ test("締めた案件には書き込まず、保存には案件が開いてい�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_project_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
   expect(closed.saved).toEqual([])
   const ok = fake()
   expect(
@@ -119,7 +117,7 @@ test("締めた案件には書き込まず、保存には案件が開いてい�
   })
   expect(ok.saved[0]!.references).toEqual([open])
   expect(ok.checked).toEqual([[employeeId]])
-  const raced = fake({ result: "reference_unavailable" })
+  const raced = fake({ result: new ConflictError("reference_unavailable") })
   expect(
     await new RecordPlanPhase(unitContext, {
       ...raced.context,
@@ -128,7 +126,7 @@ test("締めた案件には書き込まず、保存には案件が開いてい�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_project_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
 })
 
 test("新しく前に置く工程は同じ案件の有効な工程に限り、循環する依存を保存しない", async () => {
@@ -147,7 +145,7 @@ test("新しく前に置く工程は同じ案件の有効な工程に限り、�
         depends_on: [dependency],
         key: crypto.randomUUID(),
       }),
-    ).toBe("plan_dependency_unavailable")
+    ).toMatchObject({ constructor: ConflictError, code: "plan_dependency_unavailable" })
     expect(saved).toEqual([])
   }
   const cycle = fake({ graph })
@@ -160,7 +158,7 @@ test("新しく前に置く工程は同じ案件の有効な工程に限り、�
       depends_on: [dependsOnSelf.id],
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_dependency_cycle")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_dependency_cycle" })
   const fine = fake({ graph })
   expect(
     await new RecordPlanPhase(unitContext, {
@@ -182,7 +180,7 @@ test("保存の競合は、読み直した依存で循環なら循環として�
     truncated: false,
   }
   const input = { ...command, depends_on: [other.id] }
-  const cycle = fake({ graph: before, after, result: "catalog_write_conflict" })
+  const cycle = fake({ graph: before, after, result: new ConflictError("catalog_write_conflict") })
   expect(
     await new RecordPlanPhase(unitContext, {
       ...cycle.context,
@@ -191,8 +189,8 @@ test("保存の競合は、読み直した依存で循環なら循環として�
       ...input,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_dependency_cycle")
-  const conflict = fake({ graph: before, result: "catalog_write_conflict" })
+  ).toMatchObject({ constructor: ConflictError, code: "plan_dependency_cycle" })
+  const conflict = fake({ graph: before, result: new ConflictError("catalog_write_conflict") })
   expect(
     await new RecordPlanPhase(unitContext, {
       ...conflict.context,
@@ -201,7 +199,7 @@ test("保存の競合は、読み直した依存で循環なら循環として�
       ...input,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_write_conflict" })
 })
 
 test("上限、子の残る取消、在籍しない担当者、冪等キーの再利用を拒否する", async () => {
@@ -214,7 +212,7 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_phase_limit")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_phase_limit" })
   const previous = { ...command, depth: 1, status: "active" as const }
   const child = snapshot({ parent_id: command.id, depth: 2 })
   const busy = fake({
@@ -231,7 +229,7 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       action: "cancel",
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_phase_has_children")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_phase_has_children" })
   const absent = fake({ employees: false })
   expect(
     await new RecordPlanPhase(unitContext, {
@@ -241,7 +239,7 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("plan_assignee_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "plan_assignee_unavailable" })
   const replay = fake({ replay: { snapshot: previous, revision: 1 } })
   expect(
     await new RecordPlanPhase(unitContext, {
@@ -264,5 +262,5 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       name: "Other",
       key: crypto.randomUUID(),
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
 })

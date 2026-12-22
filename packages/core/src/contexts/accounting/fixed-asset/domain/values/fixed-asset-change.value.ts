@@ -1,4 +1,4 @@
-import { sameJson } from "@open-base/core/lib/object/utils"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import {
   type FixedAssetMethod,
   depreciationInputRules,

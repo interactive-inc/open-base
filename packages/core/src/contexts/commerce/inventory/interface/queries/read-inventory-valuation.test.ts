@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
@@ -9,6 +10,15 @@ import {
   locationOf,
   receiptOf,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
+
+function expectFailure(
+  result: unknown,
+  kind: new (message: string) => ApplicationError,
+  code: string,
+) {
+  expect(result).toBeInstanceOf(kind)
+  expect(result).toMatchObject({ code })
+}
 
 function fake(ledger: ReturnType<typeof ledgerOf>) {
   const disclosed: unknown[] = []
@@ -51,11 +61,15 @@ test("方法の無い品目と、期の無い総平均法は評価しない", as
   const total = itemOf({ valuation_method: "total_average" })
   const { context, disclosed } = fake(ledgerOf({ items: [unset, total] }))
   const query = { as_of: "2027-01-31", period_starts_on: null, opening_amount_yen: null }
-  expect(
+  expectFailure(
     await new ReadInventoryValuation(unitContext, context).execute({ ...query, item_id: unset.id }),
-  ).toBe("inventory_valuation_method_unset")
-  expect(
+    ConflictError,
+    "inventory_valuation_method_unset",
+  )
+  expectFailure(
     await new ReadInventoryValuation(unitContext, context).execute({ ...query, item_id: total.id }),
-  ).toBe("inventory_valuation_period_required")
+    ConflictError,
+    "inventory_valuation_period_required",
+  )
   expect(disclosed).toEqual([])
 })

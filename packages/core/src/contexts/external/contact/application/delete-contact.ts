@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
@@ -35,11 +37,14 @@ export class DeleteContact {
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result === "catalog_record_unavailable") return "contact_not_found"
-    if (result === "catalog_revision_conflict") return "contact_revision_conflict"
+    if (!(result instanceof ApplicationError)) return result
+    if (result.code === "catalog_record_unavailable")
+      return new NotFoundError("contact_not_found", undefined, { cause: result })
+    if (result.code === "catalog_revision_conflict")
+      return new ConflictError("contact_revision_conflict", undefined, { cause: result })
     // 連絡先を指す同じ所有者の記録は無いので、triggerが断るのは同意か拒否の記録がある連絡先だけ。
-    if (result === "catalog_record_referenced") return "contact_consent_retained"
-    if (typeof result === "string") return "contact_referenced"
-    return result
+    if (result.code === "catalog_record_referenced")
+      return new ConflictError("contact_consent_retained", undefined, { cause: result })
+    return new ConflictError("contact_referenced", undefined, { cause: result })
   }
 }

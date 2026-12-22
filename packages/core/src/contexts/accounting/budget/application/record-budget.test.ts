@@ -1,9 +1,10 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import { expect, test } from "vitest"
 import {
@@ -11,10 +12,8 @@ import {
   type BudgetReferences,
 } from "@open-base/core/accounting/budget/application/record-budget"
 import {
-  BudgetEntity,
-  budgetApprovalPayloadOf,
-  budgetCommandOf,
   type BudgetSnapshot,
+  BudgetEntity,
 } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import type { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 import {
@@ -39,7 +38,7 @@ function draftSnapshot(command: Readonly<BudgetChangeValue> = draftOf()) {
     organizationUnit: null,
     others: [],
   })
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return entity.toSnapshot()
 }
 
@@ -73,7 +72,7 @@ function fake(state: {
     accountId: approver,
     authorize: async (number, author, submittedAt) => {
       calls.push(`authorize:${number}:${author}:${submittedAt}`)
-      const payload = state.latest && budgetApprovalPayloadOf(state.latest)
+      const payload = state.latest && BudgetEntity.approvalPayloadOf(state.latest)
       if (!payload) throw new Error("no payload")
       return { approval: approvalFor(payload, { number }), guard: approvalGuard }
     },
@@ -116,7 +115,7 @@ test("無いか取り消した科目と、今日ない組織の単位では保�
       ...draftOf(),
       key: crypto.randomUUID(),
     }),
-  ).toBe("budget_account_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "budget_account_unavailable" })
   expect(missing.saved).toEqual([])
   const scope = { kind: "organization" as const, organization_id: unitId }
   const closed = fake({ unit: false })
@@ -128,7 +127,7 @@ test("無いか取り消した科目と、今日ない組織の単位では保�
       ...draftOf({ scope }),
       key: crypto.randomUUID(),
     }),
-  ).toBe("budget_organization_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "budget_organization_unavailable" })
   expect(closed.calls).toEqual([`unit:${unitId}`])
 })
 
@@ -137,7 +136,7 @@ test("確定は下書きを記録した人と下書きの版の時刻で承認�
   const latest = draftSnapshot(draftOf({ scope }))
   const { context, preparation, saved, calls } = fake({ latest })
   const command = {
-    ...budgetCommandOf(latest),
+    ...BudgetEntity.commandOf(latest),
     expected_revision: 1,
     change: { type: "confirmed" as const, application_number: 7 },
   }
@@ -162,7 +161,7 @@ test("確定は下書きを記録した人と下書きの版の時刻で承認�
 test("取消は科目を確かめず、下書きでない版は承認を求めずに拒否する", async () => {
   const latest = draftSnapshot()
   const cancel = fake({ latest })
-  const command = { ...budgetCommandOf(latest), expected_revision: 1 }
+  const command = { ...BudgetEntity.commandOf(latest), expected_revision: 1 }
   expect(
     await new RecordBudget(unitContext, {
       ...cancel.context,
@@ -187,13 +186,13 @@ test("取消は科目を確かめず、下書きでない版は承認を求め�
       change: { type: "confirmed", application_number: 7 },
       key: crypto.randomUUID(),
     }),
-  ).toBe("budget_cancelled")
+  ).toMatchObject({ constructor: ConflictError, code: "budget_cancelled" })
   expect(after.calls).toEqual([])
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、古い版は競合にする", async () => {
   const stored = draftSnapshot()
-  const command = budgetCommandOf(stored)
+  const command = BudgetEntity.commandOf(stored)
   const replay = fake({ replay: { snapshot: stored, revision: 1 } })
   expect(
     await new RecordBudget(unitContext, {
@@ -213,7 +212,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       title: "Other",
       key: crypto.randomUUID(),
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   const stale = fake({ latest: stored })
   expect(
     await new RecordBudget(unitContext, {
@@ -223,6 +222,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("budget_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "budget_revision_conflict" })
   expect(replay.saved).toEqual([])
 })

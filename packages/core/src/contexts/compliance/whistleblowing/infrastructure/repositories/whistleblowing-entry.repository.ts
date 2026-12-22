@@ -1,3 +1,4 @@
+import { UnavailableError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingEntryValue,
   type WhistleblowingEntry,
@@ -6,12 +7,11 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { whistleblowingEntries as entries } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
-import {
-  revisionAccessOf,
-  type WhistleblowingReportAccess,
-} from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import type { WhistleblowingReportAccess } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import { toWhistleblowingRevisionAccess } from "@open-base/core/compliance/whistleblowing/lib/to-whistleblowing-revision-access"
 import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
-import { openRecord, sealRecord } from "@open-base/core/lib/crypto/json-sealer"
+import { openRecord } from "@open-base/core/lib/crypto/open-record"
+import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 平文で残す項目。通報者への通知の選び出し、訂正の結び付け、集計に使う。本文は暗号化する。 */
@@ -20,39 +20,50 @@ const PLAIN = ["id", "expected_revision", "report_id", "kind", "occurred_on", "c
 /** 記録の暗号文を結び付ける行。記録は版を一つだけ持つ。 */
 const bindingOf = (id: string) => ({ table: "whistleblowing_entries", id, revision: 1 })
 
-/** 保存した記録を開いて読む。開けなければ失敗を返し、平文を返さない。 */
-export async function openWhistleblowingEntry(
-  contents: WhistleblowingContentSealer,
-  row: Readonly<{ record_id: string; snapshot_json: string }>,
-): Promise<WhistleblowingEntry | Error> {
-  const opened = await openRecord(contents, JSON.parse(row.snapshot_json), bindingOf(row.record_id))
-  if (opened instanceof Error) return opened
-  const parsed = WhistleblowingEntryValue.schema.safeParse(opened)
-  return parsed.success ? parsed.data : new Error("whistleblowing_entry_invalid")
-}
-
 /** 担当者の記録。調査の経過、是正の措置、通報者への通知を追記だけで残す。本文は暗号化して持つ。 */
 export class WhistleblowingEntryRepository {
   constructor(private readonly c: Context) {}
 
-  private open(
+  /** 保存した記録を開いて読む。開けなければ失敗を返し、平文を返さない。 */
+  static async openEntry(
+    contents: WhistleblowingContentSealer,
+    row: Readonly<{ record_id: string; snapshot_json: string }>,
+  ): Promise<WhistleblowingEntry | Error> {
+    const opened = await openRecord(
+      contents,
+      JSON.parse(row.snapshot_json),
+      bindingOf(row.record_id),
+    )
+    if (opened instanceof Error) return opened
+    const parsed = WhistleblowingEntryValue.schema.safeParse(opened)
+    return parsed.success ? parsed.data : new Error("whistleblowing_entry_invalid")
+  }
+
+  private async open(
     row: Readonly<{ snapshot_json: string }>,
     id: string,
     access: WhistleblowingReportAccess,
   ) {
-    return openWhistleblowingEntry(access.contents, {
+    const opened = await WhistleblowingEntryRepository.openEntry(access.contents, {
       record_id: id,
       snapshot_json: row.snapshot_json,
     })
+    if (opened instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: opened,
+      })
+    return opened
   }
 
   /** 同じ冪等キーで記録した記録と、同じ識別子の記録を一度に読む。開けない記録があれば失敗を返す。 */
   async load(id: string, key: string, access: WhistleblowingReportAccess) {
-    const loaded = await this.c.var.revisions.forActor(revisionAccessOf(access, [])).load(entries, {
-      id,
-      key,
-      compare: "first",
-    })
+    const loaded = await this.c.var.revisions
+      .forActor(toWhistleblowingRevisionAccess(access, []))
+      .load(entries, {
+        id,
+        key,
+        compare: "first",
+      })
     const replay = loaded.replay
     const current = loaded.current
     const replayed = replay
@@ -76,7 +87,7 @@ export class WhistleblowingEntryRepository {
         corrected: WhistleblowingEntry | undefined
         alreadyCorrected: boolean
       }
-    | Error
+    | UnavailableError
   > {
     const batch2 = await this.c.env.DB.batch<{ snapshot_json: string }>([
       toD1Statement(
@@ -111,11 +122,14 @@ export class WhistleblowingEntryRepository {
     const id = entry.id
     const reportId = entry.reportId
     const stored = await sealRecord(access.contents, this.toRecord(entry), PLAIN, bindingOf(id))
-    if (stored instanceof Error) return "whistleblowing_content_unavailable" as const
+    if (stored instanceof Error)
+      return new UnavailableError("whistleblowing_content_unavailable", undefined, {
+        cause: stored,
+      })
     const expected = JSON.stringify(this.toRecord(entry))
     return this.c.var.revisions
       .forActor(
-        revisionAccessOf(access, [
+        toWhistleblowingRevisionAccess(access, [
           access.record("entry_appended", reportId, [{ type: "entry", id, revision: 1 }]),
         ]),
       )
@@ -126,7 +140,7 @@ export class WhistleblowingEntryRepository {
           key,
           references,
           same: async (prior) => {
-            const opened = await openWhistleblowingEntry(access.contents, prior)
+            const opened = await WhistleblowingEntryRepository.openEntry(access.contents, prior)
             return !(opened instanceof Error) && JSON.stringify(opened) === expected
           },
         },

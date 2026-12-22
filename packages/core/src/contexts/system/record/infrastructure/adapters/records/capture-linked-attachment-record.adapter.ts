@@ -1,8 +1,4 @@
-import type {
-  Context,
-  SystemD1Context,
-  SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpenVerifyAttachmentContent } from "@open-base/core/system/attachment/interface/operations/open-verify-attachment-content"
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import { OpenAttachmentLookup } from "@open-base/core/system/attachment/interface/operations/open-attachment-lookup"
@@ -13,8 +9,7 @@ import { PreservedRecordContentValue } from "@open-base/core/system/record/domai
 import { ATTACHMENT_RECORD_FORMAT_ID } from "@open-base/core/system/attachment/lib/attachments/attachment-record-format"
 import { z } from "zod"
 
-type OperationOptions = SystemD1Context &
-  SystemDatabaseContext &
+type OperationOptions = Context &
   SystemAttachmentStorageContext &
   Readonly<{
     now: () => Date

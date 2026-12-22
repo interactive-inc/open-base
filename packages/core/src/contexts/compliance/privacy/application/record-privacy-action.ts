@@ -1,8 +1,11 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
 import { type PrivacyCorrectionTarget } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
 import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 
@@ -15,15 +18,10 @@ type Deps = Readonly<{
    */
   checkCorrection: (
     target: PrivacyCorrectionTarget,
-  ) => Promise<readonly WriteEffect[] | PrivacyCorrectionFailure>
+  ) => Promise<readonly WriteEffect[] | ApplicationError>
   requestsRepository: PrivacyRequestRepository
   actionsRepository: PrivacyActionRepository
 }>
-
-export type PrivacyCorrectionFailure =
-  | "person_revision_not_found"
-  | "employee_revision_not_found"
-  | "inquiry_correction_not_found"
 
 type Props = Readonly<{
   id: string
@@ -77,10 +75,10 @@ export class RecordPrivacyAction {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
-    if (existing) return "privacy_action_exists"
+        : new ConflictError("idempotency_key_reused")
+    if (existing) return new ConflictError("privacy_action_exists")
     const state = await this.deps.requestsRepository.readState(props.request_id)
-    if (!state) return "privacy_request_not_found"
+    if (!state) return new NotFoundError("privacy_request_not_found")
     const action = PrivacyActionEntity.record(omitKeys(props, ["key"]), {
       kind: state.request.kind,
       status: state.request.status,
@@ -89,13 +87,13 @@ export class RecordPrivacyAction {
         state.request.agent !== null,
       ),
     })
-    if (typeof action === "string") return action
+    if (action instanceof ApplicationError) return action
     const references = [
       this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
     ]
     if (props.action.kind === "correction") {
       const checked = await this.deps.checkCorrection(props.action.target)
-      if (typeof checked === "string") return checked
+      if (checked instanceof ApplicationError) return checked
       references.push(...checked)
     }
     return this.deps.actionsRepository.save(action, props.key, references)

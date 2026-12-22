@@ -1,7 +1,9 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 import type { OrganizationNoteRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-note.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
 
@@ -41,17 +43,17 @@ export class RecordOrganizationNote {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const note = OrganizationNoteEntity.change(latest, omitKeys(props, ["key"]))
-    if (typeof note === "string") return note
+    if (note instanceof ApplicationError) return note
     if (!latest) {
       if (!(await this.deps.organizationsRepository.exists(props.organization_id)))
-        return "organization_not_found"
+        return new NotFoundError("organization_not_found")
       if (
         props.department_id !== null &&
         !(await this.deps.departmentsRepository.exists(props.organization_id, props.department_id))
       )
-        return "department_not_found"
+        return new NotFoundError("department_not_found")
     }
     return this.deps.notesRepository.save(note, props.key, [])
   }

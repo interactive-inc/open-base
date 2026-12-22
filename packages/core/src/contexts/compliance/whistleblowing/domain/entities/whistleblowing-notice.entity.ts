@@ -1,12 +1,9 @@
+import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingNoticeValue,
   type WhistleblowingNotice,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
 
-export type WhistleblowingNoticeFailure =
-  | "whistleblowing_notice_human_required"
-  | "whistleblowing_notice_in_future"
-  | "whistleblowing_notice_status_invalid"
 type WhistleblowingNoticeContent =
   | { type: "attachment"; attachment_id: string; sha256: string }
   | { type: "text_hash"; sha256: string }
@@ -56,12 +53,13 @@ export class WhistleblowingNoticeEntity {
     current: WhistleblowingNotice | null,
     input: WhistleblowingNotice,
     context: Readonly<{ today: string; decidedByHuman: boolean }>,
-  ): WhistleblowingNoticeEntity | WhistleblowingNoticeFailure {
+  ): WhistleblowingNoticeEntity | ApplicationError {
     const next = new WhistleblowingNoticeValue(input)
-    if (!context.decidedByHuman) return "whistleblowing_notice_human_required"
-    if (next.informed_on > context.today) return "whistleblowing_notice_in_future"
+    if (!context.decidedByHuman) return new ForbiddenError("whistleblowing_notice_human_required")
+    if (next.informed_on > context.today)
+      return new ConflictError("whistleblowing_notice_in_future")
     if (current === null ? next.status !== "recorded" : current.status === "voided")
-      return "whistleblowing_notice_status_invalid"
+      return new ConflictError("whistleblowing_notice_status_invalid")
     return new WhistleblowingNoticeEntity({
       id: next.id,
       baseRevision: next.expected_revision,

@@ -1,10 +1,11 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
 import type { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
 import { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
 import { InvoiceRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice.repository"
@@ -15,10 +16,8 @@ import {
 } from "@open-base/core/accounting/invoice/application/record-invoice"
 import { RecordInvoicePayment } from "@open-base/core/accounting/invoice/application/record-invoice-payment"
 import {
-  InvoiceEntity,
-  invoiceApprovalPayloadOf,
-  invoiceCommandOf,
   type InvoiceSnapshot,
+  InvoiceEntity,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/services/check-invoice-original.service"
@@ -105,7 +104,7 @@ function preparation(overrides: Partial<InvoiceReferences<WriteEffect>> = {}) {
 
 function issuing(draft: InvoiceSnapshot): Readonly<InvoiceChangeValue> {
   return {
-    ...invoiceCommandOf(draft),
+    ...InvoiceEntity.commandOf(draft),
     expected_revision: 1,
     status: "issued",
     change: { type: "issued", application_number: 7 },
@@ -139,13 +138,13 @@ test("発行者を登録していない、端数処理を決めていない、�
     "invoice_tax_invalid",
   ] as const) {
     const { store, saved } = fake()
-    const { prepare } = preparation({ draft: async () => failure })
+    const { prepare } = preparation({ draft: async () => new ConflictError(failure) })
     expect(
       await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
         ...draftOf(),
         key: crypto.randomUUID(),
       }),
-    ).toBe(failure)
+    ).toMatchObject({ constructor: ConflictError, code: failure })
     expect(saved).toEqual([])
   }
 })
@@ -157,17 +156,17 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
   const key = crypto.randomUUID()
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
-      ...invoiceCommandOf(draft),
+      ...InvoiceEntity.commandOf(draft),
       key,
     }),
   ).toEqual({
     id: draft.id,
     revision: 1,
   })
-  const other = { ...invoiceCommandOf(draft), note: "Other" }
+  const other = { ...InvoiceEntity.commandOf(draft), note: "Other" }
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({ ...other, key }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect([saved, calls]).toEqual([[], []])
 })
 
@@ -175,13 +174,13 @@ test("古い版を前提にした変更は外部の確認より先に競合と�
   const draft = draftSnapshot()
   const { store, saved, reads } = fake({ latest: draft })
   const { prepare, calls } = preparation()
-  const stale = { ...invoiceCommandOf(draft), change: { type: "revised" as const } }
+  const stale = { ...InvoiceEntity.commandOf(draft), change: { type: "revised" as const } }
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...stale,
       key: crypto.randomUUID(),
     }),
-  ).toBe("invoice_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "invoice_revision_conflict" })
   expect([saved, reads, calls]).toEqual([[], [], []])
 })
 
@@ -192,7 +191,7 @@ test("交付は下書きを作った人と下書きの時刻で承認を確か�
     accountId: approver,
     authorize: async (...args) => {
       calls.push(["authorize", ...args])
-      return { approval: approvalFor(invoiceApprovalPayloadOf(draft)!), guard }
+      return { approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft)!), guard }
     },
   })
   expect(
@@ -213,15 +212,18 @@ test("仕訳の下書きを作れない交付は保存しない", async () => {
   const draft = draftSnapshot()
   const { store, saved } = fake({ latest: draft })
   const { prepare } = preparation({
-    authorize: async () => ({ approval: approvalFor(invoiceApprovalPayloadOf(draft)!), guard }),
-    effects: async () => "journal_account_invalid",
+    authorize: async () => ({
+      approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft)!),
+      guard,
+    }),
+    effects: async () => new ConflictError("journal_account_invalid"),
   })
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...issuing(draft),
       key: crypto.randomUUID(),
     }),
-  ).toBe("journal_account_invalid")
+  ).toMatchObject({ constructor: ConflictError, code: "journal_account_invalid" })
   expect(saved).toEqual([])
 })
 
@@ -229,19 +231,19 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
   const draft = draftSnapshot()
   const issued = InvoiceEntity.change(draft, issuing(draft), {
     accountId: approver,
-    approval: approvalFor(invoiceApprovalPayloadOf(draft)!),
+    approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft)!),
     drafting: null,
     original: null,
     order: null,
   })
-  if (typeof issued === "string") throw new Error(issued)
+  if (issued instanceof ApplicationError) throw issued
   const { store, saved, reads } = fake({ latest: issued.toSnapshot() })
   const { prepare, calls } = preparation({
     accountId: approver,
     authorize: async (...args) => {
       calls.push(["authorize", ...args])
       return {
-        approval: approvalFor(invoiceApprovalPayloadOf(issued.toSnapshot())!, {
+        approval: approvalFor(InvoiceEntity.approvalPayloadOf(issued.toSnapshot())!, {
           number: 9,
           author: approver,
           decider: preparer,
@@ -251,7 +253,7 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
     },
   })
   const voiding = {
-    ...invoiceCommandOf(issued.toSnapshot()),
+    ...InvoiceEntity.commandOf(issued.toSnapshot()),
     expected_revision: 2,
     status: "voided",
     change: { type: "voided", application_number: 9 },
@@ -304,7 +306,7 @@ test("受注から作る請求書は受注の条件と受注の照合を読み�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("invoice_order_mismatch")
+  ).toMatchObject({ constructor: ConflictError, code: "invoice_order_mismatch" })
   const returning = draftOf({
     kind: "return",
     original: { invoice_id: crypto.randomUUID() },
@@ -320,7 +322,7 @@ test("受注から作る請求書は受注の条件と受注の照合を読み�
       ...returning,
       key: crypto.randomUUID(),
     }),
-  ).toBe("invoice_original_invalid")
+  ).toMatchObject({ constructor: ConflictError, code: "invoice_original_invalid" })
   expect(absent.reads).toEqual(["original"])
 })
 
@@ -390,6 +392,6 @@ test("入金は消し込む先の残りを読んで照合し、記録の版に�
       ...over,
       key: crypto.randomUUID(),
     }),
-  ).toBe("invoice_overallocated")
+  ).toMatchObject({ constructor: ConflictError, code: "invoice_overallocated" })
   expect(saved).toHaveLength(1)
 })

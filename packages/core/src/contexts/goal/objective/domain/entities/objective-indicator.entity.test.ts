@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { type ObjectiveIndicatorCommand } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { expect, test } from "vitest"
 import { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
@@ -30,7 +31,7 @@ test("目標値は指標の桁数で書き、浮動小数点に変えない", ()
 
 test("改定は測る目標を変えず、廃止は内容を変えずに最後の版になる", () => {
   const first = ObjectiveIndicatorEntity.change(null, defined)
-  if (typeof first === "string") throw new Error(first)
+  if (first instanceof ApplicationError) throw first
   const revise = {
     ...defined,
     expected_revision: 1,
@@ -47,24 +48,24 @@ test("改定は測る目標を変えず、廃止は内容を変えずに最後�
       ...revise,
       objective_id: crypto.randomUUID(),
     }),
-  ).toBe("invalid_objective_indicator_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_indicator_transition" })
   const retire = { ...defined, expected_revision: 1, action: "retire" as const }
   expect(
     ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), {
       ...retire,
       target: "31.0",
     }),
-  ).toBe("invalid_objective_indicator_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_indicator_transition" })
   const retired = ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), retire)
-  if (typeof retired === "string") throw new Error(retired)
+  if (retired instanceof ApplicationError) throw retired
   expect(
     ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(retired), {
       ...revise,
       expected_revision: 2,
     }),
-  ).toBe("objective_indicator_retired")
-  expect(ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), defined)).toBe(
-    "objective_indicator_revision_conflict",
+  ).toMatchObject({ constructor: ConflictError, code: "objective_indicator_retired" })
+  expect(ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), defined)).toMatchObject(
+    { constructor: ConflictError, code: "objective_indicator_revision_conflict" },
   )
 })
 

@@ -1,9 +1,10 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import { expect, test } from "vitest"
 import {
@@ -11,10 +12,8 @@ import {
   type FixedAssetReferences,
 } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset"
 import {
-  fixedAssetApprovalPayloadOf,
-  fixedAssetCommandOf,
-  type FixedAssetEntity,
   type FixedAssetSnapshot,
+  FixedAssetEntity,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
 import type { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
 import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
@@ -79,7 +78,7 @@ function fake(state: {
     thresholdYen: 500000,
     authorize: async (number, author, submittedAt) => {
       calls.push(`authorize:${number}:${author}:${submittedAt}`)
-      const payload = state.latest && fixedAssetApprovalPayloadOf(state.latest)
+      const payload = state.latest && FixedAssetEntity.approvalPayloadOf(state.latest)
       if (!payload) throw new Error("no payload")
       return { approval: approvalFor(payload, { number }), guard: approvalGuard }
     },
@@ -109,7 +108,7 @@ const next = (
   snapshot: FixedAssetSnapshot,
   extra: Partial<FixedAssetChangeValue>,
 ): Readonly<FixedAssetChangeValue> => ({
-  ...fixedAssetCommandOf(snapshot),
+  ...FixedAssetEntity.commandOf(snapshot),
   expected_revision: snapshot.expected_revision + 1,
   ...extra,
 })
@@ -141,7 +140,7 @@ test("基準以上の登録は承認を求め、今日ない組織の単位で�
       ...assetOf(),
       key: crypto.randomUUID(),
     }),
-  ).toBe("fixed_asset_approval_required")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_approval_required" })
   expect(large.saved).toEqual([])
   const closed = fake({ unit: false })
   expect(
@@ -152,7 +151,7 @@ test("基準以上の登録は承認を求め、今日ない組織の単位で�
       ...assetOf({ organization_unit_id: unitId }),
       key: crypto.randomUUID(),
     }),
-  ).toBe("fixed_asset_organization_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_organization_unavailable" })
 })
 
 test("登録は下書きを記録した人と下書きの版の時刻で承認を確かめ、承認の検査を同じバッチに並べる", async () => {
@@ -179,7 +178,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     contextOf({ thresholdYen: 500000 }),
   )
   const replay = fake({ replay: { snapshot, revision: 1 } })
-  const command = fixedAssetCommandOf(snapshot)
+  const command = FixedAssetEntity.commandOf(snapshot)
   expect(
     await new RecordFixedAsset(unitContext, {
       ...replay.context,
@@ -201,7 +200,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       name: "Other",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(replay.saved).toEqual([])
   const stale = fake({ latest: snapshot })
   expect(
@@ -212,7 +211,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...command,
       key: "other",
     }),
-  ).toBe("fixed_asset_revision_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_revision_conflict" })
 })
 
 const disposal = {
@@ -266,7 +265,7 @@ test("締めた期間の除却は記録せず、仕訳の勘定科目が無け�
       ...command,
       key: crypto.randomUUID(),
     }),
-  ).toBe("fixed_asset_period_closed")
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_period_closed" })
   expect(closed.saved).toEqual([])
   const plain = fake({ latest, journal: false })
   await new RecordFixedAsset(unitContext, {

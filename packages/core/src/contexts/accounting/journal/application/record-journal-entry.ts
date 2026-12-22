@@ -1,8 +1,10 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import type { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 import type { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import {
   planJournalEntry,
   type JournalEntryChecks,
@@ -69,7 +71,7 @@ export class RecordJournalEntry {
 
   async execute(props: Props) {
     const plan = await planJournalEntry(this.deps, omitKeys(props, ["key"]), props.key)
-    if (typeof plan === "string") return plan
+    if (plan instanceof ApplicationError) return plan
     if ("replay" in plan) return plan.replay
     return this.deps.journalEntryRepository.save(plan.entry, props.key, plan.references)
   }

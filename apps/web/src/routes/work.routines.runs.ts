@@ -1,9 +1,9 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { executionInput, executionQuery } from "@open-base/core/work/routine/interface/work-input"
-import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
 import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
@@ -33,13 +33,8 @@ export const POST = factory.createHandlers(
     const access = c.var.routineAccess
     const input = c.req.valid("json")
     const repository = new WorkExecutionRepository(c)
-    try {
-      const result = await repository.record(access, input)
-      return c.json(result)
-    } catch (error) {
-      if (error instanceof WorkExecutionConflict)
-        throw new HTTPException(409, { message: error.message })
-      throw error
-    }
+    const result = await repository.record(access, input)
+    if (result instanceof ApplicationError) throw toHttpException(result)
+    return c.json(result)
   },
 )

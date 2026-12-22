@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -22,7 +23,7 @@ const guard = fakeWriteEffect({ name: "tree" })
 function fake(
   state: {
     latest?: DepartmentCommand
-    tree?: DepartmentCommand[] | "overflow"
+    tree?: DepartmentCommand[] | ConflictError
     revisions?: number
     organization?: boolean
   } = {},
@@ -36,8 +37,8 @@ function fake(
     departmentsRepository: repositoryFake(OrganizationDepartmentRepository, {
       load: async () => ({ replay: null, latest: state.latest ?? null }),
       readTree: async () =>
-        state.tree === "overflow"
-          ? ("overflow" as const)
+        state.tree instanceof ConflictError
+          ? state.tree
           : { departments: state.tree ?? [], revisions: state.revisions ?? 0 },
       requireTreeUnchanged: (id: string, revisions: number) => {
         checked.push([id, revisions])
@@ -78,12 +79,12 @@ test("保存する版で前の版を置き換えてから循環を確かめる",
     [periodOf("2027-04-01", "2028-04-01"), periodOf("2028-04-01", null, { parent_id: child })],
     { expected_revision: 1 },
   )
-  expect(
-    await new RecordOrganizationDepartment(unitContext, context).execute({
-      ...moved,
-      key: "key",
-    }),
-  ).toBe("department_cycle")
+  const departmentCycle = await new RecordOrganizationDepartment(unitContext, context).execute({
+    ...moved,
+    key: "key",
+  })
+  expect(departmentCycle).toBeInstanceOf(ConflictError)
+  expect(departmentCycle).toMatchObject({ code: "department_cycle" })
   expect(saved).toEqual([])
 })
 
@@ -92,37 +93,48 @@ test("親の期間に覆われない子と知らない親を拒否する", async
     ending: { type: "closed" },
   })
   const { context } = fake({ tree: [closed] })
-  expect(
-    await new RecordOrganizationDepartment(unitContext, context).execute({
-      ...departmentOf(child, [periodOf("2027-04-01", null, { parent_id: parent })]),
-      key: "key",
-    }),
-  ).toBe("department_parent_period_uncovered")
+  const departmentParentPeriodUncovered = await new RecordOrganizationDepartment(
+    unitContext,
+    context,
+  ).execute({
+    ...departmentOf(child, [periodOf("2027-04-01", null, { parent_id: parent })]),
+    key: "key",
+  })
+  expect(departmentParentPeriodUncovered).toBeInstanceOf(ConflictError)
+  expect(departmentParentPeriodUncovered).toMatchObject({
+    code: "department_parent_period_uncovered",
+  })
   const empty = fake()
-  expect(
-    await new RecordOrganizationDepartment(unitContext, empty.context).execute({
-      ...departmentOf(child, [periodOf("2027-04-01", null, { parent_id: parent })]),
-      key: "key",
-    }),
-  ).toBe("department_parent_outside_organization")
+  const departmentParentOutsideOrganization = await new RecordOrganizationDepartment(
+    unitContext,
+    empty.context,
+  ).execute({
+    ...departmentOf(child, [periodOf("2027-04-01", null, { parent_id: parent })]),
+    key: "key",
+  })
+  expect(departmentParentOutsideOrganization).toBeInstanceOf(ConflictError)
+  expect(departmentParentOutsideOrganization).toMatchObject({
+    code: "department_parent_outside_organization",
+  })
 })
 
 test("記録の無い組織と上限を超える組織には部署を足さない", async () => {
-  expect(
-    await new RecordOrganizationDepartment(
-      unitContext,
-      fake({ organization: false }).context,
-    ).execute({
-      ...root,
-      key: "key",
-    }),
-  ).toBe("organization_not_found")
-  expect(
-    await new RecordOrganizationDepartment(unitContext, fake({ tree: "overflow" }).context).execute(
-      {
-        ...root,
-        key: "key",
-      },
-    ),
-  ).toBe("organization_department_limit")
+  const organizationNotFound = await new RecordOrganizationDepartment(
+    unitContext,
+    fake({ organization: false }).context,
+  ).execute({
+    ...root,
+    key: "key",
+  })
+  expect(organizationNotFound).toBeInstanceOf(NotFoundError)
+  expect(organizationNotFound).toMatchObject({ code: "organization_not_found" })
+  const organizationDepartmentLimit = await new RecordOrganizationDepartment(
+    unitContext,
+    fake({ tree: new ConflictError("organization_department_limit") }).context,
+  ).execute({
+    ...root,
+    key: "key",
+  })
+  expect(organizationDepartmentLimit).toBeInstanceOf(ConflictError)
+  expect(organizationDepartmentLimit).toMatchObject({ code: "organization_department_limit" })
 })

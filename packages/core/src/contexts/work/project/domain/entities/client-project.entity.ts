@@ -1,10 +1,10 @@
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { type ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import { z } from "zod"
 import {
   ClientProjectChangeValue,
   type ClientProjectChange,
 } from "@open-base/core/work/project/domain/values/client-project-change.value"
-import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
 
 const source = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("local") }),
@@ -91,9 +91,9 @@ export class ClientProjectEntity {
     this.provenance = props.provenance
     Object.freeze(this)
   }
-  static restore(value: unknown) {
+  static restore(value: unknown): ClientProjectEntity | UnavailableError {
     if (!value || typeof value !== "object" || Array.isArray(value))
-      throw new ClientProjectError(503, "invalid_project_snapshot")
+      return new UnavailableError("invalid_project_snapshot")
     const source = value as Record<string, unknown>
     const reference_sources = source.reference_sources
     const fields = omitKeys(source, ["reference_sources"])
@@ -110,12 +110,15 @@ export class ClientProjectEntity {
     return ClientProjectEntity.fromVersion(command, provenance)
   }
 
-  private static fromVersion(command: ClientProjectChangeValue, provenance: Sources | null) {
+  private static fromVersion(
+    command: ClientProjectChangeValue,
+    provenance: Sources | null,
+  ): ClientProjectEntity | UnavailableError {
     if (
       command.action.kind === "project" &&
       Boolean(command.action.offering_id) !== Boolean(provenance?.offering)
     )
-      throw new ClientProjectError(503, "invalid_project_snapshot")
+      return new UnavailableError("invalid_project_snapshot")
     return new ClientProjectEntity({
       kind: command.action.kind,
       name: "name" in command.action ? command.action.name : undefined,
@@ -146,13 +149,13 @@ export class ClientProjectEntity {
     previous: ClientProjectEntity | null,
     input: ClientProjectChange,
     resolved: { customer?: ReferenceSource; offering?: ReferenceSource },
-  ) {
+  ): ClientProjectEntity | ApplicationError {
     const prior = previous
     const command = ClientProjectChangeValue.parse(input)
-    if (!command.follows(prior)) throw new ClientProjectError(409, "client_project_write_conflict")
+    if (!command.follows(prior)) return new ConflictError("client_project_write_conflict")
     if (command.action.kind === "effort") {
       if (prior?.kind === "effort" && prior.projectId !== command.action.project_id)
-        throw new ClientProjectError(409, "client_project_write_conflict")
+        return new ConflictError("client_project_write_conflict")
       return ClientProjectEntity.fromVersion(command, null)
     }
     const before = prior?.kind === "project" ? prior : null
@@ -165,14 +168,14 @@ export class ClientProjectEntity {
             before.status === "cancelled" ||
             before.status === "completed")))
     )
-      throw new ClientProjectError(409, "project_allocation_fixed")
+      return new ConflictError("project_allocation_fixed")
     if (
       command.action.allocation &&
       !before &&
       command.action.status !== "planned" &&
       command.action.status !== "active"
     )
-      throw new ClientProjectError(409, "invalid_project_allocation")
+      return new ConflictError("invalid_project_allocation")
     const customer =
       before?.customerId === command.action.customer_id
         ? previous?.provenance?.customer
@@ -183,9 +186,9 @@ export class ClientProjectEntity {
         ? previous?.provenance?.offering
         : resolved.offering
     if (!customer || (command.action.offering_id && !offering))
-      throw new ClientProjectError(409, "client_project_reference_unavailable")
+      return new ConflictError("client_project_reference_unavailable")
     if (command.action.allocation && (customer.kind !== "local" || offering?.kind !== "local"))
-      throw new ClientProjectError(409, "project_allocation_local_only")
+      return new ConflictError("project_allocation_local_only")
     return ClientProjectEntity.fromVersion(command, { customer, offering: offering ?? null })
   }
 }

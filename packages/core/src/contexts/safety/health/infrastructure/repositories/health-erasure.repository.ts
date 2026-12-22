@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { type HealthRecordType } from "@open-base/core/safety/health/lib/health-record-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -115,7 +116,7 @@ export class HealthErasureRepository {
       return { erased: targets.length }
     } catch (error) {
       if (error instanceof Error && /malformed JSON|catalog_revision_conflict/i.test(error.message))
-        return "catalog_write_conflict" as const
+        return new ConflictError("catalog_write_conflict", undefined, { cause: error })
       throw error
     }
   }

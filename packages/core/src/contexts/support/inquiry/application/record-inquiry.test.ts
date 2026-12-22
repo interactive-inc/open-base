@@ -1,7 +1,8 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import {
   type StoredInquiry,
@@ -35,7 +36,7 @@ function fake(
     latest?: Readonly<InquiryChangeValue>
     replay?: { snapshot: Readonly<InquiryChangeValue>; revision: number }
     current?: Partial<Omit<InquiryState, "inquiry">>
-    requester?: "person_not_found"
+    requester?: NotFoundError
     assignee?: "inquiry_assignee_inactive"
     canReadEscalated?: boolean
   } = {},
@@ -88,16 +89,16 @@ test("最初の版は相手を確かめ、確かめた条件を保存と同じ�
   })
   expect(asked).toEqual(["requester:person", `assignee:${principalId}`])
   expect(saved[0]?.references).toEqual([guardOf("requester"), guardOf("assignee")])
-  const missing = fake({ requester: "person_not_found" })
-  expect(
-    await new RecordInquiry(unitContext, {
-      ...missing.context,
-      ...missing.preparation,
-    }).execute({
-      ...inquiry,
-      key: "key",
-    }),
-  ).toBe("person_not_found")
+  const missing = fake({ requester: new NotFoundError("person_not_found") })
+  const personNotFound = await new RecordInquiry(unitContext, {
+    ...missing.context,
+    ...missing.preparation,
+  }).execute({
+    ...inquiry,
+    key: "key",
+  })
+  expect(personNotFound).toBeInstanceOf(NotFoundError)
+  expect(personNotFound).toMatchObject({ code: "person_not_found" })
   expect(missing.saved).toEqual([])
 })
 
@@ -115,15 +116,15 @@ test("後の版は相手を確かめ直さず、担当者が替わったとき�
   ).toEqual({ id: latest.id, revision: 2 })
   expect(status.asked).toEqual([])
   const inactive = fake({ latest, assignee: "inquiry_assignee_inactive" })
-  expect(
-    await new RecordInquiry(unitContext, {
-      ...inactive.context,
-      ...inactive.preparation,
-    }).execute({
-      ...nextOf(latest, { assignee_id: principalId }),
-      key: "key",
-    }),
-  ).toBe("inquiry_assignee_inactive")
+  const inquiryAssigneeInactive = await new RecordInquiry(unitContext, {
+    ...inactive.context,
+    ...inactive.preparation,
+  }).execute({
+    ...nextOf(latest, { assignee_id: principalId }),
+    key: "key",
+  })
+  expect(inquiryAssigneeInactive).toBeInstanceOf(ConflictError)
+  expect(inquiryAssigneeInactive).toMatchObject({ code: "inquiry_assignee_inactive" })
   expect(inactive.saved).toEqual([])
 })
 
@@ -139,13 +140,16 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     id: inquiry.id,
     revision: 1,
   })
-  expect(
-    await new RecordInquiry(unitContext, { ...context, ...preparation }).execute({
-      ...inquiry,
-      reason: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+  const idempotencyKeyReused = await new RecordInquiry(unitContext, {
+    ...context,
+    ...preparation,
+  }).execute({
+    ...inquiry,
+    reason: "Other",
+    key: "key",
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(saved).toEqual([])
 })
 
@@ -153,15 +157,15 @@ test("引き上げた事案の問い合わせは読める人にだけ見え、�
   const latest = inquiryOf()
   const next = nextOf(latest, { status: "in_progress" })
   const hidden = fake({ latest, current: { escalated: true } })
-  expect(
-    await new RecordInquiry(unitContext, {
-      ...hidden.context,
-      ...hidden.preparation,
-    }).execute({
-      ...next,
-      key: "key",
-    }),
-  ).toBe("inquiry_not_found")
+  const inquiryNotFound = await new RecordInquiry(unitContext, {
+    ...hidden.context,
+    ...hidden.preparation,
+  }).execute({
+    ...next,
+    key: "key",
+  })
+  expect(inquiryNotFound).toBeInstanceOf(NotFoundError)
+  expect(inquiryNotFound).toMatchObject({ code: "inquiry_not_found" })
   const allowed = fake({ latest, current: { escalated: true }, canReadEscalated: true })
   expect(
     await new RecordInquiry(unitContext, {
@@ -176,14 +180,14 @@ test("引き上げた事案の問い合わせは読める人にだけ見え、�
     revision: 2,
   })
   const erased = fake({ latest, current: { erased: true } })
-  expect(
-    await new RecordInquiry(unitContext, {
-      ...erased.context,
-      ...erased.preparation,
-    }).execute({
-      ...next,
-      key: "key",
-    }),
-  ).toBe("inquiry_erased")
+  const inquiryErased = await new RecordInquiry(unitContext, {
+    ...erased.context,
+    ...erased.preparation,
+  }).execute({
+    ...next,
+    key: "key",
+  })
+  expect(inquiryErased).toBeInstanceOf(ConflictError)
+  expect(inquiryErased).toMatchObject({ code: "inquiry_erased" })
   expect([...hidden.saved, ...erased.saved]).toEqual([])
 })

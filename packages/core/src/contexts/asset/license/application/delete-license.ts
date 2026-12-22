@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -23,9 +24,12 @@ export class DeleteLicense {
 
   async execute(props: Props) {
     const result = await this.deps.licenseRepository.delete(new RevisionToDelete(props))
-    if (result === "catalog_record_unavailable") return "license_unavailable"
-    if (result === "catalog_revision_conflict") return "license_revision_conflict"
-    if (typeof result === "string") return "license_referenced"
+    if (result instanceof NotFoundError)
+      return new NotFoundError("license_unavailable", undefined, { cause: result })
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+      return new ConflictError("license_revision_conflict", undefined, { cause: result })
+    if (result instanceof ApplicationError)
+      return new ConflictError("license_referenced", undefined, { cause: result })
     return result
   }
 }

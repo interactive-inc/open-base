@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -114,7 +115,7 @@ test("無い組織、在籍しない責任者、閲覧できないか古い上�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_organization_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_organization_unavailable" })
   const absent = fake({ employees: false })
   expect(
     await new RecordObjective(unitContext, absent.context).execute({
@@ -123,7 +124,7 @@ test("無い組織、在籍しない責任者、閲覧できないか古い上�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_owner_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_owner_unavailable" })
   const hidden = fake({
     chain: [
       {
@@ -139,7 +140,7 @@ test("無い組織、在籍しない責任者、閲覧できないか古い上�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_parent_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_parent_unavailable" })
   const stale = fake({ chain: [{ revision: 3, snapshot: company }] })
   expect(
     await new RecordObjective(unitContext, stale.context).execute({
@@ -148,7 +149,7 @@ test("無い組織、在籍しない責任者、閲覧できないか古い上�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_parent_unavailable")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_parent_unavailable" })
   for (const run of [closed, absent, hidden, stale]) expect(run.saved).toEqual([])
 })
 
@@ -167,7 +168,7 @@ test("上位をたどって自分に戻る指定と、深すぎる階層を拒�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_parent_cycle")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_parent_cycle" })
   const deep = fake({
     chain: Array.from({ length: 5 }, () => ({ revision: 2, snapshot: company })),
   })
@@ -178,7 +179,7 @@ test("上位をたどって自分に戻る指定と、深すぎる階層を拒�
       ...command,
       key: "key",
     }),
-  ).toBe("objective_hierarchy_too_deep")
+  ).toMatchObject({ constructor: ConflictError, code: "objective_hierarchy_too_deep" })
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
@@ -203,6 +204,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       title: "Other",
       key: "key",
     }),
-  ).toBe("idempotency_key_reused")
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(replayed.saved).toEqual([])
 })

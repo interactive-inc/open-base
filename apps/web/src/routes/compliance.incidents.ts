@@ -1,12 +1,14 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { incidentFailure, incidentCalendar } from "@/api/http/incident-http"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
 import { RecordIncident } from "@open-base/core/compliance/incident/application/record-incident"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 
@@ -56,7 +58,7 @@ export const POST = factory.createHandlers(
       now: actor.now,
     })
     const result = await recordIncident.execute({ ...command, key: key.data })
-    if (typeof result === "string") incidentFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

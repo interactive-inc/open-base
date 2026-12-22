@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
 import { type HealthRecordType } from "@open-base/core/safety/health/lib/health-record-rules"
@@ -28,7 +29,7 @@ function fake(candidates: HealthErasureCandidate[], conflict = false) {
         readCandidates: async () => candidates,
         erase: async (targets: ReadonlyArray<HealthErasureTarget>) => {
           erased.push([...targets])
-          return conflict ? ("catalog_write_conflict" as const) : { erased: targets.length }
+          return conflict ? new ConflictError("catalog_write_conflict") : { erased: targets.length }
         },
       }),
     },
@@ -86,7 +87,7 @@ test("AIの要求と、読んだ後に版が足された競合は消さない", 
         decidedByHuman: false,
       },
     }),
-  ).toBe("health_human_required")
+  ).toMatchObject({ constructor: ForbiddenError, code: "health_human_required" })
   expect(
     await new EraseExpiredHealthRecords(unitContext, fake([old], true).context).execute({
       ...command,
@@ -95,5 +96,5 @@ test("AIの要求と、読んだ後に版が足された競合は消さない", 
         decidedByHuman: true,
       },
     }),
-  ).toBe("catalog_write_conflict")
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })

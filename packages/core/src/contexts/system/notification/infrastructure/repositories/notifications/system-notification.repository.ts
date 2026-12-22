@@ -2,7 +2,7 @@ import { type NotificationDeliveryEntity } from "@open-base/core/system/notifica
 import { type NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
 import { type AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { type NotificationDeliveryId } from "@open-base/core/system/notification/lib/notifications/notification-delivery-id"
-import { type Context } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
 import {
   notificationPublicationStatements,

@@ -1,10 +1,13 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import type { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
-import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 import {
   ObjectiveVisibilityService,
@@ -64,26 +67,26 @@ export class RecordObjective {
       const stored = omitKeys(replay.snapshot, ["created_by", "status"])
       return sameJson(stored, command)
         ? { id: stored.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     }
     const viewer = props.viewer
     const objective = ObjectiveEntity.change(latest, command, { employeeId: viewer.employeeId })
-    if (typeof objective === "string") return objective
+    if (objective instanceof ApplicationError) return objective
     if (
       objective.checksOrganization &&
       !(await this.deps.units.isActiveOn(command.organization_id, props.today))
     )
-      return "objective_organization_unavailable"
+      return new ConflictError("objective_organization_unavailable")
     if (
       objective.checksOwner &&
       !(await this.deps.employees.allActiveOn([command.owner_id], props.today))
     )
-      return "objective_owner_unavailable"
+      return new ConflictError("objective_owner_unavailable")
     if (
       objective.addedViewers.length > 0 &&
       !(await this.deps.employees.allActiveOn(objective.addedViewers, props.today))
     )
-      return "objective_viewer_unavailable"
+      return new ConflictError("objective_viewer_unavailable")
     const references: WriteEffect[] = []
     if (objective.checksParent && command.parent) {
       const chain = await this.deps.objectivesRepository.ancestors(command.parent.id)
@@ -94,10 +97,11 @@ export class RecordObjective {
         parent.snapshot.status !== "active" ||
         !objectiveVisibilityService.canViewObjective(parent.snapshot, viewer)
       )
-        return "objective_parent_unavailable"
-      if (chain.some((step) => step.snapshot.id === command.id)) return "objective_parent_cycle"
+        return new ConflictError("objective_parent_unavailable")
+      if (chain.some((step) => step.snapshot.id === command.id))
+        return new ConflictError("objective_parent_cycle")
       if (chain.length >= objectiveFieldsRules.MAX_OBJECTIVE_DEPTH)
-        return "objective_hierarchy_too_deep"
+        return new ConflictError("objective_hierarchy_too_deep")
       references.push(
         this.deps.objectivesRepository.requireVisible(command.parent, viewer),
         this.deps.objectivesRepository.requireUnchanged(

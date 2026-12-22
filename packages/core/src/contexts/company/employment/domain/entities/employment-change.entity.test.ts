@@ -1,3 +1,4 @@
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { test, expect } from "vitest"
 import { EmploymentChangeEntity } from "@open-base/core/company/employment/domain/entities/employment-change.entity"
@@ -31,8 +32,8 @@ const change: Omit<CompanyChangeInput, "actorAccountId"> = {
 }
 
 test("更新権限から登録や取消に切り替えられず、別会社と別の資源も混ぜられない", () => {
-  expect(EmploymentChangeEntity.plan("create", actor, change)).toBe("forbidden")
-  expect(EmploymentChangeEntity.plan("delete", actor, change)).toBe("forbidden")
+  expect(EmploymentChangeEntity.plan("create", actor, change)).toBeInstanceOf(CompanyForbiddenError)
+  expect(EmploymentChangeEntity.plan("delete", actor, change)).toBeInstanceOf(CompanyForbiddenError)
   for (const extra of [
     { ...employment, id: "other", organizationId: "other" },
     { ...employment, revision: 1 },
@@ -52,8 +53,7 @@ test("更新権限から登録や取消に切り替えられず、別会社と�
 test("保存は検証済みの雇用変更だけを受け取り、依頼者は認証した主体に固定する", async () => {
   const request = { ...change, actorAccountId: "other" }
   const aggregate = EmploymentChangeEntity.plan("update", actor, request)
-  if (aggregate instanceof Error || aggregate === "forbidden")
-    throw new Error("expected valid employment")
+  if (aggregate instanceof Error) throw new Error("expected valid employment")
   const saved: string[] = []
   const repository = new EmploymentChangeRepository(unitContext)
   const append: Parameters<EmploymentChangeRepository["save"]>[0] = async (entry) => {

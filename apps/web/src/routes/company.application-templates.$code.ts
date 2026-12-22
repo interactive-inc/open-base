@@ -1,19 +1,18 @@
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
-import {
-  loadSystemProcedure,
-  parseSystemProcedureInputSchema,
-  parseSystemProcedurePolicy,
-  publishSystemProcedure,
-  systemProcedureRepository,
-} from "@/api/http/application-templates/lib/system-procedure-route"
+import { loadSystemProcedure } from "@/api/http/application-templates/lib/load-system-procedure"
+import { parseSystemProcedureInputSchema } from "@/api/http/application-templates/lib/parse-system-procedure-input-schema"
+import { parseSystemProcedurePolicy } from "@/api/http/application-templates/lib/parse-system-procedure-policy"
+import { publishSystemProcedure } from "@/api/http/application-templates/lib/publish-system-procedure"
+import { systemProcedureRepository } from "@/api/http/application-templates/lib/system-procedure-repository"
 import { factory } from "@/api/http/factory"
 import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
-import { verifyBearer } from "@/api/http/verify-bearer"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import {
   ConflictError as ApplicationConflictError,
+  NotFoundError as ApplicationNotFoundError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
 import {
@@ -136,16 +135,18 @@ export const PUT = factory.createHandlers(
       policy,
       completionOperationKey: current.completionOperationKey,
     })
-    if (updated === "revision_conflict") {
+    if (updated instanceof ApplicationConflictError) {
       throw toHttpException(
         new ApplicationConflictError(
           "template was updated by another administrator",
           "template_revision_conflict",
+          { cause: updated },
         ),
       )
     }
     if (updated instanceof Error) throw new InternalError("failed to update template")
-    const number = await systemProcedureRepository(c).findNumber(updated.key)
+    const repository = systemProcedureRepository(c)
+    const number = await repository.findNumber(updated.key)
     if (number instanceof Error || number === null) {
       throw new InternalError("failed to load template number")
     }
@@ -195,12 +196,13 @@ export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
     expectedRevision: current.revision,
     retiredAt: new Date(c.env.NOW ?? Date.now()),
   })
-  if (retired === "not_found") throw new NotFoundError("template not found")
-  if (retired === "revision_conflict") {
+  if (retired instanceof ApplicationNotFoundError) throw new NotFoundError("template not found")
+  if (retired instanceof ApplicationConflictError) {
     throw toHttpException(
       new ApplicationConflictError(
         "template was updated by another administrator",
         "template_revision_conflict",
+        { cause: retired },
       ),
     )
   }

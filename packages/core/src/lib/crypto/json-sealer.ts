@@ -1,42 +1,24 @@
-import { UnavailableError } from "@open-base/core/lib/errors"
+import { decodeBase64 } from "@open-base/core/lib/crypto/decode-base64"
+import {
+  ENVELOPE_VERSION,
+  MAX_KEY_ID,
+  NONCE_BYTE_LENGTH,
+  parseEnvelope,
+  type SealedEnvelope,
+} from "@open-base/core/lib/crypto/sealed-envelope"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
+import { UnavailableError } from "@open-base/core/lib/errors"
 
 /** 鍵は256ビット。base64で環境変数に置く。 */
 const KEY_BYTE_LENGTH = 32
 
-/** AES-GCMのnonce。値ごとに乱数で作る96ビット。 */
-const NONCE_BYTE_LENGTH = 12
-
-/** 封筒の形の版。形を変えるときに上げる。 */
-const ENVELOPE_VERSION = 1
-
 /** 関連データの先頭に置く用途の名前。別の用途の暗号文と取り違えないため。 */
 const ASSOCIATED_DATA_LABEL = "open-base/sealed-json/v1"
-
-/** 鍵の識別子の上限。D1の整数と比べられる範囲に限る。 */
-const MAX_KEY_ID = 2147483647
-
-/**
- * 暗号化したJSONの値。`kid` は暗号化に使った鍵の識別子、`iv` はnonce、`ct` は認証の符号を含む暗号文で、
- * どちらもbase64。平文の値も、平文の長さ以外の性質も持たない。
- */
-export type SealedEnvelope = Readonly<{ v: 1; kid: number; iv: string; ct: string }>
 
 /**
  * 暗号文を結び付ける行。表、行の識別子、版を関連データに入れ、別の表や行や版へ暗号文を移すと開けなくする。
  */
 export type SealedBinding = Readonly<{ table: string; id: string; revision: number }>
-
-function decodeBase64(value: string): Uint8Array<ArrayBuffer> | null {
-  try {
-    const binary = atob(value)
-    const bytes = new Uint8Array(binary.length)
-    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
-    return bytes
-  } catch {
-    return null
-  }
-}
 
 function associatedData(binding: SealedBinding, kid: number) {
   return new TextEncoder().encode(
@@ -186,106 +168,5 @@ export class JsonSealer {
   }
 }
 
-function parseEnvelope(value: unknown) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null
-  const record = value as Record<string, unknown>
-  if (Object.keys(record).some((key) => !["v", "kid", "iv", "ct"].includes(key))) return null
-  if (record.v !== ENVELOPE_VERSION) return null
-  const kid = record.kid
-  if (typeof kid !== "number" || !Number.isSafeInteger(kid) || kid < 1 || kid > MAX_KEY_ID)
-    return null
-  const iv = typeof record.iv === "string" ? decodeBase64(record.iv) : null
-  const ct = typeof record.ct === "string" ? decodeBase64(record.ct) : null
-  if (iv === null || iv.length !== NONCE_BYTE_LENGTH || ct === null || ct.length < 16) return null
-  return { kid, iv, ct }
-}
-
 /** 値を封筒にして返す側の接続点。各contextの封の接続点はこの形を使う。 */
 export type JsonSealerPort = Pick<JsonSealer, "seal" | "open">
-
-/**
- * 記録の値を、平文で残す項目と封筒に分ける。平文の項目はそのまま、残りの項目は `sealed` の封筒に入れる。平文の項目
- * は問い合わせ、制約、triggerが使う項目に限る。
- */
-export async function sealRecord(
-  sealer: JsonSealerPort,
-  value: Readonly<Record<string, unknown>>,
-  plain: ReadonlyArray<string>,
-  binding: SealedBinding,
-): Promise<Record<string, unknown> | UnavailableError> {
-  if ("sealed" in value)
-    return new UnavailableError("記録が封筒の名前の項目を持ちます", "sealed_json_value_invalid")
-  const kept: Record<string, unknown> = {}
-  const secret: Record<string, unknown> = {}
-  for (const [key, item] of Object.entries(value))
-    if (plain.includes(key)) kept[key] = item
-    else secret[key] = item
-  const sealed = await sealer.seal(secret, binding)
-  if (sealed instanceof Error) return sealed
-  return { ...kept, sealed }
-}
-
-/**
- * `sealRecord` で保存した値を開き、平文の項目と封筒の中の項目を一つの値に戻す。平文の項目と封筒の中の項目が重なれば、
- * 書き換えられたとして失敗を返す。
- */
-export async function openRecord(
-  sealer: JsonSealerPort,
-  stored: unknown,
-  binding: SealedBinding,
-): Promise<Record<string, unknown> | UnavailableError> {
-  if (typeof stored !== "object" || stored === null || Array.isArray(stored))
-    return new UnavailableError("暗号化した記録の形が不正です", "sealed_json_envelope_invalid")
-  const { sealed, ...kept } = stored as Record<string, unknown>
-  const secret = await sealer.open(sealed, binding)
-  if (secret instanceof Error)
-    return secret instanceof UnavailableError
-      ? secret
-      : new UnavailableError("暗号化した値を開けません", "sealed_json_open_failed")
-  if (typeof secret !== "object" || secret === null || Array.isArray(secret))
-    return new UnavailableError("暗号化した記録の形が不正です", "sealed_json_envelope_invalid")
-  for (const key of Object.keys(secret))
-    if (key in kept)
-      return new UnavailableError("暗号化した記録の形が不正です", "sealed_json_envelope_invalid")
-  return { ...kept, ...(secret as Record<string, unknown>) }
-}
-
-/** 封筒の鍵の識別子。封筒の形が崩れていれば null。 */
-export function envelopeKeyId(envelope: unknown) {
-  return parseEnvelope(envelope)?.kid ?? null
-}
-
-/**
- * 封筒を今の鍵で暗号化し直す。古い封筒を開き、同じ値を同じ結び付け先で今の鍵で暗号化し、新しい封筒も開いて、二つの
- * 値が同じであることを確かめてから新しい封筒を返す。今の鍵の識別子が古い封筒の識別子より大きくなければ断る。鍵の
- * 識別子を下げず、同じ識別子のまま暗号文だけを替えないため。データベースは封筒を開けないので、中身が同じことはここで
- * 確かめる。
- */
-export async function resealEnvelope(
-  sealer: JsonSealerPort,
-  envelope: unknown,
-  binding: SealedBinding,
-): Promise<SealedEnvelope | UnavailableError> {
-  const from = envelopeKeyId(envelope)
-  if (from === null)
-    return new UnavailableError("暗号化した値の形が不正です", "sealed_json_envelope_invalid")
-  const value = await sealer.open(envelope, binding)
-  if (value instanceof Error)
-    return value instanceof UnavailableError
-      ? value
-      : new UnavailableError("暗号化した値を開けません", "sealed_json_open_failed")
-  const next = await sealer.seal(value, binding)
-  if (next instanceof Error) return next
-  if (next.kid <= from)
-    return new UnavailableError(
-      "暗号化し直す鍵の識別子が元の鍵より大きくありません",
-      "sealed_json_key_not_newer",
-    )
-  const reopened = await sealer.open(next, binding)
-  if (reopened instanceof Error || JSON.stringify(reopened) !== JSON.stringify(value))
-    return new UnavailableError(
-      "暗号化し直した値が元の値と一致しません",
-      "sealed_json_reseal_mismatch",
-    )
-  return next
-}

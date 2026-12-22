@@ -1,15 +1,10 @@
+import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   PrivacyVerificationValue,
   type PrivacyVerificationChange,
 } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
 import { type PrivacyRequestStatus } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import { privacyTransitionRules } from "@open-base/core/compliance/privacy/lib/privacy-transition-rules"
-
-export type PrivacyVerificationFailure =
-  | "privacy_request_closed"
-  | "privacy_agent_absent"
-  | "privacy_verified_in_future"
-  | "privacy_human_verification_required"
 
 export type PrivacyVerificationContext = Readonly<{
   status: PrivacyRequestStatus
@@ -61,13 +56,15 @@ export class PrivacyVerificationEntity {
   static record(
     input: PrivacyVerificationChange,
     context: PrivacyVerificationContext,
-  ): PrivacyVerificationEntity | PrivacyVerificationFailure {
+  ): PrivacyVerificationEntity | ApplicationError {
     const next = new PrivacyVerificationValue(input)
-    if (!context.recordedByHuman) return "privacy_human_verification_required"
+    if (!context.recordedByHuman) return new ForbiddenError("privacy_human_verification_required")
     if (privacyTransitionRules.isPrivacyRequestFinal(context.status))
-      return "privacy_request_closed"
-    if (next.subject === "agent" && !context.hasAgent) return "privacy_agent_absent"
-    if (Date.parse(next.verified_at) > context.now.getTime()) return "privacy_verified_in_future"
+      return new ConflictError("privacy_request_closed")
+    if (next.subject === "agent" && !context.hasAgent)
+      return new ConflictError("privacy_agent_absent")
+    if (Date.parse(next.verified_at) > context.now.getTime())
+      return new ConflictError("privacy_verified_in_future")
     return new PrivacyVerificationEntity({
       id: next.id,
       requestId: next.request_id,

@@ -1,10 +1,11 @@
-import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { verifyBearer } from "@/api/http/verify-bearer"
-import { organizationFailure } from "@/api/http/organization-references"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import { RecordOrganizationNote } from "@open-base/core/external/organization/application/record-organization-note"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
@@ -72,7 +73,7 @@ export const POST = factory.createHandlers(
       notesRepository,
     })
     const result = await recordOrganizationNote.execute({ ...command, key: key.data })
-    if (typeof result === "string") organizationFailure(result)
+    if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)
   },
 )

@@ -1,5 +1,7 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { JournalAccountEntity } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
 
@@ -41,7 +43,7 @@ export class RecordJournalAccount {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const taken =
       latest === null &&
       (await this.deps.journalAccountRepository.findActiveByCodes([props.code])).some(
@@ -50,7 +52,7 @@ export class RecordJournalAccount {
     const account = JournalAccountEntity.change(latest, omitKeys(props, ["key"]), {
       codeTaken: taken,
     })
-    if (typeof account === "string") return account
+    if (account instanceof ApplicationError) return account
     return this.deps.journalAccountRepository.save(account, props.key)
   }
 }

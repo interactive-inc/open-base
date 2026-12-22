@@ -1,8 +1,8 @@
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import {
-  InvoicePaymentEntity,
-  invoicePaymentCommandOf,
   type InvoiceReceivableTarget,
+  InvoicePaymentEntity,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
 import { customer } from "@open-base/core/accounting/invoice/test/invoice.test-support"
@@ -37,7 +37,7 @@ function paymentOf(extra: Partial<PaymentChangeValue> = {}): Readonly<PaymentCha
 
 function recorded(command: Readonly<PaymentChangeValue>, targets: InvoiceReceivableTarget[]) {
   const entity = InvoicePaymentEntity.change(null, command, targets)
-  if (typeof entity === "string") throw new Error(entity)
+  if (entity instanceof ApplicationError) throw entity
   return entity
 }
 
@@ -82,7 +82,7 @@ test("一件の入金を複数の請求書に分けて消し込み、どの請�
   expect(recorded(command, [first, second]).unappliedMinor).toBe(0)
   expect(
     InvoicePaymentEntity.change(null, command, [first, { ...second, outstanding_minor: 3999 }]),
-  ).toBe("invoice_overallocated")
+  ).toMatchObject({ constructor: ConflictError, code: "invoice_overallocated" })
   const exceeding = {
     ...command,
     allocations: [
@@ -109,18 +109,24 @@ test("消し込む先は同じ相手に交付して取り消していない請�
     targetOf(1000, { counterparty_id: crypto.randomUUID() }),
   ]) {
     const command = paymentOf({ allocations: [{ invoice_id: target.id, amount_minor: 1000 }] })
-    expect(InvoicePaymentEntity.change(null, command, [target])).toBe("invoice_allocation_invalid")
+    expect(InvoicePaymentEntity.change(null, command, [target])).toMatchObject({
+      constructor: ConflictError,
+      code: "invoice_allocation_invalid",
+    })
   }
   const missing = paymentOf({
     allocations: [{ invoice_id: crypto.randomUUID(), amount_minor: 1000 }],
   })
-  expect(InvoicePaymentEntity.change(null, missing, [])).toBe("invoice_allocation_invalid")
+  expect(InvoicePaymentEntity.change(null, missing, [])).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_allocation_invalid",
+  })
 })
 
 test("記録した入金は受け取った事実を変えず、消し込みのやり直しと取消だけを受ける", () => {
   const target = targetOf(10000)
   const payment = recorded(paymentOf(), [target]).toSnapshot()
-  const command = invoicePaymentCommandOf(payment)
+  const command = InvoicePaymentEntity.commandOf(payment)
   const reallocate: Readonly<PaymentChangeValue> = {
     ...command,
     expected_revision: 1,
@@ -128,21 +134,21 @@ test("記録した入金は受け取った事実を変えず、消し込みの�
     change: { type: "reallocated" },
   }
   const reallocated = InvoicePaymentEntity.change(payment, reallocate, [target])
-  if (typeof reallocated === "string") throw new Error(reallocated)
+  if (reallocated instanceof ApplicationError) throw reallocated
   expect(reallocated.allocatedMinor).toBe(10000)
   expect(reallocated.checksCounterparty).toBe(false)
   expect(
     InvoicePaymentEntity.change(payment, { ...reallocate, amount_minor: 11000 }, [target]),
-  ).toBe("invalid_invoice_payment_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_invoice_payment_transition" })
   expect(
     InvoicePaymentEntity.change(payment, { ...reallocate, received_on: "2027-05-11" }, [target]),
-  ).toBe("invalid_invoice_payment_transition")
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_invoice_payment_transition" })
   expect(
     InvoicePaymentEntity.change(payment, { ...reallocate, change: { type: "recorded" } }, [target]),
-  ).toBe("invalid_invoice_payment_transition")
-  expect(InvoicePaymentEntity.change(payment, { ...reallocate, expected_revision: 0 }, [])).toBe(
-    "invoice_payment_revision_conflict",
-  )
+  ).toMatchObject({ constructor: ConflictError, code: "invalid_invoice_payment_transition" })
+  expect(
+    InvoicePaymentEntity.change(payment, { ...reallocate, expected_revision: 0 }, []),
+  ).toMatchObject({ constructor: ConflictError, code: "invoice_payment_revision_conflict" })
   const voiding = {
     ...command,
     expected_revision: 1,
@@ -150,7 +156,7 @@ test("記録した入金は受け取った事実を変えず、消し込みの�
     change: { type: "voided" },
   } as const
   const voided = InvoicePaymentEntity.change(payment, voiding, [])
-  if (typeof voided === "string") throw new Error(voided)
+  if (voided instanceof ApplicationError) throw voided
   expect(voided.unappliedMinor).toBe(10000)
   expect(
     PaymentChangeValue.schema.safeParse({
@@ -160,7 +166,7 @@ test("記録した入金は受け取った事実を変えず、消し込みの�
   ).toBe(false)
   expect(
     InvoicePaymentEntity.change(voided.toSnapshot(), { ...voiding, expected_revision: 2 }, []),
-  ).toBe("invoice_payment_final")
+  ).toMatchObject({ constructor: ConflictError, code: "invoice_payment_final" })
 })
 
 test("入金の変更は検証済みの明細を保持し、入力の配列を変更しても影響を受けない", () => {

@@ -1,3 +1,4 @@
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { ReadSystemApprovalEvidence } from "@open-base/core/system/workflow/interface/operations/read-system-approval-evidence"
@@ -23,9 +24,9 @@ export class VerifyApprovedSubmission {
     }>,
   ) {
     const procedure = input.procedure
-    if (!procedure) return "approval_unavailable" as const
+    if (!procedure) return new UnavailableError("approval_unavailable")
     const evidence = await new ReadSystemApprovalEvidence(this.c).execute(input)
-    if (typeof evidence === "string") return evidence
+    if (evidence instanceof ApplicationError) return evidence
     const approval = ApprovedSubmission.verify({
       proposal: evidence.proposal,
       decisions: evidence.decisions,
@@ -33,7 +34,7 @@ export class VerifyApprovedSubmission {
       submittedAt: input.submittedAt,
       procedure,
     })
-    if (!approval) return "approval_invalid" as const
+    if (!approval) return new ConflictError("approval_invalid")
     return { approval, guard: evidence.guard }
   }
 }

@@ -1,6 +1,8 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import type { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
 
@@ -42,23 +44,23 @@ export class RecordAffiliationRole {
     if (replay)
       return sameJson(replay.snapshot, omitKeys(props, ["key", "today"]))
         ? { id: props.id, revision: replay.revision }
-        : "idempotency_key_reused"
+        : new ConflictError("idempotency_key_reused")
     const role = AffiliationRoleEntity.change(
       latest,
       omitKeys(props, ["key", "today"]),
       props.today,
     )
-    if (typeof role === "string") return role
+    if (role instanceof ApplicationError) return role
     if (!latest) {
       const status = await this.deps.affiliationsRepository.readStatus(props.affiliation_id)
-      if (status === null) return "affiliation_not_found"
-      if (status === "voided") return "affiliation_voided"
+      if (status === null) return new NotFoundError("affiliation_not_found")
+      if (status === "voided") return new ConflictError("affiliation_voided")
     }
     if (
       props.status === "active" &&
       (await this.deps.rolesRepository.isRoleTaken(props.affiliation_id, props.role, props.id))
     )
-      return "affiliation_role_taken"
+      return new ConflictError("affiliation_role_taken")
     return this.deps.rolesRepository.save(role, props.key, [])
   }
 }

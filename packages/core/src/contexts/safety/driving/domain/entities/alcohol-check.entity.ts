@@ -1,14 +1,7 @@
+import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
 import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
 import { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
 
-export type AlcoholCheckFailure =
-  | "alcohol_check_first_revision_invalid"
-  | "alcohol_check_reason_required"
-  | "alcohol_check_voided"
-  | "alcohol_check_fixed"
-  | "alcohol_check_in_future"
-  | "alcohol_check_date_invalid"
-  | "alcohol_detector_not_found"
 type AlcoholCheckObservation = {
   method: "other" | "in_person" | "video" | "voice"
   note: string | null
@@ -72,21 +65,22 @@ export class AlcoholCheckEntity {
     previous: AlcoholCheckChangeValue | null,
     input: AlcoholCheckChangeValue,
     context: Readonly<{ today: string; now: Date; detector: AlcoholDetectorChangeValue | null }>,
-  ): AlcoholCheckEntity | AlcoholCheckFailure {
+  ): AlcoholCheckEntity | ApplicationError {
     const next = new AlcoholCheckChangeValue(input)
     if (!previous && (next.status !== "recorded" || next.reason !== null))
-      return "alcohol_check_first_revision_invalid"
-    if (previous && next.reason === null) return "alcohol_check_reason_required"
-    if (previous?.status === "voided") return "alcohol_check_voided"
+      return new ConflictError("alcohol_check_first_revision_invalid")
+    if (previous && next.reason === null) return new ConflictError("alcohol_check_reason_required")
+    if (previous?.status === "voided") return new ConflictError("alcohol_check_voided")
     if (
       previous &&
       (previous.phase !== next.phase || previous.driver_employee_id !== next.driver_employee_id)
     )
-      return "alcohol_check_fixed"
-    if (next.recorded_on !== context.today) return "alcohol_check_date_invalid"
-    if (Date.parse(next.checked_at) > context.now.getTime()) return "alcohol_check_in_future"
+      return new ConflictError("alcohol_check_fixed")
+    if (next.recorded_on !== context.today) return new ConflictError("alcohol_check_date_invalid")
+    if (Date.parse(next.checked_at) > context.now.getTime())
+      return new ConflictError("alcohol_check_in_future")
     if (next.detector && context.detector?.id !== next.detector.detector_id)
-      return "alcohol_detector_not_found"
+      return new NotFoundError("alcohol_detector_not_found")
     return new AlcoholCheckEntity({
       id: next.id,
       baseRevision: next.expected_revision,

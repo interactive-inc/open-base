@@ -1,3 +1,4 @@
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
@@ -12,6 +13,7 @@ import {
   principalId,
   nextOf,
   now,
+  failureOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 function fake(
@@ -76,14 +78,16 @@ test("最初の版で発見者を、担当者を替える版で担当者を確�
   const other = "ffffffff-ffff-4fff-8fff-ffffffffffff"
   const changed = fake({ latest: first })
   expect(
-    await new RecordIncident(unitContext, {
-      ...changed.context,
-      ...changed.dependencies,
-    }).execute({
-      ...nextOf(first, { assignee_employee_id: other }),
-      key: "key",
-    }),
-  ).toBe("incident_assignee_not_found")
+    failureOf(
+      await new RecordIncident(unitContext, {
+        ...changed.context,
+        ...changed.dependencies,
+      }).execute({
+        ...nextOf(first, { assignee_employee_id: other }),
+        key: "key",
+      }),
+    ),
+  ).toEqual([NotFoundError, "incident_assignee_not_found"])
   expect(changed.saved).toEqual([])
 })
 
@@ -101,12 +105,14 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     revision: 1,
   })
   expect(
-    await new RecordIncident(unitContext, { ...context, ...dependencies }).execute({
-      ...first,
-      title: "Other",
-      key: "key",
-    }),
-  ).toBe("idempotency_key_reused")
+    failureOf(
+      await new RecordIncident(unitContext, { ...context, ...dependencies }).execute({
+        ...first,
+        title: "Other",
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "idempotency_key_reused"])
   expect(saved).toEqual([])
 })
 
@@ -114,10 +120,12 @@ test("発見した日時を変える版は保存しない", async () => {
   const first = incidentOf()
   const { context, dependencies, saved } = fake({ latest: first })
   expect(
-    await new RecordIncident(unitContext, { ...context, ...dependencies }).execute({
-      ...nextOf(first, { discovered_at: "2027-04-09T00:00:00.000Z" }),
-      key: "key",
-    }),
-  ).toBe("incident_content_fixed")
+    failureOf(
+      await new RecordIncident(unitContext, { ...context, ...dependencies }).execute({
+        ...nextOf(first, { discovered_at: "2027-04-09T00:00:00.000Z" }),
+        key: "key",
+      }),
+    ),
+  ).toEqual([ConflictError, "incident_content_fixed"])
   expect(saved).toEqual([])
 })

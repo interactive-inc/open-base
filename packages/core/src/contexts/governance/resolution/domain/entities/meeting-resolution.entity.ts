@@ -1,21 +1,16 @@
 import {
+  type ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
+import {
   MeetingResolutionValue,
   type MeetingResolutionCommand,
   type StoredMeetingResolutionCommand,
 } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
-import { omitKeys } from "@open-base/core/lib/object/utils"
+import { omitKeys } from "@open-base/core/lib/object/omit-keys"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
-
-export type MeetingResolutionFailure =
-  | "resolution_item_revision_conflict"
-  | "resolution_meeting_not_found"
-  | "resolution_meeting_not_held"
-  | "resolution_agenda_item_not_found"
-  | "resolution_item_meeting_fixed"
-  | "resolution_result_kind_mismatch"
-  | "resolution_special_interest_invalid"
-  | "resolution_minutes_confirmed"
-  | "resolution_human_decision_required"
 
 /** 記録した決議の版。 */
 export type MeetingResolutionVersion = Readonly<{
@@ -73,23 +68,29 @@ export class MeetingResolutionEntity {
     Object.freeze(this)
   }
 
+  /** 保存した版から、受け取った内容だけを取り出す。 */
+  static commandOf(stored: StoredMeetingResolutionCommand): MeetingResolutionCommand {
+    const command = omitKeys(stored, ["meeting_revision"])
+    return command
+  }
+
   static change(
     previous: MeetingResolutionVersion | null,
     input: MeetingResolutionCommand,
     context: MeetingResolutionContext,
-  ): MeetingResolutionEntity | MeetingResolutionFailure {
+  ): MeetingResolutionEntity | ApplicationError {
     const command = new MeetingResolutionValue(input)
     if ((previous?.revision ?? 0) !== command.expected_revision)
-      return "resolution_item_revision_conflict"
+      return new ConflictError("resolution_item_revision_conflict")
     if (previous && previous.snapshot.meeting_id !== command.meeting_id)
-      return "resolution_item_meeting_fixed"
+      return new ConflictError("resolution_item_meeting_fixed")
     const meeting = context.meeting
-    if (!meeting) return "resolution_meeting_not_found"
-    if (meeting.snapshot.status !== "held") return "resolution_meeting_not_held"
+    if (!meeting) return new NotFoundError("resolution_meeting_not_found")
+    if (meeting.snapshot.status !== "held") return new ConflictError("resolution_meeting_not_held")
     const item = meeting.snapshot.agenda.find((agenda) => agenda.id === command.agenda_item_id)
-    if (!item) return "resolution_agenda_item_not_found"
+    if (!item) return new NotFoundError("resolution_agenda_item_not_found")
     if ((item.kind === "report") !== (command.result === "reported"))
-      return "resolution_result_kind_mismatch"
+      return new ConflictError("resolution_result_kind_mismatch")
     const directors = new Set(
       meeting.snapshot.attendees
         .filter((attendee) => attendee.kind === "director")
@@ -100,9 +101,9 @@ export class MeetingResolutionEntity {
       (meeting.snapshot.body !== "board" ||
         command.special_interest_attendee_ids.some((attendeeId) => !directors.has(attendeeId)))
     )
-      return "resolution_special_interest_invalid"
-    if (context.minutesConfirmed) return "resolution_minutes_confirmed"
-    if (!context.decidedByHuman) return "resolution_human_decision_required"
+      return new ConflictError("resolution_special_interest_invalid")
+    if (context.minutesConfirmed) return new ConflictError("resolution_minutes_confirmed")
+    if (!context.decidedByHuman) return new ForbiddenError("resolution_human_decision_required")
     const fields = MeetingResolutionValue.storedMeetingResolutionSchema.parse({
       agenda_item_id: command.agenda_item_id,
       meeting_id: command.meeting_id,
@@ -126,12 +127,4 @@ export class MeetingResolutionEntity {
       reason: fields.reason,
     })
   }
-}
-
-/** 保存した版から、受け取った内容だけを取り出す。 */
-export function meetingResolutionCommandOf(
-  stored: StoredMeetingResolutionCommand,
-): MeetingResolutionCommand {
-  const command = omitKeys(stored, ["meeting_revision"])
-  return command
 }

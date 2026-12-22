@@ -1,3 +1,4 @@
+import { ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import type { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
@@ -6,7 +7,6 @@ import {
   ReviewSheetEntity,
   type ReviewGoal,
 } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
-import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import type {
   ReviewCommand,
   ReviewSession,
@@ -28,8 +28,10 @@ export class CreateReviewSheet {
   ) {}
   async execute(props: Props) {
     const access = await this.deps.reviewAccessAdapter.prepare(this.deps.session, "review:write")
+    if (access instanceof ApplicationError) return access
     const cycle = await this.deps.cyclesRepository.find(props.cycle_id)
-    if (cycle === null) throw new ReviewError(404, "cycle_not_found")
+    if (cycle instanceof ApplicationError) return cycle
+    if (cycle === null) return new NotFoundError("cycle_not_found")
     const sheet = ReviewSheetEntity.create(
       {
         id: props.id,
@@ -41,6 +43,7 @@ export class CreateReviewSheet {
       },
       this.deps.session.now().toISOString(),
     )
+    if (sheet instanceof ApplicationError) return sheet
     return this.deps.reviewSheetRepository.save(
       this.deps.session.actor.accountId,
       sheet,
@@ -49,7 +52,9 @@ export class CreateReviewSheet {
       access.guards,
       async () => {
         const current = await this.deps.reviewSheetRepository.find(props.id)
+        if (current instanceof ApplicationError) return current
         const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, current)
+        if (read instanceof ApplicationError) return read
         return [
           ...read.guards,
           this.deps.reviewSheetRepository.guard(read.sheet.id, read.sheet.revision),

@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
@@ -19,7 +20,7 @@ const key = () => crypto.randomUUID()
 function saver(c: Awaited<ReturnType<typeof setupInventory>>, ledger: ReturnType<typeof ledgerOf>) {
   return async (movement: Parameters<typeof InventoryMovementEntity.record>[0]) => {
     const entity = InventoryMovementEntity.record(movement, { ...ledger, entries: [] })
-    if (typeof entity === "string") throw new Error(entity)
+    if (entity instanceof ApplicationError) throw entity
     expect(await c.inventoryMovementRepository.save(entity, key(), [])).toEqual({
       id: movement.id,
       revision: 1,
@@ -35,12 +36,12 @@ test("増減を範囲で読み、ある日の在庫を返し、公開の読み�
   const shop = locationOf()
   for (const value of [item, other]) {
     const entity = InventoryItemEntity.change(null, value, { entries: [] })
-    if (typeof entity === "string") throw new Error(entity)
+    if (entity instanceof ApplicationError) throw entity
     await c.inventoryItemRepository.save(entity, key(), [])
   }
   for (const value of [main, shop]) {
     const entity = InventoryLocationEntity.change(null, value, { entries: [] })
-    if (typeof entity === "string") throw new Error(entity)
+    if (entity instanceof ApplicationError) throw entity
     await c.inventoryLocationRepository.save(entity, key(), [])
   }
   const save = saver(c, ledgerOf({ items: [item, other], locations: [main, shop] }))

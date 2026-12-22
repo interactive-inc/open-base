@@ -1,3 +1,4 @@
+import { ForbiddenError, UnavailableError, ValidationError } from "@open-base/core/lib/errors"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -10,7 +11,6 @@ import { testSealer } from "@open-base/core/safety/health/test/application.test-
 import { expect, test } from "vitest"
 import { ResealHealthRecords } from "@open-base/core/safety/health/application/reseal-health-records"
 import type { ResealResult, ResealSummary } from "@open-base/core/lib/crypto/reseal"
-import { UnavailableError, ValidationError } from "@open-base/core/lib/errors"
 
 type HealthAccessAction =
   | "listed"
@@ -136,7 +136,7 @@ test("入力が不正か人の本人でなければ、暗号化し直さない",
       limit: 10,
       actor: { ...actor, decidedByHuman: false },
     }),
-  ).toBe("health_human_required")
+  ).toMatchObject({ constructor: ForbiddenError, code: "health_human_required" })
   expect(calls).toEqual([])
 })
 

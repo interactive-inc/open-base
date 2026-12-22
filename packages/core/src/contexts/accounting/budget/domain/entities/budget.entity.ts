@@ -1,4 +1,5 @@
-import { sameJson } from "@open-base/core/lib/object/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { sameJson } from "@open-base/core/lib/object/same-json"
 import { budgetLineRules } from "@open-base/core/accounting/budget/lib/budget-line-rules"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
@@ -51,63 +52,6 @@ export const budgetSnapshotSchema = BudgetChangeValue.fieldsSchema
   )
 export type BudgetSnapshot = z.infer<typeof budgetSnapshotSchema>
 
-export type BudgetFailure =
-  | "budget_revision_conflict"
-  | "invalid_budget_transition"
-  | "budget_cancelled"
-  | "budget_period_taken"
-  | "budget_approval_invalid"
-  | "budget_organization_unavailable"
-  | "budget_amount_out_of_range"
-  | "budget_reason_required"
-
-/** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
-export function budgetCommandOf(snapshot: BudgetSnapshot): Readonly<BudgetChangeValue> {
-  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-  return BudgetChangeValue.schema.parse(Object.fromEntries(entries))
-}
-
-/** 下書きの版を承認に回す本文。下書きでなければ無い。 */
-export function budgetApprovalPayloadOf(snapshot: BudgetSnapshot) {
-  if (snapshot.status !== "draft") return null
-  const year = snapshot.fiscal_year
-  const scope = snapshot.scope
-  return budgetApprovalRules.payload(snapshot, {
-    title: snapshot.title,
-    fiscal_year: `${year.starts_month}..${year.ends_month}`,
-    scope: scope.kind === "company" ? "company" : `organization:${scope.organization_id}`,
-    lines: snapshot.lines.length,
-    total_yen: snapshot.total_yen,
-  })
-}
-
-/**
- * 版に理由が要るか。確定の版と、確定した予算に足す補正の下書きは、承認を受けた予算を変える版なので理由を省けない。
- * 一度も確定していない予算の下書きと取消は、危険度の低い下書きとして理由を省ける。
- */
-export function requiresBudgetReason(previous: BudgetSnapshot | null, command: BudgetChangeValue) {
-  return command.change.type === "confirmed" || (previous?.confirmation ?? null) !== null
-}
-
-/**
- * 消せる予算か。一度も確定していない予算（下書きと取り消した下書き）だけを消せる。確定した予算は、補正の下書きが
- * 最新の版でも、確定の版を残すために消さない。
- */
-export function isDeletableBudget(latest: BudgetSnapshot) {
-  return latest.confirmation === null && latest.status !== "confirmed"
-}
-
-/** 組織の単位を Company で確かめる版か。最初の版で今日あることを、確定の版で確定する日の版を確かめる。 */
-export function requiresBudgetOrganizationUnit(
-  previous: BudgetSnapshot | null,
-  command: BudgetChangeValue,
-) {
-  return (
-    command.scope.kind === "organization" &&
-    (previous === null || command.change.type === "confirmed")
-  )
-}
-
 const contentOf = (value: BudgetChangeValue | BudgetSnapshot) => [
   value.title,
   value.fiscal_year,
@@ -125,7 +69,7 @@ export type BudgetContext = Readonly<{
   accountId: string
   /** 確定の版で、直前の下書きの版を本文にした承認。 */
   approval: ApprovedSubmission | null
-  /** 組織の単位の今日の版。`requiresBudgetOrganizationUnit` が真の版で合成側が読む。 */
+  /** 組織の単位の今日の版。`BudgetEntity.requiresOrganizationUnit` が真の版で合成側が読む。 */
   organizationUnit: BudgetOrganizationUnit | null
   /** 同じ組織の単位で年度が重なる、取り消していない他の予算の最新の版。 */
   others: readonly BudgetSnapshot[]
@@ -215,24 +159,68 @@ export class BudgetEntity {
     }
   }
 
+  /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
+  static commandOf(snapshot: BudgetSnapshot): Readonly<BudgetChangeValue> {
+    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+    return BudgetChangeValue.schema.parse(Object.fromEntries(entries))
+  }
+
+  /** 下書きの版を承認に回す本文。下書きでなければ無い。 */
+  static approvalPayloadOf(snapshot: BudgetSnapshot) {
+    if (snapshot.status !== "draft") return null
+    const year = snapshot.fiscal_year
+    const scope = snapshot.scope
+    return budgetApprovalRules.payload(snapshot, {
+      title: snapshot.title,
+      fiscal_year: `${year.starts_month}..${year.ends_month}`,
+      scope: scope.kind === "company" ? "company" : `organization:${scope.organization_id}`,
+      lines: snapshot.lines.length,
+      total_yen: snapshot.total_yen,
+    })
+  }
+
+  /**
+   * 版に理由が要るか。確定の版と、確定した予算に足す補正の下書きは、承認を受けた予算を変える版なので理由を省けない。
+   * 一度も確定していない予算の下書きと取消は、危険度の低い下書きとして理由を省ける。
+   */
+  private static requiresReason(previous: BudgetSnapshot | null, command: BudgetChangeValue) {
+    return command.change.type === "confirmed" || (previous?.confirmation ?? null) !== null
+  }
+
+  /**
+   * 消せる予算か。一度も確定していない予算（下書きと取り消した下書き）だけを消せる。確定した予算は、補正の下書きが
+   * 最新の版でも、確定の版を残すために消さない。
+   */
+  static isDeletable(latest: BudgetSnapshot) {
+    return latest.confirmation === null && latest.status !== "confirmed"
+  }
+
+  /** 組織の単位を Company で確かめる版か。最初の版で今日あることを、確定の版で確定する日の版を確かめる。 */
+  static requiresOrganizationUnit(previous: BudgetSnapshot | null, command: BudgetChangeValue) {
+    return (
+      command.scope.kind === "organization" &&
+      (previous === null || command.change.type === "confirmed")
+    )
+  }
+
   static change(
     previous: BudgetSnapshot | null,
     input: BudgetChangeValue,
     context: BudgetContext,
-  ): BudgetEntity | BudgetFailure {
+  ): BudgetEntity | ConflictError {
     const next = new BudgetChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
-      return "budget_revision_conflict"
-    if (previous?.status === "cancelled") return "budget_cancelled"
+      return new ConflictError("budget_revision_conflict")
+    if (previous?.status === "cancelled") return new ConflictError("budget_cancelled")
     if (previous) {
       if (
         previous.id !== next.id ||
         !sameScope(previous.scope, next.scope) ||
         !sameJson(previous.fiscal_year, next.fiscal_year)
       )
-        return "invalid_budget_transition"
+        return new ConflictError("invalid_budget_transition")
     } else {
-      if (next.change.type !== "drafted") return "invalid_budget_transition"
+      if (next.change.type !== "drafted") return new ConflictError("invalid_budget_transition")
       const taken = context.others.some(
         (other) =>
           other.id !== next.id &&
@@ -240,20 +228,22 @@ export class BudgetEntity {
           sameScope(other.scope, next.scope) &&
           overlaps(other.fiscal_year, next.fiscal_year),
       )
-      if (taken) return "budget_period_taken"
+      if (taken) return new ConflictError("budget_period_taken")
     }
-    if (next.reason === undefined && requiresBudgetReason(previous, next))
-      return "budget_reason_required"
+    if (next.reason === undefined && BudgetEntity.requiresReason(previous, next))
+      return new ConflictError("budget_reason_required")
     const type = next.change.type
     if (type !== "drafted") {
       if (previous?.status !== "draft" || !sameJson(contentOf(previous), contentOf(next)))
-        return "invalid_budget_transition"
-      if (type === "cancelled" && previous.confirmation !== null) return "invalid_budget_transition"
+        return new ConflictError("invalid_budget_transition")
+      if (type === "cancelled" && previous.confirmation !== null)
+        return new ConflictError("invalid_budget_transition")
     }
     const total = next.lines.reduce((sum, line) => sum + BigInt(line.amount_yen), 0n)
-    if (total > BigInt(Number.MAX_SAFE_INTEGER)) return "budget_amount_out_of_range"
+    if (total > BigInt(Number.MAX_SAFE_INTEGER))
+      return new ConflictError("budget_amount_out_of_range")
     const confirmation = BudgetEntity.confirm(previous, next, context)
-    if (typeof confirmation === "string") return confirmation
+    if (confirmation instanceof ApplicationError) return confirmation
     const fields: Readonly<BudgetSnapshot> = budgetSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -291,12 +281,12 @@ export class BudgetEntity {
     context: BudgetContext,
   ) {
     if (next.change.type !== "confirmed") return previous?.confirmation ?? null
-    const payload = previous && budgetApprovalPayloadOf(previous)
+    const payload = previous && BudgetEntity.approvalPayloadOf(previous)
     if (!payload || !context.approval?.matches(next.change.application_number, payload))
-      return "budget_approval_invalid" as const
+      return new ConflictError("budget_approval_invalid")
     const unit = next.scope.kind === "organization" ? context.organizationUnit : null
     if (next.scope.kind === "organization" && unit?.id !== next.scope.organization_id)
-      return "budget_organization_unavailable" as const
+      return new ConflictError("budget_organization_unavailable")
     return {
       revision: next.expected_revision + 1,
       application_number: next.change.application_number,

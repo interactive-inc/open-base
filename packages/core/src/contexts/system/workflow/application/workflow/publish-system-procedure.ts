@@ -33,7 +33,7 @@ export class PublishSystemProcedure {
 
   async execute(
     props: Props,
-  ): Promise<ProcedureDefinitionEntity | "revision_conflict" | InvalidSystemProposalError | Error> {
+  ): Promise<ProcedureDefinitionEntity | InvalidSystemProposalError | Error> {
     if (!Number.isSafeInteger(props.expectedRevision) || props.expectedRevision < 0) {
       return new InvalidSystemProposalError("invalid_shape")
     }

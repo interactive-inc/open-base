@@ -1,13 +1,9 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import {
   InquiryErasureValue,
   type InquiryErasureChange,
 } from "@open-base/core/support/inquiry/domain/values/inquiry-erasure.value"
 import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
-
-export type InquiryErasureFailure =
-  | "inquiry_retention_unset"
-  | "inquiry_not_closed"
-  | "inquiry_retention_not_elapsed"
 
 /** 消去を判断するときに読む、問い合わせの最新の版。 */
 export type InquiryErasureTarget = Readonly<{
@@ -16,13 +12,6 @@ export type InquiryErasureTarget = Readonly<{
   /** 最新の版を記録した会社の日付。終了した問い合わせでは、終了した日になる。 */
   recordedOn: string
 }>
-
-/** 日付に日数を足す。 */
-export function addDays(date: string, days: number) {
-  const value = new Date(`${date}T00:00:00Z`)
-  value.setUTCDate(value.getUTCDate() + days)
-  return value.toISOString().slice(0, 10)
-}
 
 type Props = Readonly<{
   inquiryId: string
@@ -51,13 +40,21 @@ export class InquiryErasureEntity {
     target: InquiryErasureTarget,
     today: string,
     retentionDays: number | null,
-  ): InquiryErasureEntity | InquiryErasureFailure {
+  ): InquiryErasureEntity | ConflictError {
     const command = new InquiryErasureValue(input)
     if (command.basis === "retention_expired") {
-      if (retentionDays === null) return "inquiry_retention_unset"
-      if (target.status !== "closed") return "inquiry_not_closed"
-      if (addDays(target.recordedOn, retentionDays) > today) return "inquiry_retention_not_elapsed"
+      if (retentionDays === null) return new ConflictError("inquiry_retention_unset")
+      if (target.status !== "closed") return new ConflictError("inquiry_not_closed")
+      if (InquiryErasureEntity.addDays(target.recordedOn, retentionDays) > today)
+        return new ConflictError("inquiry_retention_not_elapsed")
     }
     return new InquiryErasureEntity({ inquiryId: command.inquiry_id, basis: command.basis, target })
+  }
+
+  /** 日付に日数を足す。 */
+  static addDays(date: string, days: number) {
+    const value = new Date(`${date}T00:00:00Z`)
+    value.setUTCDate(value.getUTCDate() + days)
+    return value.toISOString().slice(0, 10)
   }
 }

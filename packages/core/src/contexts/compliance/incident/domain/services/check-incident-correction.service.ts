@@ -1,7 +1,4 @@
-export type IncidentCorrectionFailure =
-  | "incident_correction_not_found"
-  | "incident_correction_kind_mismatch"
-  | "incident_already_corrected"
+import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
 
 /** 訂正する記録を読んだ結果。 */
 export type IncidentCorrection<T> = Readonly<{
@@ -18,13 +15,13 @@ export class CheckIncidentCorrectionService {
   checkIncidentCorrection<T extends { incident_id: string; kind: string }>(
     next: T & { corrects_id: string | null },
     correction: IncidentCorrection<T>,
-  ): IncidentCorrectionFailure | null {
+  ): ApplicationError | null {
     if (next.corrects_id === null) return null
     const corrected = correction.corrected
     if (!corrected || corrected.incident_id !== next.incident_id)
-      return "incident_correction_not_found"
-    if (corrected.kind !== next.kind) return "incident_correction_kind_mismatch"
-    if (correction.alreadyCorrected) return "incident_already_corrected"
+      return new NotFoundError("incident_correction_not_found")
+    if (corrected.kind !== next.kind) return new ConflictError("incident_correction_kind_mismatch")
+    if (correction.alreadyCorrected) return new ConflictError("incident_already_corrected")
     return null
   }
 }
