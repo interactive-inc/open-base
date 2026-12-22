@@ -1,11 +1,12 @@
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { companyOrganizations } from "@open-base/core/database/schema/company/revision/journal"
-import { prepareCompanyOrganizationRevisionGuard } from "@/lib/company/operations/prepare-company-organization-revision-guard"
+import { CompanyRevisionGuardAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-revision-guard.adapter"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("Company 版の競合と組織不在で他 context の batch 書込を戻す", async () => {
   const database = await createLocalD1Database({
@@ -21,12 +22,12 @@ test("Company 版の競合と組織不在で他 context の batch 書込を戻�
     .update(companyOrganizations)
     .set({ name: "After" })
     .where(eq(companyOrganizations.id, COMPANY_DEFAULT_ORGANIZATION_ID))
+  const revisions = new CompanyRevisionGuardAdapter(createContext(database))
   const guard = (
     expectedRevision: number,
     organizationId: string = COMPANY_DEFAULT_ORGANIZATION_ID,
   ) => {
-    const statement = prepareCompanyOrganizationRevisionGuard({
-      database,
+    const statement = revisions.prepare({
       organizationId,
       expectedRevision,
     })

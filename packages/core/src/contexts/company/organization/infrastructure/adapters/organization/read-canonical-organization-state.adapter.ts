@@ -1,57 +1,52 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
 import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-organization-workforce-state"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
+import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import {
   CompanyConflictError,
   CompanyUnavailableError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-
-/** 既存App向けに、会社営業日時点の検証済みcanonical Company snapshotを一度だけ読む。 */
-async function readCanonicalOrganizationState(c: CompanyContext, asOf?: CalendarDate) {
-  const businessDate =
-    asOf ??
-    resolveCompanyBusinessDate({
-      now: c.env.NOW ?? new Date().toISOString(),
-      timeZone: c.env.COMPANY_TIME_ZONE,
-    })
-  if (typeof businessDate !== "string") {
-    return new CompanyUnexpectedError("会社営業日を解決できません", { cause: businessDate })
-  }
-  const result = await new ReadOrganizationWorkforceState({
-    organization: new OrganizationUnitReadAdapter(c.var.database),
-    workforce: new OrganizationWorkforceSnapshotAdapter(c),
-    reporting: new CompanyReportingRelationsReadAdapter(c.env.DB),
-  }).execute(restoreCalendarDate(businessDate))
-  if (result.kind === "unavailable") {
-    return new CompanyUnavailableError(
-      "Company組織snapshotを読み出せません",
-      "organization_snapshot_unavailable",
-      { cause: result.cause },
-    )
-  }
-  if (result.kind === "invalid") {
-    return new CompanyConflictError(
-      "Company組織snapshotが不整合です",
-      "code" in result.error ? String(result.error.code) : "organization_snapshot_invalid",
-      { cause: result.error },
-    )
-  }
-  return result
-}
-type Context = CompanyContext
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
 export class ReadCanonicalOrganizationStateAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
+  /** 既存App向けに、会社営業日時点の検証済みcanonical Company snapshotを一度だけ読む。 */
   async readCanonicalOrganizationState(asOf?: CalendarDate) {
-    return readCanonicalOrganizationState(this.c, asOf)
+    const businessDate =
+      asOf ??
+      new ResolveCompanyBusinessDateService().resolve({
+        now: this.c.var.now().toISOString(),
+        timeZone: this.c.env.COMPANY_TIME_ZONE,
+      })
+    if (typeof businessDate !== "string") {
+      return new CompanyUnexpectedError("会社営業日を解決できません", { cause: businessDate })
+    }
+    const result = await new ReadOrganizationWorkforceState({
+      organization: new ReadOrganizationUnits(this.c),
+      workforce: new ReadOrganizationWorkforceSnapshot(this.c),
+      reporting: new CompanyReportingRelationsReadAdapter(this.c),
+    }).execute(CalendarDateValue.restore(businessDate))
+    if (result.kind === "unavailable") {
+      return new CompanyUnavailableError(
+        "Company組織snapshotを読み出せません",
+        "organization_snapshot_unavailable",
+        { cause: result.cause },
+      )
+    }
+    if (result.kind === "invalid") {
+      return new CompanyConflictError(
+        "Company組織snapshotが不整合です",
+        "code" in result.error ? String(result.error.code) : "organization_snapshot_invalid",
+        { cause: result.error },
+      )
+    }
+    return result
   }
 }

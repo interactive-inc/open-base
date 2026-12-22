@@ -1,6 +1,6 @@
 import { readCompanyCanonicalOrganizationState } from "@/lib/company/operations/read-company-canonical-organization-state"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import type { Context } from "@/bindings"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 
 export type Props = {
   c: Context

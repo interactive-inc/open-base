@@ -1,7 +1,8 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
-import { projectOrganizationUnit } from "@open-base/core/company/organization/domain/policies/project-organization-unit.policy"
-import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import type { OrganizationResourceAdoptionEntity } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
@@ -13,17 +14,16 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
 import type { OrganizationResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-resource-adoption-snapshot.value"
-import { validateCompanyOrganizationChange } from "@open-base/core/company/organization/domain/policies/company-organization.policy"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
-import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { OrganizationUnitChangeStatementAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql } from "drizzle-orm"
 import {
   companyOrganizationResourceAdoptions,
@@ -31,7 +31,6 @@ import {
 } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 export type OrganizationResourceAdoptionResult = Readonly<{
   organizationUnitId: string
   organizationRevision: number
@@ -51,16 +50,28 @@ export class OrganizationResourceAdoptionRepository {
   async adopt(
     command: OrganizationResourceAdoptionEntity,
   ): Promise<OrganizationResourceAdoptionResult | CompanyOperationError> {
-    const canonical = CanonicalSystemJsonValue.create({ ...command.props, recordedAt: null })
+    const canonical = CanonicalSystemJsonValue.create({
+      commandId: command.commandId,
+      organizationUnitId: command.organizationUnitId,
+      expectedRevision: command.expectedRevision,
+      snapshotDigest: command.snapshotDigest,
+      observedOn: command.observedOn,
+      reason: command.reason,
+      actorAccountId: command.actorAccountId,
+      ...(command.initializationConfirmation === undefined
+        ? {}
+        : { initializationConfirmation: command.initializationConfirmation }),
+      recordedAt: null,
+    })
     if (canonical instanceof Error) return this.unavailable(canonical)
     const digest = await ProposalDigestValue.create(canonical)
     if (digest instanceof Error) return this.unavailable(digest)
     const fingerprint = digest.toString()
     try {
-      const replay = await this.replay(command.props.commandId, fingerprint)
+      const replay = await this.replay(command.commandId, fingerprint)
       if (replay !== null) return replay
-      const snapshot = await new OrganizationResourceAdoptionSnapshotAdapter(this.c.env.DB).find(
-        command.props.organizationUnitId,
+      const snapshot = await new OrganizationResourceAdoptionSnapshotAdapter(this.c).find(
+        command.organizationUnitId,
       )
       if (snapshot instanceof Error) return this.unavailable(snapshot)
       if (snapshot === null)
@@ -69,14 +80,14 @@ export class OrganizationResourceAdoptionRepository {
         this.unavailable(cause),
       )
       if (!(applied instanceof Error)) return applied
-      const raced = await this.replay(command.props.commandId, fingerprint)
+      const raced = await this.replay(command.commandId, fingerprint)
       if (raced !== null) return raced
-      const current = await new OrganizationResourceAdoptionSnapshotAdapter(this.c.env.DB).find(
-        command.props.organizationUnitId,
+      const current = await new OrganizationResourceAdoptionSnapshotAdapter(this.c).find(
+        command.organizationUnitId,
       )
       if (
         current === null ||
-        (!(current instanceof Error) && current.props.digest !== command.props.snapshotDigest)
+        (!(current instanceof Error) && current.digest !== command.snapshotDigest)
       )
         return this.conflict()
       return applied
@@ -89,23 +100,23 @@ export class OrganizationResourceAdoptionRepository {
     fingerprint: string,
     snapshot: OrganizationResourceAdoptionSnapshotValue,
   ): Promise<OrganizationResourceAdoptionResult | CompanyOperationError> {
-    const today = resolveCompanyBusinessDate({
-      now: new Date(command.props.recordedAt).toISOString(),
+    const today = new ResolveCompanyBusinessDateService().resolve({
+      now: new Date(command.recordedAt).toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
     if (today instanceof Error) return this.unavailable(today)
-    if (today !== command.props.observedOn) return this.conflict()
-    const snapshots = new OrganizationResourceAdoptionSnapshotAdapter(this.c.env.DB)
+    if (today !== command.observedOn) return this.conflict()
+    const snapshots = new OrganizationResourceAdoptionSnapshotAdapter(this.c)
     const changes = command.toChanges(snapshot)
     if (changes instanceof Error) return changes
-    if (await this.hasResources(command.props.organizationUnitId, changes)) return this.conflict()
-    const repository = openCompanyResources({ database: this.c.env.DB })
+    if (await this.hasResources(command.organizationUnitId, changes)) return this.conflict()
+    const repository = new ReadCompanyResources(this.c)
     const current = await repository.findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["organization-unit"],
     })
     if (!current.ok) return this.unavailable(current.cause)
-    if (current.organizationRevision !== command.props.expectedRevision) return this.conflict()
+    if (current.organizationRevision !== command.expectedRevision) return this.conflict()
     const latest = changes
       .flatMap((change) => change.resources)
       .filter(
@@ -117,11 +128,11 @@ export class OrganizationResourceAdoptionRepository {
           ),
       )
     const validationChange = CompanyChangeValue.create({
-      commandId: command.props.commandId,
-      expectedRevision: command.props.expectedRevision,
-      actorAccountId: command.props.actorAccountId,
-      recordedAt: command.props.recordedAt,
-      reason: command.props.reason,
+      commandId: command.commandId,
+      expectedRevision: command.expectedRevision,
+      actorAccountId: command.actorAccountId,
+      recordedAt: command.recordedAt,
+      reason: command.reason,
       resources: latest,
     })
     if (validationChange instanceof Error)
@@ -133,7 +144,7 @@ export class OrganizationResourceAdoptionRepository {
       current.organizationRevision,
     )
     if (reportingHistory instanceof Error) return this.unavailable(reportingHistory)
-    const invalid = validateCompanyOrganizationChange(
+    const invalid = new CompanyOrganizationService().validate(
       current.resources,
       validationChange,
       reportingHistory,
@@ -145,40 +156,37 @@ export class OrganizationResourceAdoptionRepository {
         { cause: invalid },
       )
     const statements: D1PreparedStatement[] = [snapshots.prepareGuard(snapshot)]
-    if (command.props.initializationConfirmation !== undefined) {
+    if (command.initializationConfirmation !== undefined) {
       const confirmed = latest[0] === undefined ? undefined : projectOrganizationUnit(latest[0])
       if (confirmed === null || confirmed === undefined)
         return this.unavailable("missing confirmed period")
       const operationKey = `org-confirm:${fingerprint}`
-      const operationId = restoreWorkforceId("personnel_action", companyOperationId(operationKey))
+      const operationId = restoreWorkforceId(
+        "personnel_action",
+        companyId.organizationOperationId(operationKey),
+      )
       const correction = OrganizationWorkforceChangeEntity.restore({
         operationId,
         operationKey,
-        expectedRevision: snapshot.props.value.lifecycleRevision,
-        asOf: restoreCalendarDate(command.props.observedOn),
-        recordedAt: command.props.recordedAt,
-        actorAccountId: command.props.actorAccountId,
-        reason: command.props.reason,
-        evidenceReferences: command.props.initializationConfirmation.evidenceReferences,
+        expectedRevision: snapshot.value.lifecycleRevision,
+        asOf: CalendarDateValue.restore(command.observedOn),
+        recordedAt: command.recordedAt,
+        actorAccountId: command.actorAccountId,
+        reason: command.reason,
+        evidenceReferences: command.initializationConfirmation.evidenceReferences,
         organizationUnits: [],
         unitPeriods: [
-          { ...confirmed, recordedByActionId: operationId, recordedAt: command.props.recordedAt },
+          { ...confirmed, recordedByActionId: operationId, recordedAt: command.recordedAt },
         ],
         assignments: [],
         responsibilities: [],
       })
       if (correction instanceof Error) return this.unavailable(correction)
       statements.push(
-        ...new OrganizationUnitChangeStatementAdapter(this.c.env.DB).prepare(
-          correction,
-          fingerprint,
-        ),
+        ...new OrganizationUnitChangeStatementAdapter(this.c).prepare(correction, fingerprint),
       )
     }
-    const journal = openCompanyResourceJournal({
-      database: drizzle(this.c.env.DB),
-      d1: this.c.env.DB,
-    })
+    const journal = new OpenCompanyResourceJournal(this.c)
     for (const change of changes) {
       const prepared = await journal.prepare(change)
       if (prepared instanceof Error) return this.unavailable(prepared)
@@ -188,21 +196,21 @@ export class OrganizationResourceAdoptionRepository {
       toD1Statement(
         this.c.env.DB,
         sql`INSERT INTO ${companyOrganizationResourceBindings}
-      (organization_unit_id, organization_id, recorded_at) VALUES (${command.props.organizationUnitId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${command.props.recordedAt})`,
+      (organization_unit_id, organization_id, recorded_at) VALUES (${command.organizationUnitId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${command.recordedAt})`,
       ),
     )
-    const organizationRevision = command.props.expectedRevision + changes.length
+    const organizationRevision = command.expectedRevision + changes.length
     statements.push(
       toD1Statement(
         this.c.env.DB,
         sql`INSERT INTO ${companyOrganizationResourceAdoptions}
       (command_id, organization_unit_id, fingerprint, actor_account_id, reason, expected_revision, organization_revision,
-       observed_on, snapshot_digest, source_json, recorded_at) VALUES (${command.props.commandId}, ${command.props.organizationUnitId}, ${fingerprint}, ${command.props.actorAccountId}, ${command.props.reason}, ${command.props.expectedRevision}, ${organizationRevision}, ${command.props.observedOn}, ${snapshot.props.digest}, ${snapshot.props.sourceJson}, ${command.props.recordedAt})`,
+       observed_on, snapshot_digest, source_json, recorded_at) VALUES (${command.commandId}, ${command.organizationUnitId}, ${fingerprint}, ${command.actorAccountId}, ${command.reason}, ${command.expectedRevision}, ${organizationRevision}, ${command.observedOn}, ${snapshot.digest}, ${snapshot.sourceJson}, ${command.recordedAt})`,
       ),
     )
     await this.c.env.DB.batch(statements)
     return {
-      organizationUnitId: command.props.organizationUnitId,
+      organizationUnitId: command.organizationUnitId,
       organizationRevision,
       replayed: false,
     }

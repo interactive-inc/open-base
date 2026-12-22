@@ -1,4 +1,3 @@
-/** /company/organization-tree */
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import {
   CompanyAuthenticationRequiredError,
@@ -6,11 +5,8 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { createFactory } from "hono/factory"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { companyFactory } from "@/lib/company/request-environment/factory"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type TreeNode = {
   code: string
@@ -21,7 +17,7 @@ type TreeNode = {
 }
 
 // @authorization permission - company:read capabilityで組織ツリーを読む
-export const GET = factory.createHandlers(async (context) => {
+export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
   if (actor === undefined) throw new CompanyAuthenticationRequiredError()
   if (
@@ -31,7 +27,7 @@ export const GET = factory.createHandlers(async (context) => {
     throw new CompanyReadForbiddenError()
   if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
 
-  const organization = await new CurrentOrganizationReadModelAdapter({
+  const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
     env: {
       DB: context.env.DB,
       COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
@@ -39,8 +35,9 @@ export const GET = factory.createHandlers(async (context) => {
         ? {}
         : { NOW: context.var.companyClock().toISOString() }),
     },
-    var: { database: context.var.database, auditContext: context.var.auditContext },
-  }).loadCurrentOrganization()
+    var: context.var,
+  })
+  const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
   if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
 
   const memberCounts = new Map<string, number>()

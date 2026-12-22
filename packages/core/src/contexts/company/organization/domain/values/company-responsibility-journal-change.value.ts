@@ -1,27 +1,32 @@
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import {
   type CompanyResponsibilitySource,
   CompanyResponsibilityResourceTimelineValue,
 } from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-type Props = Readonly<{
+type CreateProps = Readonly<{
   resourceId: string
   source: CompanyResponsibilitySource
   history: ReadonlyArray<ResourceRevisionValue>
   periods: ReadonlyArray<OrgResponsibilityPeriod>
 }>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionValue>
+}>
 
 /** 発令後の責務期間を公開履歴へ記録し、過去の訂正と将来予約を保つ。 */
 export class CompanyResponsibilityJournalChangeValue {
-  private constructor(readonly resources: ReadonlyArray<ResourceRevisionValue>) {
+  readonly resources: ReadonlyArray<ResourceRevisionValue>
+  private constructor(props: Props) {
+    this.resources = props.resources
     Object.freeze(this)
   }
 
-  static create(props: Props): CompanyResponsibilityJournalChangeValue | Error {
+  static create(props: CreateProps): CompanyResponsibilityJournalChangeValue | Error {
     const history = props.history.toSorted((left, right) => left.revision - right.revision)
     if (history.some((resource) => resource.id !== props.resourceId))
       return new CompanyResourceValidationError("invalid_resource")
@@ -55,20 +60,24 @@ export class CompanyResponsibilityJournalChangeValue {
       ),
     ].sort()
     const resources: ResourceRevisionValue[] = []
-    for (const [index, date] of boundaries.entries()) {
+    for (const entry of boundaries.entries()) {
       const current = history
-        .filter((resource) => resource.effectiveFrom <= date)
+        .filter((resource) => resource.effectiveFrom <= entry[1])
         .toSorted(
           (left, right) =>
             right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
         )[0]
       const active = props.periods.filter(
-        (period) => !period.isVoid && periodContainsDate(period, date),
+        (period) => !period.isVoid && periodContainsDate(period, entry[1]),
       )
       if (active.length > 1) return new CompanyResourceValidationError("invalid_period")
       const state = active.length === 0 ? "void" : "active"
-      const end = boundaries[index + 1] ?? null
-      if (current?.effectiveFrom === date && current.effectiveTo === end && current.state === state)
+      const end = boundaries[entry[0] + 1] ?? null
+      if (
+        current?.effectiveFrom === entry[1] &&
+        current.effectiveTo === end &&
+        current.state === state
+      )
         continue
       const resource = ResourceRevisionValue.create({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -76,7 +85,7 @@ export class CompanyResponsibilityJournalChangeValue {
         id: props.resourceId,
         revision: history.length + resources.length + 1,
         state,
-        effectiveFrom: date,
+        effectiveFrom: entry[1],
         effectiveTo: end,
         attributes: {
           responsibilityId: props.source.responsibilityId,
@@ -89,6 +98,6 @@ export class CompanyResponsibilityJournalChangeValue {
       if (resource instanceof Error) return resource
       resources.push(resource)
     }
-    return new CompanyResponsibilityJournalChangeValue(Object.freeze(resources))
+    return new CompanyResponsibilityJournalChangeValue({ resources: Object.freeze(resources) })
   }
 }

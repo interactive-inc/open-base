@@ -1,24 +1,26 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
-import { openCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import { OpenCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
 import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
-import { validateCompanyOrganizationChange } from "@open-base/core/company/organization/domain/policies/company-organization.policy"
-import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
+import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 
 export class OrganizationRevisionProjectionAdapter {
-  constructor(private readonly c: Readonly<{ database: D1Database }>) {}
+  constructor(private readonly c: Context) {}
   async prepare(change: CompanyChangeValue, fingerprint: string) {
     const invalid = await this.validateOrganization(change)
     if (invalid !== null) return invalid
-    const workforce = await openCompanyWorkforceResourceProjection(this.c.database).prepare(
+    const workforce = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
       change,
       fingerprint,
     )
     if (workforce instanceof Error) return workforce
-    const organization = await new CompanyOrganizationResourceProjectionAdapter(
-      this.c.database,
-    ).prepare(change, fingerprint)
+    const organization = await new CompanyOrganizationResourceProjectionAdapter(this.c).prepare(
+      change,
+      fingerprint,
+    )
     if (organization instanceof Error) return organization
     return [...organization.beforeWorkforce, ...workforce, ...organization.statements]
   }
@@ -52,11 +54,11 @@ export class OrganizationRevisionProjectionAdapter {
       "collective-body-membership",
       "organizational-authority",
     ]
-    const snapshot = await openCompanyResources(this.c).findMany({ organizationId, types })
+    const snapshot = await new ReadCompanyResources(this.c).findMany({ organizationId, types })
     if (!snapshot.ok) return { kind: "unavailable", cause: snapshot.cause }
     if (snapshot.organizationRevision !== change.expectedRevision)
       return { kind: "conflict", actualRevision: snapshot.organizationRevision }
-    const reportingHistory = await openCompanyResources(this.c).findReportingRelationHistory(
+    const reportingHistory = await new ReadCompanyResources(this.c).findReportingRelationHistory(
       organizationId,
       snapshot.organizationRevision,
     )
@@ -80,12 +82,12 @@ export class OrganizationRevisionProjectionAdapter {
         if (id !== null) ids.add(id)
       }
     }
-    const periods = await openCompanyResources(this.c).findReferencePeriods(
+    const periods = await new ReadCompanyResources(this.c).findReferencePeriods(
       organizationId,
       snapshot.organizationRevision,
       [...ids],
     )
-    const error = validateCompanyOrganizationChange(
+    const error = new CompanyOrganizationService().validate(
       snapshot.resources,
       change,
       reportingHistory,

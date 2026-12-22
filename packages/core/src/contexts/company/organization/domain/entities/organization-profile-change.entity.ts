@@ -1,8 +1,8 @@
 import { z } from "zod"
-import { organizationProfileVersionSchema } from "@open-base/core/company/organization/domain/definitions/organization-profile-version.definition"
+import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 const schema = z
   .object({
@@ -27,7 +27,30 @@ export type OrganizationProfileChangeInput = Omit<
 
 /** 表示した版に対する会社情報の変更を、確認済みの宣言として固定する。 */
 export class OrganizationProfileChangeEntity {
-  private constructor(readonly props: Props) {
+  readonly commandId
+  readonly actorAccountId
+  readonly name
+  readonly representativeName
+  readonly locale
+  readonly timeZone
+  readonly fiscalYearStartMonth
+  readonly version
+  readonly reason
+  readonly observedOn
+  readonly recordedAt
+
+  private constructor(props: Props) {
+    this.commandId = props.commandId
+    this.actorAccountId = props.actorAccountId
+    this.name = props.name
+    this.representativeName = props.representativeName
+    this.locale = props.locale
+    this.timeZone = props.timeZone
+    this.fiscalYearStartMonth = props.fiscalYearStartMonth
+    this.version = props.version
+    this.reason = props.reason
+    this.observedOn = props.observedOn
+    this.recordedAt = props.recordedAt
     Object.freeze(this)
   }
   static create(value: Props): OrganizationProfileChangeEntity | CompanyValidationError {
@@ -59,31 +82,30 @@ export class OrganizationProfileChangeEntity {
     return new OrganizationProfileChangeEntity(input)
   }
   toResourceChange() {
-    const input = this.props
     return CompanyChangeValue.create({
-      commandId: input.commandId,
-      actorAccountId: input.actorAccountId,
-      expectedRevision: input.version.organizationRevision,
-      reason: input.reason,
-      recordedAt: input.recordedAt,
+      commandId: this.commandId,
+      actorAccountId: this.actorAccountId,
+      expectedRevision: this.version.organizationRevision,
+      reason: this.reason,
+      recordedAt: this.recordedAt,
       resources: [
         {
-          organizationId: input.version.organizationId,
+          organizationId: this.version.organizationId,
           type: "company-profile",
-          id: input.version.resourceId ?? "company-profile:default",
-          revision: input.version.resourceRevision + 1,
+          id: this.version.resourceId ?? "company-profile:default",
+          revision: this.version.resourceRevision + 1,
           state: "active",
-          effectiveFrom: restoreCalendarDate(input.version.effectiveOn),
+          effectiveFrom: CalendarDateValue.restore(this.version.effectiveOn),
           effectiveTo:
-            input.version.effectiveTo === null
+            this.version.effectiveTo === null
               ? null
-              : restoreCalendarDate(input.version.effectiveTo),
+              : CalendarDateValue.restore(this.version.effectiveTo),
           attributes: {
-            displayName: input.name,
-            representativeName: input.representativeName,
-            locale: input.locale,
-            timeZone: input.timeZone,
-            fiscalYearStartMonth: input.fiscalYearStartMonth,
+            displayName: this.name,
+            representativeName: this.representativeName,
+            locale: this.locale,
+            timeZone: this.timeZone,
+            fiscalYearStartMonth: this.fiscalYearStartMonth,
           },
         },
       ],

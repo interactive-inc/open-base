@@ -1,8 +1,9 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { OrganizationProfileVersion } from "@open-base/core/company/organization/domain/definitions/organization-profile-version.definition"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { OrganizationProfileVersion } from "@open-base/core/company/organization/lib/organization-profile-version"
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
-import { lifecycleSha256 } from "@open-base/core/company/workforce/domain/definitions/lifecycle-sha256.definition"
+import { lifecycleSha256 } from "@open-base/core/company/workforce/lib/lifecycle-digest"
 import { z } from "zod"
 
 const profileAttributes = z
@@ -34,7 +35,7 @@ export async function readCompanyOrganizationProfile(
   }>,
 ): Promise<CompanyOrganizationProfile | null | Error> {
   if (input.organizationRevision !== undefined) {
-    const snapshot = await openCompanyResources({ database: input.database }).findMany({
+    const snapshot = await new ReadCompanyResources(createContext(input.database)).findMany({
       organizationId: input.organizationId,
       types: ["company-profile"],
       effectiveOn: input.effectiveOn,
@@ -69,7 +70,7 @@ export async function readCompanyOrganizationProfile(
       },
     }
   }
-  const profile = await new D1OrganizationProfileAdapter(input.database).find(
+  const profile = await new D1OrganizationProfileAdapter(createContext(input.database)).find(
     input.organizationId,
     input.effectiveOn,
   )
@@ -77,9 +78,9 @@ export async function readCompanyOrganizationProfile(
   return {
     name: profile.name,
     representativeName: profile.representativeName,
-    locale: profile.props.locale,
-    timeZone: profile.props.timeZone,
-    fiscalYearStartMonth: profile.props.fiscalYearStartMonth,
-    version: profile.props.version,
+    locale: profile.locale,
+    timeZone: profile.timeZone,
+    fiscalYearStartMonth: profile.fiscalYearStartMonth,
+    version: profile.version,
   }
 }

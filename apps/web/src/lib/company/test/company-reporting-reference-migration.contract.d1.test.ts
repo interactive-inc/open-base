@@ -1,11 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { drizzle } from "drizzle-orm/d1"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyReportingReferenceTestContext } from "@/lib/company/test/company-reporting-reference.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
@@ -46,7 +46,7 @@ test("既存の終了済み上長関係が組織の期間外なら移行を止�
   })
   expect(
     await f.write({
-      resources: [{ ...f.unit, revision: 2, effectiveTo: restoreCalendarDate("2030-06-01") }],
+      resources: [{ ...f.unit, revision: 2, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
       expectedRevision: 2,
     }),
   ).toMatchObject({ kind: "applied" })
@@ -103,7 +103,7 @@ test("正常な過去の上長関係を移行時に変更せず、以後の組�
   ).toEqual(history)
   expect(
     await f.write({
-      resources: [{ ...f.unit, revision: 2, effectiveTo: restoreCalendarDate("2030-06-01") }],
+      resources: [{ ...f.unit, revision: 2, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
       expectedRevision: 2,
     }),
   ).toMatchObject({ kind: "invalid" })
@@ -125,13 +125,12 @@ test("Applicationを迂回したDB保存でも、会社版・上長参照・履�
     reason: "Confirm reporting history",
     recordedAt: Date.parse("2030-06-01T00:00:00Z"),
     expectedRevision: 2,
-    resources: [{ ...f.unit, revision: 2, effectiveTo: restoreCalendarDate("2030-06-01") }],
+    resources: [{ ...f.unit, revision: 2, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
   })
   if (change instanceof Error) throw change
-  const prepared = await new CompanyResourceJournalAdapter({
-    database: drizzle(f.database),
-    d1: f.database,
-  }).prepare(change)
+  const prepared = await new CompanyResourceJournalAdapter(createContext(f.database)).prepare(
+    change,
+  )
   if (prepared instanceof Error) throw prepared
   const attempted = await f.database
     .batch([...prepared.statements, prepared.commit])

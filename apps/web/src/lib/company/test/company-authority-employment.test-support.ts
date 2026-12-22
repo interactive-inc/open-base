@@ -1,9 +1,9 @@
 import { expect } from "vitest"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 export async function createCompanyAuthorityEmploymentTestContext(
   type: "office-assignment" | "organizational-authority",
@@ -14,7 +14,7 @@ export async function createCompanyAuthorityEmploymentTestContext(
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision: 1,
     state: "active" as const,
-    effectiveFrom: restoreCalendarDate("2030-03-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-03-01"),
     effectiveTo: null,
   }
   const attributes = {

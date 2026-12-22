@@ -1,7 +1,7 @@
-import type { OrganizationChangeSet } from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import type { OrganizationChangeSet } from "@open-base/core/company/organization/domain/values/organization-change.value"
 import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
-import { replaceOrganizationChangePeriods } from "@open-base/core/company/organization/domain/policies/replace-organization-change-periods.policy"
-import type { WorkforceSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import { ReplaceOrganizationChangePeriodsService } from "@open-base/core/company/organization/domain/services/replace-organization-change-periods.service"
+import type { WorkforceSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
 
 export function applyOrganizationWorkforceChanges(
   schedules: ReadonlyArray<WorkforceSchedule>,
@@ -16,12 +16,12 @@ export function applyOrganizationWorkforceChanges(
 
   const result: WorkforceSchedule[] = []
   for (const schedule of schedules) {
-    const assignments = replaceOrganizationChangePeriods(
+    const assignments = new ReplaceOrganizationChangePeriodsService().replace(
       schedule.assignments,
       change.assignments.filter((period) => period.employeeId === schedule.employee.id),
     )
     if (assignments instanceof OrganizationChangeValidationError) return assignments
-    const responsibilities = replaceOrganizationChangePeriods(
+    const responsibilities = new ReplaceOrganizationChangePeriodsService().replace(
       schedule.responsibilities,
       change.responsibilities.filter((period) => period.employeeId === schedule.employee.id),
     )

@@ -1,3 +1,5 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { Hono } from "hono"
@@ -16,15 +18,15 @@ import { ResponsibilityResourceAdoptionSnapshotAdapter } from "@open-base/core/c
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { prepareHistoricalCompanyResourceRevisionFixture } from "@/lib/company/test/historical-company-resource-revision.test-support"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 
 /** 期間と公開資源の ID は UUID の制約を満たす固定値にする。 */
 /** Drizzle が出す番号なしの `?` のうち、指定した順番の束縛位置だけを式に置き換える。 */
@@ -34,16 +36,25 @@ function replaceParameter(sql: string, position: number, expression: string) {
 }
 
 const fixtureIds = {
-  legacyOne: deterministicCompanyId("test-responsibility", "responsibility:legacy-one"),
-  legacyTwo: deterministicCompanyId("test-responsibility", "responsibility:legacy-two"),
-  legacyPeople: deterministicCompanyId("test-responsibility", "responsibility:legacy-people"),
-  legacyCancelled: deterministicCompanyId("test-responsibility", "responsibility:legacy-cancelled"),
-  existingResponsibility: deterministicCompanyId("test-responsibility", "existing:responsibility"),
-  existingManager: deterministicCompanyId("test-responsibility", "existing:manager"),
-  independent: deterministicCompanyId("test-responsibility", "responsibility:independent"),
-  missingResponsibility: deterministicCompanyId("test-responsibility", "missing:responsibility"),
-  differentTarget: deterministicCompanyId("test-responsibility", "different:target"),
-  unknownPeriod: deterministicCompanyId("test-responsibility", "period:unknown"),
+  legacyOne: companyId.generateCompanyId("test-responsibility", "responsibility:legacy-one"),
+  legacyTwo: companyId.generateCompanyId("test-responsibility", "responsibility:legacy-two"),
+  legacyPeople: companyId.generateCompanyId("test-responsibility", "responsibility:legacy-people"),
+  legacyCancelled: companyId.generateCompanyId(
+    "test-responsibility",
+    "responsibility:legacy-cancelled",
+  ),
+  existingResponsibility: companyId.generateCompanyId(
+    "test-responsibility",
+    "existing:responsibility",
+  ),
+  existingManager: companyId.generateCompanyId("test-responsibility", "existing:manager"),
+  independent: companyId.generateCompanyId("test-responsibility", "responsibility:independent"),
+  missingResponsibility: companyId.generateCompanyId(
+    "test-responsibility",
+    "missing:responsibility",
+  ),
+  differentTarget: companyId.generateCompanyId("test-responsibility", "different:target"),
+  unknownPeriod: companyId.generateCompanyId("test-responsibility", "period:unknown"),
 }
 
 function resourceProps(resource: ResourceRevisionValue): ResourceRevisionInput {
@@ -88,7 +99,7 @@ async function fixture(
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision: 1,
     state: "active" as const,
-    effectiveFrom: restoreCalendarDate("2030-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-01-01"),
     effectiveTo: null,
   }
   const definitions: ResourceRevisionInput[] = [
@@ -201,7 +212,11 @@ async function fixture(
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
     if (actor !== undefined) context.set("companyActor", actor)
-    context.set("companyClock", () => clock.now)
+    context.set("now", () => clock.now)
+    context.set("wallTime", () => Date.now())
+    context.set("uuid", () => crypto.randomUUID())
+    context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    context.set("companyClock", context.var.now)
     context.set("database", base.context.var.database)
     context.set("auditContext", base.context.var.auditContext)
     await next()
@@ -256,7 +271,7 @@ async function fixture(
     const snapshot = await repository.findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["responsibility-assignment"],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!snapshot.ok) throw snapshot.cause
     return snapshot.resources.filter(
@@ -315,8 +330,8 @@ test("移行の確認対象に既存公開責務の全版と来歴を含め、�
     id: fixtureIds.existingResponsibility,
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate("2030-02-01"),
-    effectiveTo: restoreCalendarDate("2030-04-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-02-01"),
+    effectiveTo: CalendarDateValue.restore("2030-04-01"),
     attributes: {
       responsibilityId: "responsibility:manager",
       authorityScopeId: "scope:team",
@@ -326,10 +341,10 @@ test("移行の確認対象に既存公開責務の全版と来歴を含め、�
     },
   }
   expect(await f.define([existing], "existing:initial")).toMatchObject({ kind: "applied" })
-  const adapter = new ResponsibilityResourceAdoptionSnapshotAdapter(f.database)
+  const adapter = new ResponsibilityResourceAdoptionSnapshotAdapter(createContext(f.database))
   const before = await adapter.find(f.creator.employeeId)
   if (before === null || before instanceof Error) throw new Error("snapshot missing")
-  expect(before.props.value.publicResponsibilities).toMatchObject([
+  expect(before.value.publicResponsibilities).toMatchObject([
     {
       resourceId: existing.id,
       revision: 1,
@@ -343,7 +358,7 @@ test("移行の確認対象に既存公開責務の全版と来歴を含め、�
   const after = await adapter.find(f.creator.employeeId)
   if (after === null || after instanceof Error) throw new Error("snapshot missing")
   expect(
-    after.props.value.publicResponsibilities.map((entry) => ({
+    after.value.publicResponsibilities.map((entry) => ({
       revision: entry.revision,
       state: entry.state,
     })),
@@ -351,7 +366,7 @@ test("移行の確認対象に既存公開責務の全版と来歴を含め、�
     { revision: 1, state: "active" },
     { revision: 2, state: "void" },
   ])
-  expect(after.props.digest).not.toBe(before.props.digest)
+  expect(after.digest).not.toBe(before.digest)
   const guarded = await f.database
     .batch([adapter.prepareGuard(before)])
     .catch((cause: unknown) => cause)
@@ -368,8 +383,8 @@ test.each([false, true])(
       id: fixtureIds.existingManager,
       revision: 1,
       state: "active",
-      effectiveFrom: restoreCalendarDate("2030-02-01"),
-      effectiveTo: restoreCalendarDate("2030-04-01"),
+      effectiveFrom: CalendarDateValue.restore("2030-02-01"),
+      effectiveTo: CalendarDateValue.restore("2030-04-01"),
       attributes: {
         responsibilityId: "responsibility:manager",
         authorityScopeId: "scope:team",
@@ -385,8 +400,8 @@ test.each([false, true])(
           {
             ...existing,
             revision: 2,
-            effectiveFrom: restoreCalendarDate("2030-06-01"),
-            effectiveTo: restoreCalendarDate("2030-09-01"),
+            effectiveFrom: CalendarDateValue.restore("2030-06-01"),
+            effectiveTo: CalendarDateValue.restore("2030-09-01"),
           },
         ],
         "existing:second",
@@ -515,8 +530,8 @@ test.each([false, true])(
           {
             ...existing,
             revision: 4,
-            effectiveFrom: restoreCalendarDate("2030-06-01"),
-            effectiveTo: restoreCalendarDate("2030-08-01"),
+            effectiveFrom: CalendarDateValue.restore("2030-06-01"),
+            effectiveTo: CalendarDateValue.restore("2030-08-01"),
           },
         ],
         "existing:shorten-after-connection",
@@ -533,7 +548,7 @@ test.each([false, true])(
         {
           kind: "retired",
           employeeCode: "EMPLOYEE-001",
-          retirementOn: restoreCalendarDate("2030-06-15"),
+          retirementOn: CalendarDateValue.restore("2030-06-15"),
         },
         "existing:retire-after-connection",
       ),
@@ -594,25 +609,25 @@ describe("確認済みの既存責務を公開履歴へ接続する", () => {
     expect(await f.publicOn("2030-04-01")).toHaveLength(1)
     expect(await f.publicOn("2030-06-01")).toHaveLength(2)
     expect(await f.publicOn("2030-10-01")).toHaveLength(1)
-    const resolver = new CompanyGovernanceAuthorityResolutionAdapter({
-      repository: f.repository,
-      readActiveAccountIds: async (ids) => new Set(ids),
-    })
+    const resolver = new CompanyGovernanceAuthorityResolutionAdapter(createContext(f.database))
     expect(
-      await resolver.resolve({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-        asOf: restoreCalendarDate("2030-06-01"),
-        subjectEmployeeId: null,
-        criteria: [
-          {
-            responsibilityCode: "MANAGER",
-            scope: {
-              scopeType: "organization-unit",
-              scopeId: "0190005f-0000-7000-8000-3e026079e0b5",
+      await resolver.resolve(
+        { repository: f.repository, readActiveAccountIds: async (ids) => new Set(ids) },
+        {
+          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          asOf: CalendarDateValue.restore("2030-06-01"),
+          subjectEmployeeId: null,
+          criteria: [
+            {
+              responsibilityCode: "MANAGER",
+              scope: {
+                scopeType: "organization-unit",
+                scopeId: "0190005f-0000-7000-8000-3e026079e0b5",
+              },
             },
-          },
-        ],
-      }),
+          ],
+        },
+      ),
     ).toMatchObject({
       kind: "resolved",
       resolution: { candidates: [{ employeeId: f.creator.employeeId }] },
@@ -622,7 +637,7 @@ describe("確認済みの既存責務を公開履歴へ接続する", () => {
     const change = ResourceRevisionValue.create({
       ...resourceProps(manager),
       revision: 2,
-      effectiveTo: restoreCalendarDate("2030-03-15"),
+      effectiveTo: CalendarDateValue.restore("2030-03-15"),
     })
     if (change instanceof Error) throw change
     expect(await f.define([change], "responsibility:public-after-adoption")).toMatchObject({
@@ -637,7 +652,7 @@ describe("確認済みの既存責務を公開履歴へ接続する", () => {
       {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-06-15"),
+        retirementOn: CalendarDateValue.restore("2030-06-15"),
       },
       "responsibility:retire-after-adoption",
     )
@@ -648,12 +663,12 @@ describe("確認済みの既存責務を公開履歴へ接続する", () => {
         {
           kind: "corrected",
           correctsActionId: retired.action.id,
-          eventOn: restoreCalendarDate("2030-06-15"),
+          eventOn: CalendarDateValue.restore("2030-06-15"),
           reason: "Confirm retirement date",
           replacementAction: {
             kind: "retired",
             employeeCode: "EMPLOYEE-001",
-            retirementOn: restoreCalendarDate("2030-06-20"),
+            retirementOn: CalendarDateValue.restore("2030-06-20"),
           },
         },
         "responsibility:correct-after-adoption",
@@ -735,7 +750,7 @@ test("冪等キーが違う同時の移行依頼は後から来た方を拒否�
 
 test("保存直前の会社版変更を拒否し、再確認した同じキーで接続する", async () => {
   const f = await fixture()
-  const reader = new ResponsibilityResourceAdoptionSnapshotAdapter(f.database)
+  const reader = new ResponsibilityResourceAdoptionSnapshotAdapter(createContext(f.database))
   const guard = reader.prepareGuard.bind(reader)
   const originalBatch = f.database.batch.bind(f.database)
   const interception = vi
@@ -903,7 +918,7 @@ test("最新状態が取消でも過去の責務との重複を拒否し、隣�
           ...resourceProps(original),
           revision: 2,
           state: "void",
-          effectiveFrom: restoreCalendarDate("2030-03-01"),
+          effectiveFrom: CalendarDateValue.restore("2030-03-01"),
           effectiveTo: null,
         },
       ],
@@ -915,8 +930,8 @@ test("最新状態が取消でも過去の責務との重複を拒否し、隣�
     ...resourceProps(original),
     id: fixtureIds.independent,
     revision: 1,
-    effectiveFrom: restoreCalendarDate("2030-02-15"),
-    effectiveTo: restoreCalendarDate("2030-03-15"),
+    effectiveFrom: CalendarDateValue.restore("2030-02-15"),
+    effectiveTo: CalendarDateValue.restore("2030-03-15"),
   }
   expect(await f.define([next], "responsibility:historical-overlap")).toMatchObject({
     kind: "invalid",
@@ -924,7 +939,7 @@ test("最新状態が取消でも過去の責務との重複を拒否し、隣�
   expect(await f.state()).toEqual(before)
   expect(
     await f.define(
-      [{ ...next, effectiveFrom: restoreCalendarDate("2030-03-01") }],
+      [{ ...next, effectiveFrom: CalendarDateValue.restore("2030-03-01") }],
       "responsibility:adjacent",
     ),
   ).toMatchObject({ kind: "applied" })
@@ -956,7 +971,7 @@ test("既存の期間重複があるmigrationは一意制約を置換する前�
     id: "overlap:first",
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate("2030-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-01-01"),
     effectiveTo: null,
     attributes: {
       responsibilityId: "responsibility:manager",
@@ -973,13 +988,17 @@ test("既存の期間重複があるmigrationは一意制約を置換する前�
         ...responsibility,
         revision: 2,
         state: "void",
-        effectiveFrom: restoreCalendarDate("2030-12-01"),
+        effectiveFrom: CalendarDateValue.restore("2030-12-01"),
       },
     ]),
   ).toMatchObject({ kind: "applied" })
   expect(
     await f.define([
-      { ...responsibility, id: "overlap:second", effectiveFrom: restoreCalendarDate("2030-06-01") },
+      {
+        ...responsibility,
+        id: "overlap:second",
+        effectiveFrom: CalendarDateValue.restore("2030-06-01"),
+      },
     ]),
   ).toMatchObject({ kind: "applied" })
   const before = await f.persisted()
@@ -1035,7 +1054,9 @@ test("接続先の定義が責務の全期間を覆わない場合は全体を�
   const scope = f.definitions.find((resource) => resource.id === "scope:team")
   if (scope === undefined) throw new Error("scope missing")
   expect(
-    await f.define([{ ...scope, revision: 2, effectiveTo: restoreCalendarDate("2030-04-01") }]),
+    await f.define([
+      { ...scope, revision: 2, effectiveTo: CalendarDateValue.restore("2030-04-01") },
+    ]),
   ).toMatchObject({ kind: "applied" })
   const preview = await f.preview()
   const before = await f.state()
@@ -1059,7 +1080,10 @@ test("百件を超える責務を一括で接続し、後半の失敗でも先�
     .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
     .first<number>("revision")
   const periods = Array.from({ length: 101 }, (_, index) => ({
-    id: deterministicCompanyId("test-responsibility", `bulk-${String(index).padStart(3, "0")}`),
+    id: companyId.generateCompanyId(
+      "test-responsibility",
+      `bulk-${String(index).padStart(3, "0")}`,
+    ),
     startsOn: new Date(Date.UTC(2031, 0, 1 + index * 2)).toISOString().slice(0, 10),
     endsOn: new Date(Date.UTC(2031, 0, 2 + index * 2)).toISOString().slice(0, 10),
   }))

@@ -1,11 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
   companyResponsibilitySourceAdoptions,
   companyResponsibilitySourceCutovers,
 } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-
-type Context = D1Database
 
 export type ResponsibilitySource = Readonly<{
   organizationId: string
@@ -54,7 +53,7 @@ export class ResponsibilitySourceRecordAdapter {
   /** 責務resourceの保存と同じbatchへ入れる、接続記録のstatementを返す。 */
   prepareAdoption(adoption: ResponsibilitySourceAdoption): D1PreparedStatement {
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`INSERT INTO ${companyResponsibilitySourceAdoptions}
         (organization_id, source_context, source_kind, source_namespace, freeze_id, source_id, source_version,
          command_id, resource_type, resource_id, resource_revision, snapshot_digest, source_json,
@@ -72,7 +71,7 @@ export class ResponsibilitySourceRecordAdapter {
     input: ResponsibilitySource & Readonly<{ sourceNamespace: string; freezeId: string }>,
   ): Promise<ReadonlyArray<Record<string, unknown>>> {
     const rows = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT source_id AS sourceId, source_version AS sourceVersion
       FROM ${companyResponsibilitySourceAdoptions}
       WHERE organization_id = ${input.organizationId} AND source_context = ${input.sourceContext}
@@ -84,7 +83,7 @@ export class ResponsibilitySourceRecordAdapter {
 
   async findCutover(input: ResponsibilitySource): Promise<Record<string, unknown> | null> {
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT freeze_id, source_count, adopted_count,
       source_manifest_digest, completed_at FROM ${companyResponsibilitySourceCutovers}
       WHERE organization_id = ${input.organizationId} AND source_context = ${input.sourceContext} AND source_kind = ${input.sourceKind}`,
@@ -94,7 +93,7 @@ export class ResponsibilitySourceRecordAdapter {
   /** 保存元の全件を接続した受領記録のstatementを返す。接続件数は保存元の件数と同じ値を保存する。 */
   prepareCutover(cutover: ResponsibilitySourceCutover): D1PreparedStatement {
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`INSERT INTO ${companyResponsibilitySourceCutovers}
       (organization_id, source_context, source_kind, source_namespace, freeze_id, source_count,
        adopted_count, source_manifest_digest, source_manifest_json, audit_event_id, actor_account_id, completed_at)

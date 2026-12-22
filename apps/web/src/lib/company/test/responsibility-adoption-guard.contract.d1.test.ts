@@ -1,8 +1,8 @@
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { describe, expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 
 const GUARD = "company_responsibility_adoption_insert_guard"
 const REJECTION = "responsibility adoption evidence is incomplete"
@@ -15,12 +15,12 @@ const fixtures = [
 ]
 
 const ids = {
-  actor: deterministicCompanyId("test-adoption-guard", "account:actor"),
-  otherActor: deterministicCompanyId("test-adoption-guard", "account:other"),
-  employee: deterministicCompanyId("test-adoption-guard", "employee"),
-  employment: deterministicCompanyId("test-adoption-guard", "employment"),
-  unit: deterministicCompanyId("test-adoption-guard", "unit"),
-  unrelatedResource: deterministicCompanyId("test-adoption-guard", "resource:unrelated"),
+  actor: companyId.generateCompanyId("test-adoption-guard", "account:actor"),
+  otherActor: companyId.generateCompanyId("test-adoption-guard", "account:other"),
+  employee: companyId.generateCompanyId("test-adoption-guard", "employee"),
+  employment: companyId.generateCompanyId("test-adoption-guard", "employment"),
+  unit: companyId.generateCompanyId("test-adoption-guard", "unit"),
+  unrelatedResource: companyId.generateCompanyId("test-adoption-guard", "resource:unrelated"),
 }
 const REASON = "Confirm responsibility history"
 /** 接続の直前の会社版と、接続で進んだ後の会社版。 */
@@ -107,9 +107,9 @@ async function prepare(create: () => Promise<D1Database>): Promise<D1Database> {
  * 証跡より前の行は保存に成功させ、証跡の保存を guard が拒否したときだけその失敗を返す。
  */
 async function connect(database: D1Database, name: string, connection: Connection) {
-  const operationId = deterministicCompanyId("test-adoption-guard", name, "operation")
-  const periodId = deterministicCompanyId("test-adoption-guard", name, "period")
-  const resourceId = deterministicCompanyId("test-adoption-guard", name, "resource")
+  const operationId = companyId.generateCompanyId("test-adoption-guard", name, "operation")
+  const periodId = companyId.generateCompanyId("test-adoption-guard", name, "period")
+  const resourceId = companyId.generateCompanyId("test-adoption-guard", name, "resource")
   const confirmed =
     connection.target === "existing"
       ? [
@@ -203,7 +203,9 @@ async function connect(database: D1Database, name: string, connection: Connectio
     authorityScopeId: "scope:team",
     ...(connection.target === "existing" ? { existingResourceId: resourceId } : {}),
   }
-  const digest = deterministicCompanyId("test-adoption-guard", name, "digest").replaceAll("-", "")
+  const digest = companyId
+    .generateCompanyId("test-adoption-guard", name, "digest")
+    .replaceAll("-", "")
   return database
     .prepare(
       `INSERT INTO company_responsibility_resource_adoptions

@@ -3,19 +3,21 @@ import {
   type CompanyChangeInput,
 } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { basicWorkforceResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
-import { canApplyOrganizationChange } from "@open-base/core/company/organization/domain/policies/can-apply-organization-change.policy"
+import { basicWorkforceResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
+import { OrganizationChangeValue } from "@open-base/core/company/organization/domain/values/organization-change.value"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+
+type Props = Readonly<{ entry: CompanyChangeValue }>
 
 export class OrganizationChangeEntity {
   readonly #entry: CompanyChangeValue
   readonly commandId: string
   readonly organizationId: string
 
-  private constructor(entry: CompanyChangeValue) {
-    this.#entry = entry
-    this.commandId = entry.commandId
-    this.organizationId = entry.organizationId
+  private constructor(props: Props) {
+    this.#entry = props.entry
+    this.commandId = props.entry.commandId
+    this.organizationId = props.entry.organizationId
     Object.freeze(this)
   }
 
@@ -43,6 +45,9 @@ export class OrganizationChangeEntity {
     if (command instanceof CompanyResourceValidationError) {
       return command
     }
+    const targets = new OrganizationChangeValue({
+      resourceTypes: change.resources.map((resource) => resource.type),
+    })
     const basicWorkforceUpdateOnly = change.resources.every((resource) => {
       if (!basicWorkforceResourceTypes.includes(resource.type) || resource.revision <= 1) {
         return false
@@ -76,15 +81,11 @@ export class OrganizationChangeEntity {
     })
     if (
       !actor.canAccessOrganization(organizationId) ||
-      (!canApplyOrganizationChange(
-        actor,
-        change.resources.map((resource) => resource.type),
-      ) &&
-        !(basicWorkforceUpdateOnly && actor.canUpdateWorkforce()))
+      (!targets.canBeAppliedBy(actor) && !(basicWorkforceUpdateOnly && actor.canUpdateWorkforce()))
     ) {
       return "forbidden" as const
     }
 
-    return new OrganizationChangeEntity(command)
+    return new OrganizationChangeEntity({ entry: command })
   }
 }

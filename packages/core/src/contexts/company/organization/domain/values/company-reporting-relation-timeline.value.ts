@@ -1,7 +1,7 @@
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrganizationRelation } from "@open-base/core/company/organization/domain/definitions/organization-relation.definition"
-import { hasManagementCycle } from "@open-base/core/company/organization/domain/definitions/has-management-cycle.definition"
+import type { OrganizationRelation } from "@open-base/core/company/organization/domain/values/organization-relation.value"
+import { managementChain } from "@open-base/core/company/organization/lib/management-chain"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 type Props = Readonly<{ relations: ReadonlyArray<OrganizationRelation> }>
@@ -102,6 +102,6 @@ export class CompanyReportingRelationTimelineValue {
         managersByEmployee.set(relation.employeeId, managers)
       }
     }
-    return hasManagementCycle(managersByEmployee)
+    return managementChain.hasManagementCycle(managersByEmployee)
   }
 }

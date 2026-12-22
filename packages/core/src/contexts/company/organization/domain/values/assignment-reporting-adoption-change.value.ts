@@ -3,8 +3,8 @@ import type { ResourceRevisionValue } from "@open-base/core/company/revision/dom
 import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/organization/domain/values/company-personnel-reporting-change.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 
@@ -15,9 +15,13 @@ export type AssignmentReportingAdoptionScope = Readonly<{
   organizationUnitId: string
   assignmentType: "PRIMARY" | "CONCURRENT"
 }>
-type Props = Readonly<{
+type CreateProps = Readonly<{
   snapshot: AssignmentResourceAdoptionSnapshotValue
   history: ReadonlyArray<ResourceRevisionValue>
+  scopes: ReadonlyArray<AssignmentReportingAdoptionScope>
+}>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionValue>
   scopes: ReadonlyArray<AssignmentReportingAdoptionScope>
 }>
 
@@ -26,19 +30,14 @@ export class AssignmentReportingAdoptionChangeValue {
   readonly resources: ReadonlyArray<ResourceRevisionValue>
   readonly scopes: ReadonlyArray<AssignmentReportingAdoptionScope>
 
-  private constructor(
-    resources: ReadonlyArray<ResourceRevisionValue>,
-    scopes: ReadonlyArray<AssignmentReportingAdoptionScope>,
-  ) {
-    this.resources = Object.freeze([...resources])
-    this.scopes = Object.freeze(scopes.map((scope) => Object.freeze(scope)))
+  private constructor(props: Props) {
+    this.resources = Object.freeze([...props.resources])
+    this.scopes = Object.freeze(props.scopes.map((scope) => Object.freeze(scope)))
     Object.freeze(this)
   }
 
-  static async create(props: Props): Promise<AssignmentReportingAdoptionChangeValue | Error> {
-    const latest = new Map(
-      props.snapshot.props.value.periods.map((period) => [period.periodId, period]),
-    )
+  static async create(props: CreateProps): Promise<AssignmentReportingAdoptionChangeValue | Error> {
+    const latest = new Map(props.snapshot.value.periods.map((period) => [period.periodId, period]))
     const periods = [...latest.values()].filter((period) => period.isVoid === 0)
     const unbound = periods
       .filter((period) => period.resourceId === null && period.managerEmployeeId !== null)
@@ -81,7 +80,7 @@ export class AssignmentReportingAdoptionChangeValue {
       if (digest instanceof Error) return digest
       const existing = scopes.find((scope) => this.matches(scope, period))
       const scope = existing ?? {
-        resourceId: deterministicCompanyId("reporting-adoption", digest.toString()),
+        resourceId: companyId.generateCompanyId("reporting-adoption", digest.toString()),
         employeeId: period.employeeId,
         employmentId: period.employmentId,
         organizationUnitId: period.organizationUnitId,
@@ -118,15 +117,15 @@ export class AssignmentReportingAdoptionChangeValue {
       if (change instanceof Error) return change
       resources.push(...change.resources)
     }
-    return new AssignmentReportingAdoptionChangeValue(
+    return new AssignmentReportingAdoptionChangeValue({
       resources,
-      scopes.filter((scope) => !props.scopes.includes(scope)),
-    )
+      scopes: scopes.filter((scope) => !props.scopes.includes(scope)),
+    })
   }
 
   private static matches(
     scope: AssignmentReportingAdoptionScope,
-    period: AssignmentResourceAdoptionSnapshotValue["props"]["value"]["periods"][number],
+    period: AssignmentResourceAdoptionSnapshotValue["value"]["periods"][number],
   ): boolean {
     return (
       scope.employeeId === period.employeeId &&
@@ -138,8 +137,8 @@ export class AssignmentReportingAdoptionChangeValue {
 
   private static period(period: Readonly<{ startsOn: string; endsOn: string | null }>) {
     return {
-      startsOn: restoreCalendarDate(period.startsOn),
-      endsOn: period.endsOn === null ? null : restoreCalendarDate(period.endsOn),
+      startsOn: CalendarDateValue.restore(period.startsOn),
+      endsOn: period.endsOn === null ? null : CalendarDateValue.restore(period.endsOn),
     }
   }
 }

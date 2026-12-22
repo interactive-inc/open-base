@@ -1,14 +1,12 @@
-import type { OrganizationalAuthorityEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
-
-type Context = OrganizationalAuthorityEvidence
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { OrganizationalAuthorityEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority.value"
 
 export class CanonicalOrganizationAuthorityEvidenceAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  serialize(): Readonly<Record<string, unknown>> {
-    const value = this.c
+  serialize(value: OrganizationalAuthorityEvidence): Readonly<Record<string, unknown>> {
     if (value.kind === "employee") {
       return { type: "employee", employee_id: value.employeeId }
     }

@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest"
 import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/organization/domain/values/company-personnel-reporting-change.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const january = restoreCalendarDate("2030-01-01")
-const march = restoreCalendarDate("2030-03-01")
-const april = restoreCalendarDate("2030-04-01")
-const july = restoreCalendarDate("2030-07-01")
+const january = CalendarDateValue.restore("2030-01-01")
+const march = CalendarDateValue.restore("2030-03-01")
+const april = CalendarDateValue.restore("2030-04-01")
+const july = CalendarDateValue.restore("2030-07-01")
 const scope = {
   resourceId: "line:one",
   employeeId: "9e174baf-3240-4253-9cba-16bc3e431cca",

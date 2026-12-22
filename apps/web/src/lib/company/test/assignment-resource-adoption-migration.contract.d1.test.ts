@@ -3,12 +3,12 @@ import { describe, expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { prepareHistoricalCompanyResourceRevisionFixture } from "@/lib/company/test/historical-company-resource-revision.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { alignHistoricalMigrationSql } from "@/lib/company/test/align-historical-organization-identity.test-support"
 
 describe("所属移行の上長対応を追加するmigration", () => {
@@ -68,7 +68,7 @@ describe("所属移行の上長対応を追加するmigration", () => {
     const changed = await f.personnel(
       {
         kind: "manager_changed",
-        eventOn: restoreCalendarDate("2030-01-01"),
+        eventOn: CalendarDateValue.restore("2030-01-01"),
         employeeCode: "EMPLOYEE-001",
         departmentCode: "TEAM",
         assignmentType: "primary",
@@ -127,7 +127,7 @@ describe("所属移行の上長対応を追加するmigration", () => {
     const next = await f.personnel(
       {
         kind: "manager_changed",
-        eventOn: restoreCalendarDate("2030-04-01"),
+        eventOn: CalendarDateValue.restore("2030-04-01"),
         employeeCode: "EMPLOYEE-001",
         departmentCode: "TEAM",
         assignmentType: "primary",

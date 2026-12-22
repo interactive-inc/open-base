@@ -1,11 +1,11 @@
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Period = Readonly<{ startsOn: CalendarDate; endsOn: CalendarDate | null }>
-type Props = Readonly<{
+type CreateProps = Readonly<{
   resourceId: string
   employeeId: string
   organizationUnitId: string
@@ -14,17 +14,20 @@ type Props = Readonly<{
   coverage: ReadonlyArray<Period>
   replacement?: Period & Readonly<{ managerEmployeeId: string | null }>
 }>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionValue>
+}>
 
 /** 発令が所有する指揮命令だけを訂正し、所属範囲外の期間と将来予約を区別する。 */
 export class CompanyPersonnelReportingChangeValue {
   readonly resources: ReadonlyArray<ResourceRevisionValue>
 
-  private constructor(resources: ReadonlyArray<ResourceRevisionValue>) {
-    this.resources = Object.freeze([...resources])
+  private constructor(props: Props) {
+    this.resources = Object.freeze([...props.resources])
     Object.freeze(this)
   }
 
-  static create(props: Props): CompanyPersonnelReportingChangeValue | Error {
+  static create(props: CreateProps): CompanyPersonnelReportingChangeValue | Error {
     const history = props.history.toSorted((left, right) => left.revision - right.revision)
     if (
       history.some(
@@ -60,42 +63,46 @@ export class CompanyPersonnelReportingChangeValue {
       state: "active" | "void"
       manager: string
     }> = []
-    for (const [index, date] of boundaries.entries()) {
-      const current = this.at(history, date)
-      const basis = this.at(props.basis, date)
+    for (const entry of boundaries.entries()) {
+      const current = this.at(history, entry[1])
+      const basis = this.at(props.basis, entry[1])
       const replacement = props.replacement
       const managerEmployeeId =
-        replacement !== undefined && this.contains(replacement, date)
+        replacement !== undefined && this.contains(replacement, entry[1])
           ? replacement.managerEmployeeId
-          : basis?.state === "active" && basis.contains(date)
+          : basis?.state === "active" && basis.contains(entry[1])
             ? basis.readText("managerEmployeeId")
             : null
       const active =
-        managerEmployeeId !== null && props.coverage.some((period) => this.contains(period, date))
+        managerEmployeeId !== null &&
+        props.coverage.some((period) => this.contains(period, entry[1]))
       const manager =
         managerEmployeeId ??
         current?.readText("managerEmployeeId") ??
         history[0]?.readText("managerEmployeeId")
       if (manager === undefined || manager === null) continue
       const state = active ? "active" : "void"
-      const end = boundaries[index + 1] ?? null
+      const end = boundaries[entry[0] + 1] ?? null
       if (current === undefined && !active) continue
       const previous = intervals.at(-1)
       if (
         previous !== undefined &&
-        previous.endsOn === date &&
+        previous.endsOn === entry[1] &&
         previous.state === state &&
         previous.manager === manager &&
-        !history.some((resource) => resource.effectiveFrom === date)
+        !history.some((resource) => resource.effectiveFrom === entry[1])
       ) {
         previous.endsOn = end
       } else {
-        intervals.push({ startsOn: date, endsOn: end, state, manager })
+        intervals.push({ startsOn: entry[1], endsOn: end, state, manager })
       }
     }
     const resources: ResourceRevisionValue[] = []
     for (const interval of intervals) {
-      const { startsOn: date, endsOn: end, state, manager } = interval
+      const date = interval.startsOn
+      const end = interval.endsOn
+      const state = interval.state
+      const manager = interval.manager
       const current = this.at(history, date)
       if (
         current?.effectiveFrom === date &&
@@ -121,7 +128,7 @@ export class CompanyPersonnelReportingChangeValue {
       if (resource instanceof Error) return resource
       resources.push(resource)
     }
-    return new CompanyPersonnelReportingChangeValue(resources)
+    return new CompanyPersonnelReportingChangeValue({ resources })
   }
 
   private static contains(period: Period, date: CalendarDate): boolean {

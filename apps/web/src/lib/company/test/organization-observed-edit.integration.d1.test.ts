@@ -1,6 +1,6 @@
+import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import { type Context, createContext } from "@open-base/core/lib/database/execution-context"
 import { describe, expect, vi, test } from "vitest"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { UpdateOrganizationUnit } from "@open-base/core/company/organization/application/organization/update-organization-unit"
 import { DeleteOrganizationUnit } from "@open-base/core/company/organization/application/organization/delete-organization-unit"
@@ -12,8 +12,8 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
 import { createEmployeeAdoptionFixture } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const observedSchema = z.object({
   name: z.string(),
@@ -25,10 +25,10 @@ async function fixture() {
   const base = await createEmployeeAdoptionFixture()
   const adoption = await base.post(await base.input(), "observed-edit-employee-adoption")
   if (adoption.status !== 200) throw new Error(`employee adoption failed: ${adoption.status}`)
-  const company: CompanyContext = {
+  const company: Context = {
     env: base.environment,
     var: {
-      database: drizzle(base.database),
+      ...createContext(base.database).var,
       auditContext: {
         requestId: crypto.randomUUID(),
         clientName: "api",
@@ -46,7 +46,7 @@ async function fixture() {
         headers: {
           "content-type": "application/json",
           // 既存の組織APIは冪等キーを操作IDに使うため、名前付きキーを同じ UUID へ写す。
-          "idempotency-key": deterministicCompanyId("test-operation", key),
+          "idempotency-key": companyId.generateCompanyId("test-operation", key),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
@@ -204,8 +204,12 @@ describe("organization edits preserve the version the caller observed", () => {
       const f = await fixture()
       const observed = await f.observe()
       const company = f.company
-      const repository = new OrganizationWorkforceChangeRepository(company)
-      const readSnapshot = repository.readSnapshot.bind(repository)
+      const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(
+        company,
+      )
+      const readSnapshot = organizationWorkforceChangeRepository.readSnapshot.bind(
+        organizationWorkforceChangeRepository,
+      )
       const interception = vi
         .spyOn(OrganizationWorkforceChangeRepository.prototype, "readSnapshot")
         .mockImplementationOnce(async (asOf) => {
@@ -226,7 +230,7 @@ describe("organization edits preserve the version the caller observed", () => {
           .prepare(
             "SELECT count(*) AS count FROM company_organization_change_operations WHERE id = ?1",
           )
-          .bind(deterministicCompanyId("test-operation", "racing-replay"))
+          .bind(companyId.generateCompanyId("test-operation", "racing-replay"))
           .first<number>("count"),
       ).toBe(1)
     })
@@ -248,7 +252,7 @@ describe("organization edits preserve the version the caller observed", () => {
     const f = await fixture()
     const observed = await f.observe()
     const company = f.company
-    const repository = new OrganizationWorkforceChangeRepository(company)
+    const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
     const input = {
       operationId: "a8d9afb7-6c37-41bd-a661-e97cf1d26265",
       code: "OBSERVED",
@@ -260,8 +264,13 @@ describe("organization edits preserve the version the caller observed", () => {
     }
     expect((await f.mutate("PUT", observed, "intervening")).status).toBe(200)
     const before = await f.state()
+    const validator = new ValidateOrganizationChange(company)
     for (const operation of [UpdateOrganizationUnit, DeleteOrganizationUnit]) {
-      const application = new operation({ actor: f.actor, company, repository })
+      const application = new operation(company, {
+        actor: f.actor,
+        organizationWorkforceChangeRepository,
+        validator,
+      })
       expect(await application.execute(input)).toBeInstanceOf(CompanyConflictError)
       expect(
         await application.execute({ ...input, expectedOrganizationRevision: -1 }),
@@ -275,9 +284,13 @@ describe("organization edits preserve the version the caller observed", () => {
         organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
         capabilities: ["company:admin"],
       })
-      expect(await new operation({ actor, company, repository }).execute(input)).toBeInstanceOf(
-        CompanyForbiddenError,
-      )
+      expect(
+        await new operation(company, {
+          actor,
+          organizationWorkforceChangeRepository,
+          validator,
+        }).execute(input),
+      ).toBeInstanceOf(CompanyForbiddenError)
     }
     expect(await f.state()).toEqual(before)
   })

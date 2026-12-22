@@ -1,10 +1,8 @@
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { RevalidateCompanyProcedureExecutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-execution.adapter"
-
-type Context = CompanyContext
 
 /** 記録保全の提案に対する会社上の承認資格を再検査する。移管元へのアクセス権は別途検査する。 */
 export class RevalidateRecordPreservationExecutionAdapter {
@@ -23,6 +21,7 @@ export class RevalidateRecordPreservationExecutionAdapter {
     }>,
   ) {
     const finalization = input.proposal.toFinalization({
+      uuid: this.c.var.uuid,
       actorAccountId: input.executorAccountId,
       at: input.executedAt,
     })
@@ -34,8 +33,8 @@ export class RevalidateRecordPreservationExecutionAdapter {
       applicationId: input.applicationId,
       expectedCaseId: input.caseId,
       expectedSeriesId: input.seriesId,
-      expectedProposalDigest: input.proposal.props.digest.toString(),
-      expectedPayload: JSON.parse(input.proposal.props.canonical.toString()),
+      expectedProposalDigest: input.proposal.digest.toString(),
+      expectedPayload: JSON.parse(input.proposal.canonical.toString()),
       completionOperationKey: "system.record.preserve",
       subjectEmployeeId: null,
       targetDepartmentCode: null,

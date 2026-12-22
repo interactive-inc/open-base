@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
 import { OrganizationUnitChangeStatementAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
 import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
@@ -7,8 +8,7 @@ import {
   CompanyUnavailableError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { sql } from "drizzle-orm"
 import {
   organizationChangeOperations,
@@ -42,8 +42,6 @@ function writeError(cause: unknown): CompanyOperationError {
   )
 }
 
-type Context = CompanyContext
-
 type FindCompletedOrganizationUnitChangeProps = Readonly<{
   operationId: string
   requestFingerprint: string
@@ -59,8 +57,8 @@ export class OrganizationWorkforceChangeRepository {
     Object.freeze(this)
   }
 
-  async readSnapshot(asOf: Parameters<OrganizationUnitReadAdapter["readSnapshot"]>[0]) {
-    return new OrganizationUnitReadAdapter(this.c.var.database).readSnapshot(asOf)
+  async readSnapshot(asOf: Parameters<ReadOrganizationUnits["readSnapshot"]>[0]) {
+    return new ReadOrganizationUnits(this.c).readSnapshot(asOf)
   }
 
   async find(
@@ -113,11 +111,9 @@ export class OrganizationWorkforceChangeRepository {
       if (existing instanceof CompanyOperationError) return existing
       if (existing !== null) return { ...existing, replayed: true }
 
-      const journal = await new CompanyOrganizationResourceJournalAdapter(this.c.env.DB).prepare(
-        change,
-      )
+      const journal = await new CompanyOrganizationResourceJournalAdapter(this.c).prepare(change)
       if (journal instanceof CompanyOperationError) return journal
-      const statements = new OrganizationUnitChangeStatementAdapter(this.c.env.DB).prepare(
+      const statements = new OrganizationUnitChangeStatementAdapter(this.c).prepare(
         change,
         requestFingerprint,
       )

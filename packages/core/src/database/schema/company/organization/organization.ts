@@ -1,8 +1,8 @@
 import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
-import { organizationUnitKinds } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
-import { orgAssignmentTypes } from "@open-base/core/company/workforce/domain/definitions/org-assignment-type.definition"
+import { organizationUnitKinds } from "@open-base/core/company/organization/lib/organization-unit"
+import { orgAssignmentTypes } from "@open-base/core/company/workforce/lib/org-assignment-type"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 
 /** 一つの原子的な組織変更。expected revision競合と部分適用をDB境界で拒否する。 */
@@ -183,7 +183,9 @@ export const organizationAssignmentPeriodVersions = sqliteTable(
     organizationUnitId: text("organization_unit_id")
       .notNull()
       .references(() => organizationUnits.id, { onDelete: "restrict" }),
-    assignmentType: text("assignment_type", { enum: orgAssignmentTypes }).notNull(),
+    assignmentType: text("assignment_type", {
+      enum: orgAssignmentTypes,
+    }).notNull(),
     positionTitle: text("position_title"),
     managerEmployeeId: text("manager_employee_id"),
     startsOn: text("starts_on").notNull(),

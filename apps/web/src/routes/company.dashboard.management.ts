@@ -19,7 +19,8 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     throw new ForbiddenError()
   }
 
-  const summary = await new GetManagementDashboard(c).run()
+  const getManagementDashboard = new GetManagementDashboard(c)
+  const summary = await getManagementDashboard.run()
 
   if (summary instanceof ApplicationError) {
     throw toHttpException(summary)

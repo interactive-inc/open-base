@@ -1,10 +1,8 @@
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import type { EmployeeRelation } from "@open-base/core/company/organization/domain/definitions/employee-relation.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { resolveWorkforceEmployeeRelation } from "@open-base/core/company/organization/domain/policies/resolve-workforce-employee-relation.policy"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { EmployeeRelation } from "@open-base/core/company/organization/domain/values/employee-relation.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { ResolveWorkforceEmployeeRelationService } from "@open-base/core/company/organization/domain/services/resolve-workforce-employee-relation.service"
 import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
-
-type Context = CompanyContext
 
 /** canonical Company snapshotから、閲覧者と対象者の組織上の関係を解決する。 */
 export class ResolveEmployeeRelationAdapter {
@@ -21,7 +19,7 @@ export class ResolveEmployeeRelationAdapter {
     ).readCanonicalOrganizationState()
     if (snapshot instanceof Error) return snapshot
 
-    return resolveWorkforceEmployeeRelation({
+    return new ResolveWorkforceEmployeeRelationService().resolve({
       states: snapshot.employees,
       managementRelations: snapshot.managementRelations,
       viewerEmployeeId: props.viewerEmployeeId,

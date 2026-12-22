@@ -1,7 +1,8 @@
-import { isCompanyLocaleAndTimeZone } from "@open-base/core/company/kernel/domain/definitions/is-company-locale-and-time-zone.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { isValidCompanyLocale } from "@open-base/core/company/kernel/lib/company-locale"
 import { z } from "zod"
 import { OrganizationProfileValue } from "@open-base/core/company/organization/domain/values/organization-profile.value"
-import { lifecycleSha256 } from "@open-base/core/company/workforce/domain/definitions/lifecycle-sha256.definition"
+import { lifecycleSha256 } from "@open-base/core/company/workforce/lib/lifecycle-digest"
 import { organizationProfileSnapshotSql } from "@open-base/core/company/organization/infrastructure/adapters/organization/lib/organization-profile-snapshot-sql"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -28,8 +29,7 @@ const attributesSchema = z
     fiscalYearStartMonth: z.number().int().min(1).max(12),
   })
   .strict()
-  .refine((profile) => isCompanyLocaleAndTimeZone(profile.locale, profile.timeZone))
-type Context = D1Database
+  .refine((profile) => isValidCompanyLocale(profile.locale, profile.timeZone))
 
 /** 接続後は公開履歴だけから会社情報を読み、接続前の情報を過去へ補わない。 */
 export class D1OrganizationProfileAdapter {
@@ -44,7 +44,7 @@ export class D1OrganizationProfileAdapter {
       return new Error("invalid company business date")
     try {
       const sourceJson = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         organizationProfileSnapshotSql(organizationId, effectiveOn),
       ).first<string>("source_json")
       if (sourceJson === null) return null
@@ -93,12 +93,12 @@ export class D1OrganizationProfileAdapter {
   }
   prepareGuard(profile: OrganizationProfileValue): D1PreparedStatement {
     const snapshot = organizationProfileSnapshotSql(
-      profile.props.version.organizationId,
-      profile.props.version.effectiveOn,
+      profile.version.organizationId,
+      profile.version.effectiveOn,
     )
     return toD1Statement(
-      this.c,
-      sql`SELECT CASE WHEN (${snapshot}) = ${profile.props.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
+      this.c.env.DB,
+      sql`SELECT CASE WHEN (${snapshot}) = ${profile.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
     )
   }
 }

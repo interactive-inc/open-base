@@ -1,8 +1,7 @@
-/** /company/reporting-lines/:employeeCode */
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -11,16 +10,13 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - employee:read または company:admin で報告ラインを読む
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "param",
     z.object({ employeeCode: z.string().trim().min(1).max(255) }),
@@ -46,13 +42,18 @@ export const GET = factory.createHandlers(
           ? {}
           : { NOW: context.var.companyClock().toISOString() }),
       },
-      var: { database: context.var.database, auditContext: context.var.auditContext },
+      var: context.var,
     }
-    const organization = await new ReadCanonicalOrganizationStateAdapter(
+    const readCanonicalOrganizationStateAdapter = new ReadCanonicalOrganizationStateAdapter(
       companyContext,
-    ).readCanonicalOrganizationState()
+    )
+    const organization =
+      await readCanonicalOrganizationStateAdapter.readCanonicalOrganizationState()
     if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
-    const employees = await new ReadCompanySnapshotEmployeesAdapter(companyContext).read({
+    const readCompanySnapshotEmployeesAdapter = new ReadCompanySnapshotEmployeesAdapter(
+      companyContext,
+    )
+    const employees = await readCompanySnapshotEmployeesAdapter.read({
       employeeIds: organization.employees
         .filter((employee) => employee.status === "ACTIVE" || employee.status === "ON_LEAVE")
         .map((employee) => employee.employeeId),

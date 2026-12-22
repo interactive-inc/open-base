@@ -66,7 +66,13 @@ type Props = Readonly<{
 
 /** 責務の元の全改訂と種別、変更主体、接続状況を確認対象として固定する。 */
 export class ResponsibilityResourceAdoptionSnapshotValue {
-  private constructor(readonly props: Props) {
+  readonly value
+  readonly digest
+  readonly sourceJson
+  private constructor(props: Props) {
+    this.value = props.value
+    this.digest = props.digest
+    this.sourceJson = props.sourceJson
     Object.freeze(this)
   }
 

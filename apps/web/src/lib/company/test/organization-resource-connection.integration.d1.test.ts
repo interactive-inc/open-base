@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { hc } from "hono/client"
@@ -8,8 +9,8 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
 import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
 import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const resourceSchema = z.object({
   organizationId: z.string(),
@@ -45,7 +46,7 @@ const snapshotSchema = z.object({
 const operationKey = (key: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(key)
     ? key
-    : deterministicCompanyId("test-operation", key)
+    : companyId.generateCompanyId("test-operation", key)
 
 async function createOrganizationFixture(
   createEmployeeAdoptionFixture: ReturnType<typeof createEmployeeAdoptionFixtureScope>,
@@ -134,7 +135,9 @@ async function createOrganizationFixture(
     })
   const snapshot = async (asOf = "2026-09-07") => {
     const response = await reads["organization-snapshots"].$get({
-      header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+      header: {
+        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      },
       query: { as_of: asOf },
     })
     expect(Number(response.status)).toBe(200)
@@ -651,7 +654,9 @@ describe("organization resources and the company period records", () => {
   test("確認後から保存直前までに台帳が変わった移行を拒否する", async () => {
     const f = await fixture()
     const input = await f.preview(f.root.id)
-    const snapshotAdapter = new OrganizationResourceAdoptionSnapshotAdapter(f.database)
+    const snapshotAdapter = new OrganizationResourceAdoptionSnapshotAdapter(
+      createContext(f.database),
+    )
     const prepare = snapshotAdapter.prepareGuard.bind(snapshotAdapter)
     const interception = vi
       .spyOn(OrganizationResourceAdoptionSnapshotAdapter.prototype, "prepareGuard")
@@ -823,7 +828,7 @@ describe("organization resources and the company period records", () => {
     const current = await f.snapshot()
     const resource = current.resources.find((resource) => resource.attributes.code === "CONCURRENT")
     if (resource === undefined) throw new Error("resource missing")
-    const journalAdapter = new CompanyOrganizationResourceJournalAdapter(f.database)
+    const journalAdapter = new CompanyOrganizationResourceJournalAdapter(createContext(f.database))
     const original = journalAdapter.prepare.bind(journalAdapter)
     const interception = vi
       .spyOn(CompanyOrganizationResourceJournalAdapter.prototype, "prepare")

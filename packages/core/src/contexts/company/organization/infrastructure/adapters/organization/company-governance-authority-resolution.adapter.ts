@@ -1,10 +1,11 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   type CompanyGovernanceAuthorityCriterion,
   type CompanyGovernanceAuthorityResolution,
-  resolveCompanyGovernanceAuthority,
-} from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
+  CompanyGovernanceAuthorityService,
+} from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { CompanyResourceReader } from "@open-base/core/company/revision/interface/ports/company-resources"
 
@@ -13,7 +14,7 @@ type Result =
   | Readonly<{ kind: "invalid"; error: CompanyGovernanceAuthorityError }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
-type Context = Readonly<{
+type AuthoritySources = Readonly<{
   repository: CompanyResourceReader
   readActiveAccountIds: (accountIds: ReadonlyArray<string>) => Promise<ReadonlySet<string> | Error>
 }>
@@ -42,6 +43,7 @@ export class CompanyGovernanceAuthorityResolutionAdapter {
   }
 
   async resolve(
+    sources: AuthoritySources,
     input: Readonly<{
       organizationId: string
       asOf: CalendarDate
@@ -49,7 +51,7 @@ export class CompanyGovernanceAuthorityResolutionAdapter {
       criteria: ReadonlyArray<CompanyGovernanceAuthorityCriterion>
     }>,
   ): Promise<Result> {
-    const read = await this.c.repository.findMany({
+    const read = await sources.repository.findMany({
       organizationId: input.organizationId,
       types: CompanyGovernanceAuthorityResolutionAdapter.authorityResourceTypes,
       effectiveOn: input.asOf,
@@ -68,14 +70,14 @@ export class CompanyGovernanceAuthorityResolutionAdapter {
       }
       accountIds.add(accountId)
     }
-    const activeAccountIds = await this.c.readActiveAccountIds([...accountIds].toSorted())
+    const activeAccountIds = await sources.readActiveAccountIds([...accountIds].toSorted())
     if (activeAccountIds instanceof Error) return { kind: "unavailable", cause: activeAccountIds }
     if ([...activeAccountIds].some((accountId) => !accountIds.has(accountId)))
       return {
         kind: "unavailable",
         cause: new Error("active Account response contains an unexpected identity"),
       }
-    const resolution = resolveCompanyGovernanceAuthority({
+    const resolution = new CompanyGovernanceAuthorityService().resolve({
       asOf: input.asOf,
       organizationRevision: read.organizationRevision,
       subjectEmployeeId: input.subjectEmployeeId,

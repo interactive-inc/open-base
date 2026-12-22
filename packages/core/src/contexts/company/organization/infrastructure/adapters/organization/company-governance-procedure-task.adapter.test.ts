@@ -1,23 +1,26 @@
+import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-procedure-task.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type {
   CompanyGovernanceAuthorityQualification,
   CompanyGovernanceAuthorityResolution,
-} from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
-import { createSystemDecisionTask } from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
+import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { describe, expect, test } from "vitest"
+
+const decisionTaskService = new DecisionTaskService()
 
 const openedAt = new Date("2026-01-01T00:00:00.000Z")
 
 describe("CompanyGovernanceProcedureTaskAdapter", () => {
   test("合議体の定足数・成立数・否決・委任方針をSystem Taskへ固定する", async () => {
     const resolution = collectiveResolution()
-    const task = await new CompanyGovernanceProcedureTaskAdapter().prepare({
+    const task = await new CompanyGovernanceProcedureTaskAdapter(unitContext).prepare({
       resolution,
       criterionIndex: 0,
       taskKey: "governance-review",
@@ -42,7 +45,7 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
     ])
     expect(new Set(task.candidates.map((candidate) => candidate.eligibilityDigest)).size).toBe(3)
 
-    const persistence = createSystemDecisionTask({
+    const persistence = decisionTaskService.create({
       task,
       caseId: systemCaseIdSchema.parse(testDerivedId("case", "governance")),
       createdByAccountId: zAccountId.parse(testDerivedId("account", "creator")),
@@ -82,7 +85,7 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
       ],
     }
 
-    const task = await new CompanyGovernanceProcedureTaskAdapter().prepare({
+    const task = await new CompanyGovernanceProcedureTaskAdapter(unitContext).prepare({
       resolution: mixed,
       criterionIndex: 0,
       taskKey: "governance-review",
@@ -99,7 +102,7 @@ function collectiveResolution(): CompanyGovernanceAuthorityResolution {
     snapshot: {
       schemaVersion: 1,
       source: "company-resource",
-      asOf: restoreCalendarDate("2026-01-01"),
+      asOf: CalendarDateValue.restore("2026-01-01"),
       organizationRevision: 7,
     },
     candidates: ["1", "2", "3"].map((suffix) => ({

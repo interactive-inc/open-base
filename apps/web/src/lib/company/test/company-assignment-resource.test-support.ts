@@ -1,3 +1,5 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { expect } from "vitest"
 import { Hono } from "hono"
@@ -13,15 +15,14 @@ import * as changes from "@/routes/company.organization-changes"
 import * as executions from "@/routes/company.personnel-action-executions"
 import * as employments from "@/routes/company.employments"
 import * as employees from "@/routes/company.employees"
-import { DirectPersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
-import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import * as assignmentAdoptions from "@/routes/company.assignment-resource-adoptions"
-import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 export async function createCompanyAssignmentResourceTestContext(
   databaseOverride?: D1Database,
@@ -44,7 +45,11 @@ export async function createCompanyAssignmentResourceTestContext(
   app.use("*", async (context, next) => {
     if (actor !== undefined) context.set("companyActor", actor)
     context.set("accountTokenVersion", 0)
-    context.set("companyClock", () => base.at)
+    context.set("now", () => base.at)
+    context.set("wallTime", () => Date.now())
+    context.set("uuid", () => crypto.randomUUID())
+    context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    context.set("companyClock", context.var.now)
     context.set("database", base.context.var.database)
     context.set("auditContext", base.context.var.auditContext)
     await next()
@@ -151,7 +156,8 @@ export async function createCompanyAssignmentResourceTestContext(
     })
   const read = (date: string) =>
     new CompanyEmployeeDirectoryReadAdapter({
-      env: { ...base.context.env, NOW: `${date}T00:00:00Z` },
+      env: base.context.env,
+      var: { ...base.context.var, now: () => new Date(`${date}T00:00:00Z`) },
     }).findById(employeeId)
   const persisted = () =>
     base.database
@@ -167,10 +173,14 @@ export async function createCompanyAssignmentResourceTestContext(
     (SELECT count(*) FROM company_lifecycle_outbox_entries) AS outbox`)
       .first()
   const personnel = async (input: PersonnelActionInput, key: string, targetId = employeeId) => {
-    const context = { ...base.context, env: { ...base.context.env, NOW: "2030-06-01T00:00:00Z" } }
-    const revisions = await new EmployeeLifecycleAdapter(context).loadRevisions(targetId)
+    const context = {
+      ...base.context,
+      env: base.context.env,
+      var: { ...base.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
+    }
+    const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(targetId)
     if (revisions instanceof Error) throw revisions
-    return new DirectPersonnelActionAdapter(context).apply({
+    return createDirectPersonnelAction(context, []).execute({
       session: {
         accountId: zAccountId.parse(base.creator.accountId),
         employeeId,
@@ -180,7 +190,7 @@ export async function createCompanyAssignmentResourceTestContext(
       idempotencyKey: key,
       expectedEmployeeRevision: revisions.employeeRevision,
       expectedOrganizationRevision: revisions.organizationRevision,
-      input,
+      ...input,
     })
   }
   const assignEmployeeCode = async (targetId = employeeId, code = "EMPLOYEE-001") => {
@@ -238,7 +248,7 @@ export async function createCompanyAssignmentResourceTestContext(
     const snapshot = await new RevisionFixture({ database: base.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["assignment"],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!snapshot.ok) throw snapshot.cause
     return snapshot.resources
@@ -247,8 +257,8 @@ export async function createCompanyAssignmentResourceTestContext(
   const positionTitles = async (date: string) => {
     const employee = await read(date)
     if (employee instanceof Error) throw employee
-    const snapshot = await new OrganizationWorkforceSnapshotAdapter(base.context).readAllSnapshot(
-      restoreCalendarDate(date),
+    const snapshot = await new ReadOrganizationWorkforceSnapshot(base.context).readAllSnapshot(
+      CalendarDateValue.restore(date),
     )
     if (!snapshot.ok) throw snapshot.cause
     const periods =
@@ -270,7 +280,7 @@ export async function createCompanyAssignmentResourceTestContext(
     const snapshot = await new RevisionFixture({ database: base.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["reporting-relation"],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!snapshot.ok) throw snapshot.cause
     return snapshot.resources

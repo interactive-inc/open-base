@@ -1,18 +1,19 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { z } from "zod"
 import { hc } from "hono/client"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { organizationProfileVersionSchema } from "@open-base/core/company/organization/domain/definitions/organization-profile-version.definition"
+import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
 import { GET as legacyGET, PUT as legacyPUT } from "@/routes/company.organization-profile"
 import { GET as publicGET, POST as publicPOST } from "@/routes/company.profile"
 import { CompanyHTTPException } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const sql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))
@@ -81,12 +82,18 @@ export async function createOrganizationProfileFixture() {
       capabilities: ["company:admin"],
     }),
   }
-  const factory = createFactory<CompanyHttpEnvironment>()
-  const app = factory
+  const app = companyFactory
     .createApp()
     .use("*", async (context, next) => {
       context.set("companyActor", actor.current)
-      context.set("companyClock", () => clock.now)
+      const execution = createContext(database, () => clock.now)
+      context.set("database", execution.var.database)
+      context.set("wallTime", execution.var.wallTime)
+      context.set("uuid", execution.var.uuid)
+      context.set("revisions", execution.var.revisions)
+      context.set("now", execution.var.now)
+      context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+      context.set("companyClock", execution.var.now)
       await next()
     })
     .onError((error, context) => {
@@ -112,7 +119,9 @@ export async function createOrganizationProfileFixture() {
     client.company["organization-profile"].$put({ header: { "idempotency-key": key }, json: body })
   const publicRead = async (effectiveOn?: string) => {
     const response = await client.company.profile.$get({
-      header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+      header: {
+        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      },
       query: effectiveOn === undefined ? {} : { effective_on: effectiveOn },
     })
     if (Number(response.status) !== 200) throw new Error(`public profile read: ${response.status}`)

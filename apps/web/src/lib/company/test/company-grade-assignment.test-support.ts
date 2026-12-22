@@ -1,8 +1,8 @@
 import { expect } from "vitest"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 export async function createCompanyGradeAssignmentTestContext() {
   const base = await createCompanyAssignmentResourceTestContext()
@@ -40,7 +40,7 @@ export async function createCompanyGradeAssignmentTestContext() {
     const snapshot = await new RevisionFixture({ database: base.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["grade-assignment"],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!snapshot.ok) throw snapshot.cause
     return snapshot.resources

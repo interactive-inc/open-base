@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { createProcedureCandidatesTestContext } from "@/lib/company/test/procedure-candidates.test-support"
-import { ResolveCompanyProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-task.adapter"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
@@ -10,15 +11,14 @@ import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrast
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { describe, expect, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
-import { RevalidateCompanyProcedureAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
-import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
+import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 describe("Company Taskの判断時点の資格", () => {
   test("旧Account対応を撤去しても公開対応先の従業員変更を保存時に検知する", async () => {
@@ -34,7 +34,7 @@ describe("Company Taskの判断時点の資格", () => {
       .prepare("DELETE FROM company_account_employee_links WHERE account_id = ?1")
       .bind(link.account_id)
       .run()
-    const guard = await new CompanyAuthoritySnapshotGuardAdapter({ database }).prepare({
+    const guard = await new CompanyAuthoritySnapshotGuard(createContext(database)).execute({
       employeeCodes: [],
       accountIds: [zAccountId.parse(link.account_id)],
     })
@@ -64,7 +64,7 @@ describe("Company Taskの判断時点の資格", () => {
         .first<string>("account_id"),
     )
     const changeCode = async (employeeCode: string) => {
-      const asOf = resolveCompanyBusinessDate({
+      const asOf = new ResolveCompanyBusinessDateService().resolve({
         now: fixture.clock.at.toISOString(),
         timeZone: "Asia/Tokyo",
       })
@@ -112,10 +112,10 @@ describe("Company Taskの判断時点の資格", () => {
       rejection_behavior: "reject",
       allow_delegation: true,
     }
-    const resolver = new RevalidateCompanyProcedureAuthorityAdapter({
+    const resolver = new RevalidateCompanyProcedureAuthority({
       env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
       var: {
-        database: drizzle(database),
+        ...createContext(database).var,
         auditContext: {
           requestId: "authority-test",
           clientName: "api",
@@ -137,7 +137,7 @@ describe("Company Taskの判断時点の資格", () => {
     expect(await resolver.revalidate(input)).toBeInstanceOf(Error)
     await changeCode("REVIEWER")
     expect(await resolver.revalidate(input)).toBe(true)
-    const guard = await new CompanyAuthoritySnapshotGuardAdapter({ database }).prepare({
+    const guard = await new CompanyAuthoritySnapshotGuard(createContext(database)).execute({
       employeeCodes: ["REVIEWER"],
       accountIds: [accountId],
     })
@@ -166,7 +166,7 @@ describe("Company Taskの判断時点の資格", () => {
 /** 通常の経路で最初の段階を解決し、公開した手続として開始する。 */
 async function startNormalProcedure(step: ApplicationWorkflowStep) {
   const c = await createProcedureCandidatesTestContext()
-  const policy = createCompanyProcedureDecisionPolicy({
+  const policy = CompanyProcedureDecisionValue.create({
     approverRoles: [],
     workflow: { version: 1, steps: [step] },
   })
@@ -178,16 +178,15 @@ async function startNormalProcedure(step: ApplicationWorkflowStep) {
     category: "review",
     description: null,
     inputSchema: { fields: [] },
-    decisionPolicy: policy,
+    decisionPolicy: { ...policy },
     completionOperationKey: null,
     createdByAccountId: c.creator.accountId,
     createdAt: c.at,
   })
   if (definition instanceof Error) throw definition
-  const published = await new SystemProcedureRepository(c.context).publish(definition, 0)
+  const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
   if (published !== true) throw published
-  const resolved = await new ResolveCompanyProcedureTaskAdapter({
-    c: c.context,
+  const resolved = await new ResolveCompanyProcedureTask(c.context).resolveCompanyProcedureTask({
     policy,
     payload: {},
     applicant: {
@@ -201,12 +200,15 @@ async function startNormalProcedure(step: ApplicationWorkflowStep) {
     },
     activatedAt: c.at,
     afterTaskKey: null,
-  }).resolveCompanyProcedureTask()
+  })
   if (resolved instanceof Error || resolved === null) throw resolved ?? new Error("task missing")
   const other = c.people[2]
   if (other === undefined) throw new Error("second reviewer missing")
-  const writer = new SystemD1WorkflowAdapter({ ...c.context, startGuards: resolved.guards })
-  const started = await new StartSystemProcedure({ writer }).run({
+  const writer = new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+    ...c.context,
+    startGuards: resolved.guards,
+  })
+  const started = await new StartSystemProcedure(createContext(c.database), { writer }).execute({
     seriesId: crypto.randomUUID(),
     version: 1,
     procedureKey: definition.key,
@@ -220,7 +222,7 @@ async function startNormalProcedure(step: ApplicationWorkflowStep) {
   })
   if (started instanceof Error) throw started
   const approve = (accountId: typeof other.accountId) =>
-    new ApproveSystemTask(writer).execute({
+    new ApproveSystemTask(createContext(c.database), { writer }).execute({
       caseId: started.workflowCase.id,
       taskKey: step.key,
       round: 1,

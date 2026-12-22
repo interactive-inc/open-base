@@ -1,21 +1,20 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import type { SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
 import { CompanyDecisionParticipantsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-decision-participants.adapter"
 import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-decision-human-accounts.adapter"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
 import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-procedure-task.adapter"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 
-type Context = CompanyContext
 type Input = Readonly<{
   approvalTask?: SystemTaskApprovalTarget
   step: ApplicationWorkflowStep
@@ -44,51 +43,50 @@ export class ResolveCompanyGovernanceTaskAdapter {
     if (authority === undefined) return new Error("Company governance authority is missing")
     const scope = this.scope(input)
     if (scope instanceof Error) return scope
-    const asOf = resolveCompanyBusinessDate({
+    const asOf = new ResolveCompanyBusinessDateService().resolve({
       now: input.resolvedAt.toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
     if (asOf instanceof Error) return asOf
-    const before = await new CompanyAuthoritySnapshotGuardAdapter({
-      database: this.c.env.DB,
+    const before = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       approvalTask: input.approvalTask,
-    }).prepare({ employeeCodes: [], accountIds: [] })
-    if (before instanceof Error) return before
-    const resolved = await new CompanyGovernanceAuthorityResolutionAdapter({
-      repository: openCompanyResources({ database: this.c.env.DB }),
-      readActiveAccountIds: (accountIds) =>
-        new CompanyDecisionHumanAccountsAdapter({ database: this.c.env.DB }).findMany(
-          accountIds,
-          input.resolvedAt,
-        ),
-    }).resolve({
-      organizationId: authority.organization_id,
-      asOf: restoreCalendarDate(asOf),
-      subjectEmployeeId: input.subjectEmployeeId,
-      criteria: [{ responsibilityCode: authority.responsibility_code, scope }],
+      employeeCodes: [],
+      accountIds: [],
     })
+    if (before instanceof Error) return before
+    const resolved = await new CompanyGovernanceAuthorityResolutionAdapter(this.c).resolve(
+      {
+        repository: new ReadCompanyResources(this.c),
+        readActiveAccountIds: (accountIds) =>
+          new CompanyDecisionHumanAccountsAdapter(this.c).findMany(accountIds, input.resolvedAt),
+      },
+      {
+        organizationId: authority.organization_id,
+        asOf: CalendarDateValue.restore(asOf),
+        subjectEmployeeId: input.subjectEmployeeId,
+        criteria: [{ responsibilityCode: authority.responsibility_code, scope }],
+      },
+    )
     if (resolved.kind === "invalid") return resolved.error
     if (resolved.kind === "unavailable")
       return new Error("Company governance authority is unavailable", { cause: resolved.cause })
     const candidates = resolved.resolution.candidates.filter(
       (candidate) =>
-        !input.excludedEmployeeIds.has(restoreWorkforceId("employee", candidate.employeeId)),
+        !input.excludedEmployeeIds.has(restoreOpaqueWorkforceId("employee", candidate.employeeId)),
     )
-    const after = await new CompanyAuthoritySnapshotGuardAdapter({
-      database: this.c.env.DB,
+    const after = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       approvalTask: input.approvalTask,
-    }).prepare({
       employeeCodes: [],
       accountIds: candidates.map((candidate) => zAccountId.parse(candidate.accountId)),
     })
     if (after instanceof Error) return after
     const participants = await new CompanyDecisionParticipantsAdapter(this.c).validate({
       candidates,
-      asOf: restoreCalendarDate(asOf),
+      asOf: CalendarDateValue.restore(asOf),
       resolvedAt: input.resolvedAt,
     })
     if (participants instanceof Error) return participants
-    const task = await new CompanyGovernanceProcedureTaskAdapter().prepare({
+    const task = await new CompanyGovernanceProcedureTaskAdapter(this.c).prepare({
       resolution: { ...resolved.resolution, candidates },
       criterionIndex: 0,
       taskKey: input.step.key,

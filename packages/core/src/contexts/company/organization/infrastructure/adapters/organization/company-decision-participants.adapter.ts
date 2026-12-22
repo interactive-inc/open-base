@@ -1,11 +1,10 @@
-import { openEmployeeAccess } from "@open-base/core/company/workforce/interface/operations/open-employee-access"
-import { openCompanyAccountEmployeeLinksRead } from "@open-base/core/company/profile/interface/operations/open-company-account-employee-links-read"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { CompanyGovernanceAuthorityCandidate } from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
+import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CompanyGovernanceAuthorityCandidate } from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
-type Context = Readonly<{ env: CompanyContext["env"] }>
 type Props = Readonly<{
   candidates: ReadonlyArray<CompanyGovernanceAuthorityCandidate>
   asOf: CalendarDate
@@ -19,7 +18,7 @@ export class CompanyDecisionParticipantsAdapter {
   }
 
   async validate(input: Props): Promise<Error | null> {
-    const links = await openCompanyAccountEmployeeLinksRead(this.c).findMany({
+    const links = await new ReadCompanyAccountEmployeeLinks(this.c).findMany({
       asOf: input.asOf,
       accountIds: input.candidates.map((candidate) => candidate.accountId),
     })
@@ -27,14 +26,13 @@ export class CompanyDecisionParticipantsAdapter {
     const linksByAccount = new Map(
       links.map((link) => [String(link.accountId), String(link.employeeId)]),
     )
-    const accesses = await openEmployeeAccess({
-      env: {
-        DB: this.c.env.DB,
-        COMPANY_TIME_ZONE: this.c.env.COMPANY_TIME_ZONE,
-        NOW: input.resolvedAt.toISOString(),
-      },
+    const accesses = await new ResolveLiveEmployeeAccess({
+      ...this.c,
+      var: { ...this.c.var, now: () => input.resolvedAt },
     }).resolveMany(
-      input.candidates.map((candidate) => restoreWorkforceId("employee", candidate.employeeId)),
+      input.candidates.map((candidate) =>
+        restoreOpaqueWorkforceId("employee", candidate.employeeId),
+      ),
       input.asOf,
     )
     if (accesses instanceof Error) return accesses
@@ -42,7 +40,7 @@ export class CompanyDecisionParticipantsAdapter {
       if (linksByAccount.get(candidate.accountId) !== candidate.employeeId) {
         return new Error("public Company authority does not match the canonical Account link")
       }
-      const access = accesses.get(restoreWorkforceId("employee", candidate.employeeId))
+      const access = accesses.get(restoreOpaqueWorkforceId("employee", candidate.employeeId))
       if (access === undefined || access === null || access.status !== "ACTIVE")
         return new Error("Company decision participant is inactive")
     }

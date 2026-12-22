@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
@@ -28,9 +29,9 @@ describe("既存の組織変更の公開履歴への反映", () => {
     const assignment = {
       periodId: "assignment-period:1",
     } as OrganizationWorkforceChangeEntity["assignments"][number]
-    const result = await new CompanyOrganizationResourceJournalAdapter(untouchableDatabase).prepare(
-      changeWith({ assignments: [assignment], responsibilities: [] }),
-    )
+    const result = await new CompanyOrganizationResourceJournalAdapter(
+      createContext(untouchableDatabase),
+    ).prepare(changeWith({ assignments: [assignment], responsibilities: [] }))
 
     expect(result).toBeInstanceOf(CompanyValidationError)
   })
@@ -39,17 +40,17 @@ describe("既存の組織変更の公開履歴への反映", () => {
     const responsibility = {
       periodId: "responsibility-period:1",
     } as OrganizationWorkforceChangeEntity["responsibilities"][number]
-    const result = await new CompanyOrganizationResourceJournalAdapter(untouchableDatabase).prepare(
-      changeWith({ assignments: [], responsibilities: [responsibility] }),
-    )
+    const result = await new CompanyOrganizationResourceJournalAdapter(
+      createContext(untouchableDatabase),
+    ).prepare(changeWith({ assignments: [], responsibilities: [responsibility] }))
 
     expect(result).toBeInstanceOf(CompanyValidationError)
   })
 
   test("期間を含まない変更は公開履歴を作らない", async () => {
-    const result = await new CompanyOrganizationResourceJournalAdapter(untouchableDatabase).prepare(
-      changeWith({ assignments: [], responsibilities: [] }),
-    )
+    const result = await new CompanyOrganizationResourceJournalAdapter(
+      createContext(untouchableDatabase),
+    ).prepare(changeWith({ assignments: [], responsibilities: [] }))
 
     expect(result).toEqual([])
   })

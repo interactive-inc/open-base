@@ -1,5 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AssignmentResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/assignment-resource-adoption-snapshot.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql, type SQL } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
@@ -7,8 +8,6 @@ import {
   organizationChangeOperations,
 } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-
-type Context = D1Database
 
 /** 移行の確認と保存直前の検査に同じ所属履歴のSQLを使う。 */
 export class AssignmentResourceAdoptionSnapshotAdapter {
@@ -18,7 +17,7 @@ export class AssignmentResourceAdoptionSnapshotAdapter {
 
   async find(employeeId: string): Promise<AssignmentResourceAdoptionSnapshotValue | null | Error> {
     try {
-      const row = await toD1Statement(this.c, this.query(employeeId)).first<{
+      const row = await toD1Statement(this.c.env.DB, this.query(employeeId)).first<{
         snapshot_json: string
       }>()
       return row === null ? null : AssignmentResourceAdoptionSnapshotValue.create(row.snapshot_json)
@@ -29,8 +28,8 @@ export class AssignmentResourceAdoptionSnapshotAdapter {
 
   prepareGuard(snapshot: AssignmentResourceAdoptionSnapshotValue): D1PreparedStatement {
     return toD1Statement(
-      this.c,
-      sql`SELECT CASE WHEN coalesce((${this.query(snapshot.props.value.employeeId)}), '') = ${snapshot.props.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
+      this.c.env.DB,
+      sql`SELECT CASE WHEN coalesce((${this.query(snapshot.value.employeeId)}), '') = ${snapshot.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
     )
   }
 

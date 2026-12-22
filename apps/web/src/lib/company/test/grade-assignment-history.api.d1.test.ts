@@ -4,13 +4,13 @@ import { Hono } from "hono"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { GET } from "@/routes/company.grade-assignment-history"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("本人の等級履歴は訂正・取消・根拠を保持し、ページ間の更新で指定版が変わらない", async () => {
   const database = await createLocalD1Database({
@@ -71,7 +71,9 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
     return context.json({ code: error.code }, error.status)
   })
   app.get("/history", ...GET)
-  const headers = { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID }
+  const headers = {
+    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+  }
   for (const revision of [1, 2, 3]) {
     const command = CompanyChangeValue.create({
       commandId: `history:${revision}`,
@@ -86,11 +88,11 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
           organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
           revision,
           state: revision === 3 ? "void" : "active",
-          effectiveFrom: restoreCalendarDate(
+          effectiveFrom: CalendarDateValue.restore(
             specification.id.endsWith(":second") ? "2030-07-01" : "2030-01-01",
           ),
           effectiveTo: specification.id.endsWith(":first")
-            ? restoreCalendarDate("2030-07-01")
+            ? CalendarDateValue.restore("2030-07-01")
             : null,
         })),
     })

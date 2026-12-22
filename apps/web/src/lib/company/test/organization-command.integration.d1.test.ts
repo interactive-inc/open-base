@@ -1,4 +1,5 @@
-import { CompanyRevisionReaderAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-revision-reader.adapter"
+import { setCompanyExecution } from "@/lib/company/test/company-execution.test-support"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
@@ -6,7 +7,7 @@ import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { POST } from "@/routes/company.organization-changes"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
@@ -14,7 +15,7 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { type CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createEmployeeAdoptionFixture } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 組織の変更要求の ID。 */
 const ORGANIZATION_REQUEST_ID = "a5c0e2d4-7b1f-4c3e-9a8d-2f6b1e0c9d7a"
@@ -79,8 +80,8 @@ async function fixture() {
   }
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
+    setCompanyExecution(context, database, () => clock.now)
     context.set("companyActor", actors.current)
-    context.set("companyClock", () => clock.now)
     await next()
   })
   app.onError((error, context) => {
@@ -185,7 +186,7 @@ describe("organization command receipts and boundaries", () => {
     const f = await fixture()
     expect((await f.post([root], 0, "root-create")).status).toBe(201)
     const interception = vi
-      .spyOn(CompanyRevisionReaderAdapter.prototype, "findMany")
+      .spyOn(ReadCompanyResources.prototype, "findMany")
       .mockRejectedValue(new Error("snapshot unavailable"))
     try {
       expect((await f.post([root], 0, "root-create")).status).toBe(200)
@@ -212,7 +213,7 @@ describe("organization command receipts and boundaries", () => {
     const repository = new RevisionFixture({ database: f.database })
     const findMany = repository.findMany.bind(repository)
     const interception = vi
-      .spyOn(CompanyRevisionReaderAdapter.prototype, "findMany")
+      .spyOn(ReadCompanyResources.prototype, "findMany")
       .mockImplementationOnce(async (query) => {
         expect((await f.post([root], 0, "root-create")).status).toBe(201)
         return findMany(query)
@@ -256,7 +257,7 @@ describe("organization command receipts and boundaries", () => {
   test("組織snapshotの読取失敗では未成功の依頼を保存しない", async () => {
     const f = await fixture()
     const interception = vi
-      .spyOn(CompanyRevisionReaderAdapter.prototype, "findMany")
+      .spyOn(ReadCompanyResources.prototype, "findMany")
       .mockRejectedValueOnce(new Error("snapshot unavailable"))
     try {
       expect((await f.post([root], 0, "unavailable-read")).status).toBe(503)
@@ -281,7 +282,7 @@ describe("organization command receipts and boundaries", () => {
         {
           ...root,
           revision: 2,
-          effectiveFrom: restoreCalendarDate(root.effectiveFrom),
+          effectiveFrom: CalendarDateValue.restore(root.effectiveFrom),
           effectiveTo: null,
           attributes: { ...root.attributes, officialName: "Renamed" },
         },
@@ -290,7 +291,7 @@ describe("organization command receipts and boundaries", () => {
     if (competing instanceof Error) throw competing
     const competingResults: CompanyResourceWriteResult[] = []
     const interception = vi
-      .spyOn(CompanyRevisionReaderAdapter.prototype, "findMany")
+      .spyOn(ReadCompanyResources.prototype, "findMany")
       .mockImplementationOnce(async (query) => {
         const snapshot = await findMany(query)
         competingResults.push(await repository.write(competing))

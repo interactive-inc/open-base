@@ -1,4 +1,4 @@
-/** /company/organization-units/:code */
+import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
 import { DeleteOrganizationUnit } from "@open-base/core/company/organization/application/organization/delete-organization-unit"
 import { UpdateOrganizationUnit } from "@open-base/core/company/organization/application/organization/update-organization-unit"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
@@ -15,16 +15,13 @@ import {
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - company:read capabilityで組織単位を読む
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) }), (validation) => {
     if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
   }),
@@ -38,7 +35,7 @@ export const GET = factory.createHandlers(
       throw new CompanyReadForbiddenError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
 
-    const organization = await new CurrentOrganizationReadModelAdapter({
+    const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
       env: {
         DB: context.env.DB,
         COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
@@ -46,8 +43,9 @@ export const GET = factory.createHandlers(
           ? {}
           : { NOW: context.var.companyClock().toISOString() }),
       },
-      var: { database: context.var.database, auditContext: context.var.auditContext },
-    }).loadCurrentOrganization()
+      var: context.var,
+    })
+    const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
     if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
     const unit = organization.departments.find(
       (candidate) => candidate.code === context.req.valid("param").code,
@@ -72,7 +70,7 @@ export const GET = factory.createHandlers(
 )
 
 // @authorization permission - org:writeで組織単位の訂正revisionを追記する
-export const PUT = factory.createHandlers(
+export const PUT = companyFactory.createHandlers(
   zValidator("header", z.object({ "idempotency-key": z.string() }), (validation) => {
     if (!validation.success) throw new CompanyIdempotencyKeyRequiredError()
   }),
@@ -102,14 +100,17 @@ export const PUT = factory.createHandlers(
         COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
         NOW: context.env.NOW,
       },
-      var: { database: context.var.database, auditContext: context.var.auditContext },
+      var: context.var,
     }
     const body = context.req.valid("json")
-    const result = await new UpdateOrganizationUnit({
+    const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
+    const validator = new ValidateOrganizationChange(company)
+    const updateOrganizationUnit = new UpdateOrganizationUnit(company, {
       actor,
-      company,
-      repository: new OrganizationWorkforceChangeRepository(company),
-    }).execute({
+      organizationWorkforceChangeRepository,
+      validator,
+    })
+    const result = await updateOrganizationUnit.execute({
       operationId,
       code: context.req.valid("param").code,
       expectedOrganizationRevision: body.expected_organization_revision,
@@ -133,7 +134,7 @@ export const PUT = factory.createHandlers(
 )
 
 // @authorization permission - org:writeで組織単位の無効化revisionを追記する
-export const DELETE = factory.createHandlers(
+export const DELETE = companyFactory.createHandlers(
   zValidator("header", z.object({ "idempotency-key": z.string() }), (validation) => {
     if (!validation.success) throw new CompanyIdempotencyKeyRequiredError()
   }),
@@ -161,14 +162,17 @@ export const DELETE = factory.createHandlers(
         COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
         NOW: context.env.NOW,
       },
-      var: { database: context.var.database, auditContext: context.var.auditContext },
+      var: context.var,
     }
     const body = context.req.valid("json")
-    const result = await new DeleteOrganizationUnit({
+    const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
+    const validator = new ValidateOrganizationChange(company)
+    const deleteOrganizationUnit = new DeleteOrganizationUnit(company, {
       actor,
-      company,
-      repository: new OrganizationWorkforceChangeRepository(company),
-    }).execute({
+      organizationWorkforceChangeRepository,
+      validator,
+    })
+    const result = await deleteOrganizationUnit.execute({
       operationId,
       expectedOrganizationRevision: body.expected_organization_revision,
       expectedAsOf: body.expected_as_of,

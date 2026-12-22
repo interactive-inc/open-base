@@ -1,16 +1,15 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import type {
   CompanyReportingRelationsReadPort,
   CompanyReportingRelationsReadResult,
-} from "@open-base/core/company/organization/domain/definitions/company-reporting-relations-read.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { OrganizationalAuthorityReportingRelationEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/organization/interface/ports/company-reporting-relations-read"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { OrganizationalAuthorityReportingRelationEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-
-type Context = D1Database
 
 /** 既定organizationの業務台帳へ、公開APIと同じ時点選択で指揮命令を渡す。 */
 export class CompanyReportingRelationsReadAdapter implements CompanyReportingRelationsReadPort {
@@ -20,7 +19,7 @@ export class CompanyReportingRelationsReadAdapter implements CompanyReportingRel
 
   async readSnapshot(asOf: CalendarDate): Promise<CompanyReportingRelationsReadResult> {
     try {
-      const result = await openCompanyResources({ database: this.c }).findMany({
+      const result = await new ReadCompanyResources(this.c).findMany({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: ["reporting-relation"],
         effectiveOn: asOf,
@@ -38,9 +37,9 @@ export class CompanyReportingRelationsReadAdapter implements CompanyReportingRel
           }
         }
         relations.push({
-          employeeId: restoreWorkforceId("employee", employeeId),
-          managerEmployeeId: restoreWorkforceId("employee", managerEmployeeId),
-          organizationUnitId: restoreWorkforceId("organization_unit", organizationUnitId),
+          employeeId: restoreOpaqueWorkforceId("employee", employeeId),
+          managerEmployeeId: restoreOpaqueWorkforceId("employee", managerEmployeeId),
+          organizationUnitId: restoreOpaqueWorkforceId("organization_unit", organizationUnitId),
           reportingRelationId: resource.id,
           reportingRelationRevision: resource.revision,
           asOf,
@@ -55,7 +54,7 @@ export class CompanyReportingRelationsReadAdapter implements CompanyReportingRel
   async readRevision(): ReturnType<CompanyReportingRelationsReadPort["readRevision"]> {
     try {
       const revision = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT revision FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
       ).first<number>("revision")
       if (revision === null) return { ok: true, revision: 0 }

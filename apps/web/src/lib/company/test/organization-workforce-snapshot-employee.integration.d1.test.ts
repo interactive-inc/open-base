@@ -1,4 +1,4 @@
-import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
+import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { expect, test } from "vitest"
 
@@ -10,7 +10,7 @@ import { expect, test } from "vitest"
 test("労働力 snapshot の従業員の値は公開した Person と従業員の resource と一致する", async () => {
   const f = await createCompanyAssignmentResourceTestContext()
   await f.assignEmployeeCode(f.creator.employeeId, "EMPLOYEE-001")
-  const snapshot = await new OrganizationWorkforceSnapshotAdapter(f.context).readAllSnapshot()
+  const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot()
   if (!snapshot.ok) throw snapshot.cause
   const schedule = snapshot.schedules.find(
     (candidate) => candidate.employee.id === f.creator.employeeId,
@@ -66,7 +66,7 @@ test("公開履歴へ接続済みの従業員は、表の列が食い違って�
     .prepare("UPDATE company_employees SET official_name = 'Stale Table Name' WHERE id = ?1")
     .bind(f.creator.employeeId)
     .run()
-  const snapshot = await new OrganizationWorkforceSnapshotAdapter(f.context).readAllSnapshot()
+  const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot()
   if (!snapshot.ok) throw snapshot.cause
 
   expect(
@@ -83,7 +83,7 @@ test("公開履歴へ未接続の従業員は、接続までの原記録とし�
        VALUES ('31cf526f-0921-48a3-be38-c1458aaf2671', 'Unconnected Person', 'LEGACY-9', 'you@example.com', NULL, 0, 0)`,
     )
     .run()
-  const snapshot = await new OrganizationWorkforceSnapshotAdapter(f.context).readAllSnapshot()
+  const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot()
   if (!snapshot.ok) throw snapshot.cause
 
   expect(

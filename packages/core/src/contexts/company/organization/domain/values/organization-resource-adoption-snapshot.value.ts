@@ -46,7 +46,13 @@ type Props = Readonly<{
 
 /** 組織の全期間・訂正と元の変更記録を、移行対象のsnapshotとして固定する。 */
 export class OrganizationResourceAdoptionSnapshotValue {
-  private constructor(readonly props: Props) {
+  readonly value
+  readonly digest
+  readonly sourceJson
+  private constructor(props: Props) {
+    this.value = props.value
+    this.digest = props.digest
+    this.sourceJson = props.sourceJson
     Object.freeze(this)
   }
   static async create(

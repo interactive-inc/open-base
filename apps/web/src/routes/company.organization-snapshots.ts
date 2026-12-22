@@ -1,12 +1,11 @@
 /** /company/organization-snapshots */
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -16,15 +15,12 @@ import {
   CompanyQueryInvalidError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
 
-const factory = createFactory<CompanyHttpEnvironment>()
-
 // @authorization service
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
@@ -99,7 +95,7 @@ export const GET = factory.createHandlers(
         "organizational-authority",
       ] as const,
       ...(ids.length === 0 ? {} : { ids }),
-      ...(effectiveOn === undefined ? {} : { effectiveOn: restoreCalendarDate(effectiveOn) }),
+      ...(effectiveOn === undefined ? {} : { effectiveOn: CalendarDateValue.restore(effectiveOn) }),
     }
     if (
       !ResourceRevisionValue.isIdentifier(query.organizationId) ||
@@ -111,7 +107,7 @@ export const GET = factory.createHandlers(
           query.ids.length > 100 ||
           new Set(query.ids).size !== query.ids.length ||
           !query.ids.every((id) => ResourceRevisionValue.isIdentifier(id)))) ||
-      (query.effectiveOn !== undefined && !isCalendarDate(query.effectiveOn))
+      (query.effectiveOn !== undefined && !CalendarDateValue.isValid(query.effectiveOn))
     ) {
       throw new CompanyQueryInvalidError(new CompanyResourceValidationError("invalid_query"))
     }
@@ -124,7 +120,11 @@ export const GET = factory.createHandlers(
       throw new CompanyAccessDeniedError()
     }
 
-    const result = await openCompanyResources({ database }).findMany(query)
+    const openCompanyResources = new ReadCompanyResources({
+      env: { ...context.env, DB: database },
+      var: context.var,
+    })
+    const result = await openCompanyResources.findMany(query)
     if (!result.ok) {
       if (result.cause instanceof CompanySnapshotRevisionError)
         throw new CompanyQueryInvalidError(result.cause)

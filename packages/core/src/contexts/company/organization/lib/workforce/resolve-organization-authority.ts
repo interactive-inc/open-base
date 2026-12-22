@@ -1,20 +1,20 @@
 import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-organization-workforce-state"
-import type { CompanyReportingRelationsReadPort } from "@open-base/core/company/organization/domain/definitions/company-reporting-relations-read.definition"
+import type { CompanyReportingRelationsReadPort } from "@open-base/core/company/organization/interface/ports/company-reporting-relations-read"
 import {
   type WorkforceSnapshotReadPort,
   type OrganizationUnitReadPort,
-} from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+} from "@open-base/core/company/organization/domain/values/organization-change.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type {
   OrganizationalAuthorityCriterion,
   OrganizationalAuthorityResolution,
-} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+} from "@open-base/core/company/organization/domain/values/organizational-authority.value"
 import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import { resolveOrganizationalAuthority } from "@open-base/core/company/organization/domain/policies/resolve-organizational-authority.policy"
+import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/organization/domain/services/resolve-organizational-authority.service"
 import type { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
-import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
-import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/lib/workforce-invariant"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 export type ResolveOrganizationAuthorityResult =
   | Readonly<{ kind: "resolved"; resolution: OrganizationalAuthorityResolution }>
@@ -51,7 +51,7 @@ export class ResolveOrganizationAuthority {
       const snapshot = await new ReadOrganizationWorkforceState(this.ports).execute(props.asOf)
       if (snapshot.kind !== "found") return snapshot
 
-      const resolution = resolveOrganizationalAuthority({
+      const resolution = new ResolveOrganizationalAuthorityService().resolve({
         snapshot: {
           schemaVersion: 1,
           source: "lifecycle",

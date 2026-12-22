@@ -4,8 +4,8 @@ import {
   type OrganizationWorkforceChangeProps,
 } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { describe, expect, test } from "vitest"
 
 const operationId = restoreWorkforceId(
@@ -20,7 +20,7 @@ function props(
   return {
     operationId,
     expectedRevision: 0,
-    asOf: restoreCalendarDate("2026-01-01"),
+    asOf: CalendarDateValue.restore("2026-01-01"),
     recordedAt: 10,
     actorAccountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
     reason: "Create company root",
@@ -35,7 +35,7 @@ function props(
         officialName: "Company",
         kind: "COMPANY",
         parentOrganizationUnitId: null,
-        startsOn: restoreCalendarDate("2026-01-01"),
+        startsOn: CalendarDateValue.restore("2026-01-01"),
         endsOn: null,
         isVoid: false,
         recordedByActionId: operationId,

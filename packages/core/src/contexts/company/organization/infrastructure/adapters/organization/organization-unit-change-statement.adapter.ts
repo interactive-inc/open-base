@@ -1,7 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/workforce/lib/workforce-schedule"
 import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { sql } from "drizzle-orm"
 import {
@@ -12,8 +13,6 @@ import {
   organizationUnits,
 } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-
-type Context = D1Database
 
 /** 公開APIと既存の組織変更が共有する、期間台帳の一括保存statement。 */
 export class OrganizationUnitChangeStatementAdapter {
@@ -26,7 +25,7 @@ export class OrganizationUnitChangeStatementAdapter {
   ): ReadonlyArray<D1PreparedStatement> {
     const statements: D1PreparedStatement[] = [
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`INSERT INTO ${organizationChangeOperations}
            (id, expected_revision, change_count, applied_count, resulting_revision, status,
             recorded_at, actor_account_id, reason, evidence_references_json,
@@ -43,7 +42,7 @@ export class OrganizationUnitChangeStatementAdapter {
     for (const identity of change.organizationUnits) {
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`INSERT INTO ${organizationUnits} (id, created_at) VALUES (${identity.id}, ${identity.createdAt})`,
         ),
       )
@@ -51,7 +50,7 @@ export class OrganizationUnitChangeStatementAdapter {
     for (const period of change.unitPeriods) {
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`INSERT INTO ${organizationUnitPeriodVersions}
              (period_id, revision, organization_unit_id, code, official_name, kind,
               parent_organization_unit_id, starts_on, ends_on, is_void,
@@ -68,7 +67,7 @@ export class OrganizationUnitChangeStatementAdapter {
     }
     statements.push(
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`UPDATE ${organizationChangeOperations} SET status = 'COMPLETED' WHERE id = ${change.operationId} AND status = 'PENDING'`,
       ),
     )
@@ -77,7 +76,7 @@ export class OrganizationUnitChangeStatementAdapter {
 
   private assignmentStatement(period: OrgAssignmentPeriod): D1PreparedStatement {
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`INSERT INTO ${organizationAssignmentPeriodVersions}
       (period_id, revision, employment_id, employee_id, organization_unit_id, assignment_type,
        position_title, manager_employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
@@ -86,7 +85,7 @@ export class OrganizationUnitChangeStatementAdapter {
   }
   private responsibilityStatement(period: OrgResponsibilityPeriod): D1PreparedStatement {
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`INSERT INTO ${organizationResponsibilityPeriodVersions}
       (period_id, revision, employment_id, employee_id, organization_unit_id, responsibility_type, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
       VALUES (${period.periodId}, ${period.revision}, ${period.employmentId}, ${period.employeeId}, ${period.organizationUnitId}, ${period.responsibilityType}, ${period.startsOn}, ${period.endsOn}, ${period.isVoid ? 1 : 0}, ${period.recordedByActionId}, ${period.recordedAt})`,

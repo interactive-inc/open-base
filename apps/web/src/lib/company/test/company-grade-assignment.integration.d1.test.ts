@@ -3,8 +3,8 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@/lib/company/test/company-grade-assignment.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("等級定義と雇用への割当を一緒に保存し、将来の昇格・過去参照・再送を保つ", async () => {
   const f = await createCompanyGradeAssignmentTestContext()
@@ -76,7 +76,7 @@ test("退職は等級割当を閉じ、退職日の訂正でも過去を保ち�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "grade:retire",
   )
@@ -87,12 +87,12 @@ test("退職は等級割当を閉じ、退職日の訂正でも過去を保ち�
     {
       kind: "corrected",
       correctsActionId: retired.action.id,
-      eventOn: restoreCalendarDate("2030-06-01"),
+      eventOn: CalendarDateValue.restore("2030-06-01"),
       reason: "Confirmed retirement correction",
       replacementAction: {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-07-31"),
+        retirementOn: CalendarDateValue.restore("2030-07-31"),
       },
     },
     "grade:correct",
@@ -104,7 +104,7 @@ test("退職は等級割当を閉じ、退職日の訂正でも過去を保ち�
     {
       kind: "rehire",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-09-01"),
+      eventOn: CalendarDateValue.restore("2030-09-01"),
       employmentType: "FULL_TIME",
     },
     "grade:rehire",
@@ -149,14 +149,14 @@ test("将来の等級定義の改名でも割当期間を保ち、終了と後�
   const past = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["grade"],
-    effectiveOn: restoreCalendarDate("2030-07-31"),
+    effectiveOn: CalendarDateValue.restore("2030-07-31"),
   })
   if (!past.ok) throw past.cause
   expect(past.resources[0]?.attributes).toEqual(f.grade.attributes)
   const current = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["grade"],
-    effectiveOn: restoreCalendarDate("2030-08-01"),
+    effectiveOn: CalendarDateValue.restore("2030-08-01"),
   })
   if (!current.ok) throw current.cause
   expect(current.resources[0]?.attributes).toEqual(changedGrade.attributes)
@@ -215,7 +215,7 @@ test("将来の昇格予約を退職後に残さず、退職訂正では確認�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "grade:future-retire",
   )
@@ -226,12 +226,12 @@ test("将来の昇格予約を退職後に残さず、退職訂正では確認�
     {
       kind: "corrected",
       correctsActionId: retired.action.id,
-      eventOn: restoreCalendarDate("2030-06-01"),
+      eventOn: CalendarDateValue.restore("2030-06-01"),
       reason: "Confirm later retirement",
       replacementAction: {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-10-31"),
+        retirementOn: CalendarDateValue.restore("2030-10-31"),
       },
     },
     "grade:future-correct",

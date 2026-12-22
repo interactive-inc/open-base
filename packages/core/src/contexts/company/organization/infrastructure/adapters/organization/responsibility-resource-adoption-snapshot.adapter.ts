@@ -1,5 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResponsibilityResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/responsibility-resource-adoption-snapshot.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql, type SQL } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
@@ -7,8 +8,6 @@ import {
   organizationResponsibilityPeriodVersions,
 } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-
-type Context = D1Database
 
 /** 移行の確認と保存直前の検査に同じ責務履歴のSQLを使う。 */
 export class ResponsibilityResourceAdoptionSnapshotAdapter {
@@ -20,7 +19,7 @@ export class ResponsibilityResourceAdoptionSnapshotAdapter {
     employeeId: string,
   ): Promise<ResponsibilityResourceAdoptionSnapshotValue | null | Error> {
     try {
-      const row = await toD1Statement(this.c, this.query(employeeId)).first<{
+      const row = await toD1Statement(this.c.env.DB, this.query(employeeId)).first<{
         snapshot_json: string
       }>()
       return row === null
@@ -33,8 +32,8 @@ export class ResponsibilityResourceAdoptionSnapshotAdapter {
 
   prepareGuard(snapshot: ResponsibilityResourceAdoptionSnapshotValue): D1PreparedStatement {
     return toD1Statement(
-      this.c,
-      sql`SELECT CASE WHEN coalesce((${this.query(snapshot.props.value.employeeId)}), '') = ${snapshot.props.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
+      this.c.env.DB,
+      sql`SELECT CASE WHEN coalesce((${this.query(snapshot.value.employeeId)}), '') = ${snapshot.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
     )
   }
 

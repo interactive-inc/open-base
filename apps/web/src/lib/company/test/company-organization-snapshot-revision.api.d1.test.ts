@@ -5,14 +5,14 @@ import { hc } from "hono/client"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { GET } from "@/routes/company.organization-snapshots"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createCompanyGradeAssignmentTestContext } from "@/lib/company/test/company-grade-assignment.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("公開組織snapshotは指定会社版と有効日を維持し、未来版・不正値・権限不足を拒否する", async () => {
   const database = await createLocalD1Database({
@@ -33,7 +33,7 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
           id: "0190005f-0000-7000-8000-0e0100000001",
           revision,
           state: "active",
-          effectiveFrom: restoreCalendarDate("2030-01-01"),
+          effectiveFrom: CalendarDateValue.restore("2030-01-01"),
           effectiveTo: null,
           attributes: {
             organizationUnitId: "0190005f-0000-7000-8000-3d39a82ae356",
@@ -77,7 +77,9 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
   })
   for (const version of ["1", "2"]) {
     const response = await client.snapshots.$get({
-      header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+      header: {
+        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      },
       query: { organization_revision: version, effective_on: "2030-06-01" },
     })
     expect(response.status).toBe(200)
@@ -89,14 +91,18 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
   }
   for (const version of ["3", "-1", "1.5", "9007199254740992", "invalid"]) {
     const response = await client.snapshots.$get({
-      header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+      header: {
+        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      },
       query: { organization_revision: version },
     })
     expect(Number(response.status)).toBe(400)
   }
   state.authorized = false
   const forbidden = await client.snapshots.$get({
-    header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+    header: {
+      "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+    },
     query: { organization_revision: "1" },
   })
   expect(Number(forbidden.status)).toBe(403)
@@ -125,7 +131,11 @@ test("組織閲覧だけのsnapshotは従業員の等級割当を含まない", 
   const request = async () =>
     app.request(
       "/snapshots?effective_on=2030-04-01",
-      { headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID } },
+      {
+        headers: {
+          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        },
+      },
       { DB: f.database },
     )
   const orgOnly = await request()

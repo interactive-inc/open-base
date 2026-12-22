@@ -1,13 +1,13 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
 import {
   createEmployeeAdoptionFixture,
   adoptionEmployeeId,
 } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 async function fixture() {
   const f = await createEmployeeAdoptionFixture()
@@ -235,8 +235,8 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
       expect(await f.state()).toEqual(before)
     } else {
       expect(written).not.toBeInstanceOf(Error)
-      const read = await new OrganizationUnitReadAdapter(drizzle(f.database)).readSnapshot(
-        restoreCalendarDate("2026-09-07"),
+      const read = await new ReadOrganizationUnits(createContext(f.database)).readSnapshot(
+        CalendarDateValue.restore("2026-09-07"),
       )
       if (!read.ok) throw new Error("organization snapshot missing")
       expect(OrganizationStructureValue.restore(read.snapshot)).toBeInstanceOf(
@@ -247,7 +247,7 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
           ...read.snapshot,
           units: read.snapshot.units.map((unit) =>
             unit.periodId === "root:next"
-              ? { ...unit, startsOn: restoreCalendarDate("2026-08-02") }
+              ? { ...unit, startsOn: CalendarDateValue.restore("2026-08-02") }
               : unit,
           ),
         }),

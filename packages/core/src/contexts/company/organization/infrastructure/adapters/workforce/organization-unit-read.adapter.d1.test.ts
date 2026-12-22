@@ -1,6 +1,7 @@
-import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 import {
   organizationChangeOperations,
   organizationLifecycleStates,
@@ -71,16 +72,16 @@ async function createDatabase() {
   return { database, binding }
 }
 
-describe("OrganizationUnitReadAdapter", () => {
+describe("ReadOrganizationUnits", () => {
   test("最新revisionだけをopaque OrgUnit snapshotへ復元する", async () => {
-    const { database } = await createDatabase()
-    const repository = new OrganizationUnitReadAdapter(database)
+    const { binding } = await createDatabase()
+    const repository = new ReadOrganizationUnits(createContext(binding))
 
-    expect(await repository.readSnapshot(restoreCalendarDate("2026-06-01"))).toEqual({
+    expect(await repository.readSnapshot(CalendarDateValue.restore("2026-06-01"))).toEqual({
       ok: true,
       snapshot: {
         revision: 2,
-        asOf: restoreCalendarDate("2026-06-01"),
+        asOf: CalendarDateValue.restore("2026-06-01"),
         units: [
           {
             periodId: restoreWorkforceId("period", companyPeriodId),
@@ -90,7 +91,7 @@ describe("OrganizationUnitReadAdapter", () => {
             officialName: "Company",
             kind: "COMPANY",
             parentOrganizationUnitId: null,
-            startsOn: restoreCalendarDate("2026-01-01"),
+            startsOn: CalendarDateValue.restore("2026-01-01"),
             endsOn: null,
             isVoid: false,
             recordedByActionId: restoreWorkforceId("personnel_action", secondActionId),
@@ -103,10 +104,10 @@ describe("OrganizationUnitReadAdapter", () => {
   })
 
   test("singleton state欠損をfail closedにする", async () => {
-    const { database, binding } = await createDatabase()
+    const binding = (await createDatabase()).binding
     await binding.prepare("DELETE FROM company_organization_lifecycle_states").run()
 
-    const result = await new OrganizationUnitReadAdapter(database).readRevision()
+    const result = await new ReadOrganizationUnits(createContext(binding)).readRevision()
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(result.cause).toEqual(
@@ -116,14 +117,14 @@ describe("OrganizationUnitReadAdapter", () => {
   })
 
   test("未完了の原子変更があればsnapshotを返さない", async () => {
-    const { database, binding } = await createDatabase()
+    const binding = (await createDatabase()).binding
     await binding
       .prepare(`INSERT INTO company_organization_change_operations
        VALUES ('action:pending', 2, 1, 0, 3, 'PENDING', 3)`)
       .run()
 
-    const result = await new OrganizationUnitReadAdapter(database).readSnapshot(
-      restoreCalendarDate("2026-06-01"),
+    const result = await new ReadOrganizationUnits(createContext(binding)).readSnapshot(
+      CalendarDateValue.restore("2026-06-01"),
     )
     expect(result.ok).toBe(false)
   })

@@ -1,4 +1,3 @@
-/** /company/organization-units/:code/members */
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import {
   CompanyAuthenticationRequiredError,
@@ -8,16 +7,13 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - company:read capabilityで組織所属者を読む
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) }), (validation) => {
     if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
   }),
@@ -32,7 +28,7 @@ export const GET = factory.createHandlers(
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
     const code = context.req.valid("param").code
 
-    const organization = await new CurrentOrganizationReadModelAdapter({
+    const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
       env: {
         DB: context.env.DB,
         COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
@@ -40,8 +36,9 @@ export const GET = factory.createHandlers(
           ? {}
           : { NOW: context.var.companyClock().toISOString() }),
       },
-      var: { database: context.var.database, auditContext: context.var.auditContext },
-    }).loadCurrentOrganization()
+      var: context.var,
+    })
+    const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
     if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
     if (!organization.departments.some((unit) => unit.code === code)) {
       throw new CompanyOrganizationUnitNotFoundError()

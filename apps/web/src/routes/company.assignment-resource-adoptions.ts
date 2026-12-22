@@ -5,7 +5,6 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { AssignmentResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
 import { AssignmentResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/assignment-resource-adoption.repository"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -16,16 +15,13 @@ import {
   CompanyHeadersInvalidError,
 } from "@/lib/company/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization service - 既定organizationのCompany管理者が既存所属と上長の全履歴を確認する
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "query",
     z.object({ employee_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/) }).strict(),
@@ -42,12 +38,18 @@ export const GET = factory.createHandlers(
     )
       throw new CompanyAccessDeniedError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
-    const observedOn = resolveCompanyBusinessDate({
+    const observedOn = context.var.companyBusinessDate.resolve({
       now: (context.var.companyClock?.() ?? new Date()).toISOString(),
       timeZone: context.env.COMPANY_TIME_ZONE,
     })
     if (observedOn instanceof Error) throw new CompanyReadUnavailableError(observedOn)
-    const snapshot = await new AssignmentResourceAdoptionSnapshotAdapter(context.env.DB).find(
+    const assignmentResourceAdoptionSnapshotAdapter = new AssignmentResourceAdoptionSnapshotAdapter(
+      {
+        env: { ...context.env, DB: context.env.DB },
+        var: context.var,
+      },
+    )
+    const snapshot = await assignmentResourceAdoptionSnapshotAdapter.find(
       context.req.valid("query").employee_id,
     )
     if (snapshot instanceof Error) throw new CompanyReadUnavailableError(snapshot)
@@ -56,16 +58,16 @@ export const GET = factory.createHandlers(
         new CompanyNotFoundError("従業員が見つかりません", "employee_not_found"),
       )
     return context.json({
-      snapshot: snapshot.props.value,
-      snapshotDigest: snapshot.props.digest,
-      expectedRevision: snapshot.props.value.organizationRevision ?? 0,
+      snapshot: snapshot.value,
+      snapshotDigest: snapshot.digest,
+      expectedRevision: snapshot.value.organizationRevision ?? 0,
       observedOn,
     })
   },
 )
 
 // @authorization service - Company管理者が確認した所属と上長履歴を接続する
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
@@ -110,14 +112,17 @@ export const POST = factory.createHandlers(
     const actor = context.var.companyActor
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
-    const applied = await new ApplyAssignmentResourceAdoption({
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
+    const assignmentResourceAdoptionRepository = new AssignmentResourceAdoptionRepository({
+      env: { DB: context.env.DB, COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE },
+      var: context.var,
+    })
+    const applyAssignmentResourceAdoption = new ApplyAssignmentResourceAdoption(c, {
       actor,
-      repository: new AssignmentResourceAdoptionRepository({
-        env: { DB: context.env.DB, COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE },
-        var: { database: context.var.database, auditContext: context.var.auditContext },
-      }),
+      assignmentResourceAdoptionRepository,
       now: context.var.companyClock?.() ?? new Date(),
-    }).execute({
+    })
+    const applied = await applyAssignmentResourceAdoption.execute({
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })

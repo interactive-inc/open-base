@@ -1,5 +1,6 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
@@ -7,14 +8,11 @@ import {
   CompanyValidationError,
   type CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { validateCompanyOrganizationChange } from "@open-base/core/company/organization/domain/policies/company-organization.policy"
-import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql } from "drizzle-orm"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-
-type Context = D1Database
 
 /** 接続済みの組織への既存writeを公開履歴へ反映し、新設組織は接続済みの親から引き継ぐ。 */
 export class CompanyOrganizationResourceJournalAdapter {
@@ -33,7 +31,7 @@ export class CompanyOrganizationResourceJournalAdapter {
     if (change.unitPeriods.length === 0) return []
     try {
       const bindings = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT organization_unit_id FROM ${companyOrganizationResourceBindings} WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
       ).all<{ organization_unit_id: string }>()
       if (!bindings.success)
@@ -54,7 +52,7 @@ export class CompanyOrganizationResourceJournalAdapter {
         connected.has(period.organizationUnitId),
       )
       if (periods.length === 0) return []
-      const repository = openCompanyResources({ database: this.c })
+      const repository = new ReadCompanyResources(this.c)
       const current = await repository.findMany({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: ["organization-unit"],
@@ -102,7 +100,7 @@ export class CompanyOrganizationResourceJournalAdapter {
           "organization_change_unavailable",
           { cause: reportingHistory },
         )
-      const invalid = validateCompanyOrganizationChange(
+      const invalid = new CompanyOrganizationService().validate(
         current.resources,
         command,
         reportingHistory,
@@ -113,10 +111,7 @@ export class CompanyOrganizationResourceJournalAdapter {
           "invalid_change",
           { cause: invalid },
         )
-      const journal = await openCompanyResourceJournal({
-        database: drizzle(this.c),
-        d1: this.c,
-      }).prepare(command)
+      const journal = await new OpenCompanyResourceJournal(this.c).prepare(command)
       if (journal instanceof Error)
         return new CompanyUnavailableError(
           "公開組織の変更を準備できません",
@@ -129,7 +124,7 @@ export class CompanyOrganizationResourceJournalAdapter {
           .filter((id) => connected.has(id))
           .map((id) =>
             toD1Statement(
-              this.c,
+              this.c.env.DB,
               sql`INSERT INTO ${companyOrganizationResourceBindings}
         (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${change.recordedAt})`,
             ),

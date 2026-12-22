@@ -1,26 +1,29 @@
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 type Period = Readonly<{ startsOn: CalendarDate; endsOn: CalendarDate | null }>
-type Props = Readonly<{
+type CreateProps = Readonly<{
   employeeId: string
   history: ReadonlyArray<ResourceRevisionValue>
   basis: ReadonlyArray<ResourceRevisionValue>
   employments: ReadonlyArray<Period>
+}>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionValue>
 }>
 
 /** 雇用の変更に合わせて当事者の指揮命令を終了し、他の上長の予約と訂正前の履歴を保つ。 */
 export class CompanyReportingEmploymentChangeValue {
   readonly resources: ReadonlyArray<ResourceRevisionValue>
 
-  private constructor(resources: ReadonlyArray<ResourceRevisionValue>) {
-    this.resources = Object.freeze([...resources])
+  private constructor(props: Props) {
+    this.resources = Object.freeze([...props.resources])
     Object.freeze(this)
   }
 
-  static create(props: Props): CompanyReportingEmploymentChangeValue | Error {
+  static create(props: CreateProps): CompanyReportingEmploymentChangeValue | Error {
     const history = props.history.toSorted((left, right) => left.revision - right.revision)
     const first = history[0]
     if (
@@ -47,9 +50,9 @@ export class CompanyReportingEmploymentChangeValue {
     const intervals: Array<
       Period & Readonly<{ source: ResourceRevisionValue; state: "active" | "void" }>
     > = []
-    for (const [index, date] of dates.entries()) {
-      const source = this.at(props.basis, date)
-      const current = this.at(history, date)
+    for (const entry of dates.entries()) {
+      const source = this.at(props.basis, entry[1])
+      const current = this.at(history, entry[1])
       const reference = source ?? current
       if (reference === undefined) continue
       const involved =
@@ -57,21 +60,21 @@ export class CompanyReportingEmploymentChangeValue {
         source?.readText("managerEmployeeId") === props.employeeId
       const active =
         source?.state === "active" &&
-        source.contains(date) &&
-        (!involved || props.employments.some((period) => periodContainsDate(period, date)))
+        source.contains(entry[1]) &&
+        (!involved || props.employments.some((period) => periodContainsDate(period, entry[1])))
       const state = active ? "active" : "void"
       const previous = intervals.at(-1)
-      const end = dates[index + 1] ?? null
+      const end = dates[entry[0] + 1] ?? null
       if (
         previous !== undefined &&
-        previous.endsOn === date &&
+        previous.endsOn === entry[1] &&
         previous.source === reference &&
         previous.state === state &&
-        !history.some((resource) => resource.effectiveFrom === date)
+        !history.some((resource) => resource.effectiveFrom === entry[1])
       ) {
         intervals[intervals.length - 1] = { ...previous, endsOn: end }
       } else {
-        intervals.push({ startsOn: date, endsOn: end, source: reference, state })
+        intervals.push({ startsOn: entry[1], endsOn: end, source: reference, state })
       }
     }
     const resources: ResourceRevisionValue[] = []
@@ -99,7 +102,7 @@ export class CompanyReportingEmploymentChangeValue {
       if (resource instanceof Error) return resource
       resources.push(resource)
     }
-    return new CompanyReportingEmploymentChangeValue(resources)
+    return new CompanyReportingEmploymentChangeValue({ resources })
   }
 
   private static at(history: ReadonlyArray<ResourceRevisionValue>, date: CalendarDate) {

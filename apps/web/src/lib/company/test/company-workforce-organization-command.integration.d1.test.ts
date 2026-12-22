@@ -1,14 +1,15 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, vi, test } from "vitest"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { z } from "zod"
 import { createCompanyAuthorityEmploymentTestContext } from "@/lib/company/test/company-authority-employment.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function fixture(type: "office-assignment" | "organizational-authority") {
   const f = await createCompanyAuthorityEmploymentTestContext(type)
@@ -116,7 +117,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: ["employment", "assignment", type],
         ids: resources.map((resource) => resource.id),
-        effectiveOn: restoreCalendarDate(date),
+        effectiveOn: CalendarDateValue.restore(date),
       })
       if (!snapshot.ok) throw snapshot.cause
       expect(snapshot.resources).toHaveLength(count)
@@ -151,7 +152,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
 test("組織変更の完了が欠ければ、雇用と所属が整合していても確定せず再試行できる", async () => {
   const f = await fixture("organizational-authority")
   const before = await f.persisted()
-  const adapter = new CompanyOrganizationResourceProjectionAdapter(f.database)
+  const adapter = new CompanyOrganizationResourceProjectionAdapter(createContext(f.database))
   const prepare = adapter.prepare.bind(adapter)
   const interception = vi
     .spyOn(CompanyOrganizationResourceProjectionAdapter.prototype, "prepare")
@@ -424,7 +425,7 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
 test("確定済み公開履歴に未完了の組織変更があれば、migrationは既存情報を保って停止する", async () => {
   const f = await fixture("office-assignment")
   await execSql(f.database, "DROP TRIGGER company_organization_resource_operation_commit_guard")
-  const adapter = new CompanyOrganizationResourceProjectionAdapter(f.database)
+  const adapter = new CompanyOrganizationResourceProjectionAdapter(createContext(f.database))
   const prepare = adapter.prepare.bind(adapter)
   const interception = vi
     .spyOn(CompanyOrganizationResourceProjectionAdapter.prototype, "prepare")
@@ -495,7 +496,7 @@ test.each(["responsibility", "manager"] as const)(
       .bind(other.employeeId)
       .first<{ id: string }>()
     if (otherEmployment === null) throw new Error("other employment missing")
-    const operationId = deterministicCompanyId("test-operation", `legacy:${kind}`)
+    const operationId = companyId.generateCompanyId("test-operation", `legacy:${kind}`)
     const legacyPeriod =
       kind === "responsibility"
         ? f.database

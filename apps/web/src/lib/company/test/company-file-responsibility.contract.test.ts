@@ -13,50 +13,514 @@ function findFlatRouteViolations(routeFiles: string[]): string[] {
   )
 }
 
+function hasModifier(node: ts.Node, kind: ts.SyntaxKind) {
+  return (
+    ts.canHaveModifiers(node) && ts.getModifiers(node)?.some((modifier) => modifier.kind === kind)
+  )
+}
+
+function hasDestructuring(node: ts.Node): boolean {
+  if (ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node)) return true
+  const target =
+    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      ? node.left
+      : ts.isForOfStatement(node) || ts.isForInStatement(node)
+        ? node.initializer
+        : undefined
+  if (target && (ts.isObjectLiteralExpression(target) || ts.isArrayLiteralExpression(target)))
+    return true
+  return ts.forEachChild(node, hasDestructuring) === true
+}
+
+/** Props 内で使う同一ファイルの型別名もたどり、検証用スキーマからの入力型の推論を検出する。 */
+function derivesPropsFromSchema(source: ts.SourceFile, props: ts.TypeAliasDeclaration) {
+  const aliases = new Map(
+    source.statements
+      .filter(ts.isTypeAliasDeclaration)
+      .map((alias) => [alias.name.text, alias.type] as const),
+  )
+  const visited = new Set<ts.Node>()
+  function visit(node: ts.Node): boolean {
+    if (visited.has(node)) return false
+    visited.add(node)
+    if (ts.isTypeQueryNode(node) && /schema\b/i.test(node.exprName.getText())) return true
+    if (ts.isTypeReferenceNode(node)) {
+      const name = node.typeName.getText()
+      if (/(?:^|\.)(?:input|output|infer)$/.test(name)) return true
+      const alias = aliases.get(name)
+      if (alias && visit(alias)) return true
+    }
+    return ts.forEachChild(node, visit) === true
+  }
+  return visit(props.type)
+}
+
+/** input の型そのものがドメインの型になっていないか、別名や名前空間を含めて調べる。 */
+function usesDomainInput(source: ts.SourceFile, props: ts.TypeAliasDeclaration) {
+  const domainImports = new Set<string>()
+  const aliases = new Map<string, ts.TypeNode>()
+  for (const statement of source.statements) {
+    if (ts.isTypeAliasDeclaration(statement)) aliases.set(statement.name.text, statement.type)
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      !statement.moduleSpecifier.text.includes("/domain/")
+    )
+      continue
+    const clause = statement.importClause
+    if (clause?.name) domainImports.add(clause.name.text)
+    const bindings = clause?.namedBindings
+    if (!bindings) continue
+    if (ts.isNamespaceImport(bindings)) domainImports.add(bindings.name.text)
+    else for (const element of bindings.elements) domainImports.add(element.name.text)
+  }
+  const seen = new Set<ts.Node>()
+  function visit(node: ts.Node, input: boolean): boolean {
+    if (ts.isPropertySignature(node)) {
+      if (input || !node.type) return false
+      return visit(node.type, node.name.getText().replace(/["']/g, "") === "input")
+    }
+    if (ts.isTypeReferenceNode(node)) {
+      const name = node.typeName.getText()
+      if (input && domainImports.has(name.split(".")[0] ?? "")) return true
+      const alias = aliases.get(name)
+      if (alias && !seen.has(alias)) {
+        seen.add(alias)
+        if (visit(alias, input)) return true
+        seen.delete(alias)
+      }
+    }
+    if (input && ts.isImportTypeNode(node) && node.argument.getText().includes("/domain/"))
+      return true
+    return ts.forEachChild(node, (child) => visit(child, input)) === true
+  }
+  return visit(props.type, false)
+}
+
+const contextModule = "@open-base/core/lib/database/execution-context"
+
+function hasParameterProperty(
+  parameter: ts.ParameterDeclaration | undefined,
+  name: string,
+  type: string,
+) {
+  return (
+    parameter !== undefined &&
+    parameter.name.getText() === name &&
+    parameter.type !== undefined &&
+    ts.isTypeReferenceNode(parameter.type) &&
+    parameter.type.typeName.getText() === type &&
+    (type === "Deps" || !parameter.type.typeArguments) &&
+    !parameter.questionToken &&
+    !parameter.initializer &&
+    !parameter.dotDotDotToken &&
+    hasModifier(parameter, ts.SyntaxKind.PrivateKeyword) &&
+    hasModifier(parameter, ts.SyntaxKind.ReadonlyKeyword)
+  )
+}
+
+function isContextClassFile(file: string): boolean {
+  return (
+    !/\/(?:lib|utils|tests?|__tests__)\//.test(file) &&
+    !/\.(?:test(?:-support)?|spec)\.ts$/.test(file) &&
+    !/\/(?:errors|application-error|utils)\.ts$/.test(file)
+  )
+}
+
+function checkContext(file: string, source: ts.SourceFile): string[] {
+  const violations: string[] = []
+  let shared = false
+  let hasDeps = false
+  for (const statement of source.statements) {
+    if (
+      ts.isTypeAliasDeclaration(statement) ||
+      ts.isInterfaceDeclaration(statement) ||
+      ts.isClassDeclaration(statement)
+    ) {
+      if (statement.name?.text === "Context")
+        violations.push(file + " で Context を再定義できません")
+      if (statement.name?.text === "Deps") {
+        hasDeps = true
+        function checkDependency(node: ts.Node) {
+          if (ts.isTypeReferenceNode(node) && node.typeName.getText(source) === "Pick")
+            violations.push(file + " の Deps には依存先の型を直接指定してください")
+          if (
+            ts.isPropertySignature(node) &&
+            node.name.getText(source).endsWith("Repository") &&
+            (!node.type || !ts.isTypeReferenceNode(node.type) || node.type.typeArguments)
+          )
+            violations.push(file + " の Repository は実体の型を指定してください")
+          ts.forEachChild(node, checkDependency)
+        }
+        if (ts.isTypeAliasDeclaration(statement)) checkDependency(statement.type)
+        if (
+          file.includes("/infrastructure/") ||
+          !ts.isTypeAliasDeclaration(statement) ||
+          hasModifier(statement, ts.SyntaxKind.ExportKeyword)
+        )
+          violations.push(file + " の Deps は Application ファイル内だけの非公開の型にしてください")
+      }
+    }
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue
+    const bindings = statement.importClause?.namedBindings
+    if (!bindings || !ts.isNamedImports(bindings)) continue
+    for (const binding of bindings.elements) {
+      if (binding.name.text === "Deps") violations.push(file + " の Deps は外部から読み込めません")
+      if (
+        binding.name.text === "Context" &&
+        !binding.propertyName &&
+        statement.moduleSpecifier.text === contextModule
+      )
+        shared = true
+    }
+  }
+
+  for (const declaration of source.statements.filter(ts.isClassDeclaration)) {
+    if (!hasModifier(declaration, ts.SyntaxKind.ExportKeyword)) continue
+    if (!shared)
+      violations.push(file + " は " + contextModule + " から Context を import してください")
+    const constructors = declaration.members.filter(ts.isConstructorDeclaration)
+    const parameters = constructors[0]?.parameters
+    if (
+      constructors.length !== 1 ||
+      parameters?.length !== (hasDeps ? 2 : 1) ||
+      !hasParameterProperty(parameters[0], "c", "Context") ||
+      (hasDeps && !hasParameterProperty(parameters[1], "deps", "Deps"))
+    )
+      violations.push(
+        file +
+          " の constructor には private readonly c: Context と必要な場合だけ private readonly deps: Deps を指定してください",
+      )
+  }
+  return violations
+}
+
+/** Repository と Adapter は組み立て側で用意し、ユースケースは必要な操作だけを受け取る。 */
+function constructsInfrastructure(source: ts.SourceFile): boolean {
+  const imports = new Set<string>()
+  for (const statement of source.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      !/\/infrastructure\/(?:repositories|adapters)\//.test(statement.moduleSpecifier.text)
+    )
+      continue
+    const clause = statement.importClause
+    if (clause?.name) imports.add(clause.name.text)
+    const bindings = clause?.namedBindings
+    if (!bindings) continue
+    if (ts.isNamespaceImport(bindings)) imports.add(bindings.name.text)
+    else for (const binding of bindings.elements) imports.add(binding.name.text)
+  }
+  if (!imports.size) return false
+  function visit(node: ts.Node): boolean {
+    if (ts.isNewExpression(node)) {
+      let expression = node.expression
+      while (ts.isPropertyAccessExpression(expression)) expression = expression.expression
+      if (ts.isIdentifier(expression) && imports.has(expression.text)) return true
+    }
+    return ts.forEachChild(node, visit) === true
+  }
+  return visit(source)
+}
+
+function checkApplication(file: string, source: ts.SourceFile): string[] {
+  const violations: string[] = []
+  const classes = source.statements.filter(ts.isClassDeclaration)
+  for (const statement of source.statements) {
+    if (ts.isExportDeclaration(statement) || ts.isExportAssignment(statement))
+      violations.push(file + " の公開する型やクラスはその定義で export してください")
+    if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) continue
+    if (ts.isFunctionDeclaration(statement)) violations.push(file + " は関数を直接公開できません")
+    if (!ts.isVariableStatement(statement)) continue
+    for (const declaration of statement.declarationList.declarations) {
+      const value = declaration.initializer
+      if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value)))
+        violations.push(file + " は関数を直接公開できません")
+    }
+  }
+
+  violations.push(...checkContext(file, source))
+  if (/\/application\/(?:ports|commands|queries)\//.test(file)) {
+    violations.push(file + " の実行入力と依存はユースケース内に定義してください")
+  }
+  const imported = new Set<string>()
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement)) continue
+    const bindings = statement.importClause?.namedBindings
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const binding of bindings.elements) imported.add(binding.name.text)
+    }
+    if (bindings && ts.isNamespaceImport(bindings)) imported.add(bindings.name.text)
+    if (statement.importClause?.name) imported.add(statement.importClause.name.text)
+  }
+  function checkInput(node: ts.Node) {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      /^(?:safeParse|parse)(?:Async)?$/.test(node.expression.name.text)
+    ) {
+      const receiver = node.expression.expression.getText(source)
+      const root = receiver.match(/^\w+/)?.[0]
+      if (
+        root &&
+        imported.has(root) &&
+        node.arguments.some((arg) => ["props", "props.input"].includes(arg.getText(source)))
+      ) {
+        violations.push(file + " の入力全体を外部スキーマで再検証しないでください")
+      }
+    }
+    ts.forEachChild(node, checkInput)
+  }
+  checkInput(source)
+
+  const props = source.statements
+    .filter(ts.isTypeAliasDeclaration)
+    .filter((t) => t.name.text === "Props")
+  if (props.length !== 1 || !props[0]) violations.push(file + " に type Props を定義してください")
+  else if (derivesPropsFromSchema(source, props[0]))
+    violations.push(file + " の Props は検証用スキーマから推論せず、入力を明示してください")
+  else if (/(?:^|[;{,\s])input\??\s*:/.test(props[0].type.getText()))
+    violations.push(file + " の入力項目は Props 直下に定義してください")
+  else if (usesDomainInput(source, props[0]))
+    violations.push(file + " の Props.input はドメイン型を直接指定せず入力の項目を定義してください")
+
+  const useCase = classes[0]
+  if (classes.length !== 1 || !useCase?.name || !hasModifier(useCase, ts.SyntaxKind.ExportKeyword))
+    return [...violations, file + " は名前のあるクラスを一つだけ公開してください"]
+  if (
+    /^(?:Write|Save|Upsert|Manage|Process|Handle|Advance|Decide|Transition)/.test(useCase.name.text)
+  )
+    violations.push(file + " のユースケース名が曖昧です")
+
+  const operations = useCase.members.filter(
+    (member) =>
+      !ts.isConstructorDeclaration(member) &&
+      !hasModifier(member, ts.SyntaxKind.PrivateKeyword) &&
+      !hasModifier(member, ts.SyntaxKind.ProtectedKeyword) &&
+      !(member.name && ts.isPrivateIdentifier(member.name)) &&
+      !(
+        ts.isPropertyDeclaration(member) &&
+        hasModifier(member, ts.SyntaxKind.StaticKeyword) &&
+        hasModifier(member, ts.SyntaxKind.ReadonlyKeyword) &&
+        member.name.getText() === "featureId"
+      ),
+  )
+  const operation = operations[0]
+  if (
+    operations.length !== 1 ||
+    !operation ||
+    !ts.isMethodDeclaration(operation) ||
+    operation.name.getText() !== "execute" ||
+    !operation.body ||
+    hasModifier(operation, ts.SyntaxKind.StaticKeyword)
+  )
+    violations.push(file + " の公開操作は execute だけにしてください")
+  else {
+    const argument = operation.parameters[0]
+    if (
+      !hasModifier(operation, ts.SyntaxKind.AsyncKeyword) ||
+      operation.asteriskToken ||
+      operation.parameters.length !== 1 ||
+      !argument ||
+      argument.name.getText() !== "props" ||
+      argument.type?.getText() !== "Props" ||
+      argument.dotDotDotToken ||
+      argument.questionToken ||
+      argument.initializer
+    )
+      violations.push(file + " は async execute(props: Props) を使ってください")
+  }
+  return violations
+}
+
 describe("Company file responsibility contract", () => {
+  const importContext = 'import type { Context } from "' + contextModule + '"\n'
+
+  test("共通の Context と追加の依存を別々の引数で受け取る", () => {
+    const check = (types: string, parameters: string, file = "example.ts") => {
+      const code = types + "\nexport class Example { constructor(" + parameters + ") {} }"
+      return checkContext(
+        file,
+        ts.createSourceFile("example.ts", code, ts.ScriptTarget.Latest, true),
+      )
+    }
+    const c = "private readonly c: Context"
+    const deps = importContext + "type Deps = Readonly<{ clock: () => Date }>"
+    expect(check(importContext, c)).toEqual([])
+    expect(check(deps, c + ", private readonly deps: Deps")).toEqual([])
+    expect(check("type Context = {}", c)).not.toEqual([])
+    expect(check('import type { Context } from "./other"', c)).not.toEqual([])
+    expect(check(importContext, "private readonly db: Database")).not.toEqual([])
+    expect(check(importContext, c + ", private readonly deps: Deps")).not.toEqual([])
+    expect(check(deps, c)).not.toEqual([])
+    expect(
+      check(deps, c + ", private readonly deps: Deps", "example/infrastructure/example.ts"),
+    ).not.toEqual([])
+    expect(
+      check(
+        importContext + 'import type { Other as Deps } from "./other"',
+        c + ", private readonly deps: Deps",
+      ),
+    ).not.toEqual([])
+    expect(
+      check(importContext + "export type Deps = {id: string}", c + ", private readonly deps: Deps"),
+    ).not.toEqual([])
+    expect(check(deps, c + ", private readonly deps?: Deps")).not.toEqual([])
+    expect(check(deps, c + ", private readonly repository: Repository")).not.toEqual([])
+  })
+
+  test("全contextのApplicationはDB実装、実時計、乱数生成器を直接使わない", () => {
+    const violations = sourceFiles("packages/core/src/contexts/*/*/application/**/*.ts")
+      .filter((file) => !file.endsWith(".test.ts") && !file.endsWith(".test-support.ts"))
+      .filter((file) =>
+        /\/infrastructure\/|\/lib\/d1\/|\/database\/schema\/|\bD1(?:Database|PreparedStatement|Result)\b|drizzle-orm|\bcrypto\.randomUUID\(|\bDate\.now\(|new Date\(\)|\.env\.NOW\b/.test(
+          sourceText(file).replace(
+            /^import type \{[^}]+\} from "[^"]+\/infrastructure\/(?:repositories|adapters)\/[^"]+"$/gm,
+            "",
+          ),
+        ),
+      )
+    expect(violations).toEqual([])
+  })
+
+  test("Repository や Adapter を Application で生成しない", () => {
+    const files = sourceFiles("packages/core/src/contexts/*/*/application/**/*.ts").filter(
+      (file) => !file.endsWith(".test.ts") && !file.endsWith(".test-support.ts"),
+    )
+    const violations = files.filter((file) =>
+      constructsInfrastructure(
+        ts.createSourceFile(file, sourceText(file), ts.ScriptTarget.Latest, true),
+      ),
+    )
+    expect(violations).toEqual([])
+  })
+
+  test("別名で読み込んだ Repository の直接生成を検出する", () => {
+    const source = ts.createSourceFile(
+      "example.ts",
+      'import { EntryRepository as Entries } from "../infrastructure/repositories/entry.repository"\nnew Entries(c)',
+      ts.ScriptTarget.Latest,
+      true,
+    )
+    expect(constructsInfrastructure(source)).toBe(true)
+  })
+
+  test("全contextのInfrastructureが共有 Context を使う", () => {
+    const files = sourceFiles("packages/core/src/contexts/*/*/infrastructure/**/*.ts").filter(
+      isContextClassFile,
+    )
+    expect(files.length).toBeGreaterThan(0)
+    const violations = files.flatMap((file) =>
+      checkContext(file, ts.createSourceFile(file, sourceText(file), ts.ScriptTarget.Latest, true)),
+    )
+    expect(violations).toEqual([])
+  })
+
+  test.each([
+    ["関数だけ", "export function record() {}"],
+    ["公開操作なし", "export class RecordItem { constructor(private readonly c: Context) {} }"],
+    [
+      "依存を直接注入",
+      "export class RecordItem { constructor(db: DB) {} async execute(props: Props) {} }",
+    ],
+    [
+      "公開操作が複数",
+      "export class RecordItem { constructor(private readonly c: Context) {} async execute(props: Props) {} read() {} }",
+    ],
+    [
+      "入力の転送だけ",
+      "export function parseItem(input: unknown) { return itemSchema.parse(input) }",
+    ],
+  ] as const)("%s の違反を見逃さない", (_, code) => {
+    const source = ts.createSourceFile(
+      "example.ts",
+      importContext + "type Props = { id: string }\n" + code,
+      ts.ScriptTarget.Latest,
+      true,
+    )
+    expect(checkApplication("example.ts", source)).not.toEqual([])
+  })
+
+  test("実行入力をローカルで定義し、プロパティの参照元を明示する", () => {
+    const check = (types: string, method: string) => {
+      const code =
+        importContext +
+        types +
+        "\nexport class RecordItem { constructor(private readonly c: Context) {} " +
+        method +
+        " }"
+      return checkApplication(
+        "example.ts",
+        ts.createSourceFile("example.ts", code, ts.ScriptTarget.Latest, true),
+      )
+    }
+    const props = "type Props = Readonly<{ id: string }>"
+    const operation = "async execute(props: Props) { return props.id }"
+    const imported = 'import type { Change as Payload } from "../domain/values/change.value"\n'
+    expect(check(imported + "type Props = { input: Payload }", operation)).not.toEqual([])
+    expect(
+      check(imported + "type Body = Payload; type Props = Readonly<{ input: Body }>", operation),
+    ).not.toEqual([])
+    expect(check(imported + "type Props = { id: string; prior: Payload }", operation)).toEqual([])
+    expect(check(props, operation)).toEqual([])
+    expect(
+      check(
+        'import { entryCommandSchema as entry } from "../domain/values/entry"\ntype Props = { id: string }',
+        "async execute(props: Props) { return entry.parse(props) }",
+      ),
+    ).not.toEqual([])
+    expect(check('import type { Props } from "./other"', operation)).not.toEqual([])
+    expect(check("type Props = z.input<typeof itemSchema>", operation)).not.toEqual([])
+    expect(
+      check("type Input = z.infer<typeof itemSchema>; type Props = { input: Input }", operation),
+    ).not.toEqual([])
+    for (const invalid of [
+      "execute(props: Props) {}",
+      "async execute(input: Props) {}",
+      "async execute(props: Props, key: string) {}",
+      "async execute(props?: Props) {}",
+      "async execute({ id }: Props) {}",
+    ])
+      expect(check(props, invalid)).not.toEqual([])
+  })
+
+  test("全contextの本番コードで分割代入を使わない", () => {
+    const files = sourceFiles("packages/core/src/contexts/**/*.ts").filter(
+      (file) =>
+        !/\/(?:tests?|__tests__)\//.test(file) && !/\.(?:test(?:-support)?|spec)\.ts$/.test(file),
+    )
+    expect(files.length).toBeGreaterThan(0)
+    const violations = files.filter((file) =>
+      hasDestructuring(ts.createSourceFile(file, sourceText(file), ts.ScriptTarget.Latest)),
+    )
+    expect(violations).toEqual([])
+  })
+
+  test.each([
+    "const { id } = props",
+    "const [first] = items",
+    "function read({ id }: Props) {}",
+    "items.map(([id]) => id)",
+    "let id; [id] = [props.id]",
+    "let id; ({ id } = props)",
+    "for (const [id, value] of rows) {}",
+    "for ({ id } of rows) {}",
+  ])("分割代入を検出する %s", (code) => {
+    expect(hasDestructuring(ts.createSourceFile("example.ts", code, ts.ScriptTarget.Latest))).toBe(
+      true,
+    )
+  })
+
   test("全contextのApplicationを一ユースケース一クラスに保つ", () => {
     const files = [...sourceFiles("packages/core/src/contexts/*/*/application/**/*.ts")].filter(
-      (file) =>
-        !file.endsWith(".test.ts") &&
-        !file.endsWith("/errors.ts") &&
-        !file.endsWith("/application-error.ts") &&
-        !file.includes("/lib/"),
+      isContextClassFile,
     )
     const violations = files.flatMap((file) => {
       const source = sourceText(file)
       const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
-      const declarations = sourceFile.statements.flatMap((statement) => {
-        if (
-          !ts.isClassDeclaration(statement) ||
-          statement.name === undefined ||
-          statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) !==
-            true
-        ) {
-          return []
-        }
-
-        const operations = statement.members.filter(
-          (member): member is ts.MethodDeclaration =>
-            ts.isMethodDeclaration(member) &&
-            member.modifiers?.some(
-              (modifier) =>
-                modifier.kind === ts.SyntaxKind.PrivateKeyword ||
-                modifier.kind === ts.SyntaxKind.ProtectedKeyword ||
-                modifier.kind === ts.SyntaxKind.StaticKeyword,
-            ) !== true,
-        )
-        const ambiguous =
-          /^(?:Write|Save|Upsert|Manage|Process|Handle|Advance|Decide|Transition)/.test(
-            statement.name.text,
-          )
-
-        return [
-          ...(operations.length > 1
-            ? [`${file}: ${statement.name.text} has ${operations.length} public operations`]
-            : []),
-          ...(ambiguous ? [`${file}: ambiguous class ${statement.name.text}`] : []),
-        ]
-      })
+      const declarations = checkApplication(file, sourceFile)
       const applicationImports = sourceFile.statements.flatMap((statement) => {
         if (
           !ts.isImportDeclaration(statement) ||
@@ -75,6 +539,53 @@ describe("Company file responsibility contract", () => {
       return [...declarations, ...applicationImports]
     })
 
+    expect(violations).toEqual([])
+  })
+
+  test("Webの業務認可をprepare関数へ戻さない", () => {
+    const files = sourceFiles("apps/web/src/**/*.ts").filter(
+      (file) => !file.endsWith(".test.ts") && !file.endsWith(".test-support.ts"),
+    )
+    expect(files.filter((file) => /\/prepare-[^/]+\.ts$/.test(file))).toEqual([])
+    expect(
+      files.filter((file) => /\bprepare[A-Z]\w*(?:Actor|Access)\s*\(/.test(sourceText(file))),
+    ).toEqual([])
+  })
+
+  test("全contextのrouteは共通factoryを使い、Repository生成とユースケース実行を分ける", () => {
+    const violations: string[] = []
+    for (const file of sourceFiles("apps/web/src/routes/**/*.ts")) {
+      if (file.endsWith(".test.ts")) continue
+      const source = ts.createSourceFile(file, sourceText(file), ts.ScriptTarget.Latest, true)
+      function visit(node: ts.Node) {
+        if (
+          ts.isImportDeclaration(node) &&
+          ts.isStringLiteral(node.moduleSpecifier) &&
+          node.moduleSpecifier.text === "hono/factory"
+        ) {
+          violations.push(file + ": factory")
+        }
+        if (
+          ts.isNewExpression(node) &&
+          ts.isIdentifier(node.expression) &&
+          node.expression.text.endsWith("Repository") &&
+          !ts.isVariableDeclaration(node.parent)
+        ) {
+          violations.push(file + ": " + node.expression.text)
+        }
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+          const method = node.expression.name.text
+          if (method === "execute" && !ts.isIdentifier(node.expression.expression)) {
+            violations.push(file + ": execute")
+          }
+          if (method === "json" && node.arguments.some(ts.isAwaitExpression)) {
+            violations.push(file + ": json")
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(source)
+    }
     expect(violations).toEqual([])
   })
 
@@ -110,7 +621,7 @@ describe("Company file responsibility contract", () => {
       .flatMap((file) => {
         const source = sourceText(file)
         return [
-          ...(!/(?:^|\/)(?:apply|change|complete|correct|create|delete|end|hire|initialize|rehire|retire|return|start|transfer|update)-/.test(
+          ...(!/(?:^|\/)(?:apply|authorize|change|complete|correct|create|delete|end|hire|initialize|rehire|retire|return|start|transfer|update)-/.test(
             file,
           )
             ? [`${file}: concrete operation is not named`]
@@ -283,7 +794,7 @@ describe("Company file responsibility contract", () => {
     expect(violations).toEqual([])
   })
 
-  test("Applicationへ永続化contractとgeneric HTTP factoryを再導入しない", () => {
+  test("Applicationに共有の永続化契約や汎用HTTP factoryを持ち込まない", () => {
     const violations = productionFiles.flatMap((file) => {
       const source = sourceText(file)
       return [

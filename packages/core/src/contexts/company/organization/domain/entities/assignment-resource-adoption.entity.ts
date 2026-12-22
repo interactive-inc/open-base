@@ -1,5 +1,4 @@
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { z } from "zod"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -7,14 +6,14 @@ import {
   CompanyConflictError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import type { AssignmentResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/assignment-resource-adoption-snapshot.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { AssignmentResourceConnectionValue } from "@open-base/core/company/organization/domain/values/assignment-resource-connection.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schema = z
   .object({
@@ -55,7 +54,26 @@ export type AdoptedAssignment = Readonly<{
 
 /** 確認した全改訂を保全し、現在有効な訂正内容を公開所属へ接続する。 */
 export class AssignmentResourceAdoptionEntity {
-  private constructor(readonly props: Props) {
+  readonly commandId
+  readonly employeeId
+  readonly expectedRevision
+  readonly snapshotDigest
+  readonly observedOn
+  readonly reason
+  readonly actorAccountId
+  readonly recordedAt
+  readonly mappings
+
+  private constructor(props: Props) {
+    this.commandId = props.commandId
+    this.employeeId = props.employeeId
+    this.expectedRevision = props.expectedRevision
+    this.snapshotDigest = props.snapshotDigest
+    this.observedOn = props.observedOn
+    this.reason = props.reason
+    this.actorAccountId = props.actorAccountId
+    this.recordedAt = props.recordedAt
+    this.mappings = props.mappings
     Object.freeze(this)
   }
 
@@ -71,11 +89,11 @@ export class AssignmentResourceAdoptionEntity {
   async toAssignments(
     snapshot: AssignmentResourceAdoptionSnapshotValue,
   ): Promise<ReadonlyArray<AdoptedAssignment> | Error> {
-    const source = snapshot.props.value
+    const source = snapshot.value
     if (
-      source.employeeId !== this.props.employeeId ||
-      snapshot.props.digest !== this.props.snapshotDigest ||
-      source.organizationRevision !== this.props.expectedRevision ||
+      source.employeeId !== this.employeeId ||
+      snapshot.digest !== this.snapshotDigest ||
+      source.organizationRevision !== this.expectedRevision ||
       source.pendingOperations !== 0
     )
       return new CompanyConflictError(
@@ -129,11 +147,11 @@ export class AssignmentResourceAdoptionEntity {
       const resource = ResourceRevisionValue.create({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         type: "assignment",
-        id: deterministicCompanyId("assignment-adoption-resource", digest.toString()),
+        id: companyId.generateCompanyId("assignment-adoption-resource", digest.toString()),
         revision: 1,
         state: original.isVoid === 1 ? "void" : "active",
-        effectiveFrom: restoreCalendarDate(original.startsOn),
-        effectiveTo: original.endsOn === null ? null : restoreCalendarDate(original.endsOn),
+        effectiveFrom: CalendarDateValue.restore(original.startsOn),
+        effectiveTo: original.endsOn === null ? null : CalendarDateValue.restore(original.endsOn),
         attributes: {
           employeeId: original.employeeId,
           employmentId: original.employmentId,
@@ -146,22 +164,25 @@ export class AssignmentResourceAdoptionEntity {
       assignments.push({
         resource,
         period: {
-          periodId: restoreWorkforceId("period", original.periodId),
+          periodId: restoreOpaqueWorkforceId("period", original.periodId),
           revision: original.revision + 1,
-          employeeId: restoreWorkforceId("employee", original.employeeId),
-          employmentId: restoreWorkforceId("employment", original.employmentId),
-          organizationUnitId: restoreWorkforceId("organization_unit", original.organizationUnitId),
+          employeeId: restoreOpaqueWorkforceId("employee", original.employeeId),
+          employmentId: restoreOpaqueWorkforceId("employment", original.employmentId),
+          organizationUnitId: restoreOpaqueWorkforceId(
+            "organization_unit",
+            original.organizationUnitId,
+          ),
           assignmentType: original.assignmentType,
           positionTitle: original.positionTitle,
           managerEmployeeId: null,
           startsOn: resource.effectiveFrom,
           endsOn: resource.effectiveTo,
           isVoid: original.isVoid === 1,
-          recordedByActionId: restoreWorkforceId(
+          recordedByActionId: restoreOpaqueWorkforceId(
             "personnel_action",
-            companyOperationId(`assignment-adoption:${this.props.snapshotDigest}`),
+            companyId.organizationOperationId(`assignment-adoption:${this.snapshotDigest}`),
           ),
-          recordedAt: this.props.recordedAt,
+          recordedAt: this.recordedAt,
         },
       })
     }
@@ -172,7 +193,7 @@ export class AssignmentResourceAdoptionEntity {
     assignments: ReadonlyArray<AdoptedAssignment>,
     snapshot: AssignmentResourceAdoptionSnapshotValue,
   ): ReadonlyArray<AdoptedAssignment> | Error {
-    const mappings = this.props.mappings ?? []
+    const mappings = this.mappings ?? []
     if (
       new Set(mappings.map((mapping) => mapping.periodId)).size !== mappings.length ||
       mappings.some(
@@ -197,8 +218,8 @@ export class AssignmentResourceAdoptionEntity {
       group.push(entry)
       groups.set(target, group)
     }
-    for (const [target, entries] of groups) {
-      const resolved = this.connectGroup(target, entries, snapshot)
+    for (const entry of groups) {
+      const resolved = this.connectGroup(entry[0], entry[1], snapshot)
       if (resolved instanceof Error) return resolved
       connected.push(...resolved)
     }
@@ -214,7 +235,7 @@ export class AssignmentResourceAdoptionEntity {
     if (first === undefined)
       return new CompanyValidationError("接続対象がありません", "invalid_assignment_connection")
     const history: ResourceRevisionValue[] = []
-    for (const row of snapshot.props.value.publicAssignments.filter(
+    for (const row of snapshot.value.publicAssignments.filter(
       (resource) => resource.resourceId === target,
     )) {
       if (row.bindingEmployeeId !== null)
@@ -242,8 +263,8 @@ export class AssignmentResourceAdoptionEntity {
         id: target,
         revision: row.revision,
         state: row.state,
-        effectiveFrom: restoreCalendarDate(row.effectiveFrom),
-        effectiveTo: row.effectiveTo === null ? null : restoreCalendarDate(row.effectiveTo),
+        effectiveFrom: CalendarDateValue.restore(row.effectiveFrom),
+        effectiveTo: row.effectiveTo === null ? null : CalendarDateValue.restore(row.effectiveTo),
         attributes: attributes.data,
       })
       if (resource instanceof Error) return resource
@@ -280,18 +301,18 @@ export class AssignmentResourceAdoptionEntity {
     const changes: CompanyChangeValue[] = []
     while (groups.size > 0) {
       const batch: ResourceRevisionValue[] = []
-      for (const [key, versions] of groups) {
+      for (const entry of groups) {
         if (batch.length === 100) break
-        const resource = versions.shift()
+        const resource = entry[1].shift()
         if (resource !== undefined) batch.push(resource)
-        if (versions.length === 0) groups.delete(key)
+        if (entry[1].length === 0) groups.delete(entry[0])
       }
       const change = CompanyChangeValue.create({
-        commandId: `assignment-adoption:${this.props.snapshotDigest}:${changes.length}`,
-        expectedRevision: this.props.expectedRevision + changes.length,
-        actorAccountId: this.props.actorAccountId,
-        recordedAt: this.props.recordedAt,
-        reason: this.props.reason,
+        commandId: `assignment-adoption:${this.snapshotDigest}:${changes.length}`,
+        expectedRevision: this.expectedRevision + changes.length,
+        actorAccountId: this.actorAccountId,
+        recordedAt: this.recordedAt,
+        reason: this.reason,
         resources: batch,
       })
       if (change instanceof Error) return change

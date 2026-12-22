@@ -1,8 +1,9 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { ResponsibilitySourceRecordAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/responsibility-source-record.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const source = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -52,7 +53,7 @@ function adoption(sourceId: string, sourceContext: string = source.sourceContext
 
 test("接続記録は保存元の版へsnapshot digestを保存し、保存元の種類ごとに数値順で返す", async () => {
   const database = await createDatabase()
-  const records = new ResponsibilitySourceRecordAdapter(database)
+  const records = new ResponsibilitySourceRecordAdapter(createContext(database))
   await database.batch([
     records.prepareAdoption(adoption("10")),
     records.prepareAdoption(adoption("2")),
@@ -73,7 +74,7 @@ test("接続記録は保存元の版へsnapshot digestを保存し、保存元�
 
 test("接続完了の受領記録は接続件数を保存元の件数と同じ値で保存する", async () => {
   const database = await createDatabase()
-  const records = new ResponsibilitySourceRecordAdapter(database)
+  const records = new ResponsibilitySourceRecordAdapter(createContext(database))
 
   expect(await records.findCutover(source)).toBeNull()
   await database.batch([

@@ -1,29 +1,27 @@
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type {
   OrganizationalAuthorityCandidateResolution,
   OrganizationalAuthorityCriterion,
   OrganizationalAuthoritySnapshot,
-} from "@open-base/core/company/organization/domain/definitions/organizational-authority-candidate.definition"
+} from "@open-base/core/company/organization/domain/values/organizational-authority-candidate.value"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { listEmployeeIdentifiers } from "@open-base/core/company/workforce/interface/queries/list-employee-identifiers"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { ListEmployeeIdentifiers } from "@open-base/core/company/workforce/interface/queries/list-employee-identifiers"
 import {
   CompanyOperationError,
   CompanyConflictError,
   CompanyUnavailableError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { sql } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-async function readOrganizationRevision(
-  c: CompanyContext,
-): Promise<number | CompanyOperationError> {
+async function readOrganizationRevision(c: Context): Promise<number | CompanyOperationError> {
   try {
     const revision = await toD1Statement(
       c.env.DB,
@@ -46,10 +44,10 @@ async function readOrganizationRevision(
 }
 
 async function resolveSnapshot(
-  c: CompanyContext,
+  c: Context,
   resolvedAt: string,
 ): Promise<OrganizationalAuthoritySnapshot | CompanyOperationError> {
-  const asOf = resolveCompanyBusinessDate({
+  const asOf = new ResolveCompanyBusinessDateService().resolve({
     now: resolvedAt,
     timeZone: c.env.COMPANY_TIME_ZONE,
   })
@@ -58,7 +56,7 @@ async function resolveSnapshot(
   }
 
   const organizationRevision = await readOrganizationRevision(c)
-  const companyRevision = await new CompanyReportingRelationsReadAdapter(c.env.DB).readRevision()
+  const companyRevision = await new CompanyReportingRelationsReadAdapter(c).readRevision()
   if (!companyRevision.ok) {
     return new CompanyUnavailableError(
       "Company revisionを読み出せません",
@@ -84,86 +82,77 @@ function revisionConflict(): CompanyConflictError {
   )
 }
 
-/** canonical Company組織だけから判断候補と変更不能な証拠snapshotを解決する。 */
-async function resolveOrganizationalAuthorityCandidates(props: {
-  c: CompanyContext
-  subjectEmployeeId: EmployeeId | null
-  criteria: ReadonlyArray<OrganizationalAuthorityCriterion>
-  resolvedAt: string
-  targetDepartmentCode?: string | null
-}): Promise<OrganizationalAuthorityCandidateResolution | CompanyOperationError> {
-  const snapshot = await resolveSnapshot(props.c, props.resolvedAt)
-  if (snapshot instanceof CompanyOperationError) return snapshot
-
-  try {
-    const employeeIds = await listEmployeeIdentifiers(props.c.var.database)
-    const directory = await openCompanyEmployeeDirectory({
-      env: props.c.env,
-      asOf: restoreCalendarDate(snapshot.asOf),
-    }).findForEmployeeIds(employeeIds.map((employee) => employee.id))
-    if (directory instanceof Error)
-      return new CompanyUnavailableError(
-        "従業員情報を読み出せません",
-        "organization_snapshot_unavailable",
-        { cause: directory },
-      )
-    const employeeRows = directory.map((employee) => ({
-      id: employee.id,
-      code: employee.employeeCode,
-    }))
-    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter({
-      c: props.c,
-      subjectEmployeeId: props.subjectEmployeeId,
-      criteria: props.criteria,
-      employeeRows,
-      targetDepartmentCode: props.targetDepartmentCode ?? null,
-      asOf: snapshot.asOf,
-    }).resolveCanonicalOrganizationAuthority()
-    if (resolution instanceof CompanyOperationError) return resolution
-
-    const finalOrganizationRevision = await readOrganizationRevision(props.c)
-    if (finalOrganizationRevision instanceof CompanyOperationError) return finalOrganizationRevision
-    const finalCompanyRevision = await new CompanyReportingRelationsReadAdapter(
-      props.c.env.DB,
-    ).readRevision()
-    if (!finalCompanyRevision.ok) {
-      return new CompanyUnavailableError(
-        "Company revisionを読み出せません",
-        "organization_snapshot_unavailable",
-        { cause: finalCompanyRevision.cause },
-      )
-    }
-    if (
-      snapshot.organizationRevision !== resolution.snapshot.organizationRevision ||
-      finalOrganizationRevision !== resolution.snapshot.organizationRevision ||
-      snapshot.companyRevision !== resolution.snapshot.companyRevision ||
-      finalCompanyRevision.revision !== resolution.snapshot.companyRevision
-    ) {
-      return revisionConflict()
-    }
-
-    return resolution
-  } catch (cause) {
-    return new CompanyUnexpectedError("組織上の判断資格を解決できません", { cause })
-  }
-}
-type ResolveOrganizationalAuthorityCandidatesAdapterContext = {
-  c: CompanyContext
+type ResolutionInput = {
   subjectEmployeeId: EmployeeId | null
   criteria: ReadonlyArray<OrganizationalAuthorityCriterion>
   resolvedAt: string
   targetDepartmentCode?: string | null
 }
-type Context = ResolveOrganizationalAuthorityCandidatesAdapterContext
 
 export class ResolveOrganizationalAuthorityCandidatesAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async resolveOrganizationalAuthorityCandidates(): Promise<
-    OrganizationalAuthorityCandidateResolution | CompanyOperationError
-  > {
-    return resolveOrganizationalAuthorityCandidates(this.c)
+  /** canonical Company組織だけから判断候補と変更不能な証拠snapshotを解決する。 */
+  async resolveOrganizationalAuthorityCandidates(
+    input: ResolutionInput,
+  ): Promise<OrganizationalAuthorityCandidateResolution | CompanyOperationError> {
+    const snapshot = await resolveSnapshot(this.c, input.resolvedAt)
+    if (snapshot instanceof CompanyOperationError) return snapshot
+
+    try {
+      const employeeIds = await new ListEmployeeIdentifiers(this.c).execute()
+      const directory = await new OpenCompanyEmployeeDirectory(this.c).findForEmployeeIds(
+        employeeIds.map((employee) => employee.id),
+        CalendarDateValue.restore(snapshot.asOf),
+      )
+      if (directory instanceof Error)
+        return new CompanyUnavailableError(
+          "従業員情報を読み出せません",
+          "organization_snapshot_unavailable",
+          { cause: directory },
+        )
+      const employeeRows = directory.map((employee) => ({
+        id: employee.id,
+        code: employee.employeeCode,
+      }))
+      const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
+        this.c,
+      ).resolveCanonicalOrganizationAuthority({
+        subjectEmployeeId: input.subjectEmployeeId,
+        criteria: input.criteria,
+        employeeRows,
+        targetDepartmentCode: input.targetDepartmentCode ?? null,
+        asOf: snapshot.asOf,
+      })
+      if (resolution instanceof CompanyOperationError) return resolution
+
+      const finalOrganizationRevision = await readOrganizationRevision(this.c)
+      if (finalOrganizationRevision instanceof CompanyOperationError)
+        return finalOrganizationRevision
+      const finalCompanyRevision = await new CompanyReportingRelationsReadAdapter(
+        this.c,
+      ).readRevision()
+      if (!finalCompanyRevision.ok) {
+        return new CompanyUnavailableError(
+          "Company revisionを読み出せません",
+          "organization_snapshot_unavailable",
+          { cause: finalCompanyRevision.cause },
+        )
+      }
+      if (
+        snapshot.organizationRevision !== resolution.snapshot.organizationRevision ||
+        finalOrganizationRevision !== resolution.snapshot.organizationRevision ||
+        snapshot.companyRevision !== resolution.snapshot.companyRevision ||
+        finalCompanyRevision.revision !== resolution.snapshot.companyRevision
+      ) {
+        return revisionConflict()
+      }
+
+      return resolution
+    } catch (cause) {
+      return new CompanyUnexpectedError("組織上の判断資格を解決できません", { cause })
+    }
   }
 }

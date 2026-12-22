@@ -1,26 +1,29 @@
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-type Props = Readonly<{
+type CreateProps = Readonly<{
   resourceId: string
   history: ReadonlyArray<ResourceRevisionValue>
   periods: ReadonlyArray<OrgAssignmentPeriod>
+}>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionValue>
 }>
 
 /** 発令後の所属期間を公開履歴へ戻し、過去の境界と将来予約を保全する。 */
 export class CompanyAssignmentJournalChangeValue {
   readonly resources: ReadonlyArray<ResourceRevisionValue>
 
-  private constructor(resources: ReadonlyArray<ResourceRevisionValue>) {
-    this.resources = Object.freeze([...resources])
+  private constructor(props: Props) {
+    this.resources = Object.freeze([...props.resources])
     Object.freeze(this)
   }
 
-  static create(props: Props): CompanyAssignmentJournalChangeValue | Error {
+  static create(props: CreateProps): CompanyAssignmentJournalChangeValue | Error {
     const first = props.periods[0]
     if (first === undefined) return new CompanyResourceValidationError("invalid_resource")
     const history = props.history.toSorted((left, right) => left.revision - right.revision)
@@ -55,15 +58,15 @@ export class CompanyAssignmentJournalChangeValue {
       ]),
     ].sort()
     const resources: ResourceRevisionValue[] = []
-    for (const [index, date] of boundaries.entries()) {
+    for (const entry of boundaries.entries()) {
       const current = history
-        .filter((resource) => resource.effectiveFrom <= date)
+        .filter((resource) => resource.effectiveFrom <= entry[1])
         .toSorted(
           (left, right) =>
             right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
         )[0]
       const periods = props.periods.filter(
-        (period) => !period.isVoid && periodContainsDate(period, date),
+        (period) => !period.isVoid && periodContainsDate(period, entry[1]),
       )
       if (periods.length > 1) return new CompanyResourceValidationError("invalid_period")
       const period = periods[0]
@@ -84,13 +87,13 @@ export class CompanyAssignmentJournalChangeValue {
             : period.positionTitle,
       }
       const state = period === undefined ? "void" : "active"
-      const end = boundaries[index + 1] ?? null
+      const end = boundaries[entry[0] + 1] ?? null
       const before = CanonicalSystemJsonValue.create(current?.attributes ?? null)
       const after = CanonicalSystemJsonValue.create(attributes)
       if (before instanceof Error || after instanceof Error)
         return new CompanyResourceValidationError("invalid_resource")
       if (
-        current?.effectiveFrom === date &&
+        current?.effectiveFrom === entry[1] &&
         current.effectiveTo === end &&
         current.state === state &&
         before.toString() === after.toString()
@@ -102,13 +105,13 @@ export class CompanyAssignmentJournalChangeValue {
         id: props.resourceId,
         revision: history.length + resources.length + 1,
         state,
-        effectiveFrom: date,
+        effectiveFrom: entry[1],
         effectiveTo: end,
         attributes,
       })
       if (resource instanceof Error) return resource
       resources.push(resource)
     }
-    return new CompanyAssignmentJournalChangeValue(resources)
+    return new CompanyAssignmentJournalChangeValue({ resources })
   }
 }

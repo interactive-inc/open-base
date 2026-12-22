@@ -2,14 +2,12 @@ import { parentMapHasCycle } from "@open-base/core/lib/period/parent-map-has-cyc
 import { periodContainsDate, periodsOverlap } from "@open-base/core/lib/period/half-open-period"
 import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import type { WorkforcePeriodVersion } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
-import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export const organizationUnitKinds = ["COMPANY", "DIVISION", "DEPARTMENT", "TEAM", "OTHER"] as const
-
-export type OrganizationUnitKind = (typeof organizationUnitKinds)[number]
+export type OrganizationUnitKind = (typeof OrganizationStructureValue.organizationUnitKinds)[number]
 
 /**
  * OrgUnit identity に対する有効期間付きの名称・分類・親子関係。
@@ -30,11 +28,20 @@ export type OrganizationUnitSnapshot = Readonly<{
   asOf: CalendarDate
   units: ReadonlyArray<OrganizationUnitPeriod>
 }>
+type Props = OrganizationUnitSnapshot
 
 /**
  * 組織単位の全有効期間を一つの整合した組織構造として扱う集約ルート。
  */
 export class OrganizationStructureValue {
+  static readonly organizationUnitKinds = [
+    "COMPANY",
+    "DIVISION",
+    "DEPARTMENT",
+    "TEAM",
+    "OTHER",
+  ] as const
+
   readonly revision: number
   readonly asOf: CalendarDate
   readonly units: ReadonlyArray<OrganizationUnitPeriod>
@@ -54,11 +61,11 @@ export class OrganizationStructureValue {
     return Object.freeze({ ...period })
   }
 
-  private constructor(snapshot: OrganizationUnitSnapshot) {
-    this.revision = snapshot.revision
-    this.asOf = snapshot.asOf
+  private constructor(props: Props) {
+    this.revision = props.revision
+    this.asOf = props.asOf
     this.units = Object.freeze(
-      snapshot.units.map((period) => OrganizationStructureValue.freezePeriod(period)),
+      props.units.map((period) => OrganizationStructureValue.freezePeriod(period)),
     )
     Object.freeze(this)
   }
@@ -69,7 +76,7 @@ export class OrganizationStructureValue {
     if (
       !Number.isSafeInteger(snapshot.revision) ||
       snapshot.revision < 0 ||
-      !isCalendarDate(snapshot.asOf)
+      !CalendarDateValue.isValid(snapshot.asOf)
     ) {
       return OrganizationStructureValue.violation(
         "invalid_snapshot",
@@ -84,12 +91,12 @@ export class OrganizationStructureValue {
         period.revision < 1 ||
         !Number.isSafeInteger(period.recordedAt) ||
         period.recordedAt < 0 ||
-        !isCalendarDate(period.startsOn) ||
+        !CalendarDateValue.isValid(period.startsOn) ||
         (period.endsOn !== null &&
-          (!isCalendarDate(period.endsOn) || period.startsOn >= period.endsOn)) ||
+          (!CalendarDateValue.isValid(period.endsOn) || period.startsOn >= period.endsOn)) ||
         !OrganizationStructureValue.isValidText(period.code, 64) ||
         !OrganizationStructureValue.isValidText(period.officialName, 200) ||
-        !organizationUnitKinds.includes(period.kind)
+        !OrganizationStructureValue.organizationUnitKinds.includes(period.kind)
       ) {
         return OrganizationStructureValue.violation(
           "invalid_period",
@@ -119,22 +126,22 @@ export class OrganizationStructureValue {
 
     const entity = new OrganizationStructureValue(snapshot)
     const activePeriods = entity.activePeriods
-    for (const [index, left] of activePeriods.entries()) {
-      for (const right of activePeriods.slice(index + 1)) {
-        if (!periodsOverlap(left, right)) continue
-        if (left.organizationUnitId === right.organizationUnitId) {
+    for (const entry of activePeriods.entries()) {
+      for (const right of activePeriods.slice(entry[0] + 1)) {
+        if (!periodsOverlap(entry[1], right)) continue
+        if (entry[1].organizationUnitId === right.organizationUnitId) {
           return OrganizationStructureValue.violation(
             "organization_unit_overlap",
             "organization unit periods overlap",
           )
         }
-        if (left.code === right.code) {
+        if (entry[1].code === right.code) {
           return OrganizationStructureValue.violation(
             "organization_code_overlap",
             "organization unit codes overlap",
           )
         }
-        if (left.kind === "COMPANY" && right.kind === "COMPANY") {
+        if (entry[1].kind === "COMPANY" && right.kind === "COMPANY") {
           return OrganizationStructureValue.violation(
             "organization_unit_overlap",
             "company root periods overlap",

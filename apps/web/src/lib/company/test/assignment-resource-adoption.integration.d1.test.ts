@@ -1,17 +1,17 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
-import { drizzle } from "drizzle-orm/d1"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { AssignmentResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 
 /** 期間と公開資源の ID は UUID の制約を満たす固定値にする。 */
 /** Drizzle が出す番号なしの `?` のうち、指定した順番の束縛位置だけを式に置き換える。 */
@@ -21,15 +21,15 @@ function replaceParameter(sql: string, position: number, expression: string) {
 }
 
 const fixtureIds = {
-  legacyOne: deterministicCompanyId("test-assignment", "assignment:legacy-one"),
-  legacyTwo: deterministicCompanyId("test-assignment", "assignment:legacy-two"),
-  independent: deterministicCompanyId("test-assignment", "assignment:independent"),
-  missingPeriod: deterministicCompanyId("test-assignment", "missing:period"),
-  missingAssignment: deterministicCompanyId("test-assignment", "missing:assignment"),
-  differentTarget: deterministicCompanyId("test-assignment", "different:target"),
-  unknownPeriod: deterministicCompanyId("test-assignment", "unknown:period"),
-  unknownTarget: deterministicCompanyId("test-assignment", "unknown:target"),
-  existingReporting: deterministicCompanyId("test-assignment", "reporting:existing"),
+  legacyOne: companyId.generateCompanyId("test-assignment", "assignment:legacy-one"),
+  legacyTwo: companyId.generateCompanyId("test-assignment", "assignment:legacy-two"),
+  independent: companyId.generateCompanyId("test-assignment", "assignment:independent"),
+  missingPeriod: companyId.generateCompanyId("test-assignment", "missing:period"),
+  missingAssignment: companyId.generateCompanyId("test-assignment", "missing:assignment"),
+  differentTarget: companyId.generateCompanyId("test-assignment", "different:target"),
+  unknownPeriod: companyId.generateCompanyId("test-assignment", "unknown:period"),
+  unknownTarget: companyId.generateCompanyId("test-assignment", "unknown:target"),
+  existingReporting: companyId.generateCompanyId("test-assignment", "reporting:existing"),
 }
 
 async function fixture(secondStartsOn = "2030-04-01", managerRetires = false) {
@@ -67,7 +67,7 @@ async function fixture(secondStartsOn = "2030-04-01", managerRetires = false) {
         {
           kind: "retired",
           employeeCode: "MANAGER-002",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         "manager:retire-before-adoption",
         base.people[2]!.employeeId,
@@ -184,12 +184,12 @@ test("所属の確認対象に公開割当の全改訂と来歴を含め、確�
   expect(
     Number((await f.write([updated], await f.companyRevision(), "independent:future")).status),
   ).toBe(201)
-  const snapshot = await new AssignmentResourceAdoptionSnapshotAdapter(f.database).find(
-    f.people[0]!.employeeId,
-  )
+  const snapshot = await new AssignmentResourceAdoptionSnapshotAdapter(
+    createContext(f.database),
+  ).find(f.people[0]!.employeeId)
   if (snapshot === null || snapshot instanceof Error) throw new Error("snapshot unavailable")
   expect(
-    snapshot.props.value.publicAssignments.map((entry) => ({
+    snapshot.value.publicAssignments.map((entry) => ({
       id: entry.resourceId,
       revision: entry.revision,
       command: entry.commandId,
@@ -199,16 +199,16 @@ test("所属の確認対象に公開割当の全改訂と来歴を含め、確�
     { id: original.id, revision: 1, command: "independent:original", actor: f.creator.accountId },
     { id: original.id, revision: 2, command: "independent:future", actor: f.creator.accountId },
   ])
-  expect(JSON.parse(snapshot.props.value.publicAssignments[0]!.attributesJson).positionTitle).toBe(
+  expect(JSON.parse(snapshot.value.publicAssignments[0]!.attributesJson).positionTitle).toBe(
     "Coordinator",
   )
-  expect(JSON.parse(snapshot.props.value.publicAssignments[1]!.attributesJson).positionTitle).toBe(
+  expect(JSON.parse(snapshot.value.publicAssignments[1]!.attributesJson).positionTitle).toBe(
     "Manager",
   )
   const confirmed = {
     ...f.input,
-    expectedRevision: snapshot.props.value.organizationRevision,
-    snapshotDigest: snapshot.props.digest,
+    expectedRevision: snapshot.value.organizationRevision,
+    snapshotDigest: snapshot.digest,
   }
   expect(
     Number(
@@ -228,15 +228,12 @@ test("所属の確認対象に公開割当の全改訂と来歴を含め、確�
 
 test("既存の公開所属IDへ複数期間を接続し、証跡失敗と再送でも全履歴を保全する", async () => {
   const f = await fixture()
-  const journal = new CompanyResourceJournalAdapter({
-    database: drizzle(f.database),
-    d1: f.database,
-  })
+  const journal = new CompanyResourceJournalAdapter(createContext(f.database))
   const existing: ResourceRevisionInput = {
     ...f.assignment,
     id: fixtureIds.independent,
-    effectiveFrom: restoreCalendarDate("2030-02-01"),
-    effectiveTo: restoreCalendarDate("2030-04-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-02-01"),
+    effectiveTo: CalendarDateValue.restore("2030-04-01"),
     attributes: {
       ...f.assignment.attributes,
       organizationUnitId: "0190005f-0000-7000-8000-bb90379dc3be",
@@ -247,7 +244,7 @@ test("既存の公開所属IDへ複数期間を接続し、証跡失敗と再送
     {
       ...existing,
       revision: 2,
-      effectiveFrom: restoreCalendarDate("2030-04-01"),
+      effectiveFrom: CalendarDateValue.restore("2030-04-01"),
       effectiveTo: null,
     },
   ]) {
@@ -390,7 +387,7 @@ test("既存の公開所属IDへ複数期間を接続し、証跡失敗と再送
       {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-05-30"),
+        retirementOn: CalendarDateValue.restore("2030-05-30"),
       },
       "assignment:retire-after-connection",
       f.people[0]!.employeeId,
@@ -448,7 +445,7 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
     const action = {
       kind: "manager_changed",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-05-01"),
+      eventOn: CalendarDateValue.restore("2030-05-01"),
       departmentCode: "ADOPT",
       assignmentType: "primary",
       managerEmployeeCode: "MANAGER-001",
@@ -460,9 +457,9 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
         {
           kind: "corrected",
           correctsActionId: changed.action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Correct manager date after adoption",
-          replacementAction: { ...action, eventOn: restoreCalendarDate("2030-05-15") },
+          replacementAction: { ...action, eventOn: CalendarDateValue.restore("2030-05-15") },
         },
         "assignment:correct-after-adoption",
       ),
@@ -482,7 +479,7 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
         {
           kind: "retired",
           employeeCode: "MANAGER-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         "assignment:retire-manager",
         f.people[1]!.employeeId,
@@ -586,7 +583,7 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
 
   test("保存準備後の会社版変更を拒否し、確認し直した同じキーで接続する", async () => {
     const f = await fixture()
-    const reader = new AssignmentResourceAdoptionSnapshotAdapter(f.database)
+    const reader = new AssignmentResourceAdoptionSnapshotAdapter(createContext(f.database))
     const original = reader.find.bind(reader)
     const injected = vi
       .spyOn(AssignmentResourceAdoptionSnapshotAdapter.prototype, "find")
@@ -702,7 +699,7 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
       {
         kind: "position_changed",
         employeeCode: "EMPLOYEE-001",
-        eventOn: restoreCalendarDate("2030-06-01"),
+        eventOn: CalendarDateValue.restore("2030-06-01"),
         departmentCode: "ADOPT",
         assignmentType: "primary",
         positionTitle: "Lead",

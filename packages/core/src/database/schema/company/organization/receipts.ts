@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm"
 import { check, foreignKey, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import {
   companyOrganizations,
   companyCommandReceipts,

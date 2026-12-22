@@ -1,10 +1,16 @@
-import type { OrganizationInvariantCode } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
+import type { OrganizationInvariantCode } from "@open-base/core/company/organization/lib/organization-invariant"
+
+type Props = Readonly<{
+  code: OrganizationInvariantCode
+  message: string
+}>
 
 export class OrganizationInvariantViolationValue {
-  constructor(
-    readonly code: OrganizationInvariantCode,
-    readonly message: string,
-  ) {
+  readonly code: OrganizationInvariantCode
+  readonly message: string
+  constructor(props: Props) {
+    this.code = props.code
+    this.message = props.message
     Object.freeze(this)
   }
 }

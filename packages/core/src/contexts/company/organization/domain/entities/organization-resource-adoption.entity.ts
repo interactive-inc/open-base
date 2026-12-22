@@ -1,5 +1,4 @@
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { z } from "zod"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
@@ -7,12 +6,12 @@ import {
   CompanyConflictError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { OrganizationResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-resource-adoption-snapshot.value"
 import {
   COMPANY_DEFAULT_ORGANIZATION_ID,
   COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-} from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schema = z
   .object({
@@ -51,7 +50,26 @@ export type OrganizationResourceAdoptionInput = Omit<Props, "actorAccountId" | "
 
 /** 確認した既存の組織履歴を、元の期間IDと訂正版を保って公開正本へ接続する。 */
 export class OrganizationResourceAdoptionEntity {
-  private constructor(readonly props: Props) {
+  readonly commandId
+  readonly organizationUnitId
+  readonly expectedRevision
+  readonly snapshotDigest
+  readonly observedOn
+  readonly reason
+  readonly actorAccountId
+  readonly recordedAt
+  readonly initializationConfirmation
+
+  private constructor(props: Props) {
+    this.commandId = props.commandId
+    this.organizationUnitId = props.organizationUnitId
+    this.expectedRevision = props.expectedRevision
+    this.snapshotDigest = props.snapshotDigest
+    this.observedOn = props.observedOn
+    this.reason = props.reason
+    this.actorAccountId = props.actorAccountId
+    this.recordedAt = props.recordedAt
+    this.initializationConfirmation = props.initializationConfirmation
     Object.freeze(this)
   }
   static create(props: Props): OrganizationResourceAdoptionEntity | CompanyValidationError {
@@ -67,11 +85,11 @@ export class OrganizationResourceAdoptionEntity {
   toChanges(
     snapshot: OrganizationResourceAdoptionSnapshotValue,
   ): ReadonlyArray<CompanyChangeValue> | CompanyConflictError | CompanyValidationError {
-    const source = snapshot.props.value
+    const source = snapshot.value
     if (
-      source.organizationUnit.id !== this.props.organizationUnitId ||
-      snapshot.props.digest !== this.props.snapshotDigest ||
-      (source.organizationRevision ?? 0) !== this.props.expectedRevision ||
+      source.organizationUnit.id !== this.organizationUnitId ||
+      snapshot.digest !== this.snapshotDigest ||
+      (source.organizationRevision ?? 0) !== this.expectedRevision ||
       source.bindingOrganizationId !== null ||
       source.pendingOperations !== 0
     )
@@ -88,12 +106,14 @@ export class OrganizationResourceAdoptionEntity {
     const changes: CompanyChangeValue[] = []
     for (const period of source.periods) {
       if (
-        (period.recordedByActionId === companyOperationId("initialization:organization:default") ||
-          period.recordedByActionId === companyOperationId("initialization:company:root")) &&
+        (period.recordedByActionId ===
+          companyId.organizationOperationId("initialization:organization:default") ||
+          period.recordedByActionId ===
+            companyId.organizationOperationId("initialization:company:root")) &&
         period.actorAccountId === "system:initialization" &&
         period.recordedAt === 0
       ) {
-        const confirmation = this.props.initializationConfirmation
+        const confirmation = this.initializationConfirmation
         if (confirmation === undefined)
           return new CompanyValidationError(
             "初期データの仮期間は組織の確定履歴へ接続できません",
@@ -104,14 +124,15 @@ export class OrganizationResourceAdoptionEntity {
           source.organizationUnit.id !== COMPANY_ROOT_ORGANIZATION_UNIT_ID ||
           source.organizationUnit.createdAt !== 0 ||
           period.organizationUnitId !== source.organizationUnit.id ||
-          period.periodId !== deterministicCompanyId("initial-period", "company:root:initial") ||
+          period.periodId !==
+            companyId.generateCompanyId("initial-period", "company:root:initial") ||
           period.startsOn !== "1970-01-01" ||
           period.parentOrganizationUnitId !== null ||
           period.kind !== "COMPANY" ||
           period.revision !== 1 ||
           period.isVoid !== 0 ||
           period.endsOn !== null ||
-          confirmation.startsOn > this.props.observedOn
+          confirmation.startsOn > this.observedOn
         )
           return new CompanyValidationError(
             "確認対象の初期履歴が変更されています",
@@ -123,7 +144,7 @@ export class OrganizationResourceAdoptionEntity {
           id: period.periodId,
           revision: 1,
           state: "void",
-          effectiveFrom: restoreCalendarDate(period.startsOn),
+          effectiveFrom: CalendarDateValue.restore(period.startsOn),
           effectiveTo: null,
           attributes: {
             organizationUnitId: period.organizationUnitId,
@@ -134,18 +155,18 @@ export class OrganizationResourceAdoptionEntity {
           },
         }
         const change = CompanyChangeValue.createHistoryBatch({
-          commandId: `org-adoption:${this.props.commandId}:0`,
-          expectedRevision: this.props.expectedRevision,
-          actorAccountId: this.props.actorAccountId,
-          recordedAt: this.props.recordedAt,
-          reason: this.props.reason,
+          commandId: `org-adoption:${this.commandId}:0`,
+          expectedRevision: this.expectedRevision,
+          actorAccountId: this.actorAccountId,
+          recordedAt: this.recordedAt,
+          reason: this.reason,
           resources: [
             resource,
             {
               ...resource,
               revision: 2,
               state: "active",
-              effectiveFrom: restoreCalendarDate(confirmation.startsOn),
+              effectiveFrom: CalendarDateValue.restore(confirmation.startsOn),
             },
           ],
         })
@@ -157,7 +178,7 @@ export class OrganizationResourceAdoptionEntity {
           )
         return [change]
       }
-      if (this.props.initializationConfirmation !== undefined)
+      if (this.initializationConfirmation !== undefined)
         return new CompanyValidationError(
           "初期データ以外の期間を置き換えることはできません",
           "invalid_organization_adoption",
@@ -172,11 +193,11 @@ export class OrganizationResourceAdoptionEntity {
         )
       revisions.set(period.periodId, period.revision)
       const change = CompanyChangeValue.create({
-        commandId: `org-adoption:${this.props.commandId}:${changes.length}`,
-        expectedRevision: this.props.expectedRevision + changes.length,
-        actorAccountId: this.props.actorAccountId,
-        recordedAt: this.props.recordedAt,
-        reason: this.props.reason,
+        commandId: `org-adoption:${this.commandId}:${changes.length}`,
+        expectedRevision: this.expectedRevision + changes.length,
+        actorAccountId: this.actorAccountId,
+        recordedAt: this.recordedAt,
+        reason: this.reason,
         resources: [
           {
             organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -184,8 +205,8 @@ export class OrganizationResourceAdoptionEntity {
             id: period.periodId,
             revision: period.revision,
             state: period.isVoid === 1 ? "void" : "active",
-            effectiveFrom: restoreCalendarDate(period.startsOn),
-            effectiveTo: period.endsOn === null ? null : restoreCalendarDate(period.endsOn),
+            effectiveFrom: CalendarDateValue.restore(period.startsOn),
+            effectiveTo: period.endsOn === null ? null : CalendarDateValue.restore(period.endsOn),
             attributes: {
               organizationUnitId: period.organizationUnitId,
               code: period.code,

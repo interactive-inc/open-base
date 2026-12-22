@@ -5,12 +5,12 @@ import {
   type ResourceRevisionInput,
 } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const january = restoreCalendarDate("2030-01-01")
-const february = restoreCalendarDate("2030-02-01")
-const march = restoreCalendarDate("2030-03-01")
+const january = CalendarDateValue.restore("2030-01-01")
+const february = CalendarDateValue.restore("2030-02-01")
+const march = CalendarDateValue.restore("2030-03-01")
 
 function relation(id: string, manager: string, overrides: Partial<ResourceRevisionInput> = {}) {
   const resource = ResourceRevisionValue.create({

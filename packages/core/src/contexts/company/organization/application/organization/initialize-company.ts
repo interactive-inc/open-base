@@ -1,3 +1,5 @@
+import type { CompanyBootstrapRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/company-bootstrap.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   CompanyBootstrapEntity,
   type CompanyBootstrapInput,
@@ -7,31 +9,49 @@ import {
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyBootstrapRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/company-bootstrap.repository"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-type Context = Readonly<{
+type Deps = Readonly<{
   actor: CompanyActorValue
-  repository: CompanyBootstrapRepository
+  companyBootstrapRepository: CompanyBootstrapRepository
+  commitAssertions?: Parameters<CompanyBootstrapRepository["initialize"]>[1]
   now: Date
   timeZone: string | undefined
 }>
 
+type Props = Readonly<{
+  employmentType: CompanyBootstrapInput["employmentType"]
+  employeeCode: string
+  employeeName: string
+  effectiveOn: string
+  reason: string
+  commandId: string
+  representativeName: string
+  locale: string
+  timeZone: string
+  fiscalYearStartMonth: number
+  organizationName: string
+  initialResponsibilities: CompanyBootstrapInput["initialResponsibilities"]
+}>
+
 /** 明示した会社情報と最初の従業員で、空のCompanyを初期化する。 */
 export class InitializeCompany {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
-  async execute(input: CompanyBootstrapInput) {
+  async execute(props: Props) {
     if (
-      !this.c.actor.hasCapability("company:admin") ||
-      !this.c.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
+      !this.deps.actor.hasCapability("company:admin") ||
+      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
     )
       return new CompanyForbiddenError()
-    const observedOn = resolveCompanyBusinessDate({
-      now: this.c.now.toISOString(),
-      timeZone: this.c.timeZone,
+    const observedOn = new ResolveCompanyBusinessDateService().resolve({
+      now: this.deps.now.toISOString(),
+      timeZone: this.deps.timeZone,
     })
     if (observedOn instanceof Error)
       return new CompanyUnavailableError(
@@ -40,12 +60,12 @@ export class InitializeCompany {
         { cause: observedOn },
       )
     const command = CompanyBootstrapEntity.create({
-      ...input,
-      accountId: this.c.actor.accountId,
+      ...props,
+      accountId: this.deps.actor.accountId,
       observedOn,
-      recordedAt: this.c.now.getTime(),
+      recordedAt: this.deps.now.getTime(),
     })
     if (command instanceof Error) return command
-    return this.c.repository.initialize(command)
+    return this.deps.companyBootstrapRepository.initialize(command, this.deps.commitAssertions)
   }
 }

@@ -1,7 +1,7 @@
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 export type CompanyResponsibilitySource = Readonly<{
   employeeId: OrgResponsibilityPeriod["employeeId"]
@@ -15,10 +15,15 @@ type Segment = Readonly<
   CompanyResponsibilitySource &
     Pick<OrgResponsibilityPeriod, "startsOn" | "endsOn"> & { resourceRevision: number }
 >
+type Props = Readonly<{
+  segments: ReadonlyArray<Segment>
+}>
 
 /** 接続済み責務の所有者を固定し、全改訂から有効な期間を復元する。 */
 export class CompanyResponsibilityResourceTimelineValue {
-  private constructor(readonly segments: ReadonlyArray<Segment>) {
+  readonly segments: ReadonlyArray<Segment>
+  private constructor(props: Props) {
+    this.segments = props.segments
     Object.freeze(this)
   }
 
@@ -48,22 +53,22 @@ export class CompanyResponsibilityResourceTimelineValue {
       left.effectiveFrom.localeCompare(right.effectiveFrom),
     )
     const segments: Segment[] = []
-    for (const [index, resource] of effective.entries()) {
-      if (resource.state === "void") continue
-      const nextStart = effective[index + 1]?.effectiveFrom ?? null
+    for (const entry of effective.entries()) {
+      if (entry[1].state === "void") continue
+      const nextStart = effective[entry[0] + 1]?.effectiveFrom ?? null
       segments.push(
         Object.freeze({
           ...source,
-          startsOn: resource.effectiveFrom,
+          startsOn: entry[1].effectiveFrom,
           endsOn:
             nextStart !== null &&
-            (resource.effectiveTo === null || nextStart < resource.effectiveTo)
+            (entry[1].effectiveTo === null || nextStart < entry[1].effectiveTo)
               ? nextStart
-              : resource.effectiveTo,
-          resourceRevision: resource.revision,
+              : entry[1].effectiveTo,
+          resourceRevision: entry[1].revision,
         }),
       )
     }
-    return new CompanyResponsibilityResourceTimelineValue(Object.freeze(segments))
+    return new CompanyResponsibilityResourceTimelineValue({ segments: Object.freeze(segments) })
   }
 }

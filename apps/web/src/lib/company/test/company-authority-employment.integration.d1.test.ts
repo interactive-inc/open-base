@@ -1,13 +1,14 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createCompanyAuthorityEmploymentTestContext } from "@/lib/company/test/company-authority-employment.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { z } from "zod"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test.each(["office-assignment", "organizational-authority"] as const)(
   "退職は雇用に結び付く%sを終了し、過去の任用を保持する",
@@ -17,7 +18,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-06-30"),
+        retirementOn: CalendarDateValue.restore("2030-06-30"),
       },
       `authority:${type}:retire`,
     )
@@ -31,7 +32,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       const snapshot = await repository.findMany({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: [type],
-        effectiveOn: restoreCalendarDate(date),
+        effectiveOn: CalendarDateValue.restore(date),
       })
       if (!snapshot.ok) throw snapshot.cause
       expect(snapshot.resources).toHaveLength(count)
@@ -42,7 +43,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         {
           kind: "retired",
           employeeCode: "EMPLOYEE-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         `authority:${type}:retire`,
       ),
@@ -53,12 +54,12 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         {
           kind: "corrected",
           correctsActionId: retired.action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Confirm corrected retirement date",
           replacementAction: {
             kind: "retired",
             employeeCode: "EMPLOYEE-001",
-            retirementOn: restoreCalendarDate("2030-07-31"),
+            retirementOn: CalendarDateValue.restore("2030-07-31"),
           },
         },
         `authority:${type}:correct`,
@@ -71,7 +72,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       const snapshot = await repository.findMany({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: [type],
-        effectiveOn: restoreCalendarDate(date),
+        effectiveOn: CalendarDateValue.restore(date),
       })
       if (!snapshot.ok) throw snapshot.cause
       expect(snapshot.resources).toHaveLength(count)
@@ -81,7 +82,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         {
           kind: "rehire",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-09-01"),
+          eventOn: CalendarDateValue.restore("2030-09-01"),
           employmentType: "FULL_TIME",
         },
         `authority:${type}:rehire`,
@@ -90,7 +91,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     const rehired = await repository.findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: [type],
-      effectiveOn: restoreCalendarDate("2030-09-01"),
+      effectiveOn: CalendarDateValue.restore("2030-09-01"),
     })
     if (!rehired.ok) throw rehired.cause
     expect(rehired.resources).toEqual([])
@@ -141,7 +142,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
           attributes: f.appointment.attributes,
           revision: 2,
           state: "void",
-          effectiveFrom: restoreCalendarDate("2030-09-01"),
+          effectiveFrom: CalendarDateValue.restore("2030-09-01"),
           effectiveTo: null,
         },
       ],
@@ -250,7 +251,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         {
           ...appointment,
           revision: 4,
-          effectiveFrom: restoreCalendarDate("2030-07-01"),
+          effectiveFrom: CalendarDateValue.restore("2030-07-01"),
           effectiveTo: null,
         },
       ],
@@ -268,7 +269,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     const retirement = {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     } satisfies PersonnelActionInput
     const before = await f.persisted()
     await execSql(
@@ -282,9 +283,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     const retired = await f.personnel(retirement, "authority:failed-exit")
     if (retired instanceof Error) throw retired
     const repository = new RevisionFixture({ database: f.database })
-    const history = await openCompanyResources({
-      database: f.database,
-    }).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
+    const history = await new ReadCompanyResources(
+      createContext(f.database),
+    ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
     if (history instanceof Error) throw history
     const head = history
       .filter((resource) => resource.id === f.appointment.id)
@@ -305,7 +306,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
           attributes: head.attributes,
           revision: head.revision + 1,
           state: "void",
-          effectiveFrom: restoreCalendarDate("2030-06-15"),
+          effectiveFrom: CalendarDateValue.restore("2030-06-15"),
           effectiveTo: null,
         },
       ],
@@ -318,9 +319,12 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         {
           kind: "corrected",
           correctsActionId: retired.action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Correct retirement after appointment edit",
-          replacementAction: { ...retirement, retirementOn: restoreCalendarDate("2030-07-31") },
+          replacementAction: {
+            ...retirement,
+            retirementOn: CalendarDateValue.restore("2030-07-31"),
+          },
         },
         "authority:stale-correction",
       ),

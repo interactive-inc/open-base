@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
-import { GradeAssignmentHistoryRepository } from "@open-base/core/company/organization/infrastructure/repositories/definitions/grade-assignment-history.repository"
+import { GradeAssignmentHistoryRepository } from "@open-base/core/company/organization/infrastructure/repositories/grade-assignments/grade-assignment-history.repository"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -11,12 +11,9 @@ import {
   CompanyQueryInvalidError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-
-const factory = createFactory<CompanyHttpEnvironment>()
 
 // @authorization permission - 会社へのアクセス資格を持つ本人または属性閲覧権限者が等級の全改訂を参照する
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
@@ -69,7 +66,11 @@ export const GET = factory.createHandlers(
     )
       throw new CompanyAccessDeniedError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
-    const history = await new GradeAssignmentHistoryRepository(context.env.DB).find({
+    const gradeAssignmentHistoryRepository = new GradeAssignmentHistoryRepository({
+      env: { ...context.env, DB: context.env.DB },
+      var: context.var,
+    })
+    const history = await gradeAssignmentHistoryRepository.find({
       organizationId,
       employeeId: query.employee_id,
       organizationRevision: query.organization_revision,

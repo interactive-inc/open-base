@@ -1,10 +1,10 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   OrganizationStructureValue,
   type OrganizationUnitPeriod,
 } from "@open-base/core/company/organization/domain/values/organization-structure.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { describe, expect, test } from "vitest"
 
 const rootId = restoreWorkforceId("organization_unit", testLiteralId("company"))
@@ -18,7 +18,7 @@ function period(
   return {
     periodId: restoreWorkforceId("period", testLiteralId(`period:${overrides.organizationUnitId}`)),
     revision: 1,
-    startsOn: restoreCalendarDate("2026-01-01"),
+    startsOn: CalendarDateValue.restore("2026-01-01"),
     endsOn: null,
     isVoid: false,
     recordedByActionId: restoreWorkforceId("personnel_action", testLiteralId("action:1")),
@@ -32,7 +32,7 @@ function period(
 function snapshot(units: ReadonlyArray<OrganizationUnitPeriod>) {
   return {
     revision: 1,
-    asOf: restoreCalendarDate("2026-06-01"),
+    asOf: CalendarDateValue.restore("2026-06-01"),
     units,
   }
 }
@@ -104,7 +104,7 @@ describe("OrganizationStructureValue", () => {
             organizationUnitId: rootId,
             code: "ROOT",
             kind: "COMPANY",
-            endsOn: restoreCalendarDate("2026-07-01"),
+            endsOn: CalendarDateValue.restore("2026-07-01"),
           }),
           period({
             organizationUnitId: divisionId,

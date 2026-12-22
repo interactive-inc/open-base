@@ -32,7 +32,38 @@ export type CompanyBootstrapInput = Omit<Props, "accountId" | "observedOn" | "re
 
 /** 確認した会社文脈と最初の従業員の在籍事実を、初期化の宣言として固定する。 */
 export class CompanyBootstrapEntity {
-  private constructor(readonly props: Props) {
+  readonly commandId
+  readonly accountId
+  readonly employeeCode
+  readonly employeeName
+  readonly organizationName
+  readonly representativeName
+  readonly initialResponsibilities
+  readonly effectiveOn
+  readonly employmentType
+  readonly locale
+  readonly timeZone
+  readonly fiscalYearStartMonth
+  readonly reason
+  readonly observedOn
+  readonly recordedAt
+
+  private constructor(props: Props) {
+    this.commandId = props.commandId
+    this.accountId = props.accountId
+    this.employeeCode = props.employeeCode
+    this.employeeName = props.employeeName
+    this.organizationName = props.organizationName
+    this.representativeName = props.representativeName
+    this.initialResponsibilities = props.initialResponsibilities
+    this.effectiveOn = props.effectiveOn
+    this.employmentType = props.employmentType
+    this.locale = props.locale
+    this.timeZone = props.timeZone
+    this.fiscalYearStartMonth = props.fiscalYearStartMonth
+    this.reason = props.reason
+    this.observedOn = props.observedOn
+    this.recordedAt = props.recordedAt
     Object.freeze(this)
   }
   static create(props: Props): CompanyBootstrapEntity | CompanyValidationError {

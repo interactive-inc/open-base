@@ -1,18 +1,18 @@
-import { readWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ReadWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
 import type {
   WorkforceLifecycleReadPort,
   WorkforceLifecycleReadPortResult,
-} from "@open-base/core/company/workforce/domain/definitions/lifecycle-read.definition"
-import { toWorkforceLifecycleSchedules } from "@open-base/core/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
-import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import {
-  attachOrganizationPeriods,
-  type OrgAssignmentProjectionRow,
-  type OrgResponsibilityProjectionRow,
-} from "@open-base/core/company/organization/interface/queries/attach-organization-periods"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+} from "@open-base/core/company/workforce/interface/ports/lifecycle-read"
+import { workforceSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
+import { AttachOrganizationPeriods } from "@open-base/core/company/organization/interface/queries/attach-organization-periods"
+import type {
+  OrgAssignmentProjectionRow,
+  OrgResponsibilityProjectionRow,
+} from "@open-base/core/company/organization/interface/queries/utils"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { sql } from "drizzle-orm"
 import {
@@ -34,7 +34,6 @@ function emptySchedule(employeeId: EmployeeId): WorkforceLifecycleSchedule {
     responsibilities: [],
   }
 }
-type Context = CompanyContext
 
 /** open-baseのD1 lifecycle tablesを共通Workforce Application portへ接続する。 */
 export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleReadPort {
@@ -50,10 +49,10 @@ export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleRead
       ).first<string>("id")
       if (exists === null) return { ok: true, schedule: null }
 
-      const source = await new EmployeeLifecycleAdapter(this.c).loadSchedule(employeeId)
+      const source = await new ReadEmployeeLifecycle(this.c).loadSchedule(employeeId)
       if (source instanceof CompanyOperationError) return { ok: false, cause: source }
 
-      const [assignments, responsibilities, baselineStates] = await Promise.all([
+      const results2 = await Promise.all([
         toD1Statement(
           this.c.env.DB,
           sql`SELECT period_id AS periodId, revision, employment_id AS employmentId,
@@ -77,10 +76,14 @@ export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleRead
              WHERE employee_id = ${employeeId}
              ORDER BY period_id, revision`,
         ).all<ResponsibilityRow>(),
-        readWorkforceBaselineStates(this.c.env.DB),
+        new ReadWorkforceBaselineStates(this.c).execute(),
       ])
-      const baseSchedule = toWorkforceLifecycleSchedules([source])[0] ?? emptySchedule(employeeId)
-      const schedule = attachOrganizationPeriods({
+      const assignments = results2[0]
+      const responsibilities = results2[1]
+      const baselineStates = results2[2]
+      const baseSchedule =
+        workforceSchedule.workforceScheduleFromLifecycle([source])[0] ?? emptySchedule(employeeId)
+      const schedule = new AttachOrganizationPeriods().execute({
         schedules: [
           {
             ...baseSchedule,

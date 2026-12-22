@@ -1,17 +1,18 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { captureMethod } from "@tests/capture-method"
-import { CompanyRevisionReaderAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-revision-reader.adapter"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CompanyAssignmentResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-assignment-resource-history.adapter"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
-import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const correctionEvidence = [
   { context: "company", kind: "confirmed-test-history", id: "assignment-correction", version: "1" },
@@ -28,7 +29,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "manager_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           managerEmployeeCode: "MANAGER-001",
@@ -36,7 +37,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         "reporting:manager-before-exit",
       ),
     ).toMatchObject({ replayed: false })
-    const revisions = await new EmployeeLifecycleAdapter(f.context).loadRevisions(managerId)
+    const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(managerId)
     if (revisions instanceof Error) throw revisions
     const request = {
       json: {
@@ -60,12 +61,12 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "corrected",
           correctsActionId: action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Correct retirement date",
           replacementAction: {
             kind: "retired",
             employeeCode: "MANAGER-001",
-            retirementOn: restoreCalendarDate("2030-07-31"),
+            retirementOn: CalendarDateValue.restore("2030-07-31"),
           },
         },
         "reporting:correct-manager-exit",
@@ -79,7 +80,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "rehire",
           employeeCode: "MANAGER-001",
-          eventOn: restoreCalendarDate("2030-09-01"),
+          eventOn: CalendarDateValue.restore("2030-09-01"),
           employmentType: "FULL_TIME",
         },
         "reporting:manager-rehire",
@@ -153,7 +154,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "retired",
           employeeCode: "MANAGER-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         "reporting:retire-many",
         f.people[1]!.employeeId,
@@ -168,14 +169,15 @@ describe("公開Assignmentと業務の所属期間", () => {
         .map((resource) => z.string().parse(resource.readText("managerEmployeeId")))
         .sort(),
     ).toEqual([f.people[2]!.employeeId, f.people[3]!.employeeId].sort())
-    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter({
-      c: f.context,
+    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
+      f.context,
+    ).resolveCanonicalOrganizationAuthority({
       subjectEmployeeId: f.people[0]!.employeeId,
       criteria: [{ kind: "direct_manager" }],
       employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
       targetDepartmentCode: null,
       asOf: "2030-07-01",
-    }).resolveCanonicalOrganizationAuthority()
+    })
     if (resolution instanceof Error) throw resolution
     expect(resolution.candidates.map((candidate) => candidate.employeeId)).toEqual([
       f.people[3]!.employeeId,
@@ -190,7 +192,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const assignment = {
       kind: "manager_changed",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-03-01"),
+      eventOn: CalendarDateValue.restore("2030-03-01"),
       departmentCode: "TEAM",
       assignmentType: "primary",
       managerEmployeeCode: "MANAGER-001",
@@ -201,7 +203,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const retirement = {
       kind: "retired",
       employeeCode: "MANAGER-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     } satisfies PersonnelActionInput
     const before = await f.persisted()
     await execSql(
@@ -219,7 +221,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       await f.personnel(
         {
           ...assignment,
-          eventOn: restoreCalendarDate("2030-07-01"),
+          eventOn: CalendarDateValue.restore("2030-07-01"),
           managerEmployeeCode: "MANAGER-002",
         },
         "reporting:reassign",
@@ -231,9 +233,12 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "corrected",
           correctsActionId: retired.action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Correct exit after reassignment",
-          replacementAction: { ...retirement, retirementOn: restoreCalendarDate("2030-07-31") },
+          replacementAction: {
+            ...retirement,
+            retirementOn: CalendarDateValue.restore("2030-07-31"),
+          },
         },
         "reporting:stale-exit-correction",
         f.people[1]!.employeeId,
@@ -280,7 +285,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       {
         kind: "retired",
         employeeCode: "MANAGER-001",
-        retirementOn: restoreCalendarDate("2030-06-30"),
+        retirementOn: CalendarDateValue.restore("2030-06-30"),
       },
       "reporting:many-exit",
       f.people[1]!.employeeId,
@@ -313,7 +318,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "manager_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           managerEmployeeCode: "MANAGER-001",
@@ -325,15 +330,12 @@ describe("公開Assignmentと業務の所属期間", () => {
     const retirement = {
       kind: "retired",
       employeeCode: "MANAGER-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     } satisfies PersonnelActionInput
-    const original = captureMethod(
-      CompanyRevisionReaderAdapter.prototype,
-      "findReportingRelationHistory",
-    )
+    const original = captureMethod(ReadCompanyResources.prototype, "findReportingRelationHistory")
     const intercepted = vi
-      .spyOn(CompanyRevisionReaderAdapter.prototype, "findReportingRelationHistory")
-      .mockImplementationOnce(async function (this: CompanyRevisionReaderAdapter, ...args) {
+      .spyOn(ReadCompanyResources.prototype, "findReportingRelationHistory")
+      .mockImplementationOnce(async function (this: ReadCompanyResources, ...args) {
         const history = await original(this, ...args)
         expect(
           Number(
@@ -517,7 +519,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "manager_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           managerEmployeeCode: "MANAGER-001",
@@ -530,7 +532,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "concurrent_assignment_started",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-04-01"),
+          eventOn: CalendarDateValue.restore("2030-04-01"),
           departmentCode: "TEAM",
           positionTitle: "Reviewer",
           managerEmployeeCode: "MANAGER-002",
@@ -548,7 +550,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "assignment_ended",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-05-01"),
+          eventOn: CalendarDateValue.restore("2030-05-01"),
           departmentCode: "TEAM",
           assignmentType: "concurrent",
         },
@@ -602,7 +604,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "position_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: code,
           assignmentType: "primary",
           positionTitle: "Lead",
@@ -654,7 +656,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "retired",
           employeeCode: "EMPLOYEE-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         "reporting:legacy-retire",
       ),
@@ -664,7 +666,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "rehire",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-09-01"),
+          eventOn: CalendarDateValue.restore("2030-09-01"),
           employmentType: "PART_TIME",
           departmentCode: code,
           managerEmployeeCode: "MANAGER-001",
@@ -695,7 +697,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "manager_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           managerEmployeeCode: "MANAGER-001",
@@ -783,7 +785,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const input = {
       kind: "manager_changed",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-03-01"),
+      eventOn: CalendarDateValue.restore("2030-03-01"),
       departmentCode: "TEAM",
       assignmentType: "primary",
       managerEmployeeCode: "MANAGER-001",
@@ -808,7 +810,11 @@ describe("公開Assignmentと業務の所属期間", () => {
       Number((await f.write([future], await f.companyRevision(), "reporting:future")).status),
     ).toBe(201)
     const current = await f.personnel(
-      { ...input, eventOn: restoreCalendarDate("2030-04-01"), managerEmployeeCode: "MANAGER-003" },
+      {
+        ...input,
+        eventOn: CalendarDateValue.restore("2030-04-01"),
+        managerEmployeeCode: "MANAGER-003",
+      },
       "reporting:current",
     )
     if (current instanceof Error) throw current
@@ -849,9 +855,9 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "corrected",
           correctsActionId: current.action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Correct earlier manager",
-          replacementAction: { ...input, eventOn: restoreCalendarDate("2030-04-15") },
+          replacementAction: { ...input, eventOn: CalendarDateValue.restore("2030-04-15") },
         },
         "reporting:conflicting-correction",
       ),
@@ -869,7 +875,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         ({
           kind: "manager_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           managerEmployeeCode,
@@ -909,7 +915,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const input = {
       kind: "manager_changed",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-03-01"),
+      eventOn: CalendarDateValue.restore("2030-03-01"),
       departmentCode: "TEAM",
       assignmentType: "primary",
       managerEmployeeCode: "MANAGER-001",
@@ -960,7 +966,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "position_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-04-01"),
+          eventOn: CalendarDateValue.restore("2030-04-01"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           positionTitle: "Lead",
@@ -974,14 +980,15 @@ describe("公開Assignmentと業務の所属期間", () => {
         .map((resource) => resource.readText("managerEmployeeId"))
         .sort((left, right) => (left ?? "").localeCompare(right ?? "")),
     ).toEqual([manager.employeeId, additional.employeeId].sort())
-    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter({
-      c: f.context,
+    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
+      f.context,
+    ).resolveCanonicalOrganizationAuthority({
       subjectEmployeeId: f.people[0]!.employeeId,
       criteria: [{ kind: "direct_manager" }],
       employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
       targetDepartmentCode: null,
       asOf: "2030-04-01",
-    }).resolveCanonicalOrganizationAuthority()
+    })
     if (resolution instanceof Error) throw resolution
     expect(resolution.candidates.map((candidate) => candidate.employeeId).sort()).toEqual(
       [manager.employeeId, additional.employeeId].sort(),
@@ -1002,7 +1009,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const input = {
       kind: "manager_changed",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-03-01"),
+      eventOn: CalendarDateValue.restore("2030-03-01"),
       departmentCode: "TEAM",
       assignmentType: "primary",
       managerEmployeeCode: "MANAGER-001",
@@ -1013,9 +1020,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       {
         kind: "corrected",
         correctsActionId: original.action.id,
-        eventOn: restoreCalendarDate("2030-06-01"),
+        eventOn: CalendarDateValue.restore("2030-06-01"),
         reason: "Correct manager effective date",
-        replacementAction: { ...input, eventOn: restoreCalendarDate("2030-04-01") },
+        replacementAction: { ...input, eventOn: CalendarDateValue.restore("2030-04-01") },
       },
       "reporting:correct",
     )
@@ -1032,7 +1039,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "retired",
           employeeCode: "EMPLOYEE-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         "reporting:retire",
       ),
@@ -1076,7 +1083,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const input = {
       kind: "manager_changed",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-03-01"),
+      eventOn: CalendarDateValue.restore("2030-03-01"),
       departmentCode: "TEAM",
       assignmentType: "primary",
       managerEmployeeCode: "MANAGER-001",
@@ -1085,12 +1092,12 @@ describe("公開Assignmentと業務の所属期間", () => {
     expect(await f.personnel(input, "reporting:cycle")).toBeInstanceOf(Error)
     expect(await f.persisted()).toEqual(before)
     const reader = vi
-      .spyOn(CompanyRevisionReaderAdapter.prototype, "findReportingRelationHistory")
+      .spyOn(ReadCompanyResources.prototype, "findReportingRelationHistory")
       .mockResolvedValue(new Error("injected reporting read failure"))
     try {
       expect(
         await f.personnel(
-          { ...input, eventOn: restoreCalendarDate("2030-08-01") },
+          { ...input, eventOn: CalendarDateValue.restore("2030-08-01") },
           "reporting:retry",
         ),
       ).toBeInstanceOf(Error)
@@ -1100,7 +1107,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     }
     expect(
       await f.personnel(
-        { ...input, eventOn: restoreCalendarDate("2030-08-01") },
+        { ...input, eventOn: CalendarDateValue.restore("2030-08-01") },
         "reporting:retry",
       ),
     ).toMatchObject({ replayed: false })
@@ -1119,7 +1126,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const input = {
       kind: "concurrent_assignment_started",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-04-01"),
+      eventOn: CalendarDateValue.restore("2030-04-01"),
       departmentCode: code,
       positionTitle: "Coordinator",
       managerEmployeeCode: null,
@@ -1199,7 +1206,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "position_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-08-01"),
+          eventOn: CalendarDateValue.restore("2030-08-01"),
           departmentCode: "TEAM-NEW",
           assignmentType: "primary",
           positionTitle: "Lead",
@@ -1263,7 +1270,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "transferred",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: "OTHER",
           positionTitle: "Temporary Lead",
           managerEmployeeCode: null,
@@ -1304,7 +1311,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "position_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           positionTitle: "Lead",
@@ -1339,7 +1346,7 @@ describe("公開Assignmentと業務の所属期間", () => {
           id: source.attributes.employmentId,
           revision: employment.revision + 1,
           state: "void",
-          effectiveFrom: restoreCalendarDate(employment.effective_from),
+          effectiveFrom: CalendarDateValue.restore(employment.effective_from),
           effectiveTo: null,
           attributes: z.record(z.string(), z.json()).parse(JSON.parse(employment.attributes_json)),
         },
@@ -1374,7 +1381,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "assignment_ended",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-04-01"),
+          eventOn: CalendarDateValue.restore("2030-04-01"),
           departmentCode: code,
           assignmentType: "primary",
         },
@@ -1393,7 +1400,7 @@ describe("公開Assignmentと業務の所属期間", () => {
           {
             kind: "assignment_ended",
             employeeCode: "EMPLOYEE-001",
-            eventOn: restoreCalendarDate(date),
+            eventOn: CalendarDateValue.restore(date),
             departmentCode: "TEAM",
             assignmentType: "primary",
           },
@@ -1440,7 +1447,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "position_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-03-01"),
+          eventOn: CalendarDateValue.restore("2030-03-01"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           positionTitle: "Lead",
@@ -1468,12 +1475,12 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "corrected",
           correctsActionId: actionId,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Correct confirmed promotion date",
           replacementAction: {
             kind: "position_changed",
             employeeCode: "EMPLOYEE-001",
-            eventOn: restoreCalendarDate("2030-04-01"),
+            eventOn: CalendarDateValue.restore("2030-04-01"),
             departmentCode: "TEAM",
             assignmentType: "primary",
             positionTitle: "Corrected Lead",
@@ -1501,7 +1508,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const input: PersonnelActionInput = {
       kind: "assignment_ended",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-04-01"),
+      eventOn: CalendarDateValue.restore("2030-04-01"),
       departmentCode: "TEAM",
       assignmentType: "primary",
     }
@@ -1582,7 +1589,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const input: PersonnelActionInput = {
       kind: "position_changed",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-03-01"),
+      eventOn: CalendarDateValue.restore("2030-03-01"),
       departmentCode: "TEAM",
       assignmentType: "primary",
       positionTitle: "Lead",
@@ -1634,7 +1641,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "retired",
           employeeCode: "EMPLOYEE-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         "personnel:retire",
       ),
@@ -1682,7 +1689,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "primary_assignment_started",
           employeeCode: employee.employeeCode,
-          eventOn: restoreCalendarDate("2030-01-01"),
+          eventOn: CalendarDateValue.restore("2030-01-01"),
           departmentCode: "TEAM",
           positionTitle: "Coordinator",
           managerEmployeeCode: null,
@@ -1973,7 +1980,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         {
           kind: "position_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-05-15"),
+          eventOn: CalendarDateValue.restore("2030-05-15"),
           departmentCode: "TEAM",
           assignmentType: "primary",
           positionTitle: "Lead",
@@ -2133,7 +2140,9 @@ describe("公開Assignmentと業務の所属期間", () => {
             ).status,
           ),
         ).toBe(201)
-        return new CompanyAssignmentResourceHistoryAdapter(f.database).readRevisions(resource)
+        return new CompanyAssignmentResourceHistoryAdapter(createContext(f.database)).readRevisions(
+          resource,
+        )
       })
     try {
       expect(Number((await f.write([pending], f.revision + 1, "pending")).status)).toBe(409)

@@ -1,10 +1,11 @@
+import type { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
-import { zOrganizationChangeOperationId } from "@open-base/core/company/kernel/domain/definitions/workforce-id-validation.definition"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import { fingerprintOrganizationUnitCommand } from "@open-base/core/company/organization/domain/definitions/fingerprint-organization-unit-command.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreOrganizationChangeOperationId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
+import { FingerprintOrganizationUnitCommandService } from "@open-base/core/company/organization/domain/services/fingerprint-organization-unit-command.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import {
   CompanyConflictError,
@@ -15,67 +16,69 @@ import {
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
-import { ValidateOrganizationChange } from "@open-base/core/company/organization/lib/workforce/validate-organization-change"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-type Context = Readonly<{
+type Deps = Readonly<{
   actor: CompanyActorValue
-  company: CompanyContext
-  repository: OrganizationWorkforceChangeRepository
+  organizationWorkforceChangeRepository: OrganizationWorkforceChangeRepository
+  validator: ValidateOrganizationChange
+}>
+
+type Props = Readonly<{
+  operationId: string
+  code: string
+  officialName: string
+  parentCode: string | null
+  now: Date
 }>
 
 /** Companyのappend-only組織台帳へ組織単位を新設する。 */
 export class CreateOrganizationUnit {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async execute(input: {
-    operationId: string
-    code: string
-    officialName: string
-    parentCode: string | null
-    now: Date
-  }): Promise<
+  async execute(
+    props: Props,
+  ): Promise<
     | { id: string; code: string; name: string; parentCode: string | null; replayed: boolean }
     | CompanyOperationError
   > {
     if (
-      !this.c.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      !this.c.actor.hasPermission("org:write")
+      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !this.deps.actor.hasPermission("org:write")
     )
       return new CompanyForbiddenError()
-    const parsedOperationId = zOrganizationChangeOperationId.safeParse(input.operationId)
-    if (!parsedOperationId.success) {
-      return new CompanyValidationError("組織変更IDが不正です", "invalid_change", {
-        cause: parsedOperationId.error,
-      })
-    }
-    const operationId = parsedOperationId.data
-    const requestFingerprint = await fingerprintOrganizationUnitCommand({
+    const operationId = restoreOrganizationChangeOperationId(props.operationId)
+    if (operationId instanceof Error) return operationId
+    const requestFingerprint = await new FingerprintOrganizationUnitCommandService().fingerprint({
       kind: "create",
-      actorAccountId: this.c.actor.accountId,
-      code: input.code,
-      officialName: input.officialName,
-      parentCode: input.parentCode,
+      actorAccountId: this.deps.actor.accountId,
+      code: props.code,
+      officialName: props.officialName,
+      parentCode: props.parentCode,
     })
-    const completed = await this.c.repository.find({ operationId, requestFingerprint })
+    const completed = await this.deps.organizationWorkforceChangeRepository.find({
+      operationId,
+      requestFingerprint,
+    })
     if (completed instanceof CompanyOperationError) return completed
     if (completed !== null) {
       return {
         id: completed.organizationUnitId,
-        code: input.code,
-        name: input.officialName,
-        parentCode: input.parentCode,
+        code: props.code,
+        name: props.officialName,
+        parentCode: props.parentCode,
         replayed: true,
       }
     }
-    const resolvedDate = resolveCompanyBusinessDate({
-      now: input.now.toISOString(),
-      timeZone: this.c.company.env.COMPANY_TIME_ZONE,
+    const resolvedDate = new ResolveCompanyBusinessDateService().resolve({
+      now: props.now.toISOString(),
+      timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
     if (typeof resolvedDate !== "string") {
       return new CompanyUnavailableError(
@@ -84,8 +87,8 @@ export class CreateOrganizationUnit {
         { cause: resolvedDate },
       )
     }
-    const asOf = restoreCalendarDate(resolvedDate)
-    const snapshot = await this.c.repository.readSnapshot(asOf)
+    const asOf = CalendarDateValue.restore(resolvedDate)
+    const snapshot = await this.deps.organizationWorkforceChangeRepository.readSnapshot(asOf)
     if (!snapshot.ok) {
       return new CompanyUnavailableError(
         "組織情報を取得できません",
@@ -96,30 +99,30 @@ export class CreateOrganizationUnit {
     const currentUnits = snapshot.snapshot.units.filter(
       (unit) => !unit.isVoid && periodContainsDate(unit, asOf),
     )
-    if (currentUnits.some((unit) => !unit.isVoid && unit.code === input.code)) {
+    if (currentUnits.some((unit) => !unit.isVoid && unit.code === props.code)) {
       return new CompanyConflictError("組織コードはすでに使用されています", "invalid_change")
     }
     const root = currentUnits.find((unit) => !unit.isVoid && unit.kind === "COMPANY")
     const parent =
-      input.parentCode === null
+      props.parentCode === null
         ? root
-        : currentUnits.find((unit) => !unit.isVoid && unit.code === input.parentCode)
+        : currentUnits.find((unit) => !unit.isVoid && unit.code === props.parentCode)
     if (parent === undefined) {
       return new CompanyNotFoundError("親組織が見つかりません", "organization_unit_not_found")
     }
 
-    const organizationUnitId = restoreWorkforceId("organization_unit", crypto.randomUUID())
-    const periodId = restoreWorkforceId("period", crypto.randomUUID())
-    const recordedAt = input.now.getTime()
+    const organizationUnitId = restoreOpaqueWorkforceId("organization_unit", this.c.var.uuid())
+    const periodId = restoreOpaqueWorkforceId("period", this.c.var.uuid())
+    const recordedAt = props.now.getTime()
     const change = OrganizationWorkforceChangeEntity.restore({
       operationId,
       expectedRevision: snapshot.snapshot.revision,
       asOf,
       recordedAt,
-      actorAccountId: this.c.actor.accountId,
+      actorAccountId: this.deps.actor.accountId,
       reason: "organization_unit_created",
       evidenceReferences: [
-        { context: "company", kind: "organization-unit", id: input.code, version: resolvedDate },
+        { context: "company", kind: "organization-unit", id: props.code, version: resolvedDate },
       ],
       organizationUnits: [{ id: organizationUnitId, createdAt: recordedAt }],
       unitPeriods: [
@@ -127,8 +130,8 @@ export class CreateOrganizationUnit {
           periodId,
           revision: 1,
           organizationUnitId,
-          code: input.code,
-          officialName: input.officialName,
+          code: props.code,
+          officialName: props.officialName,
           kind: "DEPARTMENT",
           parentOrganizationUnitId: parent.organizationUnitId,
           startsOn: asOf,
@@ -146,10 +149,7 @@ export class CreateOrganizationUnit {
         cause: change,
       })
     }
-    const validation = await new ValidateOrganizationChange({
-      organization: OrganizationUnitReadAdapter.fromContext(this.c.company),
-      workforce: new OrganizationWorkforceSnapshotAdapter(this.c.company),
-    }).execute(change)
+    const validation = await this.deps.validator.execute(change)
     if (validation.kind === "conflict" || validation.kind === "operation_conflict") {
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }
@@ -165,12 +165,15 @@ export class CreateOrganizationUnit {
         { cause: validation.cause },
       )
     }
-    const appended = await this.c.repository.append(change, requestFingerprint)
+    const appended = await this.deps.organizationWorkforceChangeRepository.append(
+      change,
+      requestFingerprint,
+    )
     if (appended instanceof CompanyOperationError) return appended
     return {
       id: appended.organizationUnitId,
-      code: input.code,
-      name: input.officialName,
+      code: props.code,
+      name: props.officialName,
       parentCode: parent.kind === "COMPANY" ? null : parent.code,
       replayed: appended.replayed,
     }

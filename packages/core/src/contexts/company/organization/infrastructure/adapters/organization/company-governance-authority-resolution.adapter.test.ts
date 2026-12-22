@@ -1,3 +1,4 @@
+import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
@@ -5,10 +6,10 @@ import {
   ResourceRevisionValue,
   type CompanyJsonObject,
 } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const asOf = restoreCalendarDate("2030-01-01")
+const asOf = CalendarDateValue.restore("2030-01-01")
 function resource(type: ResourceRevisionValue["type"], id: string, attributes: CompanyJsonObject) {
   const value = ResourceRevisionValue.create({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -65,15 +66,18 @@ function fixture() {
 test("千人を超えるAccountの現在状態を一度に確認し、責務を持つ候補だけを返す", async () => {
   const f = fixture()
   let calls = 0
-  const result = await new CompanyGovernanceAuthorityResolutionAdapter({
-    repository: f.repository,
-    readActiveAccountIds: async (ids) => {
-      calls += 1
-      expect(ids).toHaveLength(1001)
-      expect(new Set(ids).size).toBe(1001)
-      return new Set(ids)
+  const result = await new CompanyGovernanceAuthorityResolutionAdapter(unitContext).resolve(
+    {
+      repository: f.repository,
+      readActiveAccountIds: async (ids) => {
+        calls += 1
+        expect(ids).toHaveLength(1001)
+        expect(new Set(ids).size).toBe(1001)
+        return new Set(ids)
+      },
     },
-  }).resolve(f.input)
+    f.input,
+  )
   expect(result).toMatchObject({
     kind: "resolved",
     resolution: {
@@ -92,14 +96,17 @@ test.each(["unavailable", "unexpected", "inactive"])(
   "一括確認の失敗や対象外IDを管理者への補完で隠さない: %s",
   async (kind) => {
     const f = fixture()
-    const result = await new CompanyGovernanceAuthorityResolutionAdapter({
-      repository: f.repository,
-      readActiveAccountIds: async (ids) => {
-        if (kind === "unavailable") return new Error("Account read failed")
-        if (kind === "unexpected") return new Set([...ids, "account:unexpected"])
-        return new Set(ids.filter((id) => id !== "b33d54c7-457c-4d51-9623-9298350e0e56"))
+    const result = await new CompanyGovernanceAuthorityResolutionAdapter(unitContext).resolve(
+      {
+        repository: f.repository,
+        readActiveAccountIds: async (ids) => {
+          if (kind === "unavailable") return new Error("Account read failed")
+          if (kind === "unexpected") return new Set([...ids, "account:unexpected"])
+          return new Set(ids.filter((id) => id !== "b33d54c7-457c-4d51-9623-9298350e0e56"))
+        },
       },
-    }).resolve(f.input)
+      f.input,
+    )
     if (kind === "inactive")
       expect(result).toMatchObject({ kind: "resolved", resolution: { candidates: [] } })
     else expect(result.kind).toBe("unavailable")

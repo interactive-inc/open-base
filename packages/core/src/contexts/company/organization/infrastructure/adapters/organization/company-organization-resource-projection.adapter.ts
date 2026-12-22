@@ -1,25 +1,24 @@
-import { projectOrganizationUnit } from "@open-base/core/company/organization/domain/policies/project-organization-unit.policy"
-import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-resource-projection.adapter"
 import { CompanyAssignmentResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-assignment-resource-projection.adapter"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { OrganizationUnitChangeStatementAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
 import {
   OrganizationStructureValue,
   type OrganizationUnitPeriod,
 } from "@open-base/core/company/organization/domain/values/organization-structure.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql } from "drizzle-orm"
 import { organizationUnits } from "@open-base/core/database/schema/company/organization/organization"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-type Context = D1Database
 export type PreparedCompanyOrganizationProjection = Readonly<{
   beforeWorkforce: ReadonlyArray<D1PreparedStatement>
   statements: ReadonlyArray<D1PreparedStatement>
@@ -55,7 +54,10 @@ export class CompanyOrganizationResourceProjectionAdapter {
       )
     if (first === undefined) return new CompanyResourceValidationError("invalid_organization")
     const operationKey = `org-resource:${fingerprint}`
-    const operationId = restoreWorkforceId("personnel_action", companyOperationId(operationKey))
+    const operationId = restoreOpaqueWorkforceId(
+      "personnel_action",
+      companyId.organizationOperationId(operationKey),
+    )
     const assignmentProjection = await new CompanyAssignmentResourceProjectionAdapter(
       this.c,
     ).prepare(change, operationId)
@@ -73,9 +75,7 @@ export class CompanyOrganizationResourceProjectionAdapter {
         beforeWorkforce: [],
         statements: [...assignmentProjection.bindings, ...responsibilityProjection.bindings],
       }
-    const snapshot = await new OrganizationUnitReadAdapter(drizzle(this.c)).readSnapshot(
-      first.effectiveFrom,
-    )
+    const snapshot = await new ReadOrganizationUnits(this.c).readSnapshot(first.effectiveFrom)
     if (!snapshot.ok)
       return new Error("organization projection snapshot unavailable", { cause: snapshot.cause })
     const periods: OrganizationUnitPeriod[] = []
@@ -86,7 +86,7 @@ export class CompanyOrganizationResourceProjectionAdapter {
     }
     const ids = [...new Set(periods.map((period) => period.organizationUnitId))]
     const existing = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT unit.id, binding.organization_id FROM ${organizationUnits} AS unit
       LEFT JOIN ${companyOrganizationResourceBindings} AS binding ON binding.organization_unit_id = unit.id
       WHERE unit.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
@@ -160,7 +160,7 @@ export class CompanyOrganizationResourceProjectionAdapter {
         ...statements.slice(withdrawalCount + 1, -1),
         ...newIds.map((id) =>
           toD1Statement(
-            this.c,
+            this.c.env.DB,
             sql`INSERT INTO ${companyOrganizationResourceBindings}
       (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${change.recordedAt})`,
           ),

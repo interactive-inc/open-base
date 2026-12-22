@@ -1,11 +1,11 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-const date = z.string().refine(isCalendarDate)
-type Context = D1Database
+const date = z.string().refine(CalendarDateValue.isValid)
 
 /** 公開責務の全revisionを同じ属性・日付契約で復元する。 */
 export class CompanyResponsibilityResourceHistoryAdapter {
@@ -17,7 +17,7 @@ export class CompanyResponsibilityResourceHistoryAdapter {
     resource: Readonly<{ organizationId: string; id: string }>,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
     const rows = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT revision, state, effective_from, effective_to, attributes_json
       FROM company_resource_revisions WHERE organization_id = ${resource.organizationId} AND resource_type = 'responsibility-assignment' AND resource_id = ${resource.id}
       ORDER BY revision`,

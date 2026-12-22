@@ -1,9 +1,8 @@
 import {
   COMPANY_DEFAULT_ORGANIZATION_ID,
   COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-} from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+} from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 
 const LEGACY_ORGANIZATION_ID = "organization:default"
 const LEGACY_ROOT_ORGANIZATION_UNIT_ID = "company:root"
@@ -107,11 +106,11 @@ export async function alignHistoricalOrganizationIdentity(database: D1Database):
           )
           .bind(
             "initialization:organization:default",
-            companyOperationId("initialization:organization:default"),
+            companyId.organizationOperationId("initialization:organization:default"),
             "initialization:company:root",
-            companyOperationId("initialization:company:root"),
+            companyId.organizationOperationId("initialization:company:root"),
             "company:root:initial",
-            deterministicCompanyId("initial-period", "company:root:initial"),
+            companyId.generateCompanyId("initial-period", "company:root:initial"),
           ),
       )
     }

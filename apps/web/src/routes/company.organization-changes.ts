@@ -1,11 +1,10 @@
-/** /company/organization-changes */
 import { OrganizationChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-change.repository"
-import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
 import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
 import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { companyResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -19,15 +18,12 @@ import {
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
 
-const factory = createFactory<CompanyHttpEnvironment>()
-
 // @authorization service
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
@@ -386,6 +382,7 @@ export const POST = factory.createHandlers(
     if (database === undefined) {
       throw new CompanyDatabaseUnavailableError()
     }
+    const c = { env: { ...context.env, DB: database }, var: context.var }
 
     const headers = context.req.valid("header")
     const body = context.req.valid("json")
@@ -403,20 +400,20 @@ export const POST = factory.createHandlers(
       recordedAt: resolveCompanyRecordedAt(context.var.companyClock),
       resources: body.resources.map((resource) => ({
         ...resource,
-        effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+        effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
-          resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+          resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
         attributes: resource.attributes as CompanyJsonObject,
       })),
     }
-    const applyOrganizationChange = new ApplyOrganizationChange({
+    const organizationChangeRepository = new OrganizationChangeRepository(c)
+    const companyRevisionRepository = new OpenCompanyRevisions(c, {
+      writeGuard: context.var.companyResourceWriteGuard,
+    })
+    const applyOrganizationChange = new ApplyOrganizationChange(c, {
       actor,
-      repository: new OrganizationChangeRepository({
-        append: openCompanyRevisions({
-          database,
-          writeGuard: context.var.companyResourceWriteGuard,
-        }),
-      }),
+      organizationChangeRepository,
+      companyRevisionRepository,
     })
     const result = await applyOrganizationChange.execute(change)
 

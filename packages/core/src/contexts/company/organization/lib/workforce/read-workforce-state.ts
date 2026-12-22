@@ -1,25 +1,25 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { type OrganizationUnitReadPort } from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
-import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
-import { validateOrganizationUnitSnapshot } from "@open-base/core/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { type OrganizationUnitReadPort } from "@open-base/core/company/organization/domain/values/organization-change.value"
+import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
+import { ValidateOrganizationUnitSnapshotService } from "@open-base/core/company/organization/domain/services/validate-organization-unit-snapshot.service"
 import {
-  resolveWorkforceStateAt,
-  type WorkforceStateAt,
-} from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
+  type WorkforceStateProps,
+  WorkforceStateValue,
+} from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import {
   WorkforceStateResolutionError,
   WorkforceSnapshotChangedError,
 } from "@open-base/core/company/workforce/domain/errors"
-import { validateWorkforceLifecycleSchedule } from "@open-base/core/company/organization/domain/policies/validate-workforce-lifecycle-schedule.policy"
-import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { workforceLifecycle } from "@open-base/core/company/organization/lib/workforce-lifecycle"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/lib/workforce-invariant"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type {
   WorkforceLifecycleReadPort,
   WorkforceLifecycleReadPortResult,
-} from "@open-base/core/company/workforce/domain/definitions/lifecycle-read.definition"
+} from "@open-base/core/company/workforce/interface/ports/lifecycle-read"
 
 export type ReadWorkforceStateResult =
-  | Readonly<{ kind: "found"; state: WorkforceStateAt; organizationRevision: number }>
+  | Readonly<{ kind: "found"; state: WorkforceStateProps; organizationRevision: number }>
   | Readonly<{ kind: "not_found" }>
   | Readonly<{
       kind: "invalid_schedule"
@@ -48,7 +48,9 @@ export class ReadWorkforceState {
     try {
       organization = await this.ports.organization.readSnapshot(props.asOf)
       if (!organization.ok) return { kind: "unavailable", cause: organization.cause }
-      const organizationError = validateOrganizationUnitSnapshot(organization.snapshot)
+      const organizationError = new ValidateOrganizationUnitSnapshotService().validate(
+        organization.snapshot,
+      )
       if (organizationError !== null) {
         return { kind: "invalid_organization", error: organizationError }
       }
@@ -72,13 +74,13 @@ export class ReadWorkforceState {
       return { kind: "unavailable", cause: new WorkforceSnapshotChangedError() }
     }
 
-    const scheduleError = validateWorkforceLifecycleSchedule({
+    const scheduleError = workforceLifecycle.validateWorkforceLifecycleSchedule({
       schedule: loaded.schedule,
       organizationUnitPeriods: organization.snapshot.units,
     })
     if (scheduleError !== null) return { kind: "invalid_schedule", error: scheduleError }
 
-    const state = resolveWorkforceStateAt(loaded.schedule, props.asOf)
+    const state = WorkforceStateValue.resolve(loaded.schedule, props.asOf)
     return state instanceof WorkforceStateResolutionError
       ? { kind: "invalid_schedule", error: state }
       : { kind: "found", state, organizationRevision: organization.snapshot.revision }

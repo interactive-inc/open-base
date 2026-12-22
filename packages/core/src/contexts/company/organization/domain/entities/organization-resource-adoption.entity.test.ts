@@ -3,10 +3,9 @@ import { OrganizationResourceAdoptionEntity } from "@open-base/core/company/orga
 import type { OrganizationResourceAdoptionInput } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
 import { OrganizationResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-resource-adoption-snapshot.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
-import { COMPANY_ROOT_ORGANIZATION_UNIT_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { COMPANY_ROOT_ORGANIZATION_UNIT_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function adopt(
   isInitialization: boolean,
@@ -18,11 +17,14 @@ async function adopt(
       organizationRevision: 1,
       lifecycleRevision: 1,
       pendingOperations: 0,
-      organizationUnit: { id: COMPANY_ROOT_ORGANIZATION_UNIT_ID, createdAt: 0 },
+      organizationUnit: {
+        id: COMPANY_ROOT_ORGANIZATION_UNIT_ID,
+        createdAt: 0,
+      },
       bindingOrganizationId: null,
       periods: [
         {
-          periodId: deterministicCompanyId("initial-period", "company:root:initial"),
+          periodId: companyId.generateCompanyId("initial-period", "company:root:initial"),
           revision: 1,
           organizationUnitId: COMPANY_ROOT_ORGANIZATION_UNIT_ID,
           code: "COMPANY",
@@ -33,7 +35,7 @@ async function adopt(
           endsOn: null,
           isVoid: 0,
           recordedByActionId: isInitialization
-            ? companyOperationId(initializationActionId)
+            ? companyId.organizationOperationId(initializationActionId)
             : "verified:1",
           recordedAt: isInitialization ? 0 : 1,
           actorAccountId: isInitialization
@@ -51,7 +53,7 @@ async function adopt(
     commandId: "adoption:1",
     organizationUnitId: COMPANY_ROOT_ORGANIZATION_UNIT_ID,
     expectedRevision: 1,
-    snapshotDigest: snapshot.props.digest,
+    snapshotDigest: snapshot.digest,
     observedOn: "2026-09-13",
     reason: "Preserve confirmed history",
     actorAccountId: "a63d1b89-54f5-4001-8ed7-f2077c91340d",
@@ -73,7 +75,7 @@ test("1970年という日付だけで確認済みの履歴を拒否しない", a
   expect(changes).not.toBeInstanceOf(Error)
   if (changes instanceof Error) throw changes
   expect(changes).toHaveLength(1)
-  expect(changes[0]?.resources[0]?.effectiveFrom).toBe(restoreCalendarDate("1970-01-01"))
+  expect(changes[0]?.resources[0]?.effectiveFrom).toBe(CalendarDateValue.restore("1970-01-01"))
 })
 
 test("確認日より未来の期間や通常履歴への初期確認の流用を拒否する", async () => {

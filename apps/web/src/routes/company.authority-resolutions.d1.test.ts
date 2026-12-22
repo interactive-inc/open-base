@@ -1,7 +1,8 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -10,11 +11,10 @@ import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { POST } from "@/routes/company.authority-resolutions"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const systemSql = readSchemaSql("system-core.sql")
 const companySql = readSchemaSql("company.sql")
@@ -22,16 +22,16 @@ const principalSql = ["system-integration.sql", "system-principal.sql"]
   .map((name) => readSchemaSql(`${name}`))
   .join("\n")
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
-const asOf = restoreCalendarDate("2026-01-01")
+const asOf = CalendarDateValue.restore("2026-01-01")
 const accountIds = {
   active: "f916f832-e97a-448a-a4c4-399ca2b9d39d",
   suspended: "7725d648-f2f9-4559-83eb-ac1326a169c0",
 } as const
 const employeeIds = {
   active: "51102976-22e7-44e7-bb93-c33967b91fa6",
-  suspended: deterministicCompanyId("employee", "suspended"),
+  suspended: companyId.generateCompanyId("employee", "suspended"),
 } as const
-const responsibilityId = deterministicCompanyId("responsibility", "approve")
+const responsibilityId = companyId.generateCompanyId("responsibility", "approve")
 
 describe("Company authority resolution HTTP", () => {
   test("候補取得と期間照合の間の変更は409で拒否し、同じ照会を再試行できる", async () => {
@@ -227,7 +227,13 @@ function createApp() {
         capabilities: ["company:read"],
       }),
     )
-    context.set("database", {} as SystemDatabase)
+    if (context.env.DB === undefined) throw new Error("Missing test database")
+    const execution = createContext(context.env.DB, () => new Date(context.env.NOW ?? Date.now()))
+    context.set("database", execution.var.database)
+    context.set("wallTime", execution.var.wallTime)
+    context.set("uuid", execution.var.uuid)
+    context.set("revisions", execution.var.revisions)
+    context.set("now", execution.var.now)
     context.set("auditContext", {
       requestId: "authority-test",
       clientName: "system",
@@ -282,7 +288,7 @@ async function seed(
       {
         ...base,
         type: "person",
-        id: deterministicCompanyId("person", state),
+        id: companyId.generateCompanyId("person", state),
         attributes: { officialName: `Example ${state}` },
       },
       {
@@ -290,14 +296,14 @@ async function seed(
         type: "employee",
         id: employeeIds[state],
         attributes: {
-          personId: deterministicCompanyId("person", state),
+          personId: companyId.generateCompanyId("person", state),
           employeeCode: state.toUpperCase(),
         },
       },
       {
         ...base,
         type: "employment",
-        id: deterministicCompanyId("employment", state),
+        id: companyId.generateCompanyId("employment", state),
         attributes: {
           employeeId: employeeIds[state],
           status: "ACTIVE",
@@ -307,7 +313,7 @@ async function seed(
       {
         ...base,
         type: "account-employee-link",
-        id: deterministicCompanyId("account-link", state),
+        id: companyId.generateCompanyId("account-link", state),
         attributes: {
           accountId: accountIds[state],
           employeeId: employeeIds[state],
@@ -316,7 +322,7 @@ async function seed(
       {
         ...base,
         type: "responsibility-assignment",
-        id: deterministicCompanyId("responsibility-assignment", state),
+        id: companyId.generateCompanyId("responsibility-assignment", state),
         attributes: {
           responsibilityId,
           holderType: "employee",

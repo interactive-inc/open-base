@@ -1,5 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationReceiptsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import { z } from "zod"
 import type { OrganizationProfileChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-profile-change.entity"
 import {
@@ -10,13 +11,11 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { lifecycleSha256 } from "@open-base/core/company/workforce/domain/definitions/lifecycle-sha256.definition"
-import { drizzle } from "drizzle-orm/d1"
+import { lifecycleSha256 } from "@open-base/core/company/workforce/lib/lifecycle-digest"
 import { sql } from "drizzle-orm"
 import { companyProfileChangeReceipts } from "@open-base/core/database/schema/company/organization/receipts"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-type Context = D1Database
 type Result = Readonly<{ organizationRevision: number; replayed: boolean }>
 const receiptSchema = z.object({
   fingerprint: z.string().nullable(),
@@ -30,7 +29,15 @@ export class OrganizationProfileChangeRepository {
   }
   async change(command: OrganizationProfileChangeEntity): Promise<Result | CompanyOperationError> {
     const canonical = CanonicalSystemJsonValue.create({
-      ...command.props,
+      commandId: command.commandId,
+      actorAccountId: command.actorAccountId,
+      name: command.name,
+      representativeName: command.representativeName,
+      locale: command.locale,
+      timeZone: command.timeZone,
+      fiscalYearStartMonth: command.fiscalYearStartMonth,
+      version: command.version,
+      reason: command.reason,
       observedOn: null,
       recordedAt: null,
     })
@@ -46,13 +53,13 @@ export class OrganizationProfileChangeRepository {
       const raced = await this.replay(command, fingerprint)
       if (raced !== null) return raced
       const profile = await new D1OrganizationProfileAdapter(this.c).find(
-        command.props.version.organizationId,
-        command.props.version.effectiveOn,
+        command.version.organizationId,
+        command.version.effectiveOn,
       )
       if (
         !(profile instanceof Error) &&
         (profile === null ||
-          profile.props.version.sourceFingerprint !== command.props.version.sourceFingerprint)
+          profile.version.sourceFingerprint !== command.version.sourceFingerprint)
       )
         return this.conflict()
       return written
@@ -65,18 +72,17 @@ export class OrganizationProfileChangeRepository {
     fingerprint: string,
     declaration: string,
   ): Promise<Result | CompanyOperationError> {
-    const input = command.props
-    if (input.observedOn !== input.version.effectiveOn) return this.conflict()
+    if (command.observedOn !== command.version.effectiveOn) return this.conflict()
     const profiles = new D1OrganizationProfileAdapter(this.c)
-    const profile = await profiles.find(input.version.organizationId, input.version.effectiveOn)
+    const profile = await profiles.find(command.version.organizationId, command.version.effectiveOn)
     if (profile instanceof Error) return this.unavailable(profile)
     if (
       profile === null ||
-      profile.props.version.sourceFingerprint !== input.version.sourceFingerprint ||
-      profile.props.version.organizationRevision !== input.version.organizationRevision ||
-      profile.props.version.resourceId !== input.version.resourceId ||
-      profile.props.version.resourceRevision !== input.version.resourceRevision ||
-      profile.props.version.effectiveTo !== input.version.effectiveTo
+      profile.version.sourceFingerprint !== command.version.sourceFingerprint ||
+      profile.version.organizationRevision !== command.version.organizationRevision ||
+      profile.version.resourceId !== command.version.resourceId ||
+      profile.version.resourceRevision !== command.version.resourceRevision ||
+      profile.version.effectiveTo !== command.version.effectiveTo
     )
       return this.conflict()
     const change = command.toResourceChange()
@@ -86,28 +92,25 @@ export class OrganizationProfileChangeRepository {
         "invalid_organization_profile",
         { cause: change },
       )
-    const journal = await openCompanyResourceJournal({
-      d1: this.c,
-      database: drizzle(this.c),
-    }).prepare(change)
+    const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
     if (journal instanceof Error) return this.unavailable(journal)
-    const organizationRevision = input.version.organizationRevision + 1
+    const organizationRevision = command.version.organizationRevision + 1
     const statements = [
       profiles.prepareGuard(profile),
       ...journal.statements,
       new OrganizationReceiptsAdapter(this.c).prepareRecordProfileChange({
-        organizationId: input.version.organizationId,
-        commandId: input.commandId,
+        organizationId: command.version.organizationId,
+        commandId: command.commandId,
         fingerprint,
-        actorAccountId: input.actorAccountId,
+        actorAccountId: command.actorAccountId,
         organizationRevision,
         declarationJson: declaration,
-        sourceJson: profile.props.sourceJson,
-        recordedAt: input.recordedAt,
+        sourceJson: profile.sourceJson,
+        recordedAt: command.recordedAt,
       }),
       journal.commit,
     ]
-    const results = await this.c.batch(statements)
+    const results = await this.c.env.DB.batch(statements)
     if (results.length !== statements.length || results.some((result) => !result.success))
       return this.unavailable(new Error("company profile batch did not succeed"))
     return { organizationRevision, replayed: false }
@@ -117,12 +120,12 @@ export class OrganizationProfileChangeRepository {
     fingerprint: string,
   ): Promise<Result | CompanyConflictError | null> {
     const row = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT profile.fingerprint, profile.organization_revision
       FROM company_command_receipts AS command
       LEFT JOIN ${companyProfileChangeReceipts} AS profile
         ON profile.organization_id = command.organization_id AND profile.command_id = command.command_id
-      WHERE command.organization_id = ${command.props.version.organizationId} AND command.command_id = ${command.props.commandId}`,
+      WHERE command.organization_id = ${command.version.organizationId} AND command.command_id = ${command.commandId}`,
     ).first()
     if (row === null) return null
     const receipt = receiptSchema.parse(row)

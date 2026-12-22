@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyReportingReferenceTestContext } from "@/lib/company/test/company-reporting-reference.test-support"
 import { createCompanyPlaceHttpTestClient } from "@/lib/company/test/company-place-http.test-support"
 
@@ -13,7 +13,7 @@ test("公開APIは終了済み上長関係の過去を孤立させる組織訂�
   })
   const before = await f.saved()
   const request = createCompanyPlaceHttpTestClient(f.database)
-  const unit = { ...f.unit, revision: 2, effectiveTo: restoreCalendarDate("2030-06-01") }
+  const unit = { ...f.unit, revision: 2, effectiveTo: CalendarDateValue.restore("2030-06-01") }
   const rejected = await request({
     path: "/company/organization-changes",
     revision: 2,
@@ -39,8 +39,9 @@ test.each(["starts-after", "ends-before", "period-id", "missing-unit"])(
     const unit = {
       ...f.unit,
       effectiveFrom:
-        kind === "starts-after" ? restoreCalendarDate("2030-02-01") : f.unit.effectiveFrom,
-      effectiveTo: kind === "ends-before" ? restoreCalendarDate("2030-06-01") : f.unit.effectiveTo,
+        kind === "starts-after" ? CalendarDateValue.restore("2030-02-01") : f.unit.effectiveFrom,
+      effectiveTo:
+        kind === "ends-before" ? CalendarDateValue.restore("2030-06-01") : f.unit.effectiveTo,
     }
     const reporting = {
       ...f.reporting,
@@ -64,7 +65,7 @@ test.each(["starts-after", "ends-before", "period-id", "missing-unit"])(
 
 test("連続した組織期間は参照できるが、終了後の訂正で期間の空白を作れない", async () => {
   const f = await createCompanyReportingReferenceTestContext()
-  const boundary = restoreCalendarDate("2030-04-01")
+  const boundary = CalendarDateValue.restore("2030-04-01")
   const first = { ...f.unit, effectiveTo: boundary }
   const second = { ...f.unit, id: "0190005f-0000-7000-8000-0e0100000003", effectiveFrom: boundary }
   expect(
@@ -76,7 +77,9 @@ test("連続した組織期間は参照できるが、終了後の訂正で期�
   const before = await f.saved()
   expect(
     await f.write({
-      resources: [{ ...second, revision: 2, effectiveFrom: restoreCalendarDate("2030-05-01") }],
+      resources: [
+        { ...second, revision: 2, effectiveFrom: CalendarDateValue.restore("2030-05-01") },
+      ],
       expectedRevision: 2,
     }),
   ).toMatchObject({ kind: "invalid" })
@@ -104,7 +107,7 @@ test("期間を定めない上長関係を、有限の組織期間では補え�
   expect(
     await f.write({
       resources: [
-        { ...f.unit, effectiveTo: restoreCalendarDate("9999-12-31") },
+        { ...f.unit, effectiveTo: CalendarDateValue.restore("9999-12-31") },
         ...f.people,
         { ...f.reporting, effectiveTo: null },
       ],
@@ -147,7 +150,7 @@ test("上長関係の組織変更前後をそれぞれ保全し、終了した�
   const moved = {
     ...reporting,
     revision: 2,
-    effectiveFrom: restoreCalendarDate("2030-07-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-07-01"),
     attributes: {
       ...reporting.attributes,
       organizationUnitId: "0190005f-0000-7000-8000-0b68139f5ae9",
@@ -159,7 +162,12 @@ test("上長関係の組織変更前後をそれぞれ保全し、終了した�
   expect(
     await f.write({
       resources: [
-        { ...moved, revision: 3, state: "void", effectiveFrom: restoreCalendarDate("2031-01-01") },
+        {
+          ...moved,
+          revision: 3,
+          state: "void",
+          effectiveFrom: CalendarDateValue.restore("2031-01-01"),
+        },
       ],
       expectedRevision: 2,
     }),
@@ -168,7 +176,7 @@ test("上長関係の組織変更前後をそれぞれ保全し、終了した�
   for (const team of teams) {
     expect(
       await f.write({
-        resources: [{ ...team, revision: 2, effectiveTo: restoreCalendarDate("2030-06-01") }],
+        resources: [{ ...team, revision: 2, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
         expectedRevision: 3,
       }),
     ).toMatchObject({ kind: "invalid" })
@@ -179,7 +187,7 @@ test("上長関係の組織変更前後をそれぞれ保全し、終了した�
       resources: teams.map((team) => ({
         ...team,
         revision: 2,
-        effectiveTo: restoreCalendarDate(
+        effectiveTo: CalendarDateValue.restore(
           team.id === "0190005f-0000-7000-8000-0e010000000c" ? "2030-07-01" : "2031-01-01",
         ),
       })),

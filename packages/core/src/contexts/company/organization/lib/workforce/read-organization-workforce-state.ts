@@ -1,33 +1,33 @@
 import {
   type WorkforceSnapshotReadPort,
   type OrganizationUnitReadPort,
-} from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+} from "@open-base/core/company/organization/domain/values/organization-change.value"
 import {
   WorkforceSnapshotChangedError,
   type WorkforceStateResolutionError,
 } from "@open-base/core/company/workforce/domain/errors"
 import type { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type { CompanyReportingRelationsReadPort } from "@open-base/core/company/organization/domain/definitions/company-reporting-relations-read.definition"
-import type { OrganizationalAuthorityManagementEdgeEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
-import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
-import { resolveWorkforceManagementRelations } from "@open-base/core/company/organization/domain/policies/resolve-workforce-management-relations.policy"
-import { validateOrganizationalAuthorityProjection } from "@open-base/core/company/organization/domain/policies/validate-organizational-authority-projection.policy"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { OrganizationUnitSnapshot } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
+import type { CompanyReportingRelationsReadPort } from "@open-base/core/company/organization/interface/ports/company-reporting-relations-read"
+import type { OrganizationalAuthorityManagementEdgeEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority.value"
+import type { AccountEmployeeLink } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import { ResolveWorkforceManagementRelationsService } from "@open-base/core/company/organization/domain/services/resolve-workforce-management-relations.service"
+import { authorityProjection } from "@open-base/core/company/organization/lib/authority-projection"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { OrganizationUnitSnapshot } from "@open-base/core/company/organization/lib/organization-unit"
 import {
-  resolveWorkforceStateAt,
-  type WorkforceStateAt,
-} from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
-import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
-import { validateOrganizationUnitSnapshot } from "@open-base/core/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
-import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
-import { validateWorkforceSchedules } from "@open-base/core/company/organization/domain/policies/validate-workforce-schedules.policy"
+  type WorkforceStateProps,
+  WorkforceStateValue,
+} from "@open-base/core/company/workforce/domain/values/workforce-state.value"
+import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
+import { ValidateOrganizationUnitSnapshotService } from "@open-base/core/company/organization/domain/services/validate-organization-unit-snapshot.service"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/lib/workforce-invariant"
+import { ValidateWorkforceSchedulesService } from "@open-base/core/company/organization/domain/services/validate-workforce-schedules.service"
 
 export type ReadOrganizationWorkforceStateResult =
   | Readonly<{
       kind: "found"
       organization: OrganizationUnitSnapshot
-      employees: ReadonlyArray<WorkforceStateAt>
+      employees: ReadonlyArray<WorkforceStateProps>
       managementRelations: ReadonlyArray<OrganizationalAuthorityManagementEdgeEvidence>
       accountLinks: ReadonlyArray<AccountEmployeeLink>
       companyRevision: number
@@ -60,20 +60,22 @@ export class ReadOrganizationWorkforceState {
       if (!reporting.ok) return { kind: "unavailable", cause: reporting.cause }
       const organization = await this.props.organization.readSnapshot(asOf)
       if (!organization.ok) return { kind: "unavailable", cause: organization.cause }
-      const organizationError = validateOrganizationUnitSnapshot(organization.snapshot)
+      const organizationError = new ValidateOrganizationUnitSnapshotService().validate(
+        organization.snapshot,
+      )
       if (organizationError !== null) return { kind: "invalid", error: organizationError }
 
       const workforce = await this.props.workforce.readAllSnapshot(asOf)
       if (!workforce.ok) return { kind: "unavailable", cause: workforce.cause }
-      const workforceError = validateWorkforceSchedules({
+      const workforceError = new ValidateWorkforceSchedulesService().validate({
         schedules: workforce.schedules,
         organizationUnitPeriods: organization.snapshot.units,
       })
       if (workforceError !== null) return { kind: "invalid", error: workforceError }
 
-      const employees: WorkforceStateAt[] = []
+      const employees: WorkforceStateProps[] = []
       for (const schedule of workforce.schedules) {
-        const employee = resolveWorkforceStateAt(
+        const employee = WorkforceStateValue.resolve(
           {
             employeeId: schedule.employee.id,
             baselineState: schedule.baselineState,
@@ -99,7 +101,7 @@ export class ReadOrganizationWorkforceState {
         return { kind: "unavailable", cause: new WorkforceSnapshotChangedError() }
       }
 
-      const managementRelations = resolveWorkforceManagementRelations({
+      const managementRelations = new ResolveWorkforceManagementRelationsService().resolve({
         states: employees,
         reportingRelations: reporting.relations,
       })
@@ -108,7 +110,7 @@ export class ReadOrganizationWorkforceState {
       const accountLinks = workforce.schedules.flatMap((schedule) =>
         schedule.accountLink === null ? [] : [schedule.accountLink],
       )
-      const authorityError = validateOrganizationalAuthorityProjection({
+      const authorityError = authorityProjection.validateOrganizationalAuthorityProjection({
         snapshot: {
           schemaVersion: 1,
           source: "lifecycle",

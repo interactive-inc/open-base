@@ -1,22 +1,24 @@
-import type { EvidenceReference } from "@open-base/core/company/revision/domain/definitions/evidence-reference.definition"
+import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
 import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
 import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/values/organization-structure.value"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
 } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type {
   OrganizationUnitId,
   PersonnelActionId,
-} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/lib/workforce-id"
 
 export type OrganizationUnitIdentity = Readonly<{
   id: OrganizationUnitId
   createdAt: number
 }>
 
-export type OrganizationWorkforceChangeProps = Readonly<{
+export type OrganizationWorkforceChangeProps = Props
+
+type Props = Readonly<{
   operationId: PersonnelActionId
   /** trigger が操作を見つけるための鍵。ID は companyOperationId(operationKey) になる */
   operationKey?: string | null
@@ -57,7 +59,7 @@ export class OrganizationWorkforceChangeEntity {
   readonly assignments: ReadonlyArray<OrgAssignmentPeriod>
   readonly responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
 
-  private constructor(props: OrganizationWorkforceChangeProps) {
+  private constructor(props: Props) {
     this.operationId = props.operationId
     this.operationKey = props.operationKey ?? null
     this.expectedRevision = props.expectedRevision

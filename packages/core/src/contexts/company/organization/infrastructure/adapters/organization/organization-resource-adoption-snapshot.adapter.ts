@@ -1,5 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-resource-adoption-snapshot.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql, type SQL } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
@@ -10,8 +11,6 @@ import {
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-type Context = D1Database
-
 /** 台帳の履歴と版を同じSQLで読み、保存直前にも同じsnapshotを検査する。 */
 export class OrganizationResourceAdoptionSnapshotAdapter {
   constructor(private readonly c: Context) {
@@ -21,7 +20,7 @@ export class OrganizationResourceAdoptionSnapshotAdapter {
     organizationUnitId: string,
   ): Promise<OrganizationResourceAdoptionSnapshotValue | null | Error> {
     try {
-      const row = await toD1Statement(this.c, this.query(organizationUnitId)).first<{
+      const row = await toD1Statement(this.c.env.DB, this.query(organizationUnitId)).first<{
         snapshot_json: string
       }>()
       return row === null
@@ -33,8 +32,8 @@ export class OrganizationResourceAdoptionSnapshotAdapter {
   }
   prepareGuard(snapshot: OrganizationResourceAdoptionSnapshotValue): D1PreparedStatement {
     return toD1Statement(
-      this.c,
-      sql`SELECT CASE WHEN coalesce((${this.query(snapshot.props.value.organizationUnit.id)}), '') = ${snapshot.props.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
+      this.c.env.DB,
+      sql`SELECT CASE WHEN coalesce((${this.query(snapshot.value.organizationUnit.id)}), '') = ${snapshot.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
     )
   }
   private query(organizationUnitId: string): SQL {

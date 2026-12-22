@@ -1,3 +1,5 @@
+import type { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   OrganizationProfileChangeEntity,
   type OrganizationProfileChangeInput,
@@ -7,35 +9,48 @@ import {
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
-type Context = Readonly<{
+type Deps = Readonly<{
   actor: CompanyActorValue
-  repository: OrganizationProfileChangeRepository
+  organizationProfileChangeRepository: OrganizationProfileChangeRepository
   now: Date
   timeZone: string | undefined
 }>
 
+type Props = Readonly<{
+  version: OrganizationProfileChangeInput["version"]
+  reason: string
+  commandId: string
+  name: string
+  representativeName: string
+  locale: string
+  timeZone: string
+  fiscalYearStartMonth: number
+}>
+
 /** 確認した会社プロフィールを、表示した版と営業日で更新する。 */
 export class UpdateOrganizationProfile {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
-  async execute(input: OrganizationProfileChangeInput) {
+  async execute(props: Props) {
     if (
-      !this.c.actor.canAccessOrganization(input.version.organizationId) ||
-      !this.c.actor.hasCapability("company:write")
+      !this.deps.actor.canAccessOrganization(props.version.organizationId) ||
+      !this.deps.actor.hasCapability("company:write")
     )
       return new CompanyForbiddenError()
-    if (!Number.isSafeInteger(this.c.now.getTime()))
+    if (!Number.isSafeInteger(this.deps.now.getTime()))
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
         "organization_profile_unavailable",
       )
-    const observedOn = resolveCompanyBusinessDate({
-      now: this.c.now.toISOString(),
-      timeZone: this.c.timeZone,
+    const observedOn = new ResolveCompanyBusinessDateService().resolve({
+      now: this.deps.now.toISOString(),
+      timeZone: this.deps.timeZone,
     })
     if (observedOn instanceof Error)
       return new CompanyUnavailableError(
@@ -44,12 +59,12 @@ export class UpdateOrganizationProfile {
         { cause: observedOn },
       )
     const command = OrganizationProfileChangeEntity.create({
-      ...input,
-      actorAccountId: this.c.actor.accountId,
+      ...props,
+      actorAccountId: this.deps.actor.accountId,
       observedOn,
-      recordedAt: this.c.now.getTime(),
+      recordedAt: this.deps.now.getTime(),
     })
     if (command instanceof Error) return command
-    return this.c.repository.change(command)
+    return this.deps.organizationProfileChangeRepository.change(command)
   }
 }

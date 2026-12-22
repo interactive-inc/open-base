@@ -1,6 +1,6 @@
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
@@ -53,16 +53,16 @@ export class CompanyAssignmentResourceTimelineValue {
     const first = ordered[0]
     if (first === undefined) return new CompanyResourceValidationError("invalid_resource")
     const owner = first.attributes["employeeId"]
-    for (const [index, resource] of ordered.entries()) {
+    for (const entry of ordered.entries()) {
       if (
-        resource.type !== "assignment" ||
-        resource.id !== first.id ||
-        resource.organizationId !== first.organizationId ||
-        typeof resource.attributes["employeeId"] !== "string" ||
-        resource.attributes["employeeId"] !== owner
+        entry[1].type !== "assignment" ||
+        entry[1].id !== first.id ||
+        entry[1].organizationId !== first.organizationId ||
+        typeof entry[1].attributes["employeeId"] !== "string" ||
+        entry[1].attributes["employeeId"] !== owner
       )
         return new CompanyResourceValidationError("invalid_resource")
-      if (resource.revision !== index + 1)
+      if (entry[1].revision !== entry[0] + 1)
         return new CompanyResourceValidationError("invalid_revision")
     }
     const confirmed = CompanyResourceEffectiveHistoryValue.create(ordered)
@@ -72,29 +72,35 @@ export class CompanyAssignmentResourceTimelineValue {
     )
     const segments: AssignmentSegment[] = []
     try {
-      const employeeId = restoreWorkforceId("employee", typeof owner === "string" ? owner : "")
-      for (const [index, resource] of effective.entries()) {
-        if (resource.state === "void") continue
-        const assignmentType = resource.readText("assignmentType")
+      const employeeId = restoreOpaqueWorkforceId(
+        "employee",
+        typeof owner === "string" ? owner : "",
+      )
+      for (const entry of effective.entries()) {
+        if (entry[1].state === "void") continue
+        const assignmentType = entry[1].readText("assignmentType")
         if (assignmentType !== "PRIMARY" && assignmentType !== "CONCURRENT")
           return new CompanyResourceValidationError("invalid_resource")
-        const nextStart = effective[index + 1]?.effectiveFrom ?? null
+        const nextStart = effective[entry[0] + 1]?.effectiveFrom ?? null
         segments.push({
           employeeId,
-          employmentId: restoreWorkforceId("employment", resource.readText("employmentId") ?? ""),
-          organizationUnitId: restoreWorkforceId(
+          employmentId: restoreOpaqueWorkforceId(
+            "employment",
+            entry[1].readText("employmentId") ?? "",
+          ),
+          organizationUnitId: restoreOpaqueWorkforceId(
             "organization_unit",
-            resource.readText("organizationUnitId") ?? "",
+            entry[1].readText("organizationUnitId") ?? "",
           ),
           assignmentType,
-          positionTitle: resource.readNullableText("positionTitle") ?? null,
-          startsOn: resource.effectiveFrom,
+          positionTitle: entry[1].readNullableText("positionTitle") ?? null,
+          startsOn: entry[1].effectiveFrom,
           endsOn:
             nextStart !== null &&
-            (resource.effectiveTo === null || nextStart < resource.effectiveTo)
+            (entry[1].effectiveTo === null || nextStart < entry[1].effectiveTo)
               ? nextStart
-              : resource.effectiveTo,
-          resourceRevision: resource.revision,
+              : entry[1].effectiveTo,
+          resourceRevision: entry[1].revision,
         })
       }
       return new CompanyAssignmentResourceTimelineValue({

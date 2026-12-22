@@ -1,24 +1,24 @@
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import type {
   PersonnelActionId,
   WorkforcePeriodId,
-} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/lib/workforce-id"
 import { CompanyResponsibilityResourceTimelineValue } from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
 import { CompanyResponsibilityResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-resource-history.adapter"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql } from "drizzle-orm"
 import { organizationResponsibilityPeriodVersions } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-const date = z.string().refine(isCalendarDate)
+const date = z.string().refine(CalendarDateValue.isValid)
 const periodRow = z.object({
   period_id: z.string(),
   revision: z.number().int().positive(),
@@ -33,7 +33,7 @@ const periodRow = z.object({
   recorded_by_action_id: z.string(),
   recorded_at: z.number().int().nonnegative(),
 })
-type Context = D1Database
+
 export type PreparedCompanyResponsibilities = Readonly<{
   responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
   bindings: ReadonlyArray<D1PreparedStatement>
@@ -56,13 +56,13 @@ export class CompanyResponsibilityResourceProjectionAdapter {
     )) {
       if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID)
         return new CompanyResourceValidationError("invalid_resource")
-      const rows = await this.c.batch([
+      const rows = await this.c.env.DB.batch([
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT organization_id, employee_id, employment_id, organization_unit_id, responsibility_type, responsibility_id, authority_scope_id, resource_revision FROM company_responsibility_resource_bindings WHERE resource_id = ${resource.id}`,
         ),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT period.*, binding.period_revision AS expected_revision
           FROM company_responsibility_period_bindings binding
           JOIN ${organizationResponsibilityPeriodVersions} period ON period.period_id = binding.period_id
@@ -90,13 +90,15 @@ export class CompanyResponsibilityResourceProjectionAdapter {
         return new CompanyResourceValidationError("invalid_resource")
       if (binding.data === null) continue
       const source = {
-        employeeId: restoreWorkforceId("employee", binding.data.employee_id),
-        employmentId: restoreWorkforceId("employment", binding.data.employment_id),
-        organizationUnitId: restoreWorkforceId(
+        employeeId: restoreOpaqueWorkforceId("employee", binding.data.employee_id),
+        employmentId: restoreOpaqueWorkforceId("employment", binding.data.employment_id),
+        organizationUnitId: restoreOpaqueWorkforceId(
           "organization_unit",
           binding.data.organization_unit_id,
         ),
-        responsibilityType: restoreOrgResponsibilityType(binding.data.responsibility_type),
+        responsibilityType: workforceResponsibilityType.restoreWorkforceResponsibilityType(
+          binding.data.responsibility_type,
+        ),
         responsibilityId: binding.data.responsibility_id,
         authorityScopeId: binding.data.authority_scope_id,
       }
@@ -193,14 +195,14 @@ export class CompanyResponsibilityResourceProjectionAdapter {
       }
       bindings.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`UPDATE company_responsibility_resource_bindings SET resource_revision = ${resource.revision}, recorded_at = ${change.recordedAt} WHERE resource_id = ${resource.id}`,
         ),
       )
       for (const entry of final.values()) {
         bindings.push(
           toD1Statement(
-            this.c,
+            this.c.env.DB,
             sql`INSERT INTO company_responsibility_period_bindings (period_id, resource_id, period_revision, source_revision)
           VALUES (${entry.period.periodId}, ${resource.id}, ${entry.period.revision}, ${entry.sourceRevision}) ON CONFLICT (period_id) DO UPDATE SET period_revision = excluded.period_revision, source_revision = excluded.source_revision`,
           ),
@@ -236,24 +238,26 @@ export class CompanyResponsibilityResourceProjectionAdapter {
     const hex = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("")
-    return restoreWorkforceId(
+    return restoreOpaqueWorkforceId(
       "period",
-      deterministicCompanyId("responsibility-resource-period", hex),
+      companyId.generateCompanyId("responsibility-resource-period", hex),
     )
   }
 
   private toPeriod(row: z.infer<typeof periodRow>): OrgResponsibilityPeriod {
     return {
-      periodId: restoreWorkforceId("period", row.period_id),
+      periodId: restoreOpaqueWorkforceId("period", row.period_id),
       revision: row.revision,
-      employeeId: restoreWorkforceId("employee", row.employee_id),
-      employmentId: restoreWorkforceId("employment", row.employment_id),
-      organizationUnitId: restoreWorkforceId("organization_unit", row.organization_unit_id),
-      responsibilityType: restoreOrgResponsibilityType(row.responsibility_type),
-      startsOn: restoreCalendarDate(row.starts_on),
-      endsOn: row.ends_on === null ? null : restoreCalendarDate(row.ends_on),
+      employeeId: restoreOpaqueWorkforceId("employee", row.employee_id),
+      employmentId: restoreOpaqueWorkforceId("employment", row.employment_id),
+      organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organization_unit_id),
+      responsibilityType: workforceResponsibilityType.restoreWorkforceResponsibilityType(
+        row.responsibility_type,
+      ),
+      startsOn: CalendarDateValue.restore(row.starts_on),
+      endsOn: row.ends_on === null ? null : CalendarDateValue.restore(row.ends_on),
       isVoid: row.is_void === 1,
-      recordedByActionId: restoreWorkforceId("personnel_action", row.recorded_by_action_id),
+      recordedByActionId: restoreOpaqueWorkforceId("personnel_action", row.recorded_by_action_id),
       recordedAt: row.recorded_at,
     }
   }

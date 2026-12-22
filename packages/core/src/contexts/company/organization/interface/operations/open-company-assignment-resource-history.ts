@@ -1,15 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyAssignmentResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-assignment-resource-history.adapter"
 
-export type CompanyAssignmentResourceHistoryPort = Pick<
-  CompanyAssignmentResourceHistoryAdapter,
-  "read"
->
+export type CompanyAssignmentResourceHistoryPort = Readonly<{
+  read: CompanyAssignmentResourceHistoryAdapter["read"]
+}>
 
-export function openCompanyAssignmentResourceHistory(
-  ...args: ConstructorParameters<typeof CompanyAssignmentResourceHistoryAdapter>
-): CompanyAssignmentResourceHistoryPort {
-  const target = new CompanyAssignmentResourceHistoryAdapter(...args)
-  return Object.freeze({
-    read: target.read.bind(target),
-  })
-}
+export const OpenCompanyAssignmentResourceHistory: new (
+  c: Context,
+) => CompanyAssignmentResourceHistoryPort = CompanyAssignmentResourceHistoryAdapter

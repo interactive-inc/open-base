@@ -6,25 +6,25 @@ import {
 } from "@open-base/core/lib/period/half-open-period"
 import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import {
-  employeeSnapshot,
   type EmployeeProps,
-} from "@open-base/core/company/workforce/domain/definitions/employee-snapshot.definition"
+  EmployeeSnapshotValue,
+} from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
 import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
-  employmentStatuses,
   type EmploymentStatus,
-} from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
+  employmentStatuses,
+} from "@open-base/core/company/employment/lib/employment-status"
 import {
-  orgAssignmentTypes,
   type OrgAssignmentType,
-} from "@open-base/core/company/workforce/domain/definitions/org-assignment-type.definition"
+  orgAssignmentTypes,
+} from "@open-base/core/company/workforce/lib/org-assignment-type"
 import {
-  isOrgResponsibilityType,
   type OrgResponsibilityType,
-} from "@open-base/core/company/kernel/domain/definitions/org-responsibility-type.definition"
-import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+  isValidOrgResponsibilityType,
+} from "@open-base/core/company/kernel/lib/org-responsibility-type"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/lib/workforce-invariant"
 import { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import type {
   EmployeeId,
@@ -33,7 +33,7 @@ import type {
   PersonnelActionId,
   SystemAccountId,
   WorkforcePeriodId,
-} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/lib/workforce-id"
 
 /** revisionごとに追記される半開有効期間 [startsOn, endsOn)。 */
 export type WorkforcePeriodVersion = Readonly<{
@@ -112,8 +112,9 @@ function isCanonicalPeriod(period: WorkforcePeriodVersion): boolean {
     period.revision >= 1 &&
     Number.isSafeInteger(period.recordedAt) &&
     period.recordedAt >= 0 &&
-    isCalendarDate(period.startsOn) &&
-    (period.endsOn === null || (isCalendarDate(period.endsOn) && period.startsOn < period.endsOn))
+    CalendarDateValue.isValid(period.startsOn) &&
+    (period.endsOn === null ||
+      (CalendarDateValue.isValid(period.endsOn) && period.startsOn < period.endsOn))
   )
 }
 
@@ -128,6 +129,8 @@ function freezeRecord<TValue extends object>(value: TValue): Readonly<TValue> {
   return Object.freeze({ ...value })
 }
 
+type Props = Omit<WorkforceScheduleProps, "employee"> & { employee: EmployeeProps }
+
 /**
  * 一人のEmployee profile・雇用・状態・配属・責任・System Account対応を所有する集約ルート。
  */
@@ -140,9 +143,7 @@ export class WorkforceScheduleEntity {
   readonly responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
   readonly accountLink: AccountEmployeeLink | null
 
-  private constructor(
-    props: Omit<WorkforceScheduleProps, "employee"> & { employee: EmployeeProps },
-  ) {
+  private constructor(props: Props) {
     this.employee = props.employee
     this.baselineState =
       props.baselineState === undefined ? undefined : freezeRecord(props.baselineState)
@@ -157,7 +158,7 @@ export class WorkforceScheduleEntity {
   static restore(
     props: WorkforceScheduleProps,
   ): WorkforceScheduleEntity | WorkforceInvariantViolation {
-    const employee = employeeSnapshot(props.employee)
+    const employee = EmployeeSnapshotValue.create(props.employee)
     if (employee instanceof Error) {
       return violation("invalid_employee", "employee profile is not canonical")
     }
@@ -166,7 +167,7 @@ export class WorkforceScheduleEntity {
     }
     if (
       props.baselineState !== undefined &&
-      (!isCalendarDate(props.baselineState.asOf) ||
+      (!CalendarDateValue.isValid(props.baselineState.asOf) ||
         (props.baselineState.status !== "PRE_HIRE" && props.baselineState.status !== "TERMINATED"))
     ) {
       return violation("invalid_period", "workforce baseline state is not canonical")
@@ -270,7 +271,7 @@ export class WorkforceScheduleEntity {
 
     const responsibilities = props.responsibilities.filter((period) => !period.isVoid)
     for (const responsibility of responsibilities) {
-      if (!isOrgResponsibilityType(responsibility.responsibilityType)) {
+      if (!isValidOrgResponsibilityType(responsibility.responsibilityType)) {
         return violation("invalid_responsibility", "responsibility type is not canonical")
       }
       const employment = findEmployment(responsibility.employmentId)

@@ -1,6 +1,7 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import * as myDirectReports from "@/routes/company.my-direct-reports"
 import * as reportingLines from "@/routes/company.reporting-lines.$employeeCode"
 import { describe, expect, vi, test } from "vitest"
@@ -9,23 +10,23 @@ import { hc } from "hono/client"
 import { z } from "zod"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { ResolveOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-organization-authority.adapter"
-import { PrepareEmployeeManagementAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-employee-management-authority.adapter"
+import { AuthorizeEmployeeManagement } from "@open-base/core/company/organization/interface/queries/authorize-employee-management"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"
 import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-organizational-authority-candidates.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import { ResolveCompanyProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-task.adapter"
+import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
-import { RevalidateCompanyProcedureAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
-import { zApplicationWorkflowStep } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { zApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import * as organizationChanges from "@/routes/company.organization-changes"
 import * as organizationAdoptions from "@/routes/company.organization-resource-adoptions"
 import * as organizationSnapshots from "@/routes/company.organization-snapshots"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const relationSchema = z.object({
   organizationId: z.string(),
@@ -55,7 +56,11 @@ async function fixture() {
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
     context.set("companyActor", actor)
-    context.set("companyClock", () => now)
+    context.set("now", () => now)
+    context.set("wallTime", () => Date.now())
+    context.set("uuid", () => crypto.randomUUID())
+    context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    context.set("companyClock", context.var.now)
     context.set("database", base.context.var.database)
     context.set("auditContext", base.context.var.auditContext)
     await next()
@@ -146,7 +151,9 @@ async function fixture() {
       .first<{ revision: number; resources: number; receipts: number }>()
   const readRelations = async (date: string) => {
     const response = await client["organization-snapshots"].$get({
-      header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+      header: {
+        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      },
       query: { as_of: date },
     })
     expect(Number(response.status)).toBe(200)
@@ -157,16 +164,21 @@ async function fixture() {
       .filter((resource) => resource.type === "reporting-relation")
       .map((resource) => relationSchema.parse(resource))
   }
-  const context = { ...base.context, env: { ...base.context.env, NOW: "2030-06-01T00:00:00Z" } }
+  const context = {
+    ...base.context,
+    env: base.context.env,
+    var: { ...base.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
+  }
   const candidates = (asOf: string) =>
-    new ResolveCanonicalOrganizationAuthorityAdapter({
-      c: context,
-      subjectEmployeeId: base.people[0]!.employeeId,
-      criteria: [{ kind: "direct_manager" }],
-      employeeRows: base.people.map((person) => ({ id: person.employeeId, code: null })),
-      targetDepartmentCode: null,
-      asOf,
-    }).resolveCanonicalOrganizationAuthority()
+    new ResolveCanonicalOrganizationAuthorityAdapter(context).resolveCanonicalOrganizationAuthority(
+      {
+        subjectEmployeeId: base.people[0]!.employeeId,
+        criteria: [{ kind: "direct_manager" }],
+        employeeRows: base.people.map((person) => ({ id: person.employeeId, code: null })),
+        targetDepartmentCode: null,
+        asOf,
+      },
+    )
   return {
     client,
     setNow: (date: string) => {
@@ -196,36 +208,36 @@ describe("Company reporting graph through organization changes", () => {
     const outsider = f.people[2]!
     const relation = f.relation("report:decision", 0, 1)
     expect(Number((await f.write([relation], "decision-manager")).status)).toBe(201)
-    const adapter = new PrepareEmployeeManagementAuthorityAdapter(f.context)
+    const adapter = new AuthorizeEmployeeManagement(f.context)
     const command = {
       accountId: manager.accountId,
       actorEmployeeId: manager.employeeId,
       subjectEmployeeId: subject.employeeId,
     }
-    const prepared = await adapter.prepare(command)
+    const prepared = await adapter.execute(command)
     if (prepared instanceof Error || prepared === null)
       throw new Error("manager authority missing", { cause: prepared })
     expect(prepared.snapshot).toMatchObject({ asOf: "2030-06-01" })
     expect((await prepared.guard.run()).success).toBe(true)
-    expect(await adapter.prepare({ ...command, accountId: outsider.accountId })).toBeNull()
+    expect(await adapter.execute({ ...command, accountId: outsider.accountId })).toBeNull()
     expect(
-      await adapter.prepare({
+      await adapter.execute({
         ...command,
         accountId: outsider.accountId,
         actorEmployeeId: outsider.employeeId,
       }),
     ).toBeNull()
-    expect(await adapter.prepare({ ...command, subjectEmployeeId: manager.employeeId })).toBeNull()
+    expect(await adapter.execute({ ...command, subjectEmployeeId: manager.employeeId })).toBeNull()
     await f.writeResources([
       {
         ...relation,
         revision: 2,
-        effectiveFrom: restoreCalendarDate(relation.effectiveFrom),
-        effectiveTo: restoreCalendarDate("2030-06-01"),
+        effectiveFrom: CalendarDateValue.restore(relation.effectiveFrom),
+        effectiveTo: CalendarDateValue.restore("2030-06-01"),
       },
     ])
     expect(await prepared.guard.run().catch((cause: unknown) => cause)).toBeInstanceOf(Error)
-    expect(await adapter.prepare(command)).toBeNull()
+    expect(await adapter.execute(command)).toBeNull()
   })
 
   test("管理資格の準備は将来の関係を先取りせず、有効開始日に解決する", async () => {
@@ -247,13 +259,12 @@ describe("Company reporting graph through organization changes", () => {
       actorEmployeeId: manager.employeeId,
       subjectEmployeeId: subject.employeeId,
     }
-    expect(
-      await new PrepareEmployeeManagementAuthorityAdapter(f.context).prepare(command),
-    ).toBeNull()
-    const prepared = await new PrepareEmployeeManagementAuthorityAdapter({
+    expect(await new AuthorizeEmployeeManagement(f.context).execute(command)).toBeNull()
+    const prepared = await new AuthorizeEmployeeManagement({
       ...f.context,
-      env: { ...f.context.env, NOW: "2030-06-02T00:00:00Z" },
-    }).prepare(command)
+      env: f.context.env,
+      var: { ...f.context.var, now: () => new Date("2030-06-02T00:00:00Z") },
+    }).execute(command)
     if (prepared instanceof Error || prepared === null)
       throw new Error("effective manager authority missing", { cause: prepared })
     expect(prepared.snapshot).toMatchObject({ asOf: "2030-06-02" })
@@ -331,7 +342,10 @@ describe("Company reporting graph through organization changes", () => {
       })
     }
     for (const denied of [
-      { organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID], capabilities: [] },
+      {
+        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        capabilities: [],
+      },
       { organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"], capabilities: ["company:read"] },
     ] satisfies Array<
       Pick<Parameters<typeof CompanyActorValue.restore>[0], "organizationIds" | "capabilities">
@@ -358,7 +372,7 @@ describe("Company reporting graph through organization changes", () => {
     const snapshot = await new RevisionFixture({ database: f.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["employee"],
-      effectiveOn: restoreCalendarDate("2030-06-01"),
+      effectiveOn: CalendarDateValue.restore("2030-06-01"),
     })
     if (!snapshot.ok) throw new Error("employee snapshot unavailable")
     const manager = snapshot.resources.find((employee) => employee.id === f.people[1]!.employeeId)
@@ -371,7 +385,7 @@ describe("Company reporting graph through organization changes", () => {
         state: manager.state,
         effectiveTo: manager.effectiveTo,
         revision: manager.revision + 1,
-        effectiveFrom: restoreCalendarDate("2030-07-01"),
+        effectiveFrom: CalendarDateValue.restore("2030-07-01"),
         attributes: { ...manager.attributes, employeeCode: "MANAGER-FUTURE" },
       },
     ])
@@ -394,12 +408,13 @@ describe("Company reporting graph through organization changes", () => {
         param: { employeeCode: "MANAGER-FUTURE" },
       })
       expect(Number(byCode.status)).toBe(expectedCode === null ? 404 : 200)
-      const resolved = await new ResolveOrganizationalAuthorityCandidatesAdapter({
-        c: f.context,
+      const resolved = await new ResolveOrganizationalAuthorityCandidatesAdapter(
+        f.context,
+      ).resolveOrganizationalAuthorityCandidates({
         subjectEmployeeId: f.people[0]!.employeeId,
         criteria: [{ kind: "employee", employeeCode: "MANAGER-FUTURE" }],
         resolvedAt: `${date}T00:00:00Z`,
-      }).resolveOrganizationalAuthorityCandidates()
+      })
       if (expectedCode === null) {
         expect(resolved).toMatchObject({
           code: "organizational_authority_employee_reference_missing",
@@ -479,14 +494,15 @@ describe("Company reporting graph through organization changes", () => {
     const f = await fixture()
     const relations = [f.relation("report:a", 0, 1), f.relation("report:b", 0, 2)]
     expect(Number((await f.write(relations, "candidates")).status)).toBe(201)
-    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter({
-      c: f.context,
+    const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
+      f.context,
+    ).resolveCanonicalOrganizationAuthority({
       subjectEmployeeId: f.people[0]!.employeeId,
       criteria: [{ kind: "direct_manager" }],
       employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
       targetDepartmentCode: null,
       asOf: "2030-06-01",
-    }).resolveCanonicalOrganizationAuthority()
+    })
     if (resolution instanceof Error) throw resolution
     expect(resolution.candidates.map((candidate) => candidate.employeeId).toSorted()).toEqual(
       [f.people[1]!.employeeId, f.people[2]!.employeeId].toSorted(),
@@ -559,10 +575,10 @@ describe("Company reporting graph through organization changes", () => {
     const f = await fixture()
     const original = f.relation("report:race", 0, 1)
     expect(Number((await f.write([original], "race-initial")).status)).toBe(201)
-    const workforce = new OrganizationWorkforceSnapshotAdapter(f.context)
+    const workforce = new ReadOrganizationWorkforceSnapshot(f.context)
     const read = workforce.readAllSnapshot.bind(workforce)
     const raced = vi
-      .spyOn(OrganizationWorkforceSnapshotAdapter.prototype, "readAllSnapshot")
+      .spyOn(ReadOrganizationWorkforceSnapshot.prototype, "readAllSnapshot")
       .mockImplementation(async () => {
         const result = await read()
         const changed = { ...f.relation(original.id, 0, 2), revision: 2 }
@@ -613,20 +629,8 @@ describe("Company reporting graph through organization changes", () => {
       const f = await fixture()
       const original = f.relation("report:outer-race", 0, 1)
       expect(Number((await f.write([original], "outer-initial")).status)).toBe(201)
-      const resolver = new ResolveOrganizationalAuthorityCandidatesAdapter({
-        c: f.context,
-        subjectEmployeeId: f.people[0]!.employeeId,
-        criteria: [{ kind: "direct_manager" }],
-        resolvedAt: "2030-06-01T00:00:00Z",
-      })
-      const canonical = new ResolveCanonicalOrganizationAuthorityAdapter({
-        c: f.context,
-        subjectEmployeeId: f.people[0]!.employeeId,
-        criteria: [{ kind: "direct_manager" }],
-        employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
-        targetDepartmentCode: null,
-        asOf: "2030-06-01",
-      })
+      const resolver = new ResolveOrganizationalAuthorityCandidatesAdapter(f.context)
+      const canonical = new ResolveCanonicalOrganizationAuthorityAdapter(f.context)
       const resolve = canonical.resolveCanonicalOrganizationAuthority.bind(canonical)
       const change = async () => {
         expect(
@@ -648,18 +652,34 @@ describe("Company reporting graph through organization changes", () => {
         )
         .mockImplementation(async () => {
           if (timing === "before") await change()
-          const result = await resolve()
+          const result = await resolve({
+            subjectEmployeeId: f.people[0]!.employeeId,
+            criteria: [{ kind: "direct_manager" }],
+            employeeRows: f.people.map((person) => ({ id: person.employeeId, code: null })),
+            targetDepartmentCode: null,
+            asOf: "2030-06-01",
+          })
           if (timing === "after") await change()
           return result
         })
       try {
-        expect(await resolver.resolveOrganizationalAuthorityCandidates()).toMatchObject({
+        expect(
+          await resolver.resolveOrganizationalAuthorityCandidates({
+            subjectEmployeeId: f.people[0]!.employeeId,
+            criteria: [{ kind: "direct_manager" }],
+            resolvedAt: "2030-06-01T00:00:00Z",
+          }),
+        ).toMatchObject({
           code: "organization_revision_conflict",
         })
       } finally {
         raced.mockRestore()
       }
-      const retried = await resolver.resolveOrganizationalAuthorityCandidates()
+      const retried = await resolver.resolveOrganizationalAuthorityCandidates({
+        subjectEmployeeId: f.people[0]!.employeeId,
+        criteria: [{ kind: "direct_manager" }],
+        resolvedAt: "2030-06-01T00:00:00Z",
+      })
       if (retried instanceof Error) throw retried
       expect(retried.candidates.map((candidate) => candidate.employeeId)).toEqual([
         f.people[2]!.employeeId,
@@ -676,12 +696,13 @@ describe("Company reporting graph through organization changes", () => {
       name: "Review",
       approvers: [{ type: "direct_manager" }],
     })
-    const matches = await new ResolveCompanyProcedureApproverMatchesAdapter({
-      c: f.context,
+    const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(
+      f.context,
+    ).resolveWorkflowApproverMatches({
       applicantEmployeeId: f.people[0]!.employeeId,
       selectors: step.approvers,
       resolvedAt: "2030-06-01T00:00:00Z",
-    }).resolveWorkflowApproverMatches()
+    })
     if (matches instanceof Error) throw matches
     expect(matches).toHaveLength(1)
     expect(matches[0]?.provenance.evidence).toMatchObject({
@@ -689,13 +710,12 @@ describe("Company reporting graph through organization changes", () => {
       reporting_relation_revision: 1,
       authority_snapshot: { company_revision: f.revision + 1 },
     })
-    const policy = createCompanyProcedureDecisionPolicy({
+    const policy = CompanyProcedureDecisionValue.create({
       approverRoles: [],
       workflow: { version: 1, steps: [step] },
     })
     if (policy instanceof Error) throw policy
-    const task = await new ResolveCompanyProcedureTaskAdapter({
-      c: f.context,
+    const task = await new ResolveCompanyProcedureTask(f.context).resolveCompanyProcedureTask({
       policy,
       payload: {},
       afterTaskKey: null,
@@ -709,7 +729,7 @@ describe("Company reporting graph through organization changes", () => {
         organizationUnitName: null,
         positionTitle: null,
       },
-    }).resolveCompanyProcedureTask()
+    })
     if (task === null || task instanceof Error) throw task ?? new Error("task missing")
     expect(task.task.candidates.map((candidate) => candidate.accountId)).toEqual([
       f.people[1]!.accountId,
@@ -750,7 +770,7 @@ describe("Company reporting graph through organization changes", () => {
         .bind(employeeId)
         .first<string>("official_name"),
     ).toBe(before)
-    const current = new RevalidateCompanyProcedureAuthorityAdapter(f.context)
+    const current = new RevalidateCompanyProcedureAuthority(f.context)
     expect(
       await current.revalidate({
         step,

@@ -1,12 +1,13 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   CompanyGovernanceAuthorityQualification,
   CompanyGovernanceAuthorityResolution,
-} from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
+} from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
+import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 type Command = Readonly<{
   resolution: CompanyGovernanceAuthorityResolution
@@ -16,11 +17,9 @@ type Command = Readonly<{
   dueAt: Date | null
 }>
 
-type Context = Readonly<{ evidenceContext: "company" }>
-
 /** Companyの責務snapshotを、意味を失わないSystem判断Taskへ変換する。 */
 export class CompanyGovernanceProcedureTaskAdapter {
-  constructor(private readonly c: Context = { evidenceContext: "company" }) {
+  constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
@@ -81,7 +80,7 @@ export class CompanyGovernanceProcedureTaskAdapter {
       taskCandidates.push({
         accountId: accountId.data,
         source: "primary",
-        evidenceContext: this.c.evidenceContext,
+        evidenceContext: "company",
         evidenceKind: "governance-authority",
         evidenceId: `${command.resolution.snapshot.organizationRevision}:${command.criterionIndex}:${value.candidate.accountId}`,
         evidenceVersion: String(command.resolution.snapshot.organizationRevision),

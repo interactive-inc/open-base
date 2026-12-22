@@ -1,11 +1,11 @@
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { InvalidOrganizationUnitProjectionError } from "@open-base/core/company/organization/domain/errors"
 import {
-  organizationUnitKinds,
   type OrganizationUnitPeriod,
   type OrganizationUnitSnapshot,
-} from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+  organizationUnitKinds,
+} from "@open-base/core/company/organization/lib/organization-unit"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
 export type OrganizationUnitProjectionRow = Readonly<{
   periodId: string
@@ -52,27 +52,27 @@ export function projectOrganizationUnitSnapshot(
         throw new InvalidOrganizationUnitProjectionError()
       }
       return {
-        periodId: restoreWorkforceId("period", row.periodId),
+        periodId: restoreOpaqueWorkforceId("period", row.periodId),
         revision: row.revision,
-        organizationUnitId: restoreWorkforceId("organization_unit", row.organizationUnitId),
+        organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organizationUnitId),
         code: row.code,
         officialName: row.officialName,
         kind: row.kind as (typeof organizationUnitKinds)[number],
         parentOrganizationUnitId:
           row.parentOrganizationUnitId === null
             ? null
-            : restoreWorkforceId("organization_unit", row.parentOrganizationUnitId),
-        startsOn: restoreCalendarDate(row.startsOn),
-        endsOn: row.endsOn === null ? null : restoreCalendarDate(row.endsOn),
+            : restoreOpaqueWorkforceId("organization_unit", row.parentOrganizationUnitId),
+        startsOn: CalendarDateValue.restore(row.startsOn),
+        endsOn: row.endsOn === null ? null : CalendarDateValue.restore(row.endsOn),
         isVoid: row.isVoid,
-        recordedByActionId: restoreWorkforceId("personnel_action", row.recordedByActionId),
+        recordedByActionId: restoreOpaqueWorkforceId("personnel_action", row.recordedByActionId),
         recordedAt: timestamp(row.recordedAt),
       }
     })
 
   return {
     revision: props.revision,
-    asOf: restoreCalendarDate(props.asOf),
+    asOf: CalendarDateValue.restore(props.asOf),
     units,
   }
 }

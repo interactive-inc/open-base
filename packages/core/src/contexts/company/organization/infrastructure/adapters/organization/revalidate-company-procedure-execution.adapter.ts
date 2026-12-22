@@ -1,22 +1,21 @@
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { openRevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/operations/open-revalidate-system-execution-attestations"
-import { openEmployeeAccess } from "@open-base/core/company/workforce/interface/operations/open-employee-access"
-import { openAccountEmployeeLinkRead } from "@open-base/core/company/profile/interface/operations/open-account-employee-link-read"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
+import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
+import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import {
   CompanyForbiddenError,
   CompanyOperationError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
-import { RevalidateCompanyProcedureAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
+import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
-type Context = CompanyContext
 type Input = Readonly<{
   applicationId: number
   expectedCaseId: string
@@ -53,7 +52,9 @@ export class RevalidateCompanyProcedureExecutionAdapter {
     input: Omit<Input, "executorEmployeeId"> & Readonly<{ executorEmployeeId?: EmployeeId }>,
     executorMustApprove: boolean,
   ): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
-    const proposal = await openSystemProposals(this.c).findByNumber(input.applicationId)
+    const proposal = await new OpenSystemProposals(this.c)
+      .withVisibility({})
+      .findByNumber(input.applicationId)
     if (proposal instanceof Error)
       return new CompanyUnexpectedError("承認証跡を取得できません", { cause: proposal })
     const payload = CanonicalSystemJsonValue.create(input.expectedPayload)
@@ -72,15 +73,13 @@ export class RevalidateCompanyProcedureExecutionAdapter {
     const policy = this.parsePolicy(proposal.decisionPolicyJson)
     if (policy instanceof Error || policy.workflow === null)
       return new CompanyForbiddenError("承認規程を確認できません")
-    const evidence = await openRevalidateSystemExecutionAttestations(this.c).prepare({
+    const evidence = await new RevalidateSystemExecutionAttestations(this.c).prepare({
       caseId: proposal.caseId,
       executedAt: input.executedAt,
     })
     if (evidence instanceof Error)
       return new CompanyUnexpectedError("人の承認証跡を取得できません", { cause: evidence })
-    const guard = await new CompanyAuthoritySnapshotGuardAdapter({
-      database: this.c.env.DB,
-    }).prepare({
+    const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [
         input.executorAccountId,
         proposal.createdByAccountId,
@@ -143,7 +142,7 @@ export class RevalidateCompanyProcedureExecutionAdapter {
           (task.delegationPolicy === "forbidden" || !step.allow_delegation)
         )
           continue
-        const qualified = await new RevalidateCompanyProcedureAuthorityAdapter(this.c).revalidate({
+        const qualified = await new RevalidateCompanyProcedureAuthority(this.c).revalidate({
           step,
           task,
           payload: input.expectedPayload,
@@ -191,7 +190,7 @@ export class RevalidateCompanyProcedureExecutionAdapter {
   private parsePolicy(value: string) {
     try {
       const input: unknown = JSON.parse(value)
-      return parseCompanyProcedureDecisionPolicy(input)
+      return CompanyProcedureDecisionValue.parse(input)
     } catch (cause) {
       return new Error("invalid Company procedure policy", { cause })
     }
@@ -201,19 +200,20 @@ export class RevalidateCompanyProcedureExecutionAdapter {
     accountId: AccountId,
     executedAt: Date,
   ): Promise<EmployeeId | null | Error> {
-    const links = await openAccountEmployeeLinkRead({
+    const links = await new ReadAccountEmployeeLink({
       ...this.c,
-      env: { ...this.c.env, NOW: executedAt.toISOString() },
+      var: { ...this.c.var, now: () => executedAt },
     }).find({
       kind: "by_account",
-      accountId: restoreWorkforceId("system_account", accountId),
+      accountId: restoreOpaqueWorkforceId("system_account", accountId),
     })
     if (!links.ok) return new Error("Company Account link is unavailable", { cause: links.cause })
     if (links.records.length !== 1) return null
     const employeeId = links.records[0]?.link.employeeId
     if (employeeId === undefined) return null
-    const access = await openEmployeeAccess({
-      env: { ...this.c.env, NOW: executedAt.toISOString() },
+    const access = await new ResolveLiveEmployeeAccess({
+      ...this.c,
+      var: { ...this.c.var, now: () => executedAt },
     }).resolveLiveEmployeeAccess(employeeId)
     if (access instanceof Error) return access
     return access?.status === "ACTIVE" ? employeeId : null

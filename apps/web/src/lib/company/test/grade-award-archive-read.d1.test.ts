@@ -1,9 +1,10 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { GradeAwardSourceSnapshotValue } from "@open-base/core/company/workforce/domain/values/grade-award-source-snapshot.value"
-import { GradeAwardArchiveReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/definitions/grade-award-archive-read.adapter"
+import { GradeAwardArchiveReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/company-definitions/grade-award-archive-read.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const portable = readSchemaSql("company.sql")
 const archiveSql = portable.slice(
@@ -48,13 +49,9 @@ async function fixture(corruptDigest = false) {
       observed_company_revision, snapshot_digest, source_json, recorded_at)
     VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'archive:one', '9e174baf-3240-4253-9cba-16bc3e431cca', ?1, 'a63d1b89-54f5-4001-8ed7-f2077c91340d',
       'Preserve original records', '2030-01-01', 8, ?2, ?3, 100)`)
-    .bind(
-      "a".repeat(64),
-      corruptDigest ? "0".repeat(64) : snapshot.props.digest,
-      snapshot.props.sourceJson,
-    )
+    .bind("a".repeat(64), corruptDigest ? "0".repeat(64) : snapshot.digest, snapshot.sourceJson)
     .run()
-  return { database, adapter: new GradeAwardArchiveReadAdapter({ env: { DB: database } }) }
+  return { database, adapter: new GradeAwardArchiveReadAdapter(createContext(database)) }
 }
 
 test("旧台帳なしで原文・主体・確認日時を依頼IDと従業員IDから取得する", async () => {

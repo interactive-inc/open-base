@@ -1,5 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import {
   companyBootstrapReceipts,
   companyProfileChangeReceipts,
@@ -28,10 +29,10 @@ type BootstrapReceipt = Readonly<{
 
 /** 会社の初期構築と基本情報更新の再送照合用に、同じバッチへ記録する。 */
 export class OrganizationReceiptsAdapter {
-  constructor(private readonly c: D1Database) {}
+  constructor(private readonly c: Context) {}
   prepareRecordProfileChange(receipt: ProfileChangeReceipt): D1PreparedStatement {
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`INSERT INTO ${companyProfileChangeReceipts}
         (organization_id, command_id, fingerprint, actor_account_id, organization_revision, declaration_json, source_json, recorded_at)
         VALUES (${receipt.organizationId}, ${receipt.commandId}, ${receipt.fingerprint}, ${receipt.actorAccountId},
@@ -41,7 +42,7 @@ export class OrganizationReceiptsAdapter {
 
   prepareRecordBootstrapReceipt(receipt: BootstrapReceipt): D1PreparedStatement {
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`INSERT INTO ${companyBootstrapReceipts}
         (command_id, organization_id, actor_account_id, fingerprint, employee_id, organization_revision, declaration_json, source_json, recorded_at)
         VALUES (${receipt.commandId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${receipt.actorAccountId}, ${receipt.fingerprint},

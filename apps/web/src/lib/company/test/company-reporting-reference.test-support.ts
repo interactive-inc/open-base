@@ -1,6 +1,6 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
 
 /** 独立した二人の在籍と、組織を指定した上長関係の履歴を検証する。 */
@@ -36,7 +36,7 @@ export async function createCompanyReportingReferenceTestContext(schemaSql?: str
     ...company.common,
     type: "reporting-relation",
     id: "reporting:worker",
-    effectiveTo: restoreCalendarDate("2030-07-01"),
+    effectiveTo: CalendarDateValue.restore("2030-07-01"),
     attributes: {
       employeeId: testDerivedId("employee", "worker"),
       managerEmployeeId: testDerivedId("employee", "manager"),
@@ -47,7 +47,7 @@ export async function createCompanyReportingReferenceTestContext(schemaSql?: str
     ...reporting,
     revision: 2,
     state: "void",
-    effectiveFrom: restoreCalendarDate("2030-07-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-07-01"),
     effectiveTo: null,
   }
   return { ...company, people, reporting, closed, resources: [company.unit, ...people, reporting] }

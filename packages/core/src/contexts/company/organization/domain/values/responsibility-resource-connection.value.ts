@@ -1,25 +1,30 @@
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import {
   CompanyResponsibilityResourceTimelineValue,
   type CompanyResponsibilitySource,
 } from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
 
 type Span = Pick<OrgResponsibilityPeriod, "startsOn" | "endsOn">
-type Props = Readonly<{
+type CreateProps = Readonly<{
   history: ReadonlyArray<ResourceRevisionValue>
   periods: ReadonlyArray<OrgResponsibilityPeriod>
   source: CompanyResponsibilitySource
 }>
+type Props = Readonly<{
+  head: ResourceRevisionValue
+}>
 
 /** 明示された既存責務と旧期間台帳の全有効期間を照合する。 */
 export class ResponsibilityResourceConnectionValue {
-  private constructor(readonly head: ResourceRevisionValue) {
+  readonly head: ResourceRevisionValue
+  private constructor(props: Props) {
+    this.head = props.head
     Object.freeze(this)
   }
 
-  static create(props: Props): ResponsibilityResourceConnectionValue | Error {
+  static create(props: CreateProps): ResponsibilityResourceConnectionValue | Error {
     const timeline = CompanyResponsibilityResourceTimelineValue.create(props.history, props.source)
     if (timeline instanceof Error) return timeline
     if (!this.matchesSource(props)) return this.invalid()
@@ -29,10 +34,10 @@ export class ResponsibilityResourceConnectionValue {
     if (JSON.stringify(publicSpans) !== JSON.stringify(legacySpans)) return this.invalid()
     const head = props.history.toSorted((left, right) => right.revision - left.revision)[0]
     if (head === undefined) return this.invalid()
-    return new ResponsibilityResourceConnectionValue(head)
+    return new ResponsibilityResourceConnectionValue({ head })
   }
 
-  private static matchesSource(props: Props): boolean {
+  private static matchesSource(props: CreateProps): boolean {
     return (
       props.periods.length > 0 &&
       new Set(props.periods.map((period) => period.periodId)).size === props.periods.length &&

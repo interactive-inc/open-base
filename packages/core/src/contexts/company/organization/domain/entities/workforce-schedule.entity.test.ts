@@ -8,10 +8,10 @@ import {
   type OrgResponsibilityPeriod,
   type WorkforceScheduleProps,
 } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
-import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import type { OrgResponsibilityType } from "@open-base/core/company/kernel/domain/definitions/org-responsibility-type.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
+import type { OrgResponsibilityType } from "@open-base/core/company/kernel/lib/org-responsibility-type"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 const employeeId = restoreWorkforceId("employee", testLiteralId("employee-member"))
 const unitId = restoreWorkforceId("organization_unit", testLiteralId("unit-root"))
@@ -20,8 +20,8 @@ function period(periodId: string, startsOn = "2026-01-01", endsOn: string | null
   return {
     periodId: restoreWorkforceId("period", testLiteralId(periodId)),
     revision: 1,
-    startsOn: restoreCalendarDate(startsOn),
-    endsOn: endsOn === null ? null : restoreCalendarDate(endsOn),
+    startsOn: CalendarDateValue.restore(startsOn),
+    endsOn: endsOn === null ? null : CalendarDateValue.restore(endsOn),
     isVoid: false,
     recordedByActionId: restoreWorkforceId("personnel_action", testLiteralId("action-fixture")),
     recordedAt: 1,
@@ -54,7 +54,7 @@ function fixture(): WorkforceScheduleProps {
     employmentId: employment.employmentId,
     employeeId,
     organizationUnitId: unitId,
-    responsibilityType: restoreOrgResponsibilityType("MANAGER"),
+    responsibilityType: workforceResponsibilityType.restoreWorkforceResponsibilityType("MANAGER"),
   }
   return {
     employee: {
@@ -78,7 +78,7 @@ describe("WorkforceScheduleEntity", () => {
     expect(schedule).toBeInstanceOf(WorkforceScheduleEntity)
     if (!(schedule instanceof WorkforceScheduleEntity)) return
 
-    expect(schedule.isActiveAt(restoreCalendarDate("2026-06-01"))).toBe(true)
+    expect(schedule.isActiveAt(CalendarDateValue.restore("2026-06-01"))).toBe(true)
     expect(schedule.findEmployment(schedule.employments[0]!.employmentId)).toEqual(
       schedule.employments[0],
     )
@@ -91,7 +91,7 @@ describe("WorkforceScheduleEntity", () => {
     expect(
       WorkforceScheduleEntity.restore({
         ...props,
-        statuses: [{ ...props.statuses[0]!, endsOn: restoreCalendarDate("2026-06-01") }],
+        statuses: [{ ...props.statuses[0]!, endsOn: CalendarDateValue.restore("2026-06-01") }],
       }),
     ).toEqual(expect.objectContaining({ code: "status_gap_or_overlap" }))
   })
@@ -135,7 +135,7 @@ describe("WorkforceScheduleEntity", () => {
     expect(schedule).toBeInstanceOf(WorkforceScheduleEntity)
     if (!(schedule instanceof WorkforceScheduleEntity)) return
 
-    expect(schedule.resolveStateAt(restoreCalendarDate("2026-06-01"))).toEqual(
+    expect(schedule.resolveStateAt(CalendarDateValue.restore("2026-06-01"))).toEqual(
       expect.objectContaining({
         employeeId,
         status: "ACTIVE",

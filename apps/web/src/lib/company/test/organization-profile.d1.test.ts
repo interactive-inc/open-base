@@ -1,11 +1,12 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { createOrganizationProfileFixture } from "@/lib/company/test/organization-profile.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
 import { readCompanyOrganizationProfile } from "@/lib/company/operations/read-company-organization-profile"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 describe("会社プロフィールの正本と表示の接続", () => {
   test("遡及訂正後の現在表示と指定会社版の表示が同じ確定事実を返す", async () => {
@@ -75,7 +76,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
       await readCompanyOrganizationProfile({
         database: f.database,
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-        effectiveOn: restoreCalendarDate("2026-09-07"),
+        effectiveOn: CalendarDateValue.restore("2026-09-07"),
         organizationRevision: 1,
       }),
     ).toMatchObject({ name: f.defaults.name })
@@ -83,7 +84,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
       await readCompanyOrganizationProfile({
         database: f.database,
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-        effectiveOn: restoreCalendarDate("2026-09-07"),
+        effectiveOn: CalendarDateValue.restore("2026-09-07"),
         organizationRevision: 2,
       }),
     ).toMatchObject({ name: "Corrected Company" })
@@ -95,7 +96,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
       readCompanyOrganizationProfile({
         database: f.database,
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-        effectiveOn: restoreCalendarDate("2026-09-07"),
+        effectiveOn: CalendarDateValue.restore("2026-09-07"),
         organizationRevision,
       })
     expect(await atRevision(0)).toBeNull()
@@ -367,7 +368,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
   test("保存直前の既存プロフィール変更を検知し、新しい事実を上書きしない", async () => {
     const f = await createOrganizationProfileFixture()
     const input = await f.input()
-    const adapter = new D1OrganizationProfileAdapter(f.database)
+    const adapter = new D1OrganizationProfileAdapter(createContext(f.database))
     const prepare = adapter.prepareGuard.bind(adapter)
     const interception = vi
       .spyOn(D1OrganizationProfileAdapter.prototype, "prepareGuard")

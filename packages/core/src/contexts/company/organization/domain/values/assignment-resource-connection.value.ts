@@ -1,5 +1,5 @@
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyAssignmentResourceTimelineValue } from "@open-base/core/company/organization/domain/values/company-assignment-resource-timeline.value"
 
@@ -13,18 +13,23 @@ type Span = Pick<
   | "startsOn"
   | "endsOn"
 >
-type Props = Readonly<{
+type CreateProps = Readonly<{
   history: ReadonlyArray<ResourceRevisionValue>
   periods: ReadonlyArray<OrgAssignmentPeriod>
+}>
+type Props = Readonly<{
+  head: ResourceRevisionValue
 }>
 
 /** 明示された公開所属と旧台帳の全期間・雇用・所属内容を照合する。 */
 export class AssignmentResourceConnectionValue {
-  private constructor(readonly head: ResourceRevisionValue) {
+  readonly head: ResourceRevisionValue
+  private constructor(props: Props) {
+    this.head = props.head
     Object.freeze(this)
   }
 
-  static create(props: Props): AssignmentResourceConnectionValue | Error {
+  static create(props: CreateProps): AssignmentResourceConnectionValue | Error {
     const timeline = CompanyAssignmentResourceTimelineValue.create(props.history)
     if (timeline instanceof Error) return timeline
     if (props.periods.length === 0) return this.invalid()
@@ -38,7 +43,7 @@ export class AssignmentResourceConnectionValue {
     if (JSON.stringify(actual) !== JSON.stringify(expected)) return this.invalid()
     const head = props.history.toSorted((left, right) => right.revision - left.revision)[0]
     if (head === undefined) return this.invalid()
-    return new AssignmentResourceConnectionValue(head)
+    return new AssignmentResourceConnectionValue({ head })
   }
 
   private static normalize(spans: ReadonlyArray<Span>): ReadonlyArray<Span> | null {

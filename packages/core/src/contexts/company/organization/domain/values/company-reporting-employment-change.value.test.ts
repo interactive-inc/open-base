@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyReportingEmploymentChangeValue } from "@open-base/core/company/organization/domain/values/company-reporting-employment-change.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 function version(
   revision: number,
@@ -17,7 +17,7 @@ function version(
     id: "reporting:one",
     revision,
     state,
-    effectiveFrom: restoreCalendarDate(startsOn),
+    effectiveFrom: CalendarDateValue.restore(startsOn),
     effectiveTo: null,
     attributes: {
       employeeId: "9e174baf-3240-4253-9cba-16bc3e431cca",
@@ -39,7 +39,7 @@ function change(
     history,
     basis,
     employments: [
-      { startsOn: restoreCalendarDate("2030-01-01"), endsOn: restoreCalendarDate(end) },
+      { startsOn: CalendarDateValue.restore("2030-01-01"), endsOn: CalendarDateValue.restore(end) },
     ],
   })
   if (value instanceof Error) throw value
@@ -85,8 +85,11 @@ describe("CompanyReportingEmploymentChangeValue", () => {
       history,
       basis: history,
       employments: [
-        { startsOn: restoreCalendarDate("2030-01-01"), endsOn: restoreCalendarDate("2030-07-01") },
-        { startsOn: restoreCalendarDate("2030-09-01"), endsOn: null },
+        {
+          startsOn: CalendarDateValue.restore("2030-01-01"),
+          endsOn: CalendarDateValue.restore("2030-07-01"),
+        },
+        { startsOn: CalendarDateValue.restore("2030-09-01"), endsOn: null },
       ],
     })
     if (value instanceof Error) throw value
@@ -119,7 +122,7 @@ describe("CompanyReportingEmploymentChangeValue", () => {
     const shortened = ResourceRevisionValue.create({
       ...original.toProps(),
       revision: 2,
-      effectiveTo: restoreCalendarDate("2030-07-01"),
+      effectiveTo: CalendarDateValue.restore("2030-07-01"),
     })
     if (shortened instanceof Error) throw shortened
     const history = [original, shortened]

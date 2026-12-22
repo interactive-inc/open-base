@@ -5,14 +5,11 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { createFactory } from "hono/factory"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { companyFactory } from "@/lib/company/request-environment/factory"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization owner - 本人が現在所属するCompany組織単位だけを返す
-export const GET = factory.createHandlers(async (context) => {
+export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
   if (actor === undefined) throw new CompanyAuthenticationRequiredError()
   if (
@@ -23,7 +20,7 @@ export const GET = factory.createHandlers(async (context) => {
   if (actor.employeeId === null) return context.json({ data: [] }, 200)
   if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
 
-  const organization = await new CurrentOrganizationReadModelAdapter({
+  const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
     env: {
       DB: context.env.DB,
       COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
@@ -31,8 +28,9 @@ export const GET = factory.createHandlers(async (context) => {
         ? {}
         : { NOW: context.var.companyClock().toISOString() }),
     },
-    var: { database: context.var.database, auditContext: context.var.auditContext },
-  }).loadCurrentOrganization()
+    var: context.var,
+  })
+  const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
   if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
 
   const viewer = [...organization.employeesByCode.values()].find(
