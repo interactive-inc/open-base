@@ -1,17 +1,15 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
 import { captureMethod } from "@tests/capture-method"
 import { setTimeout as delay } from "node:timers/promises"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { SignJWT } from "jose"
 import { createSystemIdentityTestKey } from "@system/test/create-system-identity-test-key.test-support"
 import { describe, expect, vi, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { GET } from "@/routes/system.attachments.$attachmentId"
 import { POST } from "@/routes/system.attachments"
-import { systemAttachmentSchema } from "@open-base/core/database/schema/system/attachment/system-attachment"
-import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
@@ -101,12 +99,9 @@ async function createFixture(
 
   const app = systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => clock.current)
-      context.set(
-        "database",
-        drizzle(db, { schema: { ...systemCoreSchema, ...systemAttachmentSchema } }),
-      )
       await next()
     })
     .post("/attachments", ...POST)

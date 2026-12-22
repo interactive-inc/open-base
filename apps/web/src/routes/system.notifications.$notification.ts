@@ -7,7 +7,7 @@ import {
 } from "@/lib/system/errors"
 import { DismissSystemNotification } from "@open-base/core/system/notification/application/notifications/dismiss-system-notification"
 import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/notifications/mark-system-notification-read"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -38,9 +38,11 @@ export const GET = systemFactory.createHandlers(
     if (visibleDeliveryIds !== null && !visibleDeliveryIds.includes(deliveryId)) {
       throw new SystemNotificationNotFoundError()
     }
-    const notification = await new SystemNotificationRepository({
-      context: { env: { DB: context.env.DB } },
-    }).findByDeliveryIdForAccount(deliveryId, accountId.data)
+    const systemNotificationRepository = new SystemNotificationRepository(context)
+    const notification = await systemNotificationRepository.findByDeliveryIdForAccount(
+      deliveryId,
+      accountId.data,
+    )
     if (notification instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }
@@ -90,11 +92,11 @@ export const PATCH = systemFactory.createHandlers(
     if (!Number.isSafeInteger(readAt.getTime())) {
       throw new SystemNotificationUnavailableError()
     }
-    const transition = await new MarkSystemNotificationRead({
-      notificationRepository: new SystemNotificationRepository({
-        context: { env: { DB: context.env.DB } },
-      }),
-    }).execute({
+    const notificationRepository = new SystemNotificationRepository(context)
+    const markSystemNotificationRead = new MarkSystemNotificationRead(context, {
+      notificationRepository,
+    })
+    const transition = await markSystemNotificationRead.execute({
       deliveryId: context.req.valid("param").notification,
       recipientAccountId: accountId.data,
       readAt,
@@ -135,11 +137,11 @@ export const DELETE = systemFactory.createHandlers(
     if (!Number.isSafeInteger(dismissedAt.getTime())) {
       throw new SystemNotificationUnavailableError()
     }
-    const transition = await new DismissSystemNotification({
-      notificationRepository: new SystemNotificationRepository({
-        context: { env: { DB: context.env.DB } },
-      }),
-    }).execute({
+    const notificationRepository = new SystemNotificationRepository(context)
+    const dismissSystemNotification = new DismissSystemNotification(context, {
+      notificationRepository,
+    })
+    const transition = await dismissSystemNotification.execute({
       deliveryId: context.req.valid("param").notification,
       recipientAccountId: accountId.data,
       dismissedAt,

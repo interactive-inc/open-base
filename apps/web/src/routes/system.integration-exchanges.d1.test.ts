@@ -1,5 +1,6 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import type { systemConnectorResponse } from "@/lib/system/responses/system-connector-response"
@@ -39,6 +40,7 @@ describe("System integration HTTP", () => {
 
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => clock.value)
         await next()
@@ -348,6 +350,7 @@ describe("System integration HTTP", () => {
     const session = await issueSession(fixture, accountId)
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => clock.value)
         await next()

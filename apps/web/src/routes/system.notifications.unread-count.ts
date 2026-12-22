@@ -1,6 +1,6 @@
 /** /system/notifications/unread-count */
 import { SystemInvalidSessionError, SystemNotificationUnavailableError } from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -19,9 +19,11 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     read: false,
   })
   if (visibleDeliveryIds instanceof Error) throw new SystemNotificationUnavailableError()
-  const unreadCount = await new SystemNotificationRepository({
-    context: { env: { DB: context.env.DB } },
-  }).countUnreadForAccount(accountId.data, visibleDeliveryIds)
+  const systemNotificationRepository = new SystemNotificationRepository(context)
+  const unreadCount = await systemNotificationRepository.countUnreadForAccount(
+    accountId.data,
+    visibleDeliveryIds,
+  )
   if (unreadCount instanceof Error) {
     throw new SystemNotificationUnavailableError()
   }

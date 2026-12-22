@@ -1,6 +1,6 @@
 /** /system/connectors */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { CreateSystemConnector } from "@open-base/core/system/integration/application/integration/create-system-connector"
 import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
@@ -26,7 +26,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (!authorizeSystemOperation(context.var.permissions, "integration:read", context.var.now())) {
     throw new SystemForbiddenError()
   }
-  const connectors = await new SystemConnectorRepository({ env: { DB: context.env.DB } }).findMany()
+  const systemConnectorRepository = new SystemConnectorRepository(context)
+  const connectors = await systemConnectorRepository.findMany()
   if (connectors instanceof Error) throw new SystemIntegrationUnavailableError(connectors)
   return context.json({ connectors: connectors.map(systemConnectorResponse) }, 200)
 })
@@ -63,14 +64,14 @@ export const POST = systemFactory.createHandlers(
       revision: 1,
       createdAt: now,
       updatedAt: now,
-    }
+    } as const
     const connector = SystemConnectorEntity.create(input)
     if (connector instanceof Error) throw new SystemIntegrationInvalidError(connector)
     const after = StableSystemAuditJsonValue.create(systemConnectorResponse(connector))
     if (after === null || after instanceof Error) {
       throw new SystemIntegrationUnavailableError(after)
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemConnectorCreated,
       targetType: "system:connector",
@@ -84,12 +85,13 @@ export const POST = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
-    const systemContext = { env: { DB: context.env.DB } }
-    const repository = new SystemConnectorRepository(systemContext)
-    const auditStatements = new SystemAuditEventRepository(systemContext).prepareAppend(event)
-    const result = await new CreateSystemConnector({
+    const repository = new SystemConnectorRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const createSystemConnector = new CreateSystemConnector(context, {
       write: (connector) => repository.write(connector, auditStatements),
-    }).execute(input)
+    })
+    const result = await createSystemConnector.execute(input)
     if (result instanceof Error) throw new SystemIntegrationInvalidError(result)
     if (result.kind === "conflict") throw new SystemIntegrationConflictError()
     if (result.kind === "unavailable") throw new SystemIntegrationUnavailableError(result.cause)

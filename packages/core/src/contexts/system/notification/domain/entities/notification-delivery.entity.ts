@@ -1,16 +1,16 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidNotificationDeliveryError } from "@open-base/core/system/notification/domain/errors"
 import {
-  notificationDeliveryIdSchema,
   type NotificationDeliveryId,
-} from "@open-base/core/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
+  notificationDeliveryIdSchema,
+} from "@open-base/core/system/notification/lib/notifications/notification-delivery-id"
 import {
-  notificationMessageIdSchema,
   type NotificationMessageId,
-} from "@open-base/core/system/notification/domain/schemas/notifications/notification-reference.schema"
+  notificationMessageIdSchema,
+} from "@open-base/core/system/notification/lib/notifications/notification-reference"
 import { z } from "zod"
 
 const propsSchema = z
@@ -24,7 +24,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /** concreteなAccount宛ての配信と単調な既読・非表示状態だけを所有するSystem receipt。 */
 export class NotificationDeliveryEntity {
@@ -35,7 +35,7 @@ export class NotificationDeliveryEntity {
   readonly #readAtEpochMilliseconds: number | null
   readonly #dismissedAtEpochMilliseconds: number | null
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.messageId = props.messageId
     this.recipientAccountId = props.recipientAccountId
@@ -122,7 +122,7 @@ export class NotificationDeliveryEntity {
     return NotificationDeliveryEntity.create({ ...this.toProps(), dismissedAt: parsedAt.data })
   }
 
-  private toProps(): ParsedProps {
+  private toProps(): Props {
     return {
       id: this.id,
       messageId: this.messageId,

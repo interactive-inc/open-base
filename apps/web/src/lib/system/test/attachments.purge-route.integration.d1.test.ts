@@ -1,17 +1,17 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { describe, expect, vi, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/attachments/store-attachment"
 import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { POST } from "@/routes/system.attachments.purge-unlinked"
-import { systemAttachmentSchema } from "@open-base/core/database/schema/system/attachment/system-attachment"
-import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { PrepareAttachmentEvidenceAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/prepare-attachment-evidence.adapter"
+import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 
 class PurgeTestBucket extends SystemAttachmentTestBucket {
   beforeDelete: (() => Promise<void>) | undefined
@@ -80,13 +80,11 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
 
   const bucket = new PurgeTestBucket()
 
-  const database = drizzle(db, { schema: { ...systemCoreSchema, ...systemAttachmentSchema } })
-
   const app = systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => purgeAt)
-      context.set("database", database)
       await next()
     })
     .post("/system/attachments/purge-unlinked", ...POST)
@@ -102,7 +100,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
   return {
     bucket,
     db,
-    attachments: new AttachmentAdapter({ var: { database } }),
+    attachments: new AttachmentAdapter(createContext(db)),
     request: async (path, init) =>
       app.request(path, init, {
         DB: db,
@@ -127,14 +125,16 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
       return issuance.accessToken
     },
     storePending: async () => {
-      const stored = await new StoreAttachment({
-        var: { database },
-        env: {
-          ATTACHMENTS: bucket as unknown as R2Bucket,
-          ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
-          ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
+      const stored = await new StoreAttachment(createContext(db), {
+        writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
+        storage: {
+          env: {
+            ATTACHMENTS: bucket as unknown as R2Bucket,
+            ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+            ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
+          },
         },
-      }).run({
+      }).execute({
         ownerAccountId: "054361de-dcc9-4d31-9703-2a1237a8b6dd",
         fileName: "領収書.pdf",
         contentType: "application/pdf",
@@ -162,9 +162,7 @@ describe("POST /system/attachments/purge-unlinked", () => {
     const fixture = await createFixture()
     const id = await fixture.storePending()
     await fixture.db.prepare("CREATE TABLE test_business_records (id TEXT PRIMARY KEY)").run()
-    const prepared = await new PrepareAttachmentEvidenceAdapter({
-      env: { DB: fixture.db },
-    }).prepare({
+    const prepared = await new SystemAttachmentEvidence(createContext(fixture.db)).prepare({
       attachmentIds: [id],
       ownerAccountId: "054361de-dcc9-4d31-9703-2a1237a8b6dd",
       linkedAttachmentIds: new Set(),

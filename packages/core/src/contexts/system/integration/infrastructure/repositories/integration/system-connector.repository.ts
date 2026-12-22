@@ -1,6 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 
 export type SystemConnectorWriteResult =
@@ -10,7 +10,6 @@ export type SystemConnectorWriteResult =
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
 type ConnectorRow = Readonly<Record<string, unknown>>
-type Context = SystemD1Context
 
 /** Connector定義のD1永続化。 */
 export class SystemConnectorRepository {

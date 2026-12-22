@@ -1,6 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import type { ExternalAssertionEntity } from "@open-base/core/system/integration/domain/entities/external-assertion.entity"
 import type { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 
@@ -8,8 +8,6 @@ export type SystemReconciliationWriteResult =
   | Readonly<{ kind: "written"; run: ReconciliationRunEntity }>
   | Readonly<{ kind: "conflict" }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>
-
-type Context = SystemD1Context
 
 type ReconciliationRunRow = Readonly<{
   id: string
@@ -71,7 +69,7 @@ export class SystemReconciliationRepository {
     const database = this.c.env.DB
     const runStatements = [
       runInsert(database, run),
-      ...run.items.map((item) => itemInsert(database, run.id, item)),
+      ...run.items.map((item) => itemInsert(database, run.id, item, this.c.var.uuid())),
       ...auditStatements,
     ]
     try {
@@ -168,12 +166,13 @@ function itemInsert(
   database: D1Database,
   runId: string,
   item: ReconciliationRunEntity["items"][number],
+  id: string,
 ) {
   return toD1Statement(
     database,
     sql`INSERT INTO system_reconciliation_items
          (id, run_id, item_key, local_digest, external_digest, status)
-       VALUES (${crypto.randomUUID()}, ${runId}, ${item.key}, ${item.localDigest}, ${item.externalDigest}, ${item.status})`,
+       VALUES (${id}, ${runId}, ${item.key}, ${item.localDigest}, ${item.externalDigest}, ${item.status})`,
   )
 }
 

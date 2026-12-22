@@ -1,4 +1,5 @@
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { omitKeys } from "@open-base/core/lib/object/utils"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
@@ -28,15 +29,35 @@ type Props = Omit<z.output<typeof schema>, "result"> &
 
 /** 実行者・入力・確定結果を結び付ける、変更不能な操作完了記録。 */
 export class SystemOperationReceiptEntity {
-  private constructor(readonly props: Readonly<Props>) {
+  readonly commandId
+  readonly actorAccountId
+  readonly recordedAt
+  readonly operationKey
+  readonly scopeKey
+  readonly actorPrincipalId
+  readonly requestDigest
+  readonly resultJson
+  readonly resultDigest
+
+  private constructor(props: Props) {
     Object.freeze(props)
+    this.commandId = props.commandId
+    this.actorAccountId = props.actorAccountId
+    this.recordedAt = props.recordedAt
+    this.operationKey = props.operationKey
+    this.scopeKey = props.scopeKey
+    this.actorPrincipalId = props.actorPrincipalId
+    this.requestDigest = props.requestDigest
+    this.resultJson = props.resultJson
+    this.resultDigest = props.resultDigest
     Object.freeze(this)
   }
 
   static async create(input: unknown): Promise<SystemOperationReceiptEntity | Error> {
     const parsed = schema.safeParse(input)
     if (!parsed.success) return parsed.error
-    const { result, ...props } = parsed.data
+    const result = parsed.data.result
+    const props = omitKeys(parsed.data, ["result"])
     const canonical = CanonicalSystemJsonValue.create(result)
     if (canonical instanceof Error) return canonical
     const digest = await ProposalDigestValue.create(canonical)

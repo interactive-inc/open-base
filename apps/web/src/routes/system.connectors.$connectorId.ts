@@ -1,5 +1,5 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemConnectorRepository } from "@open-base/core/system/integration/infrastructure/repositories/integration/system-connector.repository"
@@ -46,8 +46,7 @@ export const PATCH = systemFactory.createHandlers(
     ) {
       throw new SystemForbiddenError()
     }
-    const systemContext = { env: { DB: context.env.DB } }
-    const repository = new SystemConnectorRepository(systemContext)
+    const repository = new SystemConnectorRepository(context)
     const current = await repository.find(connectorId)
     if (current instanceof Error) throw new SystemIntegrationUnavailableError(current)
     if (current === null) throw new SystemIntegrationNotFoundError()
@@ -62,7 +61,7 @@ export const PATCH = systemFactory.createHandlers(
         before === null || before instanceof Error ? before : after,
       )
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemConnectorUpdated,
       targetType: "system:connector",
@@ -76,11 +75,9 @@ export const PATCH = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
-    const update = await repository.update(
-      changed,
-      body.expected_revision,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
-    )
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const update = await repository.update(changed, body.expected_revision, auditStatements)
     if (update instanceof Error) throw new SystemIntegrationUnavailableError(update)
     if (update === "not_found") throw new SystemIntegrationNotFoundError()
     if (update === "conflict") throw new SystemIntegrationConflictError()

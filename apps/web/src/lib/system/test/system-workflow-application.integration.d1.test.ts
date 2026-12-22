@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
@@ -7,18 +8,18 @@ import { CancelSystemProcedure } from "@open-base/core/system/workflow/applicati
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/workflow/reject-system-task"
 import { ReturnSystemTask } from "@open-base/core/system/workflow/application/workflow/return-system-task"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/domain/entities/decision-task-candidate.entity"
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { proposalIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { proposalIdSchema } from "@open-base/core/system/workflow/lib/cases/proposal-id"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { RevalidateSystemExecutionAttestationsAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/revalidate-system-execution-attestations.adapter"
+import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
 import { readReleasedSystemMigration } from "@system/test/read-released-system-migration.test-support"
 
 const schema = [
@@ -34,7 +35,7 @@ const evidenceDigest = proposalDigestSchema.parse("b".repeat(64))
 
 async function createFixture(): Promise<{
   database: D1Database
-  writer: SystemD1WorkflowAdapter
+  writer: ReturnType<SystemD1WorkflowAdapter["withGuards"]>
 }> {
   const database = await createLocalD1Database({ schema })
   for (const accountId of [
@@ -80,7 +81,7 @@ async function createFixture(): Promise<{
 
   return {
     database,
-    writer: new SystemD1WorkflowAdapter({ env: { DB: database } }),
+    writer: new SystemD1WorkflowAdapter(createContext(database)).withGuards({}),
   }
 }
 
@@ -137,7 +138,10 @@ function nextTask(
     task,
     candidates: [finalCandidate],
     exclusions: [
-      { accountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"), reason: "creator" },
+      {
+        accountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+        reason: "creator",
+      },
     ],
   }
 }
@@ -157,7 +161,9 @@ describe("System workflow application", () => {
           const fixture = await createFixture()
           await execSql(fixture.database, guards)
           const at = new Date(200)
-          const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+          const started = await new StartSystemProcedure(createContext(fixture.database), {
+            writer: fixture.writer,
+          }).execute({
             seriesId: "5b49a918-fe43-42be-8ba1-9e2b66fbf9e7",
             version: 1,
             procedureKey: "change",
@@ -252,7 +258,9 @@ describe("System workflow application", () => {
     "recreated_actor",
   ])("実行時の証言再検査は失効と確認後の競合を検出する: %s", async (change) => {
     const fixture = await createFixture()
-    const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+    const started = await new StartSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       seriesId: "5ba4da70-02d6-43b5-83a8-7699d4e432fa",
       version: 1,
       procedureKey: "change",
@@ -277,7 +285,9 @@ describe("System workflow application", () => {
          starts_at, ends_at, created_at, revoked_at)
         VALUES ('31d1558e-cfb2-420b-8201-a3ba4e6b1f45', 'e8bd8dd1-e8a4-4bea-8588-11cca10715ea', 'af28da7a-a120-4992-a8e2-992c936d18f1', NULL, NULL, NULL, NULL, 100, 500, 100, NULL)`)
       .run()
-    const approved = await new ApproveSystemTask(fixture.writer).execute({
+    const approved = await new ApproveSystemTask(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
@@ -290,9 +300,7 @@ describe("System workflow application", () => {
       nextTask: null,
     })
     expect(approved).toEqual({ caseStatus: "approved", taskOutcome: "approved" })
-    const validator = new RevalidateSystemExecutionAttestationsAdapter({
-      env: { DB: fixture.database },
-    })
+    const validator = new RevalidateSystemExecutionAttestations(createContext(fixture.database))
     const input = { caseId: started.workflowCase.id, executedAt: new Date(300) }
     const before = await validator.prepare(input)
     if (before instanceof Error) throw before
@@ -369,7 +377,9 @@ describe("System workflow application", () => {
         .run()
     if (phase === "candidate") await machine()
     const at = new Date(200)
-    const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+    const started = await new StartSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       seriesId: "5522f939-6bea-4125-8ea4-2aa99f492b93",
       version: 1,
       procedureKey: "change",
@@ -399,7 +409,9 @@ describe("System workflow application", () => {
     if (started instanceof Error) throw started
     await machine()
     expect(
-      await new ApproveSystemTask(fixture.writer).execute({
+      await new ApproveSystemTask(createContext(fixture.database), {
+        writer: fixture.writer,
+      }).execute({
         caseId: started.workflowCase.id,
         taskKey: "review",
         round: 1,
@@ -424,7 +436,9 @@ describe("System workflow application", () => {
     async (kind) => {
       const fixture = await createFixture()
       const at = new Date(200)
-      const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+      const started = await new StartSystemProcedure(createContext(fixture.database), {
+        writer: fixture.writer,
+      }).execute({
         seriesId: "e84941ec-012d-40ed-8363-5fef80241dfc",
         version: 1,
         procedureKey: "change",
@@ -458,7 +472,9 @@ describe("System workflow application", () => {
           fixture.database,
           "UPDATE system_principals SET created_at = 220, updated_at = 220, revision = revision + 1 WHERE account_id = '97d4c99b-22e3-4895-a7c9-255873cd66da'",
         )
-      const result = await new ApproveSystemTask(fixture.writer).execute({
+      const result = await new ApproveSystemTask(createContext(fixture.database), {
+        writer: fixture.writer,
+      }).execute({
         caseId: started.workflowCase.id,
         taskKey: "review",
         round: 1,
@@ -490,7 +506,9 @@ describe("System workflow application", () => {
   test("上位contextの判断guardが拒否するとTaskと証言を保存しない", async () => {
     const fixture = await createFixture()
     const at = new Date(200)
-    const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+    const started = await new StartSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       seriesId: "febcd2f3-79bb-462d-8fea-ef96f5b6f000",
       version: 1,
       procedureKey: "change",
@@ -509,8 +527,7 @@ describe("System workflow application", () => {
       },
     })
     if (started instanceof Error) throw started
-    const guardedWriter = new SystemD1WorkflowAdapter({
-      env: { DB: fixture.database },
+    const guardedWriter = new SystemD1WorkflowAdapter(createContext(fixture.database)).withGuards({
       decisionGuards: [fixture.database.prepare("SELECT json_extract('', '$')")],
     })
     const command = {
@@ -525,7 +542,11 @@ describe("System workflow application", () => {
       decidedAt: new Date(210),
       nextTask: null,
     }
-    expect(await new ApproveSystemTask(guardedWriter).execute(command)).toBeInstanceOf(Error)
+    expect(
+      await new ApproveSystemTask(createContext(fixture.database), {
+        writer: guardedWriter,
+      }).execute(command),
+    ).toBeInstanceOf(Error)
     expect(
       await fixture.database
         .prepare("SELECT count(*) AS total FROM system_human_attestations")
@@ -539,7 +560,11 @@ describe("System workflow application", () => {
         .prepare("SELECT outcome FROM system_decision_tasks")
         .first<string>("outcome"),
     ).toBeNull()
-    expect(await new ApproveSystemTask(fixture.writer).execute(command)).toEqual({
+    expect(
+      await new ApproveSystemTask(createContext(fixture.database), {
+        writer: fixture.writer,
+      }).execute(command),
+    ).toEqual({
       caseStatus: "approved",
       taskOutcome: "approved",
     })
@@ -548,7 +573,9 @@ describe("System workflow application", () => {
   test("Taskから除外されたAccountは、候補の委任を受けても代理で判断できない", async () => {
     const fixture = await createFixture()
     const at = new Date(200)
-    const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+    const started = await new StartSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       seriesId: "0c9b7c2e-5d0f-4a51-9f4e-3f2a8d6b1c70",
       version: 1,
       procedureKey: "change",
@@ -575,7 +602,9 @@ describe("System workflow application", () => {
           ('5f0d8b9e-2a64-4c1b-9d7e-8a3c6f1e2b40', 'e8bd8dd1-e8a4-4bea-8588-11cca10715ea', 'af28da7a-a120-4992-a8e2-992c936d18f1', 100, 500, 100),
           ('7a1e4c2d-9b38-4f60-8e5a-2d7c9b0f3a61', 'e8bd8dd1-e8a4-4bea-8588-11cca10715ea', '97d4c99b-22e3-4895-a7c9-255873cd66da', 100, 500, 100)`,
     )
-    const proposals = new SystemD1ProposalAdapter({ env: { DB: fixture.database } })
+    const proposals = new SystemD1ProposalAdapter(createContext(fixture.database)).withVisibility(
+      {},
+    )
     const lookup = {
       caseId: started.workflowCase.id,
       taskKey: "review",
@@ -611,7 +640,9 @@ describe("System workflow application", () => {
       decidedAt: new Date(210),
       nextTask: null,
     }
-    const rejected = await new ApproveSystemTask(fixture.writer).execute(command)
+    const rejected = await new ApproveSystemTask(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute(command)
     expect(rejected).toBeInstanceOf(Error)
     if (!(rejected instanceof Error)) throw new Error("expected excluded delegate rejection")
     expect(rejected.message).toContain("invalid human attestation")
@@ -621,7 +652,9 @@ describe("System workflow application", () => {
         .first<number>("total"),
     ).toBe(0)
     expect(
-      await new ApproveSystemTask(fixture.writer).execute({
+      await new ApproveSystemTask(createContext(fixture.database), {
+        writer: fixture.writer,
+      }).execute({
         ...command,
         actorAccountId: zAccountId.parse("97d4c99b-22e3-4895-a7c9-255873cd66da"),
         delegationId: "7a1e4c2d-9b38-4f60-8e5a-2d7c9b0f3a61",
@@ -634,13 +667,11 @@ describe("System workflow application", () => {
     const at = new Date(200)
     const proposalId = proposalIdSchema.parse("e42be528-73db-4ad0-86f3-1083e6a413f2")
     const systemCaseId = systemCaseIdSchema.parse("9055d4a0-416c-40c4-814b-0c6df2d0f691")
-    const started = await new StartSystemProcedure({
+    const started = await new StartSystemProcedure(createContext(fixture.database), {
       writer: fixture.writer,
-      deps: {
-        createProposalId: () => proposalId,
-        createSystemCaseId: () => systemCaseId,
-      },
-    }).run({
+      createProposalId: () => proposalId,
+      createSystemCaseId: () => systemCaseId,
+    }).execute({
       seriesId: "27ea4b6a-6e22-49b1-8303-ea9e8c5416a9",
       version: 1,
       procedureKey: "change",
@@ -668,7 +699,9 @@ describe("System workflow application", () => {
     expect(started.proposal.id).toBe(proposalId)
     expect(started.workflowCase.id).toBe(systemCaseId)
     const next = nextTask(started.workflowCase.id, started.proposal.digest, new Date(220))
-    const first = await new ApproveSystemTask(fixture.writer).execute({
+    const first = await new ApproveSystemTask(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
@@ -690,7 +723,9 @@ describe("System workflow application", () => {
         .first<number>("count"),
     ).toBe(0)
 
-    const second = await new ApproveSystemTask(fixture.writer).execute({
+    const second = await new ApproveSystemTask(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
@@ -712,7 +747,9 @@ describe("System workflow application", () => {
         .first<number>("count"),
     ).toBe(1)
 
-    const final = await new ApproveSystemTask(fixture.writer).execute({
+    const final = await new ApproveSystemTask(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       caseId: started.workflowCase.id,
       taskKey: "final-review",
       round: 1,
@@ -752,7 +789,9 @@ describe("System workflow application", () => {
         "af28da7a-a120-4992-a8e2-992c936d18f1",
         "97d4c99b-22e3-4895-a7c9-255873cd66da",
       ].map((id) => zAccountId.parse(id))
-      const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+      const started = await new StartSystemProcedure(createContext(fixture.database), {
+        writer: fixture.writer,
+      }).execute({
         seriesId: crypto.randomUUID(),
         version: 1,
         procedureKey: "change",
@@ -780,7 +819,9 @@ describe("System workflow application", () => {
         const accountId = accountIds[voter]
         if (accountId === undefined) throw new Error("candidate missing")
         const service =
-          voter === 2 ? new RejectSystemTask(fixture.writer) : new ApproveSystemTask(fixture.writer)
+          voter === 2
+            ? new RejectSystemTask(createContext(fixture.database), { writer: fixture.writer })
+            : new ApproveSystemTask(createContext(fixture.database), { writer: fixture.writer })
         const result = await service.execute({
           caseId: started.workflowCase.id,
           taskKey: "review",
@@ -797,22 +838,24 @@ describe("System workflow application", () => {
           caseStatus: index < 2 || hasNextTask ? "pending" : "approved",
           taskOutcome: index < 2 ? "pending" : "approved",
         })
-        const tasks = await new SystemD1ProposalAdapter({
-          env: { DB: fixture.database },
-        }).listTasks(started.workflowCase.id)
+        const tasks = await new SystemD1ProposalAdapter(createContext(fixture.database)).listTasks(
+          started.workflowCase.id,
+        )
         if (tasks instanceof Error) throw tasks
         expect(tasks).toHaveLength(index === 2 && hasNextTask ? 2 : 1)
       }
-      const attestations = await new SystemD1ProposalAdapter({
-        env: { DB: fixture.database },
-      }).listAttestations(started.workflowCase.id)
+      const attestations = await new SystemD1ProposalAdapter(
+        createContext(fixture.database),
+      ).listAttestations(started.workflowCase.id)
       if (attestations instanceof Error) throw attestations
       expect(attestations.filter((item) => item.action === "reject")).toHaveLength(1)
       if (next !== null) {
         const accountId = next.task.candidateAccountIds[0]
         if (accountId === undefined) throw new Error("final candidate missing")
         expect(
-          await new ApproveSystemTask(fixture.writer).execute({
+          await new ApproveSystemTask(createContext(fixture.database), {
+            writer: fixture.writer,
+          }).execute({
             caseId: started.workflowCase.id,
             taskKey: next.task.key,
             round: next.task.round,
@@ -847,7 +890,9 @@ describe("System workflow application", () => {
         "af28da7a-a120-4992-a8e2-992c936d18f1",
         "97d4c99b-22e3-4895-a7c9-255873cd66da",
       ].map((id) => zAccountId.parse(id))
-      const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+      const started = await new StartSystemProcedure(createContext(fixture.database), {
+        writer: fixture.writer,
+      }).execute({
         seriesId: crypto.randomUUID(),
         version: 1,
         procedureKey: "change",
@@ -873,8 +918,8 @@ describe("System workflow application", () => {
         if (accountId === undefined) throw new Error("candidate missing")
         const service =
           action === "return"
-            ? new ReturnSystemTask(fixture.writer)
-            : new RejectSystemTask(fixture.writer)
+            ? new ReturnSystemTask(createContext(fixture.database), { writer: fixture.writer })
+            : new RejectSystemTask(createContext(fixture.database), { writer: fixture.writer })
         const result = await service.execute({
           caseId: started.workflowCase.id,
           taskKey: "review",
@@ -891,9 +936,9 @@ describe("System workflow application", () => {
               : nextTask(started.workflowCase.id, started.proposal.digest, new Date(220)),
         })
         expect(result).toEqual({ caseStatus: outcomes[index], taskOutcome: outcomes[index] })
-        const tasks = await new SystemD1ProposalAdapter({
-          env: { DB: fixture.database },
-        }).listTasks(started.workflowCase.id)
+        const tasks = await new SystemD1ProposalAdapter(createContext(fixture.database)).listTasks(
+          started.workflowCase.id,
+        )
         if (tasks instanceof Error) throw tasks
         expect(tasks).toHaveLength(1)
       }
@@ -903,7 +948,9 @@ describe("System workflow application", () => {
   test("停止Accountの候補と判断を原子的に拒否する", async () => {
     const fixture = await createFixture()
     const at = new Date(200)
-    const invalidStart = await new StartSystemProcedure({ writer: fixture.writer }).run({
+    const invalidStart = await new StartSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       seriesId: "9e0a9532-67eb-43c8-88eb-4548510a022c",
       version: 1,
       procedureKey: "change",
@@ -932,8 +979,10 @@ describe("System workflow application", () => {
 
   test("修正再提出は旧Caseを閉じ、同じ公開番号の新しい提案版を作る", async () => {
     const fixture = await createFixture()
-    const start = new StartSystemProcedure({ writer: fixture.writer })
-    const first = await start.run({
+    const start = new StartSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    })
+    const first = await start.execute({
       seriesId: "c3414ee2-d07f-4548-8139-61c82a56019d",
       version: 1,
       procedureKey: "change",
@@ -953,7 +1002,7 @@ describe("System workflow application", () => {
     })
     if (first instanceof Error) throw first
 
-    const second = await start.run({
+    const second = await start.execute({
       seriesId: first.proposal.seriesId,
       version: 2,
       procedureKey: "change",
@@ -977,7 +1026,9 @@ describe("System workflow application", () => {
     await fixture.database
       .prepare("INSERT INTO system_procedure_numbers (procedure_key) VALUES ('change')")
       .run()
-    const proposals = new SystemD1ProposalAdapter({ env: { DB: fixture.database } })
+    const proposals = new SystemD1ProposalAdapter(createContext(fixture.database)).withVisibility(
+      {},
+    )
     expect(await proposals.findByNumber(first.number)).toMatchObject({
       version: 2,
       bodyJson: '{"amount":20}',
@@ -995,8 +1046,7 @@ describe("System workflow application", () => {
     for (const version of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
       expect(await proposals.findByNumber(first.number, version)).toBeInstanceOf(Error)
     }
-    const hidden = new SystemD1ProposalAdapter({
-      env: { DB: fixture.database },
+    const hidden = new SystemD1ProposalAdapter(createContext(fixture.database)).withVisibility({
       visibleCompletionOperationKeys: [],
     })
     expect(await hidden.findByNumber(first.number, 1)).toBeNull()
@@ -1015,7 +1065,9 @@ describe("System workflow application", () => {
 
   test("取下げは提案を削除せず未完了TaskとCaseを閉じる", async () => {
     const fixture = await createFixture()
-    const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+    const started = await new StartSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       seriesId: "a249668e-00e4-41ad-88ba-8fc708fedc80",
       version: 1,
       procedureKey: "change",
@@ -1036,7 +1088,9 @@ describe("System workflow application", () => {
     if (started instanceof Error) throw started
 
     expect(
-      await new CancelSystemProcedure(fixture.writer).run({
+      await new CancelSystemProcedure(createContext(fixture.database), {
+        writer: fixture.writer,
+      }).execute({
         number: started.number,
         createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
         cancelledAt: new Date(210),
@@ -1058,7 +1112,9 @@ describe("System workflow application", () => {
   test("否定判断を証拠と同時に確定し、後続Taskを開かない", async () => {
     const fixture = await createFixture()
     const at = new Date(200)
-    const started = await new StartSystemProcedure({ writer: fixture.writer }).run({
+    const started = await new StartSystemProcedure(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       seriesId: "c8ef6f51-fc76-49a0-86ce-5ae4bca6f4d7",
       version: 1,
       procedureKey: "change",
@@ -1078,7 +1134,9 @@ describe("System workflow application", () => {
     })
     if (started instanceof Error) throw started
 
-    const rejected = await new RejectSystemTask(fixture.writer).execute({
+    const rejected = await new RejectSystemTask(createContext(fixture.database), {
+      writer: fixture.writer,
+    }).execute({
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,

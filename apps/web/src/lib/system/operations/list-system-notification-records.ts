@@ -1,4 +1,5 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
   SystemNotificationRepository,
   type SystemNotificationRecord,
@@ -13,7 +14,9 @@ export async function listSystemNotificationRecords(
     deliveryId?: string
   }>,
 ): Promise<ReadonlyArray<SystemNotificationRecord> | Error> {
-  return new SystemNotificationRepository({
-    context: { env: { DB: input.database } },
-  }).listRecordsForAccount(input.recipientAccountId, input.read ?? null, input.deliveryId ?? null)
+  return new SystemNotificationRepository(createContext(input.database)).listRecordsForAccount(
+    input.recipientAccountId,
+    input.read ?? null,
+    input.deliveryId ?? null,
+  )
 }

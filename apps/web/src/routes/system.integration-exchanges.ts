@@ -1,6 +1,6 @@
 /** /system/integration-exchanges */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { CreateIntegrationExchange } from "@open-base/core/system/integration/application/integration/create-integration-exchange"
 import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
@@ -34,9 +34,8 @@ export const GET = systemFactory.createHandlers(
     ) {
       throw new SystemForbiddenError()
     }
-    const exchanges = await new SystemIntegrationExchangeRepository({
-      env: { DB: context.env.DB },
-    }).findMany(connectorId)
+    const systemIntegrationExchangeRepository = new SystemIntegrationExchangeRepository(context)
+    const exchanges = await systemIntegrationExchangeRepository.findMany(connectorId)
     if (exchanges instanceof Error) throw new SystemIntegrationUnavailableError(exchanges)
     return context.json({ exchanges: exchanges.map(systemIntegrationExchangeResponse) }, 200)
   },
@@ -81,14 +80,14 @@ export const POST = systemFactory.createHandlers(
       createdAt: now,
       updatedAt: now,
       completedAt: null,
-    }
+    } as const
     const exchange = IntegrationExchangeEntity.create(input)
     if (exchange instanceof Error) throw new SystemIntegrationInvalidError(exchange)
     const after = StableSystemAuditJsonValue.create(systemIntegrationExchangeResponse(exchange))
     if (after === null || after instanceof Error) {
       throw new SystemIntegrationUnavailableError(after)
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemIntegrationExchangeCreated,
       targetType: "system:integration_exchange",
@@ -102,13 +101,14 @@ export const POST = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
-    const systemContext = { env: { DB: context.env.DB } }
-    const repository = new SystemIntegrationExchangeRepository(systemContext)
-    const auditStatements = new SystemAuditEventRepository(systemContext).prepareAppend(event)
-    const result = await new CreateIntegrationExchange({
+    const repository = new SystemIntegrationExchangeRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const createIntegrationExchange = new CreateIntegrationExchange(context, {
       write: (value, expectedExchange) =>
         repository.write(value, expectedExchange, auditStatements),
-    }).execute(input)
+    })
+    const result = await createIntegrationExchange.execute(input)
     if (result instanceof Error) throw new SystemIntegrationInvalidError(result)
     if (result.kind === "conflict") throw new SystemIntegrationConflictError()
     if (result.kind === "unavailable") throw new SystemIntegrationUnavailableError(result.cause)

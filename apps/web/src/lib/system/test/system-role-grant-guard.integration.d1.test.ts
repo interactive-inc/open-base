@@ -1,7 +1,8 @@
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
-import { prepareSystemRoleGrantGuard } from "@/lib/system/operations/prepare-system-role-grant-guard"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { SystemRoleGrantGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-role-grant-guard.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { integer, sqliteTable } from "drizzle-orm/sqlite-core"
 import { eq } from "drizzle-orm"
@@ -31,8 +32,8 @@ test("Account 停止・role 変更・禁止権限の追加後は同じ batch の
   const orm = drizzle(database)
   const write = orm.update(effect).set({ value: 1 }).where(eq(effect.id, 1))
   const guard = (roleId = "a290ac92-bf4b-434b-8443-8b6ceeb1cb85") => {
-    const statement = prepareSystemRoleGrantGuard({
-      database,
+    const grantGuard = new SystemRoleGrantGuardAdapter(createContext(database))
+    const statement = grantGuard.prepare({
       accountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
       roleId,
       resourceType: "example:facility",

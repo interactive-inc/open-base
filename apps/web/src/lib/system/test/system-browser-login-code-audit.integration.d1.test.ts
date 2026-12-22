@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { zSessionFamilyId } from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zSessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
 import { CreateSystemBrowserLoginCode } from "@open-base/core/system/identity/application/auth/create-system-browser-login-code"
 import { ConsumeSystemBrowserLoginCodeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/consume-system-browser-login-code.adapter"
 import { CreateSystemBrowserLoginCodeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-browser-login-code.adapter"
@@ -45,14 +46,16 @@ describe("System browser login code audit", () => {
     const context = { env: { DB: database } }
 
     expect(
-      await new CreateSystemBrowserLoginCodeAdapter(context).createSystemBrowserLoginCode({
+      await new CreateSystemBrowserLoginCodeAdapter(
+        createContext(context.env.DB),
+      ).createSystemBrowserLoginCode({
         codeHash,
         origin,
         createdAt,
         expiresAt,
       }),
     ).toBe("created")
-    const consumer = new ConsumeSystemBrowserLoginCodeAdapter(context)
+    const consumer = new ConsumeSystemBrowserLoginCodeAdapter(createContext(context.env.DB))
     expect(await consumer.consumeSystemBrowserLoginCode(codeHash, new Date(2_000))).toEqual({
       accountId,
       tokenVersion: 0,
@@ -83,7 +86,9 @@ describe("System browser login code audit", () => {
   test("失効済みcodeは消費も監査もしない", async () => {
     const database = await createDatabase()
     const context = { env: { DB: database } }
-    await new CreateSystemBrowserLoginCodeAdapter(context).createSystemBrowserLoginCode({
+    await new CreateSystemBrowserLoginCodeAdapter(
+      createContext(context.env.DB),
+    ).createSystemBrowserLoginCode({
       codeHash,
       origin,
       createdAt,
@@ -91,10 +96,9 @@ describe("System browser login code audit", () => {
     })
 
     expect(
-      await new ConsumeSystemBrowserLoginCodeAdapter(context).consumeSystemBrowserLoginCode(
-        codeHash,
-        expiresAt,
-      ),
+      await new ConsumeSystemBrowserLoginCodeAdapter(
+        createContext(context.env.DB),
+      ).consumeSystemBrowserLoginCode(codeHash, expiresAt),
     ).toBeNull()
     expect(await readAudits(database)).toHaveLength(1)
   })
@@ -108,7 +112,9 @@ describe("System browser login code audit", () => {
     )
 
     expect(
-      await new CreateSystemBrowserLoginCodeAdapter(context).createSystemBrowserLoginCode({
+      await new CreateSystemBrowserLoginCodeAdapter(
+        createContext(context.env.DB),
+      ).createSystemBrowserLoginCode({
         codeHash,
         origin,
         createdAt,
@@ -131,7 +137,9 @@ describe("System browser login code audit", () => {
     await execSql(database, "DROP TABLE system_audit_events;")
 
     expect(
-      await new CreateSystemBrowserLoginCodeAdapter(context).createSystemBrowserLoginCode({
+      await new CreateSystemBrowserLoginCodeAdapter(
+        createContext(context.env.DB),
+      ).createSystemBrowserLoginCode({
         codeHash,
         origin,
         createdAt,
@@ -139,10 +147,9 @@ describe("System browser login code audit", () => {
       }),
     ).toBeInstanceOf(Error)
     expect(
-      await new ConsumeSystemBrowserLoginCodeAdapter(context).consumeSystemBrowserLoginCode(
-        "b".repeat(64),
-        new Date(2_000),
-      ),
+      await new ConsumeSystemBrowserLoginCodeAdapter(
+        createContext(context.env.DB),
+      ).consumeSystemBrowserLoginCode("b".repeat(64), new Date(2_000)),
     ).toBeInstanceOf(Error)
     expect(
       await database
@@ -167,9 +174,9 @@ describe("System browser login code audit", () => {
       await insertFamilySession(database, 900)
 
       expect(
-        await new CreateSystemBrowserLoginCodeAdapter({
-          env: { DB: database },
-        }).createSystemBrowserLoginCode({
+        await new CreateSystemBrowserLoginCodeAdapter(
+          createContext(database),
+        ).createSystemBrowserLoginCode({
           codeHash,
           origin: { ...origin, sessionFamilyId: familyId },
           createdAt,
@@ -185,7 +192,9 @@ describe("System browser login code audit", () => {
       await insertFamilySession(database, 1_500)
 
       expect(
-        await new CreateSystemBrowserLoginCodeAdapter(context).createSystemBrowserLoginCode({
+        await new CreateSystemBrowserLoginCodeAdapter(
+          createContext(context.env.DB),
+        ).createSystemBrowserLoginCode({
           codeHash,
           origin: { ...origin, sessionFamilyId: familyId },
           createdAt,
@@ -193,10 +202,9 @@ describe("System browser login code audit", () => {
         }),
       ).toBe("created")
       expect(
-        await new ConsumeSystemBrowserLoginCodeAdapter(context).consumeSystemBrowserLoginCode(
-          codeHash,
-          new Date(2_000),
-        ),
+        await new ConsumeSystemBrowserLoginCodeAdapter(
+          createContext(context.env.DB),
+        ).consumeSystemBrowserLoginCode(codeHash, new Date(2_000)),
       ).toEqual({ accountId, tokenVersion: 0, sessionFamilyActive: false })
     })
   })
@@ -212,9 +220,9 @@ describe("System browser login code audit", () => {
          VALUES ('8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d', '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f', 'Service key', '${"d".repeat(64)}', 'active', 1, 1);`,
     )
 
-    const creation = await new CreateSystemBrowserLoginCode({
-      env: { DB: database },
-      var: { now: () => createdAt },
+    const context = createContext(database, () => createdAt)
+    const creation = await new CreateSystemBrowserLoginCode(context, {
+      loginCodes: new CreateSystemBrowserLoginCodeAdapter(context),
     }).execute({
       authentication: {
         accountId,

@@ -24,17 +24,17 @@ const exchangePropsSchema = z
   })
   .strict()
 
-type ExchangeProps = z.output<typeof exchangePropsSchema>
+type Props = z.output<typeof exchangePropsSchema>
 
 /** payloadを保持せずdigest・試行・結果を追跡する外部交換。 */
 export class IntegrationExchangeEntity {
   readonly id: string
   readonly connectorId: string
-  readonly direction: ExchangeProps["direction"]
+  readonly direction: Props["direction"]
   readonly operationKey: string
   readonly idempotencyKey: string
   readonly payloadDigest: string
-  readonly status: ExchangeProps["status"]
+  readonly status: Props["status"]
   readonly attempt: number
   readonly externalReference: string | null
   readonly lastErrorCode: string | null
@@ -42,7 +42,7 @@ export class IntegrationExchangeEntity {
   readonly #updatedAtEpochMilliseconds: number
   readonly #completedAtEpochMilliseconds: number | null
 
-  private constructor(props: ExchangeProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.connectorId = props.connectorId
     this.direction = props.direction
@@ -83,7 +83,7 @@ export class IntegrationExchangeEntity {
   }
 
   transition(
-    nextStatus: ExchangeProps["status"],
+    nextStatus: Props["status"],
     at: Date,
     details: Readonly<{ externalReference: string | null; errorCode: string | null }>,
   ): IntegrationExchangeEntity | InvalidSystemIntegrationError {
@@ -104,7 +104,7 @@ export class IntegrationExchangeEntity {
     })
   }
 
-  private toProps(): ExchangeProps {
+  private toProps(): Props {
     return {
       id: this.id,
       connectorId: this.connectorId,
@@ -123,7 +123,7 @@ export class IntegrationExchangeEntity {
   }
 }
 
-function hasCanonicalChronology(props: ExchangeProps): boolean {
+function hasCanonicalChronology(props: Props): boolean {
   const createdAt = props.createdAt.getTime()
   const updatedAt = props.updatedAt.getTime()
   const completedAt = props.completedAt?.getTime() ?? null
@@ -132,10 +132,7 @@ function hasCanonicalChronology(props: ExchangeProps): boolean {
   return completedAt === null || completedAt >= createdAt
 }
 
-function isAllowedTransition(
-  current: ExchangeProps["status"],
-  next: ExchangeProps["status"],
-): boolean {
+function isAllowedTransition(current: Props["status"], next: Props["status"]): boolean {
   if (current === "pending") return next !== "pending"
   if (current === "failed") return next === "pending"
   return false

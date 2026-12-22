@@ -1,13 +1,14 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/notifications/mark-system-notification-read"
 import { PublishSystemNotification } from "@open-base/core/system/notification/application/notifications/publish-system-notification"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
-import { prepareSystemNotificationPublicationBatch } from "@/lib/system/operations/prepare-system-notification-publication-batch"
+import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
 import { listExistingSystemNotificationPublicationKeys } from "@/lib/system/operations/list-existing-system-notification-publications"
 import { listSystemNotificationRecords } from "@/lib/system/operations/list-system-notification-records"
 import { markSelectedSystemNotificationRecordsRead } from "@/lib/system/operations/mark-selected-system-notification-records-read"
@@ -168,7 +169,8 @@ describe("canonical System Notification Application + D1 repository", () => {
         },
       ],
     }
-    const statements = prepareSystemNotificationPublicationBatch(input)
+    const batch = new SystemNotificationPublicationBatch(createContext(database))
+    const statements = batch.execute(input.publications)
     if (statements instanceof Error) throw statements
     expect(statements).toHaveLength(4)
     await database.batch([
@@ -183,12 +185,7 @@ describe("canonical System Notification Application + D1 repository", () => {
         .prepare("SELECT count(*) FROM system_notification_deliveries")
         .first<number>("count(*)"),
     ).toBe(1)
-    expect(
-      prepareSystemNotificationPublicationBatch({
-        ...input,
-        publications: [{ ...input.publications[0]!, deliveries: [] }],
-      }),
-    ).toBeInstanceOf(Error)
+    expect(batch.execute([{ ...input.publications[0]!, deliveries: [] }])).toBeInstanceOf(Error)
   })
 
   test("複数のMessageとDeliveryを件数非依存の4 queryで原子的にpublish・retryする", async () => {
@@ -213,7 +210,7 @@ describe("canonical System Notification Application + D1 repository", () => {
           .bind(accountId),
       ),
     )
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
+    const repository = new SystemNotificationRepository(createContext(database))
     const publications = accounts.map((accountId, index) => {
       const message = createMessage(
         `message-${index + 1}`,
@@ -292,7 +289,7 @@ describe("canonical System Notification Application + D1 repository", () => {
         ]),
       }
     })
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
+    const repository = new SystemNotificationRepository(createContext(database))
     const statements = repository.preparePublishBatch(publications)
     if (statements instanceof Error) throw statements
     await expect(
@@ -317,7 +314,7 @@ describe("canonical System Notification Application + D1 repository", () => {
     const database = await createLocalD1Database({ schema: notificationSchema })
     await insertAccount(database, "account-one", "active")
     await insertAccount(database, "account-two", "active")
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
+    const repository = new SystemNotificationRepository(createContext(database))
     const original = createScopedMessage("original-message", "care:shift:batch-retry")
     const first = repository.preparePublishBatch([
       {
@@ -424,8 +421,10 @@ describe("canonical System Notification Application + D1 repository", () => {
         }),
       ),
     )
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
-    const publish = new PublishSystemNotification({ notificationRepository: repository })
+    const repository = new SystemNotificationRepository(createContext(database))
+    const publish = new PublishSystemNotification(createContext(database), {
+      notificationRepository: repository,
+    })
 
     queryCount = 0
     expect(await publish.execute({ message, deliveries })).toEqual({ kind: "published" })
@@ -455,8 +454,10 @@ describe("canonical System Notification Application + D1 repository", () => {
         recipientAccountId: "account-suspended",
       }),
     ])
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
-    const publish = new PublishSystemNotification({ notificationRepository: repository })
+    const repository = new SystemNotificationRepository(createContext(database))
+    const publish = new PublishSystemNotification(createContext(database), {
+      notificationRepository: repository,
+    })
 
     expect(await publish.execute({ message, deliveries })).toBeInstanceOf(Error)
     expect(
@@ -474,8 +475,10 @@ describe("canonical System Notification Application + D1 repository", () => {
   test("同じpublication keyの再送は元のMessageとDeliveryへ収束する", async () => {
     const database = await createLocalD1Database({ schema: notificationSchema })
     await insertAccount(database, "4f810255-55d5-43c8-b43f-2df5e7bf5a3c", "active")
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
-    const publish = new PublishSystemNotification({ notificationRepository: repository })
+    const repository = new SystemNotificationRepository(createContext(database))
+    const publish = new PublishSystemNotification(createContext(database), {
+      notificationRepository: repository,
+    })
     const first = createMessage("message-original", "system:test:publication-1", "source-1")
     const firstDeliveries = createDeliveryBatch([
       createDelivery({
@@ -521,8 +524,10 @@ describe("canonical System Notification Application + D1 repository", () => {
     const database = await createLocalD1Database({ schema: notificationSchema })
     await insertAccount(database, "4f810255-55d5-43c8-b43f-2df5e7bf5a3c", "active")
     await insertAccount(database, "account-extra", "active")
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
-    const publish = new PublishSystemNotification({ notificationRepository: repository })
+    const repository = new SystemNotificationRepository(createContext(database))
+    const publish = new PublishSystemNotification(createContext(database), {
+      notificationRepository: repository,
+    })
     const original = createMessage("message-original", "system:test:publication-2", "source-2")
     const originalDeliveries = createDeliveryBatch([
       createDelivery({
@@ -595,9 +600,11 @@ describe("canonical System Notification Application + D1 repository", () => {
         recipientAccountId: "account-suspended",
       }),
     ])
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
+    const repository = new SystemNotificationRepository(createContext(database))
     expect(
-      await new PublishSystemNotification({ notificationRepository: repository }).execute({
+      await new PublishSystemNotification(createContext(database), {
+        notificationRepository: repository,
+      }).execute({
         message,
         deliveries,
       }),
@@ -617,8 +624,10 @@ describe("canonical System Notification Application + D1 repository", () => {
   test("優先度・opaque action・resource scopeを保存し、属性を変えた再送は拒否する", async () => {
     const database = await createLocalD1Database({ schema: notificationSchema })
     await insertAccount(database, "4f810255-55d5-43c8-b43f-2df5e7bf5a3c", "active")
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
-    const publish = new PublishSystemNotification({ notificationRepository: repository })
+    const repository = new SystemNotificationRepository(createContext(database))
+    const publish = new PublishSystemNotification(createContext(database), {
+      notificationRepository: repository,
+    })
     const message = createScopedMessage("message-scoped", "care:shift:reminder-1")
     const deliveries = createDeliveryBatch([
       createDelivery({
@@ -697,9 +706,11 @@ describe("canonical System Notification Application + D1 repository", () => {
         recipientAccountId: "account-suspended",
       }),
     ])
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
+    const repository = new SystemNotificationRepository(createContext(database))
     expect(
-      await new PublishSystemNotification({ notificationRepository: repository }).execute({
+      await new PublishSystemNotification(createContext(database), {
+        notificationRepository: repository,
+      }).execute({
         message,
         deliveries,
       }),
@@ -728,9 +739,13 @@ describe("canonical System Notification Application + D1 repository", () => {
         recipientAccountId: "4f810255-55d5-43c8-b43f-2df5e7bf5a3c",
       }),
     ])
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
-    const publish = new PublishSystemNotification({ notificationRepository: repository })
-    const markRead = new MarkSystemNotificationRead({ notificationRepository: repository })
+    const repository = new SystemNotificationRepository(createContext(database))
+    const publish = new PublishSystemNotification(createContext(database), {
+      notificationRepository: repository,
+    })
+    const markRead = new MarkSystemNotificationRead(createContext(database), {
+      notificationRepository: repository,
+    })
     const ownerAccountId = zAccountId.parse("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
     const otherAccountId = zAccountId.parse("cd2c4c4e-c038-4a89-8411-6f779077ac7e")
 
@@ -788,7 +803,7 @@ describe("canonical System Notification Application + D1 repository", () => {
     const database = await createLocalD1Database({ schema: notificationSchema })
     await insertAccount(database, "4f810255-55d5-43c8-b43f-2df5e7bf5a3c", "active")
     await insertAccount(database, "cd2c4c4e-c038-4a89-8411-6f779077ac7e", "active")
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
+    const repository = new SystemNotificationRepository(createContext(database))
 
     for (const [index, accountId] of [
       "4f810255-55d5-43c8-b43f-2df5e7bf5a3c",
@@ -804,7 +819,9 @@ describe("canonical System Notification Application + D1 repository", () => {
         }),
       ])
       expect(
-        await new PublishSystemNotification({ notificationRepository: repository }).execute({
+        await new PublishSystemNotification(createContext(database), {
+          notificationRepository: repository,
+        }).execute({
           message,
           deliveries,
         }),
@@ -849,7 +866,7 @@ describe("canonical System Notification Application + D1 repository", () => {
   test("dismiss後の同一publication再送はDeliveryを復活させない", async () => {
     const database = await createLocalD1Database({ schema: notificationSchema })
     await insertAccount(database, "4f810255-55d5-43c8-b43f-2df5e7bf5a3c", "active")
-    const repository = new SystemNotificationRepository({ context: { env: { DB: database } } })
+    const repository = new SystemNotificationRepository(createContext(database))
     const message = createMessage("dismiss-message", "system:test:dismiss-1", "source-dismiss")
     const deliveries = createDeliveryBatch([
       createDelivery({
@@ -859,7 +876,9 @@ describe("canonical System Notification Application + D1 repository", () => {
       }),
     ])
     expect(
-      await new PublishSystemNotification({ notificationRepository: repository }).execute({
+      await new PublishSystemNotification(createContext(database), {
+        notificationRepository: repository,
+      }).execute({
         message,
         deliveries,
       }),

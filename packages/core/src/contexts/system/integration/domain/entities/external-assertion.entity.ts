@@ -15,7 +15,7 @@ const assertionPropsSchema = z
   })
   .strict()
 
-type AssertionProps = z.output<typeof assertionPropsSchema>
+type Props = z.output<typeof assertionPropsSchema>
 
 /** 外部側が表明したsemantic key・version・digestのimmutable evidence。 */
 export class ExternalAssertionEntity {
@@ -28,7 +28,7 @@ export class ExternalAssertionEntity {
   readonly #observedAtEpochMilliseconds: number
   readonly #receivedAtEpochMilliseconds: number
 
-  private constructor(props: AssertionProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.connectorId = props.connectorId
     this.exchangeId = props.exchangeId

@@ -1,3 +1,5 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import {
@@ -21,15 +23,16 @@ async function createFixture(): Promise<{
   const database = await createLocalD1Database({
     schema: [schema, integrationSchema, principalSchema].join("\n"),
   })
-  const repository = new D1SystemRootBootstrapAdapter({
-    env: { DB: database },
-  })
+  const repository = new D1SystemRootBootstrapAdapter(createContext(database))
   const passwordHasher: SystemPasswordHasher = {
     hash: async () => passwordHash,
   }
 
   return {
-    application: new BootstrapSystemRoot({ passwordHasher, repository }),
+    application: new BootstrapSystemRoot(createContext(database), {
+      passwordHasher,
+      rootBootstrapAdapter: repository,
+    }),
     database,
     repository,
   }
@@ -307,7 +310,10 @@ describe("System root bootstrap", () => {
         return new Error("must not be called")
       },
     }
-    const application = new BootstrapSystemRoot({ passwordHasher, repository })
+    const application = new BootstrapSystemRoot(unitContext, {
+      passwordHasher,
+      rootBootstrapAdapter: repository,
+    })
 
     expect(
       await application.execute({

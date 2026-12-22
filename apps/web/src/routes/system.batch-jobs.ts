@@ -1,6 +1,6 @@
 /** /system/batch-jobs */
 import { ReadSystemBatchJobsAdapter } from "@open-base/core/system/delivery/infrastructure/adapters/batch/read-system-batch-jobs.adapter"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
 import { SystemBatchUnavailableError, SystemForbiddenError } from "@/lib/system/errors"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -26,9 +26,8 @@ export const GET = systemFactory.createHandlers(
     }
 
     const query = context.req.valid("query")
-    const page = await new ReadSystemBatchJobsAdapter({
-      env: { DB: context.env.DB },
-    }).readSystemBatchJobs(query)
+    const readSystemBatchJobsAdapter = new ReadSystemBatchJobsAdapter(context)
+    const page = await readSystemBatchJobsAdapter.readSystemBatchJobs(query)
     if (page instanceof Error) throw new SystemBatchUnavailableError(page)
 
     return context.json(

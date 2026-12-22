@@ -115,7 +115,7 @@ function toPayload(
 }
 
 /** Message、scope、Deliveryを4 SQL statementで作り、同一batchの業務変更も全rollback可能にする。 */
-export function prepareSystemNotificationPublicationBatch(
+export function publicationStatements(
   database: D1Database,
   publications: ReadonlyArray<SystemNotificationPublication>,
 ): ReadonlyArray<D1PreparedStatement> | Error {

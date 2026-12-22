@@ -1,15 +1,18 @@
+import type { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
-import type { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 
-type Props = Readonly<{
-  notificationRepository: Pick<SystemNotificationRepository, "publish">
+type Deps = Readonly<{
+  notificationRepository: SystemNotificationRepository
 }>
 
-export type PublishSystemNotificationCommand = Readonly<{
+type Props = Readonly<{
   message: NotificationMessageEntity
   deliveries: NotificationDeliveryBatchValue
 }>
+
+export type PublishSystemNotificationCommand = Props
 
 export type PublishSystemNotificationRejection =
   | "already_read"
@@ -21,12 +24,13 @@ export type PublishSystemNotificationRejection =
 export type PublishSystemNotificationResult =
   | Readonly<{ kind: "published" }>
   | Readonly<{ kind: "rejected"; reason: PublishSystemNotificationRejection }>
-type PublishSystemNotificationContext = Props
-type Context = PublishSystemNotificationContext
 
 /** immutable Messageを具体的なAccount Deliveryへ不可分にfan-outする。 */
 export class PublishSystemNotification {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
@@ -36,23 +40,21 @@ export class PublishSystemNotification {
     return Object.freeze({ kind: "rejected" as const, reason })
   }
 
-  async execute(
-    command: PublishSystemNotificationCommand,
-  ): Promise<PublishSystemNotificationResult | Error> {
+  async execute(props: Props): Promise<PublishSystemNotificationResult | Error> {
     if (
-      !(command.message instanceof NotificationMessageEntity) ||
-      !(command.deliveries instanceof NotificationDeliveryBatchValue)
+      !(props.message instanceof NotificationMessageEntity) ||
+      !(props.deliveries instanceof NotificationDeliveryBatchValue)
     ) {
       return PublishSystemNotification.rejected("invalid_shape")
     }
-    if (command.deliveries.deliveries.length === 0) {
+    if (props.deliveries.deliveries.length === 0) {
       return PublishSystemNotification.rejected("empty_deliveries")
     }
 
-    const messageCreatedAt = command.message.createdAt.getTime()
+    const messageCreatedAt = props.message.createdAt.getTime()
 
-    for (const delivery of command.deliveries.deliveries) {
-      if (delivery.messageId !== command.message.id) {
+    for (const delivery of props.deliveries.deliveries) {
+      if (delivery.messageId !== props.message.id) {
         return PublishSystemNotification.rejected("message_mismatch")
       }
       if (delivery.isRead) return PublishSystemNotification.rejected("already_read")
@@ -61,9 +63,9 @@ export class PublishSystemNotification {
       }
     }
 
-    const publicationError = await this.c.notificationRepository.publish(
-      command.message,
-      command.deliveries,
+    const publicationError = await this.deps.notificationRepository.publish(
+      props.message,
+      props.deliveries,
     )
     if (publicationError instanceof Error) return publicationError
 

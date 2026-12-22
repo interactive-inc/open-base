@@ -1,3 +1,5 @@
+import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-support"
@@ -6,14 +8,14 @@ import { drizzle } from "drizzle-orm/d1"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/attachments/store-attachment"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/create-attachment-preservation"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/attachments/errors"
-import { decryptAttachment } from "@open-base/core/system/attachment/application/attachments/lib/decrypt-attachment"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { decryptAttachment } from "@open-base/core/system/attachment/lib/encryption/decrypt-attachment"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/workflow/reject-system-task"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
@@ -21,8 +23,8 @@ import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrast
 import { systemAttachmentSchema } from "@open-base/core/database/schema/system/attachment/system-attachment"
 import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
 import { executeSystemAttachmentErasure } from "@/lib/system/operations/execute-system-attachment-erasure"
-import { prepareSystemAttachmentErasureDecisionAudit } from "@/lib/system/operations/prepare-system-attachment-erasure-decision-audit"
-import { prepareSystemAttachmentErasureRequest } from "@/lib/system/operations/prepare-system-attachment-erasure-request"
+import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-decision-audit.adapter"
+import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-request.adapter"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
@@ -51,7 +53,11 @@ async function createFixture() {
   const bucket = new SystemAttachmentTestBucket()
   const db = await createSystemAttachmentTestDatabase()
   const context = {
-    var: { database: drizzle(db, { schema: { ...systemCoreSchema, ...systemAttachmentSchema } }) },
+    var: {
+      ...createContext(db).var,
+      attachmentScanner: undefined,
+      database: drizzle(db, { schema: { ...systemCoreSchema, ...systemAttachmentSchema } }),
+    },
     env: {
       DB: db,
       ATTACHMENTS: bucket as unknown as R2Bucket,
@@ -111,7 +117,10 @@ async function createFixture() {
   )
 
   const store = async (fileName: string) => {
-    const stored = await new StoreAttachment(context).run({
+    const stored = await new StoreAttachment(context, {
+      writer: new StoreEncryptedAttachmentAdapter(context),
+      storage: context,
+    }).execute({
       ownerAccountId: subjectAccountId,
       fileName,
       contentType: "application/pdf",
@@ -121,8 +130,9 @@ async function createFixture() {
     if (stored instanceof Error) throw stored
     return stored.id
   }
+  const erasureRequest = new AttachmentErasureRequestAdapter(context)
   const request = (accountId: string, scope: unknown, requestId: string = crypto.randomUUID()) =>
-    prepareSystemAttachmentErasureRequest(context, {
+    erasureRequest.build({
       authentication: authentication(accountId),
       requestId,
       scope,
@@ -132,9 +142,11 @@ async function createFixture() {
   const start = async (accountId: string, scope: unknown) => {
     const prepared = await request(accountId, scope)
     if (prepared instanceof Error) throw prepared
-    const started = await new StartSystemProcedure({
-      writer: new SystemD1WorkflowAdapter({ env: context.env, startGuards: prepared.startGuards }),
-    }).run({
+    const started = await new StartSystemProcedure(context, {
+      writer: new SystemD1WorkflowAdapter(context).withGuards({
+        startGuards: prepared.startGuards,
+      }),
+    }).execute({
       seriesId: prepared.seriesId,
       version: 1,
       procedureKey: "personal-data-erasure",
@@ -169,13 +181,14 @@ async function createFixture() {
     return { prepared, started }
   }
   const proposal = async (number: number) => {
-    const found = await new SystemD1ProposalAdapter({ env: context.env }).findByNumber(number)
+    const found = await new SystemD1ProposalAdapter(context).findByNumber({}, number)
     if (found instanceof Error || found === null) throw new Error("proposal missing")
     return found
   }
   const decide = async (number: number, action: "approve" | "reject") => {
     const current = await proposal(number)
-    const audit = prepareSystemAttachmentErasureDecisionAudit(context, {
+    const erasureAudit = new AttachmentErasureDecisionAuditAdapter(context)
+    const audit = erasureAudit.build({
       proposal: current,
       actorAccountId: reviewerAccountId,
       representedAccountId: reviewerAccountId,
@@ -185,7 +198,9 @@ async function createFixture() {
       decidedAt: now,
     })
     if (audit instanceof Error) throw audit
-    const writer = new SystemD1WorkflowAdapter({ env: context.env, decisionEffects: audit })
+    const writer = new SystemD1WorkflowAdapter(context).withGuards({
+      decisionEffects: audit,
+    })
     const command = {
       caseId: systemCaseIdSchema.parse(current.caseId),
       taskKey: "review",
@@ -200,8 +215,8 @@ async function createFixture() {
     }
     const decided =
       action === "approve"
-        ? await new ApproveSystemTask(writer).execute(command)
-        : await new RejectSystemTask(writer).execute(command)
+        ? await new ApproveSystemTask(context, { writer }).execute(command)
+        : await new RejectSystemTask(context, { writer }).execute(command)
     if (decided instanceof Error) throw decided
   }
   const execute = async (accountId: string, number: number) =>
@@ -227,20 +242,21 @@ async function createFixture() {
     ).results
   const preserve = async (attachmentId: string) => {
     const current = await row(attachmentId)
-    const created = await new CreateAttachmentPreservation({
-      repository: new AttachmentPreservationRepository({ env: context.env, assertions: [] }),
-    }).execute(
-      {
-        id: crypto.randomUUID(),
-        attachmentId,
-        sha256: current.plaintextSha256,
-        kind: "hold",
-        retainUntil: null,
-        reason: "訴訟対応のため保全",
-        actorAccountId: rootAccountId,
+    const created = await new CreateAttachmentPreservation(context, {
+      attachmentPreservationRepository: new AttachmentPreservationRepository(context),
+      authorization: {
+        assertions: [],
       },
+    }).execute({
+      id: crypto.randomUUID(),
+      attachmentId,
+      sha256: current.plaintextSha256,
+      kind: "hold",
+      retainUntil: null,
+      reason: "訴訟対応のため保全",
+      actorAccountId: rootAccountId,
       now,
-    )
+    })
     if (created instanceof Error || created === "conflict") throw new Error("preservation failed")
   }
   return { context, bucket, store, request, start, decide, execute, row, audits, preserve }

@@ -1,9 +1,11 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 import { expect, vi, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/attachments/store-attachment"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
@@ -30,7 +32,6 @@ async function responseJson(response: Response): Promise<unknown> {
 
 async function fixture() {
   const db = await createSystemAttachmentTestDatabase()
-  const database = drizzle(db)
   const clock = { now: at }
   for (const id of [
     "282b84eb-787d-4655-a88b-c072960fc970",
@@ -69,9 +70,9 @@ async function fixture() {
   const bucket = new SystemAttachmentTestBucket()
   const app = systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => clock.now)
-      context.set("database", database)
       await next()
     })
     .get("/system/attachments/:attachmentId/preservations", ...GET)
@@ -85,14 +86,16 @@ async function fixture() {
     sessionTtlMilliseconds: 604_800_000,
   })
   if (applications instanceof Error) throw applications
-  const attachment = await new StoreAttachment({
-    var: { database },
-    env: {
-      ATTACHMENTS: bucket as unknown as R2Bucket,
-      ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
-      ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
+  const attachment = await new StoreAttachment(createContext(db), {
+    writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
+    storage: {
+      env: {
+        ATTACHMENTS: bucket as unknown as R2Bucket,
+        ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+        ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
+      },
     },
-  }).run({
+  }).execute({
     ownerAccountId: "40aa61aa-631f-473e-9cff-0db7c56ad714",
     fileName: "evidence.pdf",
     contentType: "application/pdf",
@@ -148,7 +151,7 @@ async function fixture() {
     request,
     endpoint,
     command,
-    attachments: new AttachmentAdapter({ var: { database } }),
+    attachments: new AttachmentAdapter(createContext(db)),
     create: async (body: unknown, actor = "282b84eb-787d-4655-a88b-c072960fc970") =>
       request(endpoint, {
         method: "POST",
@@ -364,12 +367,14 @@ test("準備後の権限失効は保全保存と監査を一緒に拒否する",
   const original = AttachmentPreservationRepository.prototype.write
   const write = vi
     .spyOn(AttachmentPreservationRepository.prototype, "write")
-    .mockImplementation(async function (this: AttachmentPreservationRepository, entity, audit) {
-      await c.db
-        .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'system:admin'")
-        .run()
-      return original.call(this, entity, audit)
-    })
+    .mockImplementation(
+      async function (this: AttachmentPreservationRepository, options, entity, audit) {
+        await c.db
+          .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'system:admin'")
+          .run()
+        return original.call(this, options, entity, audit)
+      },
+    )
   try {
     expect((await c.create(c.command())).status).toBe(403)
     expect(
@@ -508,13 +513,15 @@ test("解除直前に再認証が失効したら削除停止を残す", async ()
   const original = AttachmentPreservationRepository.prototype.write
   const write = vi
     .spyOn(AttachmentPreservationRepository.prototype, "write")
-    .mockImplementation(async function (this: AttachmentPreservationRepository, entity, audit) {
-      await c.db
-        .prepare("UPDATE system_step_up_grants SET revoked_at = ?1 WHERE revoked_at IS NULL")
-        .bind(at.getTime())
-        .run()
-      return original.call(this, entity, audit)
-    })
+    .mockImplementation(
+      async function (this: AttachmentPreservationRepository, options, entity, audit) {
+        await c.db
+          .prepare("UPDATE system_step_up_grants SET revoked_at = ?1 WHERE revoked_at IS NULL")
+          .bind(at.getTime())
+          .run()
+        return original.call(this, options, entity, audit)
+      },
+    )
   try {
     expect((await c.release(command.id)).status).toBe(403)
     expect(
@@ -548,7 +555,9 @@ test("保全と監査を外側の保存と一緒に確定し、後続失敗で�
   if (entity instanceof Error) throw entity
   const audit = entity.audit(null)
   if (audit instanceof Error) throw audit
-  const repository = new AttachmentPreservationRepository({ env: { DB: f.db }, assertions: [] })
+  const repository = new AttachmentPreservationRepository(createContext(f.db)).withAuthorization({
+    assertions: [],
+  })
   const failure = await f.db
     .batch([
       ...repository.prepareWrite(entity, audit),
@@ -559,7 +568,7 @@ test("保全と監査を外側の保存と一緒に確定し、後続失敗で�
       (cause: unknown) => cause,
     )
   expect(failure).toBeInstanceOf(Error)
-  expect(await repository.find(entity.snapshot.id)).toBeNull()
+  expect(await repository.find(entity.id)).toBeNull()
   expect(
     await f.db
       .prepare(
@@ -568,9 +577,9 @@ test("保全と監査を外側の保存と一緒に確定し、後続失敗で�
       .first<{ count: number }>(),
   ).toEqual({ count: 0 })
   await f.db.batch(repository.prepareWrite(entity, audit).slice())
-  const saved = await repository.find(entity.snapshot.id)
+  const saved = await repository.find(entity.id)
   if (saved === null || saved instanceof Error) throw new Error("preservation missing after retry")
-  expect(saved.snapshot.id).toBe(entity.snapshot.id)
+  expect(saved.id).toBe(entity.id)
   expect(
     await f.db
       .prepare(

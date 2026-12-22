@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { SystemNotificationReference } from "@open-base/core/system/notification/infrastructure/adapters/notifications/system-notification-reference.adapter"
 
 /** 不透明な参照の現在の可視性を、合成側が受信Accountごとに解決する。 */

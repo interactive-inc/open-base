@@ -1,11 +1,11 @@
 import { InvalidNotificationMessageError } from "@open-base/core/system/notification/domain/errors"
 import {
+  type NotificationMessageId,
+  type NotificationSourceReference,
   notificationKindSchema,
   notificationMessageIdSchema,
   notificationSourceReferenceSchema,
-  type NotificationMessageId,
-  type NotificationSourceReference,
-} from "@open-base/core/system/notification/domain/schemas/notifications/notification-reference.schema"
+} from "@open-base/core/system/notification/lib/notifications/notification-reference"
 import { z } from "zod"
 
 function hasTitleControlCharacter(value: string): boolean {
@@ -60,7 +60,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /**
  * 受信者と既読状態を所有しないimmutableなSystem通知本文。
@@ -78,7 +78,7 @@ export class NotificationMessageEntity {
   readonly publicationKey: string | null
   readonly #createdAtEpochMilliseconds: number
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.kind = props.kind
     this.title = props.title

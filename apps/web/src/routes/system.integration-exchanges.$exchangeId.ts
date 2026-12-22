@@ -1,6 +1,6 @@
 /** /system/integration-exchanges/:exchangeId */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { UpdateIntegrationExchange } from "@open-base/core/system/integration/application/integration/update-integration-exchange"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
@@ -32,9 +32,10 @@ export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("param", z.object({ exchangeId: uuidSchema })),
   async (context) => {
-    const exchange = await new SystemIntegrationExchangeRepository({
-      env: { DB: context.env.DB },
-    }).find(context.req.valid("param").exchangeId)
+    const systemIntegrationExchangeRepository = new SystemIntegrationExchangeRepository(context)
+    const exchange = await systemIntegrationExchangeRepository.find(
+      context.req.valid("param").exchangeId,
+    )
     if (exchange instanceof Error) throw new SystemIntegrationUnavailableError(exchange)
     if (exchange === null) throw new SystemIntegrationNotFoundError()
     if (
@@ -68,8 +69,7 @@ export const PATCH = systemFactory.createHandlers(
   async (context) => {
     const now = context.var.now()
     const body = context.req.valid("json")
-    const systemContext = { env: { DB: context.env.DB } }
-    const repository = new SystemIntegrationExchangeRepository(systemContext)
+    const repository = new SystemIntegrationExchangeRepository(context)
     const exchangeId = context.req.valid("param").exchangeId
     const current = await repository.find(exchangeId)
     if (current instanceof Error) throw new SystemIntegrationUnavailableError(current)
@@ -94,7 +94,7 @@ export const PATCH = systemFactory.createHandlers(
         before === null || before instanceof Error ? before : after,
       )
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: systemIntegrationExchangeAuditActions[body.status],
       targetType: "system:integration_exchange",
@@ -108,12 +108,14 @@ export const PATCH = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
-    const auditStatements = new SystemAuditEventRepository(systemContext).prepareAppend(event)
-    const result = await new UpdateIntegrationExchange({
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const updateIntegrationExchange = new UpdateIntegrationExchange(context, {
       find: () => Promise.resolve(current),
       write: (value, expectedExchange) =>
         repository.write(value, expectedExchange, auditStatements),
-    }).execute({
+    })
+    const result = await updateIntegrationExchange.execute({
       id: exchangeId,
       status: body.status,
       at: now,

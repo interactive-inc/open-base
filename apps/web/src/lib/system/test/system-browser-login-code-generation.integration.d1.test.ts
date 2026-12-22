@@ -1,6 +1,8 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { zIdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zIdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
 import { SystemPasswordResetAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-password-reset.adapter"
 import { SystemHTTPException } from "@/lib/system/errors"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -64,6 +66,7 @@ type Fixture = Awaited<ReturnType<typeof createFixture>>
 function createApp(fixture: Fixture, beforeStore: () => Promise<void>) {
   return systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => fixture.clock.now)
       await next()
@@ -134,9 +137,7 @@ describe("System browser login code generation", () => {
     const fixture = await createFixture()
 
     const created = await requestCode(fixture, async () => {
-      const reset = await new SystemPasswordResetAdapter({
-        env: { DB: fixture.database },
-      }).reset({
+      const reset = await new SystemPasswordResetAdapter(createContext(fixture.database)).reset({
         actorAccountId: adminAccountId,
         targetAccountId: accountId,
         passwordHash: "new-password-hash-value",

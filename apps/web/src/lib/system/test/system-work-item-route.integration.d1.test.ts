@@ -1,6 +1,6 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
 import { createSystemWorkTestFixture } from "@system/test/create-system-work-test-fixture.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { SystemHTTPException } from "@/lib/system/errors"
@@ -29,14 +29,13 @@ import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-sy
 
 async function fixture() {
   const f = await createSystemWorkTestFixture()
-  const database = drizzle(f.db)
   const bucket = new SystemAttachmentTestBucket()
   const secret = "system-work-api-test-secret"
   const app = systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (c, next) => {
       c.set("now", () => f.clock.now)
-      c.set("database", database)
       await next()
     })
     .onError((error, c) =>
@@ -397,7 +396,7 @@ test("両当事者が失権した引き継ぎを管理者が復旧し、新し�
     limit: 50,
   })
   if (history instanceof Error) throw history
-  expect(history.map((entry) => entry.snapshot.handover?.to.accountId.toString() ?? null)).toEqual([
+  expect(history.map((entry) => entry.handover?.to.accountId.toString() ?? null)).toEqual([
     null,
     "86bb9cb9-9f16-4b64-865d-2e7954cf484d",
     "28689052-c77f-42e5-8f85-1b461d9f5514",

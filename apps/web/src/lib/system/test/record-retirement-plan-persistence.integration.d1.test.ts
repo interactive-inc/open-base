@@ -1,3 +1,6 @@
+import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
+import { coveragePageFields } from "@open-base/core/system/record/lib/preservation/record-coverage-page-fields"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -35,12 +38,14 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
   if (freeze instanceof Error) throw freeze
   const freezeAudit = freeze.audit(null)
   if (freezeAudit instanceof Error) throw freezeAudit
-  const freezes = new RecordSourceFreezeRepository(context)
+  const freezes = new RecordSourceFreezeRepository(createContext(context.env.DB)).withAuthorization(
+    context,
+  )
   expect(await freezes.write(freeze, freezeAudit)).toBe("written")
   const page = await RecordCoveragePageEntity.create(
     {
       id: crypto.randomUUID(),
-      freezeId: freeze.snapshot.id,
+      freezeId: freeze.id,
       sourceNamespace: "example-source",
       ownerContext: "example",
       recordKind: "record",
@@ -61,20 +66,26 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
     action: "system.record.coverage.page.verified",
     targetType: "system:record-coverage-page",
-    targetId: page.snapshot.id,
+    targetId: page.id,
     outcome: "succeeded",
     reasonCode: null,
     authorizationJson: null,
     beforeJson: null,
-    afterJson: JSON.stringify(page.snapshot),
+    afterJson: JSON.stringify(coveragePageFields(page)),
     metadataJson: null,
-    occurredAtEpochMilliseconds: Date.parse(page.snapshot.checkedAt),
+    occurredAtEpochMilliseconds: Date.parse(page.checkedAt),
   })
   if (pageAudit instanceof Error) throw pageAudit
-  expect(await new RecordCoveragePageRepository(context).append(page, pageAudit)).toBe("written")
+  expect(
+    await new RecordCoveragePageRepository(createContext(context.env.DB)).append(
+      context,
+      page,
+      pageAudit,
+    ),
+  ).toBe("written")
   const plan = await RecordRetirementVerificationPlanEntity.create({
     id: crypto.randomUUID(),
-    freezeId: freeze.snapshot.id,
+    freezeId: freeze.id,
     sourceNamespace: "example-source",
     ownerContext: "example",
     purpose: "archive",
@@ -82,7 +93,7 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     coverage: [
       {
         recordKind: "record",
-        terminalPageId: page.snapshot.id,
+        terminalPageId: page.id,
         terminalDigest: page.digest,
         pageCount: 1,
         recordCount: 0,
@@ -93,20 +104,22 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     auditEventId: crypto.randomUUID(),
   })
   if (plan instanceof Error) throw plan
-  const repository = new RecordRetirementVerificationPlanRepository(context)
+  const repository = new RecordRetirementVerificationPlanRepository(
+    createContext(context.env.DB),
+  ).withAuthorization(context)
   for (const changes of [
     { sourceNamespace: "different-source" },
     { purpose: "different" },
-    { coverage: plan.snapshot.coverage.map((coverage) => ({ ...coverage, recordCount: 1 })) },
+    { coverage: plan.coverage.map((coverage) => ({ ...coverage, recordCount: 1 })) },
     {
-      coverage: plan.snapshot.coverage.map((coverage) => ({
+      coverage: plan.coverage.map((coverage) => ({
         ...coverage,
         terminalDigest: "a".repeat(64),
       })),
     },
   ]) {
     const invalid = await RecordRetirementVerificationPlanEntity.create({
-      ...plan.snapshot,
+      ...verificationPlanFields(plan),
       ...changes,
     })
     if (invalid instanceof Error) throw invalid
@@ -117,7 +130,7 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
         .parse(
           await db
             .prepare("SELECT count(*) AS count FROM system_audit_events WHERE event_id=?1")
-            .bind(invalid.snapshot.auditEventId)
+            .bind(invalid.auditEventId)
             .first("count"),
         ),
     ).toBe(0)
@@ -126,32 +139,34 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     .prepare(`SELECT CASE WHEN EXISTS (
     SELECT 1 FROM system_record_retirement_plans WHERE id=?1
   ) THEN json_extract('{}','retirement_authorization_changed') ELSE 1 END`)
-    .bind(plan.snapshot.id)
-  const denied = new RecordRetirementVerificationPlanRepository({
+    .bind(plan.id)
+  const denied = new RecordRetirementVerificationPlanRepository(
+    createContext(db),
+  ).withAuthorization({
     ...context,
     assertions: [lateGuard],
   })
   expect(await denied.append(plan)).toBeInstanceOf(Error)
-  expect(await repository.find(plan.snapshot.id)).toBeNull()
+  expect(await repository.find(plan.id)).toBeNull()
   expect(
     z
       .number()
       .parse(
         await db
           .prepare("SELECT count(*) AS count FROM system_audit_events WHERE event_id=?1")
-          .bind(plan.snapshot.auditEventId)
+          .bind(plan.auditEventId)
           .first("count"),
       ),
   ).toBe(0)
   expect(await repository.append(plan)).toBe("written")
-  const restored = await new RecordRetirementVerificationPlanRepository(context).find(
-    plan.snapshot.id,
-  )
+  const restored = await new RecordRetirementVerificationPlanRepository(
+    createContext(context.env.DB),
+  ).find(context, plan.id)
   if (restored instanceof Error || restored === null)
     throw new Error("plan not restored", { cause: restored })
   expect(restored.target(1)).toEqual(plan.target(1))
   const duplicate = await RecordRetirementVerificationPlanEntity.create({
-    ...plan.snapshot,
+    ...verificationPlanFields(plan),
     auditEventId: crypto.randomUUID(),
   })
   if (duplicate instanceof Error) throw duplicate
@@ -162,7 +177,7 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
       .parse(
         await db
           .prepare("SELECT count(*) AS count FROM system_audit_events WHERE event_id=?1")
-          .bind(duplicate.snapshot.auditEventId)
+          .bind(duplicate.auditEventId)
           .first("count"),
       ),
   ).toBe(0)
@@ -180,7 +195,7 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
           (cause: unknown) => cause,
         ),
     ).toBeInstanceOf(Error)
-  const released = freeze.release({
+  const released = freeze.lift({
     at: "2026-09-14T00:00:03.000Z",
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
     reason: "Resume",
@@ -191,17 +206,21 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
   if (releaseAudit instanceof Error) throw releaseAudit
   expect(await freezes.write(released, releaseAudit, freeze)).toBe("written")
   const stale = await RecordRetirementVerificationPlanEntity.create({
-    ...plan.snapshot,
+    ...verificationPlanFields(plan),
     id: crypto.randomUUID(),
     auditEventId: crypto.randomUUID(),
     createdAt: "2026-09-14T00:00:04.000Z",
   })
   if (stale instanceof Error) throw stale
   expect(await repository.append(stale)).toBeInstanceOf(Error)
-  expect(await repository.find(stale.snapshot.id)).toBeNull()
+  expect(await repository.find(stale.id)).toBeNull()
   expect(
-    await new RecordRetirementVerificationPlanRepository({ ...context, assertions: [] }).find(
-      plan.snapshot.id,
+    await new RecordRetirementVerificationPlanRepository(createContext(db)).find(
+      {
+        ...context,
+        assertions: [],
+      },
+      plan.id,
     ),
   ).toBeInstanceOf(Error)
 })

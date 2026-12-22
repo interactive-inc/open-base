@@ -1,11 +1,11 @@
+import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { preparePreservedRecordWriteAuthorization } from "@/lib/system/authorization/prepare-preserved-record-write-authorization"
-import { preparePreservedRecordReadAuthorization } from "@/lib/system/authorization/prepare-preserved-record-read-authorization"
 import { expect, test } from "vitest"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
-import { PrepareSystemReadAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/prepare-system-read-authorization.adapter"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 const at = new Date("2035-01-01T00:00:00Z")
 
@@ -44,8 +44,8 @@ async function fixture(kind: "human" | "agent" | "service" | "connector" | "lega
     identityBindingId: null,
     sessionFamilyId: null,
   }
-  const adapter = new PrepareSystemReadAuthorizationAdapter({ env: { DB: db } })
-  const prepare = () => adapter.prepare(authentication, at)
+  const adapter = new AuthorizeSystemRead(createContext(db))
+  const prepare = () => adapter.execute({ authentication, at })
   return { db, authentication, adapter, prepare }
 }
 
@@ -65,7 +65,10 @@ test.each(["human", "legacy", "agent", "service", "connector"] as const)(
     if (expired instanceof Error) throw expired
     expect(await f.db.batch([...expired]).catch((error: unknown) => error)).toBeInstanceOf(Error)
     expect(
-      await f.adapter.prepare({ ...f.authentication, expiresAtMs: at.getTime() }, at),
+      await f.adapter.execute({
+        authentication: { ...f.authentication, expiresAtMs: at.getTime() },
+        at,
+      }),
     ).toBeInstanceOf(Error)
   },
 )
@@ -97,7 +100,12 @@ test.each(["agent", "service", "connector"] as const)(
   async (kind) => {
     const f = await fixture(kind)
     for (const machineCredentialId of [null, "missing"])
-      expect(await f.adapter.prepare({ ...f.authentication, machineCredentialId }, at)).toBeNull()
+      expect(
+        await f.adapter.execute({
+          authentication: { ...f.authentication, machineCredentialId },
+          at,
+        }),
+      ).toBeNull()
     const prepared = await f.prepare()
     if (prepared === null || prepared instanceof Error)
       throw new Error("authorization missing", { cause: prepared })
@@ -150,10 +158,13 @@ test("Sessionから発行したtokenは準備後のfamily失効をtransactionで
       ('5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d','28689052-c77f-42e5-8f85-1b461d9f5514','other-family','${"c".repeat(64)}',0,100,${at.getTime() + 60000})`,
   )
   expect(
-    await f.adapter.prepare({ ...f.authentication, sessionFamilyId: "other-family" }, at),
+    await f.adapter.execute({
+      authentication: { ...f.authentication, sessionFamilyId: "other-family" },
+      at,
+    }),
   ).toBeNull()
   const authentication = { ...f.authentication, sessionFamilyId: "reader-family" }
-  const prepared = await f.adapter.prepare(authentication, at)
+  const prepared = await f.adapter.execute({ authentication, at })
   if (prepared === null || prepared instanceof Error)
     throw new Error("authorization missing", { cause: prepared })
   const active = prepared.assertions(at)
@@ -163,7 +174,7 @@ test("Sessionから発行したtokenは準備後のfamily失効をtransactionで
   const assertions = prepared.assertions(at)
   if (assertions instanceof Error) throw assertions
   expect(await f.db.batch([...assertions]).catch((error: unknown) => error)).toBeInstanceOf(Error)
-  expect(await f.adapter.prepare(authentication, at)).toBeNull()
+  expect(await f.adapter.execute({ authentication, at })).toBeNull()
 })
 
 test("外部認証は確認したidentityを固定し、別Accountのidentityと取消を拒否する", async () => {
@@ -173,16 +184,19 @@ test("外部認証は確認したidentityを固定し、別Accountのidentityと
     "INSERT INTO system_identity_bindings(id,account_id,provider,subject,created_at,activated_at) VALUES ('7e55ffc7-bc22-4d3b-b321-916eff4b6104','f43d89f4-ac52-411f-828b-78838556ce92','oidc','reader-subject',100,100),('64a8b60a-73d9-4ae8-93dc-4620a3897e74','28689052-c77f-42e5-8f85-1b461d9f5514','oidc','other-subject',100,100)",
   )
   expect(
-    await f.adapter.prepare(
-      { ...f.authentication, identityBindingId: "64a8b60a-73d9-4ae8-93dc-4620a3897e74" },
+    await f.adapter.execute({
+      authentication: {
+        ...f.authentication,
+        identityBindingId: "64a8b60a-73d9-4ae8-93dc-4620a3897e74",
+      },
       at,
-    ),
+    }),
   ).toBeNull()
   const authentication = {
     ...f.authentication,
     identityBindingId: "7e55ffc7-bc22-4d3b-b321-916eff4b6104",
   }
-  const prepared = await f.adapter.prepare(authentication, at)
+  const prepared = await f.adapter.execute({ authentication, at })
   if (prepared === null || prepared instanceof Error)
     throw new Error("authorization missing", { cause: prepared })
   await f.db
@@ -194,28 +208,24 @@ test("外部認証は確認したidentityを固定し、別Accountのidentityと
   const assertions = prepared.assertions(at)
   if (assertions instanceof Error) throw assertions
   expect(await f.db.batch([...assertions]).catch((error: unknown) => error)).toBeInstanceOf(Error)
-  expect(await f.adapter.prepare(authentication, at)).toBeNull()
+  expect(await f.adapter.execute({ authentication, at })).toBeNull()
 })
 
 test.each(["human", "agent", "service", "connector"] as const)(
   "%s requires the explicit record operation permission",
   async (kind) => {
     const f = await fixture(kind)
+    const authorization = new PreservedRecordAuthorizationAdapter(createContext(f.db))
     const input = { authentication: f.authentication, action: "read" as const, at }
-    expect(await preparePreservedRecordReadAuthorization({ env: { DB: f.db } }, input)).toBeNull()
+    expect(await authorization.authorize(input)).toBeNull()
     await execSql(
       f.db,
       "DELETE FROM system_iam_role_permissions; INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES ('04635707-bd54-47ea-81d4-38426e3ce8a2', 'system:record:read')",
     )
-    const proof = await preparePreservedRecordReadAuthorization({ env: { DB: f.db } }, input)
+    const proof = await authorization.authorize(input)
     if (proof === null || proof instanceof Error)
       throw new Error("missing explicit read permission")
-    expect(
-      await preparePreservedRecordReadAuthorization(
-        { env: { DB: f.db } },
-        { ...input, action: "export" },
-      ),
-    ).toBeNull()
+    expect(await authorization.authorize({ ...input, action: "export" })).toBeNull()
     const assertions = proof.assertions(at)
     if (assertions instanceof Error) throw assertions
     await execSql(f.db, "DELETE FROM system_iam_role_permissions")
@@ -228,26 +238,24 @@ test.each(["human", "agent", "service", "connector"] as const)(
   async (kind) => {
     const f = await fixture(kind)
     const input = { authentication: f.authentication, at }
-    const context = { env: { DB: f.db } }
+    const authorization = new PreservedRecordAuthorizationAdapter(createContext(f.db))
     await execSql(
       f.db,
       "DELETE FROM system_iam_role_permissions; INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES ('04635707-bd54-47ea-81d4-38426e3ce8a2','system:record:read'),('04635707-bd54-47ea-81d4-38426e3ce8a2','system:record:export')",
     )
-    expect(await preparePreservedRecordWriteAuthorization(context, input)).toBeNull()
+    expect(await authorization.authorize({ ...input, action: "preserve" })).toBeNull()
     await execSql(
       f.db,
       "DELETE FROM system_iam_role_permissions; INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES ('04635707-bd54-47ea-81d4-38426e3ce8a2','system:record:preserve')",
     )
-    const proof = await preparePreservedRecordWriteAuthorization(context, input)
+    const proof = await authorization.authorize({ ...input, action: "preserve" })
     if (proof === null || proof instanceof Error) throw new Error("missing preservation permission")
-    expect(
-      await preparePreservedRecordReadAuthorization(context, { ...input, action: "read" }),
-    ).toBeNull()
+    expect(await authorization.authorize({ ...input, action: "read" })).toBeNull()
     const guards = proof.assertions(at)
     if (guards instanceof Error) throw guards
     await f.db.batch([...guards])
     await execSql(f.db, "DELETE FROM system_iam_role_permissions")
     expect(await f.db.batch([...guards]).catch((cause: unknown) => cause)).toBeInstanceOf(Error)
-    expect(await preparePreservedRecordWriteAuthorization(context, input)).toBeNull()
+    expect(await authorization.authorize({ ...input, action: "preserve" })).toBeNull()
   },
 )

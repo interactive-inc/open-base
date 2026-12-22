@@ -1,6 +1,6 @@
 import { findSystemOidcSignInAccount } from "@/lib/system/operations/find-system-oidc-sign-in-account"
 import { readSystemAccountTokenVersion } from "@/lib/system/operations/read-system-account-token-version"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
 

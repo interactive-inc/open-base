@@ -1,9 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemOperationReceiptEntity } from "@open-base/core/system/delivery/domain/entities/system-operation-receipt.entity"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
-type Context = SystemD1Context
 export type SystemOperationReceiptKey = Readonly<{
   operationKey: string
   scopeKey: string
@@ -61,7 +60,7 @@ export class SystemOperationReceiptRepository {
         result: JSON.parse(row.result_json),
       })
       if (receipt instanceof Error) return receipt
-      if (receipt.props.resultDigest !== row.result_digest)
+      if (receipt.resultDigest !== row.result_digest)
         return new Error("operation result digest does not match")
       return receipt
     } catch (cause) {
@@ -70,13 +69,13 @@ export class SystemOperationReceiptRepository {
   }
 
   prepare(receipt: SystemOperationReceiptEntity): D1PreparedStatement {
-    const props = receipt.props
+    const props = receipt
     return toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO system_operation_receipts
       (id, operation_key, scope_key, command_id, actor_account_id, actor_principal_id,
        request_digest, result_json, result_digest, recorded_at)
-      VALUES (${crypto.randomUUID()}, ${props.operationKey}, ${props.scopeKey}, ${props.commandId}, ${props.actorAccountId}, ${props.actorPrincipalId}, ${props.requestDigest}, ${props.resultJson}, ${props.resultDigest}, ${props.recordedAt})`,
+      VALUES (${this.c.var.uuid()}, ${props.operationKey}, ${props.scopeKey}, ${props.commandId}, ${props.actorAccountId}, ${props.actorPrincipalId}, ${props.requestDigest}, ${props.resultJson}, ${props.resultDigest}, ${props.recordedAt})`,
     )
   }
 }

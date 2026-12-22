@@ -1,19 +1,25 @@
+import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PublishSystemNotification } from "@open-base/core/system/notification/application/notifications/publish-system-notification"
 import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
-import type { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 import { describe, expect, test } from "vitest"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 
-const unreachableRepository: Pick<SystemNotificationRepository, "publish"> = {
+const unreachableRepository: Readonly<{
+  publish: (
+    message: NotificationMessageEntity,
+    deliveries: NotificationDeliveryBatchValue,
+  ) => Promise<void | Error>
+}> = {
   publish: () => Promise.reject(new Error("repository must not be called")),
 }
 
 describe("PublishSystemNotification", () => {
   test("空配信を拒否する", async () => {
-    const publish = new PublishSystemNotification({
-      notificationRepository: unreachableRepository,
+    const publish = new PublishSystemNotification(unitContext, {
+      notificationRepository: repositoryFake(SystemNotificationRepository, unreachableRepository),
     })
 
     expect(
@@ -35,8 +41,8 @@ describe("PublishSystemNotification", () => {
       delivery: () => createDelivery("delivery-1", "message-1", new Date(2_000), new Date(3_000)),
     },
   ])("$reason を永続化前に拒否する", async ({ reason, delivery }) => {
-    const publish = new PublishSystemNotification({
-      notificationRepository: unreachableRepository,
+    const publish = new PublishSystemNotification(unitContext, {
+      notificationRepository: repositoryFake(SystemNotificationRepository, unreachableRepository),
     })
 
     expect(

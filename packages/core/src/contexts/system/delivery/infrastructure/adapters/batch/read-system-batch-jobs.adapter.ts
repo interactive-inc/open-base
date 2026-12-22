@@ -1,7 +1,7 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemBatchJobStatus } from "@open-base/core/system/delivery/domain/schemas/batch/system-batch-job-status.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemBatchJobStatus } from "@open-base/core/system/delivery/lib/batch/system-batch-job-status"
 
 export type SystemBatchJobView = Readonly<{
   id: string
@@ -11,7 +11,6 @@ export type SystemBatchJobView = Readonly<{
   finishedAt: Date | null
   message: string | null
 }>
-type Context = SystemD1Context
 
 /** System batch jobを固定ページ境界で読む。 */
 export class ReadSystemBatchJobsAdapter {
@@ -31,7 +30,7 @@ export class ReadSystemBatchJobsAdapter {
       return new Error("invalid System batch job page")
     }
     try {
-      const [rows, total] = await Promise.all([
+      const results2 = await Promise.all([
         toD1Statement(
           this.c.env.DB,
           sql`SELECT id, name, status, started_at, finished_at, message
@@ -51,6 +50,8 @@ export class ReadSystemBatchJobsAdapter {
           sql`SELECT count(*) AS total FROM system_batch_jobs`,
         ).first<number>("total"),
       ])
+      const rows = results2[0]
+      const total = results2[1]
       return {
         jobs: rows.results.map((row) => ({
           id: row.id,

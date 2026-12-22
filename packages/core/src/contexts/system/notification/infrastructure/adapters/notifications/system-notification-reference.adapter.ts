@@ -1,5 +1,5 @@
-import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
   systemNotificationDeliveries as deliveries,
   systemNotificationMessages as messages,
@@ -17,7 +17,6 @@ export type SystemNotificationReference = Readonly<{
 }>
 
 /** 不透明な参照の読み取りと、一致する配信の非表示を扱う。 */
-type Context = Readonly<{ database: SystemDatabase }>
 
 export class SystemNotificationReferenceAdapter {
   constructor(private readonly c: Context) {}
@@ -30,7 +29,7 @@ export class SystemNotificationReferenceAdapter {
     }>,
   ): Promise<ReadonlyArray<SystemNotificationReference> | Error> {
     try {
-      const records = await this.c.database
+      const records = await this.c.var.database
         .select({
           id: deliveries.id,
           actionUrl: messages.actionUrl,
@@ -68,7 +67,7 @@ export class SystemNotificationReferenceAdapter {
       dismissedAt: Date
     }>,
   ) {
-    const selected = this.c.database
+    const selected = this.c.var.database
       .select({ id: messages.id })
       .from(messages)
       .innerJoin(scopes, eq(scopes.messageId, messages.id))
@@ -79,7 +78,7 @@ export class SystemNotificationReferenceAdapter {
           eq(scopes.resourceId, input.resourceScope.id),
         ),
       )
-    return this.c.database
+    return this.c.var.database
       .update(deliveries)
       .set({ dismissedAt: sql`max(${input.dismissedAt.getTime()}, ${deliveries.deliveredAt})` })
       .where(and(isNull(deliveries.dismissedAt), inArray(deliveries.messageId, selected)))

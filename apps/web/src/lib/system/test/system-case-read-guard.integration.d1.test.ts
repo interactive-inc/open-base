@@ -1,8 +1,9 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { PrepareSystemCaseReadGuardAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/prepare-system-case-read-guard.adapter"
+import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 
 const at = new Date("2035-01-01T00:00:00Z")
 
@@ -40,7 +41,7 @@ async function fixture() {
     )
     .bind("a".repeat(64))
     .run()
-  const adapter = new PrepareSystemCaseReadGuardAdapter({ env: { DB: db } })
+  const adapter = new RequireSystemCaseAccess(createContext(db))
   return {
     db,
     adapter,

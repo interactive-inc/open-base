@@ -1,12 +1,12 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { PrepareAttachmentEvidenceAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/prepare-attachment-evidence.adapter"
+import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 
 async function fixture() {
   const database = await createSystemAttachmentTestDatabase()
-  const context = { env: { DB: database }, var: { database: drizzle(database) } }
+  const context = createContext(database)
   const attachments = new AttachmentAdapter(context)
   const at = new Date("2026-01-01T00:00:00Z")
   for (const id of ["first", "second"]) {
@@ -34,7 +34,7 @@ async function fixture() {
       .bind(id)
       .run()
   }
-  const adapter = new PrepareAttachmentEvidenceAdapter(context)
+  const adapter = new SystemAttachmentEvidence(context)
   const input = {
     attachmentIds: ["second", "first"],
     ownerAccountId: "owner",

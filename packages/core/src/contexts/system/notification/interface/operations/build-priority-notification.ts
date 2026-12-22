@@ -1,0 +1,54 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
+import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
+import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
+
+export class BuildPriorityNotification {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+  execute(
+    input: Readonly<{
+      kind: string
+      source: { type: string; id: string }
+      publicationKey: string
+      title: string
+      body: string
+      at: Date
+      recipients: readonly string[]
+    }>,
+  ) {
+    const message = NotificationMessageEntity.create({
+      id: this.c.var.uuid(),
+      kind: input.kind,
+      title: input.title,
+      body: input.body,
+      source: input.source,
+      action: null,
+      resourceScope: null,
+      priority: "high",
+      publicationKey: input.publicationKey,
+      createdAt: input.at,
+    })
+    if (message instanceof Error) return message
+    const deliveries = []
+    for (const recipientAccountId of input.recipients) {
+      const delivery = NotificationDeliveryEntity.create({
+        id: this.c.var.uuid(),
+        messageId: message.id,
+        recipientAccountId,
+        deliveredAt: input.at,
+        readAt: null,
+        dismissedAt: null,
+      })
+      if (delivery instanceof Error) return delivery
+      deliveries.push(delivery)
+    }
+    const batch = NotificationDeliveryBatchValue.create(deliveries)
+    if (batch instanceof Error) return batch
+    return new SystemNotificationRepository(this.c).preparePublishBatch([
+      { message, deliveries: batch },
+    ])
+  }
+}

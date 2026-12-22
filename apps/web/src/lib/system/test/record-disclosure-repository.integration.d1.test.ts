@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -15,8 +16,9 @@ async function fixture() {
     db,
     "CREATE TABLE test_authorization (allowed INTEGER NOT NULL); INSERT INTO test_authorization VALUES (1)",
   )
-  const repository = new PreservedRecordDisclosurePolicyRepository({
-    env: { DB: db },
+  const repository = new PreservedRecordDisclosurePolicyRepository(
+    createContext(db),
+  ).withAuthorization({
     assertions: [
       db.prepare(
         "SELECT CASE WHEN (SELECT allowed FROM test_authorization) = 1 THEN 1 ELSE json_extract('', '$') END",
@@ -50,18 +52,18 @@ function publication(
   })
   if (entity instanceof Error) throw entity
   const audit = SystemAuditEventEntity.restore({
-    eventId: entity.snapshot.auditEventId,
-    actorAccountId: entity.snapshot.actorAccountId,
+    eventId: entity.auditEventId,
+    actorAccountId: entity.actorAccountId,
     action: "system.record.disclosure_policy.published",
     targetType: "system:record-disclosure-policy",
-    targetId: entity.snapshot.id,
+    targetId: entity.id,
     outcome: "succeeded",
     reasonCode: null,
     authorizationJson: null,
     beforeJson: null,
-    afterJson: JSON.stringify(entity.snapshot),
+    afterJson: JSON.stringify(entity),
     metadataJson: null,
-    occurredAtEpochMilliseconds: Date.parse(entity.snapshot.publishedAt),
+    occurredAtEpochMilliseconds: Date.parse(entity.publishedAt),
   })
   if (audit instanceof Error) throw audit
   return { entity, audit }
@@ -70,8 +72,8 @@ function publication(
 test("publication composes atomically and reads the latest revoked revision", async () => {
   const f = await fixture()
   const first = publication()
-  expect(first.entity.snapshot.publishedAt).toBe("2026-09-13T00:00:00.000Z")
-  expect(await f.repository.findCurrent(first.entity.snapshot.id)).toBeNull()
+  expect(first.entity.publishedAt).toBe("2026-09-13T00:00:00.000Z")
+  expect(await f.repository.findCurrent(first.entity.id)).toBeNull()
   const statements = f.repository.preparePublish(first.entity, first.audit)
   expect(
     await f.db.batch([...statements, f.db.prepare("SELECT json_extract('', '$')")]).then(
@@ -86,18 +88,18 @@ test("publication composes atomically and reads the latest revoked revision", as
   ).toEqual({
     count: 0,
   })
-  expect(await f.repository.findCurrent(first.entity.snapshot.id)).toBeNull()
+  expect(await f.repository.findCurrent(first.entity.id)).toBeNull()
   await f.db.batch([...statements])
   const next = publication({
-    id: first.entity.snapshot.id,
-    recordId: first.entity.snapshot.recordId,
+    id: first.entity.id,
+    recordId: first.entity.recordId,
     revision: 2,
     status: "revoked",
   })
   await f.db.batch([...f.repository.preparePublish(next.entity, next.audit)])
-  const current = await f.repository.findCurrent(first.entity.snapshot.id)
+  const current = await f.repository.findCurrent(first.entity.id)
   if (current instanceof Error || current === null) throw new Error("missing current policy")
-  expect(current.snapshot).toEqual(next.entity.snapshot)
+  expect(current).toEqual(next.entity)
   expect(
     await f.db.batch([...statements]).then(
       () => null,
@@ -124,7 +126,7 @@ test("publication and reads reject authorization revoked after preparation", asy
       (cause: unknown) => cause,
     ),
   ).toBeInstanceOf(Error)
-  expect(await f.repository.findCurrent(first.entity.snapshot.id)).toBeInstanceOf(Error)
+  expect(await f.repository.findCurrent(first.entity.id)).toBeInstanceOf(Error)
   expect(
     await f.db
       .prepare("SELECT count(*) AS count FROM system_audit_events")
@@ -144,7 +146,7 @@ test("disclosure guard rejects changed policy and authorization before audited d
   const first = publication()
   await f.db.batch([...f.repository.preparePublish(first.entity, first.audit)])
   const request = {
-    recordId: first.entity.snapshot.recordId,
+    recordId: first.entity.recordId,
     accountId: "eb2aaac2-352f-4196-8e01-adea61c54466",
     action: "read",
     purpose: "review",
@@ -164,8 +166,8 @@ test("disclosure guard rejects changed policy and authorization before audited d
   expect(await f.db.batch([...guard]).catch((cause: unknown) => cause)).toBeInstanceOf(Error)
   await execSql(f.db, "UPDATE test_authorization SET allowed = 1")
   const revoked = publication({
-    id: first.entity.snapshot.id,
-    recordId: first.entity.snapshot.recordId,
+    id: first.entity.id,
+    recordId: first.entity.recordId,
     revision: 2,
     status: "revoked",
   })

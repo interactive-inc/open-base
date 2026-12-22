@@ -1,6 +1,8 @@
 import { InvalidNotificationDeliveryBatchError } from "@open-base/core/system/notification/domain/errors"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 
+type Props = Readonly<{ deliveries: ReadonlyArray<NotificationDeliveryEntity> }>
+
 /**
  * fan-out書き込み前にdelivery IDとMessage/Account組の一意性を保証する。
  * adapterは同じ一意性を永続化境界でも再検査する。
@@ -8,8 +10,8 @@ import { NotificationDeliveryEntity } from "@open-base/core/system/notification/
 export class NotificationDeliveryBatchValue {
   readonly deliveries: ReadonlyArray<NotificationDeliveryEntity>
 
-  private constructor(deliveries: ReadonlyArray<NotificationDeliveryEntity>) {
-    this.deliveries = Object.freeze([...deliveries])
+  private constructor(props: Props) {
+    this.deliveries = Object.freeze([...props.deliveries])
     Object.freeze(this)
   }
 
@@ -40,6 +42,6 @@ export class NotificationDeliveryBatchValue {
       recipientsByMessage.set(delivery.messageId, recipients)
     }
 
-    return new NotificationDeliveryBatchValue(input)
+    return new NotificationDeliveryBatchValue({ deliveries: input })
   }
 }

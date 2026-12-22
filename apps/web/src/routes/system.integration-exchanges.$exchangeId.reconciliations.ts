@@ -1,6 +1,6 @@
 /** /system/integration-exchanges/:exchangeId/reconciliations */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { ReconcileIntegrationExchange } from "@open-base/core/system/integration/application/integration/reconcile-integration-exchange"
 import { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
@@ -29,9 +29,8 @@ export const GET = systemFactory.createHandlers(
   zValidator("param", exchangeParam),
   async (context) => {
     const exchangeId = context.req.valid("param").exchangeId
-    const exchange = await new SystemIntegrationExchangeRepository({
-      env: { DB: context.env.DB },
-    }).find(exchangeId)
+    const systemIntegrationExchangeRepository = new SystemIntegrationExchangeRepository(context)
+    const exchange = await systemIntegrationExchangeRepository.find(exchangeId)
     if (exchange instanceof Error) throw new SystemIntegrationUnavailableError(exchange)
     if (
       exchange === null ||
@@ -42,9 +41,8 @@ export const GET = systemFactory.createHandlers(
     ) {
       throw new SystemForbiddenError()
     }
-    const runs = await new SystemReconciliationRepository({
-      env: { DB: context.env.DB },
-    }).findMany(exchangeId)
+    const systemReconciliationRepository = new SystemReconciliationRepository(context)
+    const runs = await systemReconciliationRepository.findMany(exchangeId)
     if (runs instanceof Error) throw new SystemIntegrationUnavailableError(runs)
     return context.json(
       {
@@ -97,9 +95,8 @@ export const POST = systemFactory.createHandlers(
     const now = context.var.now()
     const body = context.req.valid("json")
     const exchangeId = context.req.valid("param").exchangeId
-    const exchange = await new SystemIntegrationExchangeRepository({
-      env: { DB: context.env.DB },
-    }).find(exchangeId)
+    const systemIntegrationExchangeRepository = new SystemIntegrationExchangeRepository(context)
+    const exchange = await systemIntegrationExchangeRepository.find(exchangeId)
     if (exchange instanceof Error) throw new SystemIntegrationUnavailableError(exchange)
     if (
       exchange === null ||
@@ -141,7 +138,7 @@ export const POST = systemFactory.createHandlers(
     if (after === null || after instanceof Error) {
       throw new SystemIntegrationUnavailableError(after)
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemIntegrationReconciliationRecorded,
       targetType: "system:integration_reconciliation",
@@ -155,12 +152,16 @@ export const POST = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
-    const systemContext = { env: { DB: context.env.DB } }
-    const repository = new SystemReconciliationRepository(systemContext)
-    const auditStatements = new SystemAuditEventRepository(systemContext).prepareAppend(event)
-    const result = await new ReconcileIntegrationExchange({
+    const repository = new SystemReconciliationRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const reconcileIntegrationExchange = new ReconcileIntegrationExchange(context, {
       write: (assertion, run) => repository.write(assertion, run, auditStatements),
-    }).execute({ assertion: assertionInput, reconciliation: reconciliationInput })
+    })
+    const result = await reconcileIntegrationExchange.execute({
+      assertion: assertionInput,
+      reconciliation: reconciliationInput,
+    })
     if (result instanceof Error) throw new SystemIntegrationInvalidError(result)
     if (result.kind === "conflict") throw new SystemIntegrationConflictError()
     if (result.kind === "unavailable") throw new SystemIntegrationUnavailableError(result.cause)

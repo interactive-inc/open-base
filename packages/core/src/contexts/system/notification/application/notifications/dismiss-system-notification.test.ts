@@ -1,8 +1,10 @@
+import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 import { DismissSystemNotification } from "@open-base/core/system/notification/application/notifications/dismiss-system-notification"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { notificationDeliveryIdSchema } from "@open-base/core/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { notificationDeliveryIdSchema } from "@open-base/core/system/notification/lib/notifications/notification-delivery-id"
 import { describe, expect, test } from "vitest"
 
 const deliveryId = notificationDeliveryIdSchema.parse(testLiteralId("delivery-1"))
@@ -41,8 +43,8 @@ function createRepository(
 describe("DismissSystemNotification", () => {
   test("Entityの遷移を経て非表示時刻を保存する", async () => {
     const { repository, writes } = createRepository(createDelivery())
-    const result = await new DismissSystemNotification({
-      notificationRepository: repository,
+    const result = await new DismissSystemNotification(unitContext, {
+      notificationRepository: repositoryFake(SystemNotificationRepository, repository),
     }).execute({ deliveryId, recipientAccountId, dismissedAt: new Date(2_000) })
 
     expect(result).toMatchObject({ kind: "dismissed" })
@@ -59,7 +61,9 @@ describe("DismissSystemNotification", () => {
     ]) {
       const { repository } = createRepository(delivery, persisted)
       expect(
-        await new DismissSystemNotification({ notificationRepository: repository }).execute({
+        await new DismissSystemNotification(unitContext, {
+          notificationRepository: repositoryFake(SystemNotificationRepository, repository),
+        }).execute({
           deliveryId,
           recipientAccountId,
           dismissedAt: new Date(2_000),
@@ -70,7 +74,9 @@ describe("DismissSystemNotification", () => {
 
   test("配信前の非表示と不正時刻は保存せず拒否する", async () => {
     const { repository, writes } = createRepository(createDelivery())
-    const useCase = new DismissSystemNotification({ notificationRepository: repository })
+    const useCase = new DismissSystemNotification(unitContext, {
+      notificationRepository: repositoryFake(SystemNotificationRepository, repository),
+    })
 
     expect(
       await useCase.execute({ deliveryId, recipientAccountId, dismissedAt: new Date(500) }),
@@ -89,7 +95,9 @@ describe("DismissSystemNotification", () => {
     ]) {
       const { repository } = createRepository(delivery, persisted)
       expect(
-        await new DismissSystemNotification({ notificationRepository: repository }).execute({
+        await new DismissSystemNotification(unitContext, {
+          notificationRepository: repositoryFake(SystemNotificationRepository, repository),
+        }).execute({
           deliveryId,
           recipientAccountId,
           dismissedAt: new Date(2_000),

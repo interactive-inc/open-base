@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
@@ -22,32 +23,31 @@ export type SystemNotificationPublicationInput = Readonly<{
 }>
 
 /** 呼び出し側の業務statementと同じD1 batchに追加するportableなSystem通知操作。 */
-export function prepareSystemNotificationPublicationBatch(
-  input: Readonly<{
-    database: D1Database
-    publications: ReadonlyArray<SystemNotificationPublicationInput>
-  }>,
-): ReadonlyArray<D1PreparedStatement> | Error {
-  const publications = []
-  for (const publication of input.publications) {
-    const message = NotificationMessageEntity.create(publication.message)
-    if (message instanceof Error) return message
-    const deliveries = []
-    for (const candidate of publication.deliveries) {
-      const delivery = NotificationDeliveryEntity.create({
-        ...candidate,
-        messageId: message.id,
-        readAt: null,
-        dismissedAt: null,
-      })
-      if (delivery instanceof Error) return delivery
-      deliveries.push(delivery)
+export class SystemNotificationPublicationBatch {
+  constructor(private readonly c: Context) {}
+  execute(
+    inputs: readonly SystemNotificationPublicationInput[],
+  ): readonly D1PreparedStatement[] | Error {
+    const publications = []
+    for (const publication of inputs) {
+      const message = NotificationMessageEntity.create(publication.message)
+      if (message instanceof Error) return message
+      const deliveries = []
+      for (const candidate of publication.deliveries) {
+        const delivery = NotificationDeliveryEntity.create({
+          ...candidate,
+          messageId: message.id,
+          readAt: null,
+          dismissedAt: null,
+        })
+        if (delivery instanceof Error) return delivery
+        deliveries.push(delivery)
+      }
+      const batch = NotificationDeliveryBatchValue.create(deliveries)
+      if (batch instanceof Error) return batch
+      publications.push({ message, deliveries: batch })
     }
-    const batch = NotificationDeliveryBatchValue.create(deliveries)
-    if (batch instanceof Error) return batch
-    publications.push({ message, deliveries: batch })
+    const notifications = new SystemNotificationRepository(this.c)
+    return notifications.preparePublishBatch(publications)
   }
-  return new SystemNotificationRepository({
-    context: { env: { DB: input.database } },
-  }).preparePublishBatch(publications)
 }

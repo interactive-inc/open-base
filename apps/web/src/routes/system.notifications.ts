@@ -7,9 +7,9 @@ import {
   SystemNotificationUnavailableError,
 } from "@/lib/system/errors"
 import { PublishSystemNotification } from "@open-base/core/system/notification/application/notifications/publish-system-notification"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { notificationSourceReferenceSchema } from "@open-base/core/system/notification/domain/schemas/notifications/notification-reference.schema"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { notificationSourceReferenceSchema } from "@open-base/core/system/notification/lib/notifications/notification-reference"
 import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
@@ -45,9 +45,8 @@ export const GET = systemFactory.createHandlers(
       ...(query.read === undefined ? {} : { read: query.read === "true" }),
     })
     if (visibleDeliveryIds instanceof Error) throw new SystemNotificationUnavailableError()
-    const page = await new SystemNotificationRepository({
-      context: { env: { DB: context.env.DB } },
-    }).findMany({
+    const systemNotificationRepository = new SystemNotificationRepository(context)
+    const page = await systemNotificationRepository.findMany({
       recipientAccountId: accountId.data,
       read: query.read === undefined ? null : query.read === "true",
       limit: query.limit,
@@ -129,9 +128,10 @@ export const POST = systemFactory.createHandlers(
       throw new SystemNotificationUnavailableError()
     }
     const body = context.req.valid("json")
-    const recipientsAreActive = await new SystemActiveAccountAdapter({
-      env: { DB: context.env.DB },
-    }).containsAll(body.recipient_account_ids)
+    const systemActiveAccountAdapter = new SystemActiveAccountAdapter(context)
+    const recipientsAreActive = await systemActiveAccountAdapter.containsAll(
+      body.recipient_account_ids,
+    )
     if (recipientsAreActive instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }
@@ -171,11 +171,14 @@ export const POST = systemFactory.createHandlers(
       throw new SystemNotificationInvalidError()
     }
 
-    const publication = await new PublishSystemNotification({
-      notificationRepository: new SystemNotificationRepository({
-        context: { env: { DB: context.env.DB } },
-      }),
-    }).execute({ message, deliveries: deliveryBatch })
+    const notificationRepository = new SystemNotificationRepository(context)
+    const publishSystemNotification = new PublishSystemNotification(context, {
+      notificationRepository,
+    })
+    const publication = await publishSystemNotification.execute({
+      message,
+      deliveries: deliveryBatch,
+    })
     if (publication instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }
@@ -206,9 +209,11 @@ export const PATCH = systemFactory.createHandlers(
     if (!Number.isSafeInteger(readAt.getTime())) {
       throw new SystemNotificationUnavailableError()
     }
-    const markedCount = await new SystemNotificationRepository({
-      context: { env: { DB: context.env.DB } },
-    }).markAllDeliveriesRead(accountId.data, readAt)
+    const systemNotificationRepository = new SystemNotificationRepository(context)
+    const markedCount = await systemNotificationRepository.markAllDeliveriesRead(
+      accountId.data,
+      readAt,
+    )
     if (markedCount instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }

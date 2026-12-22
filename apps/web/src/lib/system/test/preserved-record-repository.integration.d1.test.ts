@@ -1,12 +1,14 @@
+import { disclosurePolicyFields } from "@open-base/core/system/record/lib/preservation/preserved-record-disclosure-policy-fields"
+import { preservedRecordFields } from "@open-base/core/system/record/lib/preservation/preserved-record-fields"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { DisclosePreservedRecordIndexPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-index-persistence.adapter"
 import { ExecutionAuthorizationEntity } from "@open-base/core/system/workflow/domain/entities/execution-authorization.entity"
-import { DisclosePreservedRecordIndex } from "@open-base/core/system/record/application/records/disclose-preserved-record-index"
+import { DisclosePreservedRecordIndex } from "@open-base/core/system/record/interface/queries/disclose-preserved-record-index"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { FinalizePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/finalize-preserved-record-persistence.adapter"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { drizzle } from "drizzle-orm/d1"
 import { expect, test } from "vitest"
 import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
 import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
@@ -16,8 +18,8 @@ import { PreservedRecordRepository } from "@open-base/core/system/record/infrast
 import { PreservedRecordDisclosurePolicyRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { PreparePreservedRecordDisclosureHistoryAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-disclosure-history.adapter"
-import { PreparePreservedRecordExportPeriodGuardAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-export-period-guard.adapter"
+import { ReadPreservedRecordDisclosureHistoryAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/read-preserved-record-disclosure-history.adapter"
+import { BuildPreservedRecordExportPeriodGuardAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/build-preserved-record-export-period-guard.adapter"
 
 const now = new Date(Date.now() - 60000).toISOString()
 
@@ -35,23 +37,25 @@ test("原文出力の最終検査は開始時点を含み終了時点を含め�
       validUntil: new Date(ends).toISOString(),
     },
   ])
-  const policy = await new PreservedRecordDisclosurePolicyRepository({
-    env: { DB: f.db },
-    assertions: [],
-  }).findCurrent(f.policy.snapshot.id)
+  const policy = await new PreservedRecordDisclosurePolicyRepository(
+    createContext(f.db),
+  ).findCurrent(
+    {
+      assertions: [],
+    },
+    f.policy.id,
+  )
   if (policy === null || policy instanceof Error) throw new Error("policy missing")
-  const guard = new PreparePreservedRecordExportPeriodGuardAdapter({ env: { DB: f.db } })
+  const guard = new BuildPreservedRecordExportPeriodGuardAdapter(createContext(f.db))
   for (const at of [starts, ends - 1]) {
     await f.db.batch([
-      guard.prepare({ policy, accountId: "reader", purpose: "archive", at: new Date(at) }),
+      guard.build({ policy, accountId: "reader", purpose: "archive", at: new Date(at) }),
     ])
   }
   for (const at of [starts - 1, ends, ends + 1]) {
     expect(
       await f.db
-        .batch([
-          guard.prepare({ policy, accountId: "reader", purpose: "archive", at: new Date(at) }),
-        ])
+        .batch([guard.build({ policy, accountId: "reader", purpose: "archive", at: new Date(at) })])
         .catch((cause: unknown) => cause),
     ).toBeInstanceOf(Error)
   }
@@ -68,15 +72,19 @@ test("原文出力の最終検査は開始時点を含み終了時点を含め�
     ],
     3,
   )
-  const readOnly = await new PreservedRecordDisclosurePolicyRepository({
-    env: { DB: f.db },
-    assertions: [],
-  }).findCurrent(f.policy.snapshot.id)
+  const readOnly = await new PreservedRecordDisclosurePolicyRepository(
+    createContext(f.db),
+  ).findCurrent(
+    {
+      assertions: [],
+    },
+    f.policy.id,
+  )
   if (readOnly === null || readOnly instanceof Error) throw new Error("policy missing")
   expect(
     await f.db
       .batch([
-        guard.prepare({
+        guard.build({
           policy: readOnly,
           accountId: "reader",
           purpose: "archive",
@@ -90,25 +98,27 @@ test("原文出力の最終検査は開始時点を含み終了時点を含め�
 test("開示設定の全版を取得し、取得後の追加と移入履歴の欠損を拒否する", async () => {
   const f = await fixture()
   await f.db.batch([...f.policyStatements, ...f.holdStatements, ...f.finalizeStatements])
-  const reader = new PreparePreservedRecordDisclosureHistoryAdapter({
-    env: { DB: f.db },
+  const reader = new ReadPreservedRecordDisclosureHistoryAdapter(createContext(f.db))
+  const options = {
     assertions: [f.db.prepare("SELECT 1")],
-  })
-  const initial = await reader.prepare(f.record)
+  } as const
+  const initial = await reader.read(options, f.record)
   if (initial instanceof Error) throw initial
-  expect(initial.policies).toEqual([f.policy.snapshot])
+  expect(initial.policies).toEqual([f.policy])
   await f.db.batch([initial.guard])
   expect(
-    await new PreparePreservedRecordDisclosureHistoryAdapter({
-      env: { DB: f.db },
-      assertions: [],
-    }).prepare(f.record),
+    await new ReadPreservedRecordDisclosureHistoryAdapter(createContext(f.db)).read(
+      {
+        assertions: [],
+      },
+      f.record,
+    ),
   ).toBeInstanceOf(Error)
   await publishSearchGrant(f, [], 2)
   const changed = await f.db.batch([initial.guard]).catch((cause: unknown) => cause)
   expect(changed).toBeInstanceOf(Error)
   await publishSearchGrant(f, [], 3)
-  const complete = await reader.prepare(f.record)
+  const complete = await reader.read(options, f.record)
   if (complete instanceof Error) throw complete
   expect(complete.policies.map((policy) => policy.revision)).toEqual([1, 2, 3])
   expect(new Set(complete.policies.map((policy) => policy.auditEventId)).size).toBe(3)
@@ -116,9 +126,9 @@ test("開示設定の全版を取得し、取得後の追加と移入履歴の�
   await execSql(f.db, "DROP TRIGGER system_record_disclosure_prevent_delete")
   await f.db
     .prepare("DELETE FROM system_record_disclosure_policies WHERE id = ?1 AND revision = 2")
-    .bind(f.policy.snapshot.id)
+    .bind(f.policy.id)
     .run()
-  expect(await reader.prepare(f.record)).toBeInstanceOf(Error)
+  expect(await reader.read(options, f.record)).toBeInstanceOf(Error)
   expect(await f.db.batch([complete.guard]).catch((cause: unknown) => cause)).toBeInstanceOf(Error)
 })
 
@@ -195,7 +205,7 @@ async function fixture(existing: D1Database | null = null) {
     auditEventId: crypto.randomUUID(),
   })
   if (record instanceof Error) throw record
-  const value = record.snapshot
+  const value = preservedRecordFields(record)
   const hold = AttachmentPreservationEntity.create({
     id: value.preservationId,
     attachmentId: value.attachmentId,
@@ -241,22 +251,22 @@ async function fixture(existing: D1Database | null = null) {
     )
     .bind(value.attachmentId)
     .run()
-  const repository = new PreservedRecordRepository(context)
-  const policyStatements = new PreservedRecordDisclosurePolicyRepository(context).preparePublish(
-    policy,
-    audit(
-      policy.snapshot,
-      "system.record.disclosure_policy.published",
-      "system:record-disclosure-policy",
-    ),
+  const repository = new PreservedRecordRepository(createContext(context.env.DB)).withAuthorization(
+    context,
   )
-  const holdStatements = new AttachmentPreservationRepository(context).prepareWrite(
+  const policyStatements = new PreservedRecordDisclosurePolicyRepository(
+    createContext(context.env.DB),
+  ).preparePublish(
+    context,
+    policy,
+    audit(policy, "system.record.disclosure_policy.published", "system:record-disclosure-policy"),
+  )
+  const holdStatements = new AttachmentPreservationRepository(
+    createContext(context.env.DB),
+  ).prepareWrite(
+    context,
     hold,
-    audit(
-      hold.snapshot,
-      "system.attachment.preservation.created",
-      "system:attachment-preservation",
-    ),
+    audit(hold, "system.attachment.preservation.created", "system:attachment-preservation"),
   )
   const finalizeStatements = repository.prepareFinalize(
     record,
@@ -314,9 +324,9 @@ test("record, attachment link, hold, disclosure and audits commit together or al
     status: "pending",
   })
   await f.db.batch(statements)
-  const stored = await f.repository.find(f.record.snapshot.id)
+  const stored = await f.repository.find(f.record.id)
   if (stored instanceof Error || stored === null) throw new Error("record missing")
-  expect(stored.snapshot).toEqual(f.record.snapshot)
+  expect(preservedRecordFields(stored)).toEqual(preservedRecordFields(f.record))
   expect(
     await f.db
       .prepare("SELECT count(*) AS count FROM system_audit_events")
@@ -451,12 +461,12 @@ test("approved record execution binds intent and actor and atomically consumes a
     const command = { record: f.record, disclosure: f.policy, preservation: f.hold }
     const proposal = await RecordPreservationProposalValue.create(command)
     if (proposal instanceof Error) throw proposal
-    const digest = proposal.props.digest.toString()
+    const digest = proposal.digest.toString()
     await f.db
       .prepare(`INSERT INTO system_cases
       (id,subject_context,subject_kind,subject_id,subject_version,proposal_digest,created_by_account_id,status,created_at,updated_at)
       VALUES ('9055d4a0-416c-40c4-814b-0c6df2d0f691','system','record-preservation',?1,'1',?2,'70e2091f-b34d-4e08-abad-533415c4908c','approved',0,0)`)
-      .bind(scenario === "subject" ? "other-record" : f.record.snapshot.id, digest)
+      .bind(scenario === "subject" ? "other-record" : f.record.id, digest)
       .run()
     const authorization = ExecutionAuthorizationEntity.create({
       id: crypto.randomUUID(),
@@ -475,12 +485,13 @@ test("approved record execution binds intent and actor and atomically consumes a
       usedAt: null,
     })
     if (authorization instanceof Error) throw authorization
-    const attachment = await new AttachmentAdapter({ var: { database: drizzle(f.db) } }).findById(
-      f.record.snapshot.attachmentId,
+    const attachment = await new AttachmentAdapter(createContext(f.db)).findById(
+      f.record.attachmentId,
     )
     if (attachment === null || attachment instanceof Error) throw new Error("missing attachment")
-    const adapter = new FinalizePreservedRecordPersistenceAdapter({
-      env: { DB: f.db },
+    const adapter = new FinalizePreservedRecordPersistenceAdapter(
+      createContext(f.db),
+    ).withAuthorization({
       authorization,
       executionGuards: [
         f.db.prepare(scenario === "qualification" ? "SELECT json_extract('', '$')" : "SELECT 1"),
@@ -496,14 +507,18 @@ test("approved record execution binds intent and actor and atomically consumes a
       command,
       authorization,
       attachment,
-      recordAudit: audit(f.record.snapshot, "system.record.preserved", "system:preserved-record"),
+      recordAudit: audit(
+        preservedRecordFields(f.record),
+        "system.record.preserved",
+        "system:preserved-record",
+      ),
       policyAudit: audit(
-        f.policy.snapshot,
+        f.policy,
         "system.record.disclosure_policy.published",
         "system:record-disclosure-policy",
       ),
       holdAudit: audit(
-        f.hold.snapshot,
+        f.hold,
         "system.attachment.preservation.created",
         "system:attachment-preservation",
       ),
@@ -525,8 +540,9 @@ test("approved record execution binds intent and actor and atomically consumes a
         usedAt: null,
       })
       if (otherAuthorization instanceof Error) throw otherAuthorization
-      const replayWithOtherAuthorization = new FinalizePreservedRecordPersistenceAdapter({
-        env: { DB: f.db },
+      const replayWithOtherAuthorization = new FinalizePreservedRecordPersistenceAdapter(
+        createContext(f.db),
+      ).withAuthorization({
         authorization: otherAuthorization,
         assertions: [f.db.prepare("SELECT 1")],
         executionGuards: [f.db.prepare("SELECT 1")],
@@ -568,7 +584,8 @@ test("approved record execution binds intent and actor and atomically consumes a
 })
 
 const searchInput = {
-  action: "read",
+  accountId: "reader",
+  action: "read" as const,
   purpose: "company-retention",
   sourceNamespace: null,
   ownerContext: null,
@@ -580,27 +597,23 @@ const searchInput = {
 
 async function publishSearchGrant(
   f: Awaited<ReturnType<typeof fixture>>,
-  grants: PreservedRecordDisclosurePolicyEntity["snapshot"]["grants"],
+  grants: PreservedRecordDisclosurePolicyEntity["grants"],
   revision = 2,
 ) {
   const policy = PreservedRecordDisclosurePolicyEntity.create({
-    ...f.policy.snapshot,
+    ...disclosurePolicyFields(f.policy),
     revision,
     auditEventId: crypto.randomUUID(),
     grants,
   })
   if (policy instanceof Error) throw policy
   await f.db.batch([
-    ...new PreservedRecordDisclosurePolicyRepository({
-      env: { DB: f.db },
-      assertions: [],
-    }).preparePublish(
+    ...new PreservedRecordDisclosurePolicyRepository(createContext(f.db)).preparePublish(
+      {
+        assertions: [],
+      },
       policy,
-      audit(
-        policy.snapshot,
-        "system.record.disclosure_policy.published",
-        "system:record-disclosure-policy",
-      ),
+      audit(policy, "system.record.disclosure_policy.published", "system:record-disclosure-policy"),
     ),
   ])
 }
@@ -610,18 +623,15 @@ function searchService(
   clock = () => new Date(now),
   database: D1Database = f.db,
 ) {
-  return new DisclosePreservedRecordIndex({
-    accountId: "reader",
-    now: clock,
-    persistence: new DisclosePreservedRecordIndexPersistenceAdapter({
-      env: { DB: database },
-      authorizationAssertions: () => [
-        f.db.prepare(
-          "SELECT CASE WHEN (SELECT revision FROM test_source_revision) = 1 THEN 1 ELSE json_extract('', '$') END",
-        ),
-      ],
-    }),
+  const c = createContext(database, clock)
+  const persistence = new DisclosePreservedRecordIndexPersistenceAdapter(c).withAuthorization({
+    authorizationAssertions: () => [
+      f.db.prepare(
+        "SELECT CASE WHEN (SELECT revision FROM test_source_revision) = 1 THEN 1 ELSE json_extract('', '$') END",
+      ),
+    ],
   })
+  return new DisclosePreservedRecordIndex(c, persistence)
 }
 
 const searchGrant = {
@@ -646,19 +656,19 @@ test("Systemだけで保全物を探し、未許可の記録をcursorや件数�
   const service = searchService(f)
   const first = await service.execute(searchInput)
   if (first instanceof Error) throw first
-  const ids = others.map((item) => item.record.snapshot.id).sort()
+  const ids = others.map((item) => item.record.id).sort()
   expect(first.records.map((record) => record.recordId)).toEqual(ids.slice(0, 1))
   expect(first.nextCursor).toBe(ids[0])
   expect(first.records[0]?.source.sourceRevision).toBeNull()
   expect(first.records[0]?.source.sourceRecordedAt).toBeNull()
-  expect(JSON.stringify(first)).not.toContain(f.record.snapshot.id)
+  expect(JSON.stringify(first)).not.toContain(f.record.id)
   expect(first).not.toHaveProperty("total")
   const second = await service.execute({ ...searchInput, after: first.nextCursor })
   if (second instanceof Error) throw second
   expect(second.records.map((record) => record.recordId)).toEqual(ids.slice(1))
   expect(second.nextCursor).toBeNull()
   for (const filter of [
-    { action: "export" },
+    { action: "export" as const },
     { purpose: "other-purpose" },
     { sourceNamespace: "another-source" },
     { ownerContext: "another-context" },
@@ -735,7 +745,7 @@ test("期限到来・資格変更・監査失敗では保全物の一覧を返�
 test("期限外の候補が一取得分を超えても許可済み記録まで走査し、元版を推測しない", async () => {
   const f = await fixture()
   const fixtures = [f, ...(await Promise.all(Array.from({ length: 52 }, () => fixture(f.db))))]
-  fixtures.sort((left, right) => left.record.snapshot.id.localeCompare(right.record.snapshot.id))
+  fixtures.sort((left, right) => left.record.id.localeCompare(right.record.id))
   const allowed = fixtures.slice(-2)
   for (const item of fixtures) {
     await item.db.batch([
@@ -757,31 +767,27 @@ test("期限外の候補が一取得分を超えても許可済み記録まで�
   const service = searchService(f)
   const first = await service.execute({ ...searchInput, sourceRecordId: "original-1" })
   if (first instanceof Error) throw first
-  expect(first.records.map((record) => record.recordId)).toEqual([allowed[0]?.record.snapshot.id])
-  expect(first.nextCursor).toBe(allowed[0]?.record.snapshot.id)
+  expect(first.records.map((record) => record.recordId)).toEqual([allowed[0]?.record.id])
+  expect(first.nextCursor).toBe(allowed[0]?.record.id)
   const second = await service.execute({ ...searchInput, after: first.nextCursor })
   if (second instanceof Error) throw second
-  expect(second.records.map((record) => record.recordId)).toEqual([allowed[1]?.record.snapshot.id])
+  expect(second.records.map((record) => record.recordId)).toEqual([allowed[1]?.record.id])
   expect(second.nextCursor).toBeNull()
   expect(second.records[0]?.source.sourceRevision).toBeNull()
   expect(second.records[0]?.source.sourceRecordedAt).toBeNull()
   expect(await service.execute({ ...searchInput, limit: 51 })).toBeInstanceOf(Error)
-  expect(
-    await new DisclosePreservedRecordIndex({
-      accountId: "reader",
-      now: () => new Date(now),
-      persistence: new DisclosePreservedRecordIndexPersistenceAdapter({
-        env: { DB: f.db },
-        authorizationAssertions: () => [],
-      }),
-    }).execute(searchInput),
-  ).toBeInstanceOf(Error)
+  const c = createContext(f.db, () => new Date(now))
+  const persistence = new DisclosePreservedRecordIndexPersistenceAdapter(c).withAuthorization({
+    authorizationAssertions: () => [],
+  })
+  const unauthorized = new DisclosePreservedRecordIndex(c, persistence)
+  expect(await unauthorized.execute(searchInput)).toBeInstanceOf(Error)
 })
 
 test("過去のcursorで開示設定の最新版を迂回せず、将来の許可を先取りしない", async () => {
   const f = await fixture()
   const records = [f, await fixture(f.db)].sort((left, right) =>
-    left.record.snapshot.id.localeCompare(right.record.snapshot.id),
+    left.record.id.localeCompare(right.record.id),
   )
   for (const item of records) {
     await item.db.batch([
@@ -814,7 +820,7 @@ test("過去のcursorで開示設定の最新版を迂回せず、将来の許�
     after: page.nextCursor,
   })
   if (effective instanceof Error) throw effective
-  expect(effective.records.map((record) => record.recordId)).toEqual([later.record.snapshot.id])
+  expect(effective.records.map((record) => record.recordId)).toEqual([later.record.id])
   expect(effective.nextCursor).toBeNull()
 })
 
@@ -869,7 +875,7 @@ for (const action of ["read", "export"] as const) {
       const result = await searchService(f, () => appAt).execute({ ...searchInput, action })
       if (kind === "matching") {
         if (result instanceof Error) throw result
-        expect(result.records.map((record) => record.recordId)).toEqual([f.record.snapshot.id])
+        expect(result.records.map((record) => record.recordId)).toEqual([f.record.id])
       } else expect(result).toBeInstanceOf(Error)
       expect(
         await f.db
@@ -897,13 +903,18 @@ test.each(["read", "export"] as const)(
         validUntil: new Date(end).toISOString(),
       },
     ])
-    const policy = await new PreservedRecordDisclosurePolicyRepository({
-      env: { DB: f.db },
-      assertions: [],
-    }).findCurrent(f.policy.snapshot.id)
+    const policy = await new PreservedRecordDisclosurePolicyRepository(
+      createContext(f.db),
+    ).findCurrent(
+      {
+        assertions: [],
+      },
+      f.policy.id,
+    )
     if (policy === null || policy instanceof Error) throw new Error("policy missing")
-    const writer = new DisclosePreservedRecordIndexPersistenceAdapter({
-      env: { DB: f.db },
+    const writer = new DisclosePreservedRecordIndexPersistenceAdapter(
+      createContext(f.db),
+    ).withAuthorization({
       authorizationAssertions: () => [f.db.prepare("SELECT 1")],
     })
     for (const at of [start, end - 1]) {
@@ -915,7 +926,10 @@ test.each(["read", "export"] as const)(
           purpose: searchInput.purpose,
           at: new Date(at),
           audit: audit(
-            { ...f.record.snapshot, auditEventId: crypto.randomUUID() },
+            {
+              ...preservedRecordFields(f.record),
+              auditEventId: crypto.randomUUID(),
+            },
             "system.record.searched",
             "system:preserved-record-search",
           ),
@@ -937,7 +951,10 @@ test.each(["read", "export"] as const)(
           ...mismatch,
           at: new Date(start),
           audit: audit(
-            { ...f.record.snapshot, auditEventId: crypto.randomUUID() },
+            {
+              ...preservedRecordFields(f.record),
+              auditEventId: crypto.randomUUID(),
+            },
             "system.record.searched",
             "system:preserved-record-search",
           ),
@@ -953,7 +970,10 @@ test.each(["read", "export"] as const)(
           purpose: searchInput.purpose,
           at: new Date(at),
           audit: audit(
-            { ...f.record.snapshot, auditEventId: crypto.randomUUID() },
+            {
+              ...preservedRecordFields(f.record),
+              auditEventId: crypto.randomUUID(),
+            },
             "system.record.searched",
             "system:preserved-record-search",
           ),

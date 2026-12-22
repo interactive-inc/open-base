@@ -26,6 +26,15 @@ export type ReconciliationItem = Readonly<
   ItemInput & { status: "matched" | "different" | "missing_local" | "missing_external" }
 >
 
+type Props = Readonly<{
+  id: string
+  exchangeId: string
+  assertionId: string
+  localVersion: string
+  createdAt: Date
+  items: ReadonlyArray<ReconciliationItem>
+}>
+
 /** semantic key単位の差分と根拠versionを固定する照合結果。 */
 export class ReconciliationRunEntity {
   readonly id: string
@@ -36,10 +45,7 @@ export class ReconciliationRunEntity {
   readonly items: ReadonlyArray<ReconciliationItem>
   readonly #createdAtEpochMilliseconds: number
 
-  private constructor(
-    props: Omit<z.output<typeof runInputSchema>, "items"> &
-      Readonly<{ items: ReadonlyArray<ReconciliationItem> }>,
-  ) {
+  private constructor(props: Props) {
     this.id = props.id
     this.exchangeId = props.exchangeId
     this.assertionId = props.assertionId

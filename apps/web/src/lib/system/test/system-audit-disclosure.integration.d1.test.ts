@@ -1,10 +1,11 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { captureMethod } from "@tests/capture-method"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { expect, vi, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { GET as READ_POLICY, POST as PUBLISH } from "@/routes/system.audit-disclosure-policies"
@@ -12,7 +13,7 @@ import { GET as LIST } from "@/routes/system.audit-events"
 import { GET as DETAIL } from "@/routes/system.audit-events.$eventId"
 import { SystemAuditEventQueryAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
 import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
-import { SystemAuditDisclosureReadAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-disclosure-read.adapter"
+import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import {
   auditDisclosurePolicyResponseSchema,
   auditDisclosureCurrentPolicyResponseSchema,
@@ -32,7 +33,6 @@ function bindingIdOf(id: string): string {
 
 async function fixture() {
   const db = await createSystemAttachmentTestDatabase()
-  const database = drizzle(db)
   const clock = { now: at }
   for (const id of [
     "282b84eb-787d-4655-a88b-c072960fc970",
@@ -78,9 +78,9 @@ async function fixture() {
     .run()
   const app = systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => clock.now)
-      context.set("database", database)
       await next()
     })
     .get("/system/audit-disclosure-policies", ...READ_POLICY)
@@ -180,6 +180,7 @@ test.each([false, true])(
       .spyOn(SystemAuditDisclosurePolicyRepository.prototype, "findCurrent")
       .mockImplementation(async function (
         this: SystemAuditDisclosurePolicyRepository,
+        options,
         scope: string,
       ) {
         if (first) {
@@ -187,7 +188,7 @@ test.each([false, true])(
           entered()
           await resume
         }
-        return readCurrent(this, scope)
+        return readCurrent(this, options, scope)
       })
     let delayed: ReturnType<typeof f.publish> | undefined
     try {
@@ -369,7 +370,7 @@ test("全体の制限はAccountの設定で広げられず、対象外の詳細�
 
 test("読取後の設定変更では成功監査も応答本文も返さない", async () => {
   const f = await fixture()
-  const adapter = new SystemAuditEventQueryAdapter({ env: { DB: f.db } })
+  const adapter = new SystemAuditEventQueryAdapter(createContext(f.db))
   const original = adapter.list.bind(adapter)
   const spy = vi
     .spyOn(SystemAuditEventQueryAdapter.prototype, "list")
@@ -396,7 +397,7 @@ test("読取後の設定変更では成功監査も応答本文も返さない",
 
 test("読取資格のsnapshotは付与元・Account変更をtransactionで再検査する", async () => {
   const f = await fixture()
-  const proof = await new SystemAuditDisclosureReadAdapter({ env: { DB: f.db } }).prepare({
+  const proof = await new AuthorizeSystemAuditDisclosure(createContext(f.db)).prepare({
     accountId: "f43d89f4-ac52-411f-828b-78838556ce92",
     tokenVersion: 0,
     sessionFamilyId: null,
@@ -409,10 +410,7 @@ test("読取資格のsnapshotは付与元・Account変更をtransactionで再検
     .prepare("DELETE FROM system_iam_role_permissions WHERE role_id = ?1")
     .bind(roleIdOf("f43d89f4-ac52-411f-828b-78838556ce92"))
     .run()
-  const page = await new SystemAuditEventQueryAdapter({ env: { DB: f.db } }).findById(
-    eventId,
-    proof,
-  )
+  const page = await new SystemAuditEventQueryAdapter(createContext(f.db)).findById(eventId, proof)
   expect(page).toBeInstanceOf(Error)
 })
 
@@ -587,7 +585,7 @@ test.each(["list", "detail", "after-list"])(
 
 test("監査開示は別Accountと不在のfamilyを拒否し、sidのない資格は従来どおり扱う", async () => {
   const fixtureContext = await fixture()
-  const adapter = new SystemAuditDisclosureReadAdapter({ env: { DB: fixtureContext.db } })
+  const adapter = new AuthorizeSystemAuditDisclosure(createContext(fixtureContext.db))
   const foreignFamily = await fixtureContext.db
     .prepare(
       "SELECT family_id FROM system_sessions WHERE account_id = '28689052-c77f-42e5-8f85-1b461d9f5514'",

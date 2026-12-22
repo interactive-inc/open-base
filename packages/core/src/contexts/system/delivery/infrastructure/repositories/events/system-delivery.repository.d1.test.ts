@@ -1,7 +1,9 @@
+import { SystemInboxRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-inbox.repository"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
@@ -14,7 +16,7 @@ const accountId = zAccountId.parse("c0975461-26d2-43a1-86d2-124bd000d9c9")
 describe("SystemDeliveryRepository", () => {
   test("jobを冪等登録し、lease失敗をdead letterと同じtransactionで確定する", async () => {
     const fixture = await createFixture()
-    const repository = new SystemDeliveryRepository({ env: { DB: fixture.database } })
+    const repository = new SystemDeliveryRepository(createContext(fixture.database))
     const queued = createDelivery("a".repeat(64))
     expect(await repository.create(queued, accountId, null, [])).toMatchObject({
       status: "created",
@@ -63,7 +65,9 @@ describe("SystemDeliveryRepository", () => {
 
   test("inboxの同一外部messageをdigestで再生判定し、拒否をdead letterへ残す", async () => {
     const fixture = await createFixture()
-    const repository = new SystemDeliveryRepository({ env: { DB: fixture.database } })
+    const context = createContext(fixture.database)
+    const repository = new SystemDeliveryRepository(context)
+    const inbox = new SystemInboxRepository(context)
     const input = {
       id: "inbox:1",
       sourceKey: "source:1",
@@ -71,19 +75,19 @@ describe("SystemDeliveryRepository", () => {
       payloadDigest: "d".repeat(64),
       receivedAt: now,
     }
-    expect(await repository.acceptInbox(input, [])).toMatchObject({
+    expect(await inbox.acceptInbox(input, [])).toMatchObject({
       status: "accepted",
       message: { id: input.id },
     })
-    expect(await repository.acceptInbox({ ...input, id: "inbox:2" }, [])).toMatchObject({
+    expect(await inbox.acceptInbox({ ...input, id: "inbox:2" }, [])).toMatchObject({
       status: "replayed",
       message: { id: input.id },
     })
     expect(
-      await repository.acceptInbox({ ...input, id: "inbox:3", payloadDigest: "e".repeat(64) }, []),
+      await inbox.acceptInbox({ ...input, id: "inbox:3", payloadDigest: "e".repeat(64) }, []),
     ).toBe("conflict")
     expect(
-      await repository.completeInbox(
+      await inbox.completeInbox(
         input.id,
         "rejected",
         "signature.invalid",
@@ -97,7 +101,7 @@ describe("SystemDeliveryRepository", () => {
   })
   test("jobの別ID再送は進行済み実体を返しhandler相違は競合する", async () => {
     const fixture = await createFixture()
-    const repository = new SystemDeliveryRepository({ env: { DB: fixture.database } })
+    const repository = new SystemDeliveryRepository(createContext(fixture.database))
     const queued = createDelivery("a".repeat(64))
     expect(await repository.create(queued, accountId, null, [])).toMatchObject({
       status: "created",
@@ -152,7 +156,7 @@ describe("SystemDeliveryRepository", () => {
 
   test("inboxの監査batch失敗は受信を部分保存しない", async () => {
     const fixture = await createFixture()
-    const repository = new SystemDeliveryRepository({ env: { DB: fixture.database } })
+    const repository = new SystemInboxRepository(createContext(fixture.database))
     const result = await repository.acceptInbox(
       {
         id: "inbox:rollback",

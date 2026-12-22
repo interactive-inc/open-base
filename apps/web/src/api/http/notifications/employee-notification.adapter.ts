@@ -1,14 +1,14 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
-import type { Context } from "@/bindings"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { resolveCompanyAccountEmployeeLink } from "@/lib/company/operations/resolve-company-account-employee-link"
-import { toWorkforceEmployeeId } from "@open-base/core/company/workforce/domain/definitions/to-workforce-employee-id.definition"
+import { employeeIdentity } from "@open-base/core/company/workforce/lib/employee-identity"
 import { SystemAccountEligibilityAdapter } from "@/api/http/accounts/system-account-eligibility.adapter"
-import { prepareSystemNotificationPublicationBatch } from "@/lib/system/operations/prepare-system-notification-publication-batch"
+import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 
 export type EmployeeNotification = Readonly<{
   recipientEmployeeId: EmployeeId
@@ -47,7 +47,7 @@ export class EmployeeNotificationAdapter {
     const resolved = await resolveCompanyAccountEmployeeLink(
       this.c,
       new SystemAccountEligibilityAdapter(this.c.env.DB),
-      { kind: "by_employee", employeeId: toWorkforceEmployeeId(props.recipientEmployeeId) },
+      { kind: "by_employee", employeeId: employeeIdentity.toEmployeeId(props.recipientEmployeeId) },
     )
     if (resolved.kind !== "found") {
       return new Error(`notification recipient account link is ${resolved.kind}`, {
@@ -69,35 +69,33 @@ export class EmployeeNotificationAdapter {
 
     // 通知と配送は一件ずつ対応するため、同じ UUID を両方の主キーに使う。
     const notificationId = crypto.randomUUID()
-    const statements = prepareSystemNotificationPublicationBatch({
-      database: this.c.env.DB,
-      publications: [
-        {
-          message: {
-            id: notificationId,
-            kind: `company:${props.kind}`,
-            title: props.title,
-            body: props.body,
-            source: {
-              type: "company:notification.source",
-              id: JSON.stringify({ domain: props.sourceDomain, id: props.sourceId }),
-            },
-            action: null,
-            resourceScope: null,
-            priority: "normal",
-            publicationKey: null,
-            createdAt,
+    const publicationBatch = new SystemNotificationPublicationBatch(this.c)
+    const statements = publicationBatch.execute([
+      {
+        message: {
+          id: notificationId,
+          kind: `company:${props.kind}`,
+          title: props.title,
+          body: props.body,
+          source: {
+            type: "company:notification.source",
+            id: JSON.stringify({ domain: props.sourceDomain, id: props.sourceId }),
           },
-          deliveries: [
-            {
-              id: notificationId,
-              recipientAccountId: recipientAccountId.data,
-              deliveredAt: createdAt,
-            },
-          ],
+          action: null,
+          resourceScope: null,
+          priority: "normal",
+          publicationKey: null,
+          createdAt,
         },
-      ],
-    })
+        deliveries: [
+          {
+            id: notificationId,
+            recipientAccountId: recipientAccountId.data,
+            deliveredAt: createdAt,
+          },
+        ],
+      },
+    ])
     if (statements instanceof Error) return statements
     const batch = [...(options.guards ?? []), ...statements]
 

@@ -1,9 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
 import { ResolveBearerAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { SystemHTTPException } from "@/lib/system/errors"
-import { DELETE, PATCH, POST, type SystemSessionHttpEnvironment } from "@/routes/system.sessions"
+import type { SystemSessionHttpEnvironment } from "@/lib/system/request-environment/system-factory"
+import { DELETE, PATCH, POST } from "@/routes/system.sessions"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { testLiteralId } from "@system/test/system-test-id.test-support"
@@ -78,9 +80,12 @@ async function createFixture() {
   const refresh = (refreshToken: string, at: Date, maxLifetimeSeconds?: string) =>
     send("PATCH", { refresh_token: refreshToken }, at, maxLifetimeSeconds)
   const bearer = (accessToken: string) =>
-    new ResolveBearerAccountAdapter({
-      env: { DB: fixture.context.env.DB, JWT_SECRET: jwtSecret },
-    }).resolve({ token: accessToken, now: new Date() })
+    new ResolveBearerAccountAdapter(createContext(fixture.database)).resolve(
+      {
+        env: { DB: fixture.context.env.DB, JWT_SECRET: jwtSecret },
+      },
+      { token: accessToken, now: new Date() },
+    )
   const sessions = async () =>
     (
       await fixture.database

@@ -1,5 +1,6 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { UpdateIntegrationExchange } from "@open-base/core/system/integration/application/integration/update-integration-exchange"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
@@ -17,7 +18,9 @@ describe("外部交換のsnapshotによる楽観ロック", () => {
     "%sの同一ミリ秒での保存後は古いpendingからの更新と監査を拒否する",
     async (status) => {
       const fixture = await createFixture()
-      const repository = new SystemIntegrationExchangeRepository(fixture.context)
+      const repository = new SystemIntegrationExchangeRepository(
+        createContext(fixture.context.env.DB),
+      )
       const first = await findExchange(repository)
       const stale = await findExchange(repository)
 
@@ -39,7 +42,9 @@ describe("外部交換のsnapshotによる楽観ロック", () => {
 
   test("同一ミリ秒のfailedからretryしてpendingに戻っても古い試行のsnapshotを拒否する", async () => {
     const fixture = await createFixture()
-    const repository = new SystemIntegrationExchangeRepository(fixture.context)
+    const repository = new SystemIntegrationExchangeRepository(
+      createContext(fixture.context.env.DB),
+    )
     const pending = await findExchange(repository)
     expect(
       await updateFromSnapshot(fixture, pending, { status: "failed", at: updatedAt }),
@@ -67,7 +72,9 @@ describe("外部交換のsnapshotによる楽観ロック", () => {
 
   test("異なる更新日時の競合でも最初の更新と監査だけを残す", async () => {
     const fixture = await createFixture()
-    const repository = new SystemIntegrationExchangeRepository(fixture.context)
+    const repository = new SystemIntegrationExchangeRepository(
+      createContext(fixture.context.env.DB),
+    )
     const pending = await findExchange(repository)
     const firstUpdateAt = new Date(updatedAt.getTime() + 1)
     const staleUpdateAt = new Date(updatedAt.getTime() + 2)
@@ -86,10 +93,14 @@ describe("外部交換のsnapshotによる楽観ロック", () => {
 
   test("監査の保存失敗時は同じbatchの交換更新も取り消す", async () => {
     const fixture = await createFixture()
-    const repository = new SystemIntegrationExchangeRepository(fixture.context)
+    const repository = new SystemIntegrationExchangeRepository(
+      createContext(fixture.context.env.DB),
+    )
     const pending = await findExchange(repository)
     const event = createAuditEvent({ status: "succeeded", at: updatedAt })
-    const auditStatements = new SystemAuditEventRepository(fixture.context).prepareAppend(event)
+    const auditStatements = new SystemAuditEventRepository(
+      createContext(fixture.context.env.DB),
+    ).prepareAppend(event)
     await fixture.database.batch([...auditStatements])
     const stored = await storedState(fixture)
     const succeeded = pending.transition("succeeded", updatedAt, {
@@ -130,7 +141,10 @@ async function createFixture(): Promise<SystemSessionTestContext> {
   })
   if (pending instanceof Error) throw pending
   expect(
-    await new SystemIntegrationExchangeRepository(fixture.context).write(pending, null),
+    await new SystemIntegrationExchangeRepository(createContext(fixture.context.env.DB)).write(
+      pending,
+      null,
+    ),
   ).toMatchObject({
     kind: "written",
   })
@@ -153,10 +167,12 @@ function updateFromSnapshot(
   snapshot: IntegrationExchangeEntity,
   transition: Transition,
 ) {
-  const repository = new SystemIntegrationExchangeRepository(fixture.context)
+  const repository = new SystemIntegrationExchangeRepository(createContext(fixture.context.env.DB))
   const event = createAuditEvent(transition)
-  const auditStatements = new SystemAuditEventRepository(fixture.context).prepareAppend(event)
-  const service = new UpdateIntegrationExchange({
+  const auditStatements = new SystemAuditEventRepository(
+    createContext(fixture.context.env.DB),
+  ).prepareAppend(event)
+  const service = new UpdateIntegrationExchange(createContext(fixture.database), {
     find: () => Promise.resolve(snapshot),
     write: (exchange, expectedExchange) =>
       repository.write(exchange, expectedExchange, auditStatements),
@@ -177,7 +193,7 @@ function createAuditEvent(transition: Transition): SystemAuditEventEntity {
     failed: SYSTEM_AUDIT_ACTIONS.systemIntegrationExchangeFailed,
     cancelled: SYSTEM_AUDIT_ACTIONS.systemIntegrationExchangeCancelled,
   }
-  const event = SystemAuditEventEntity.create({
+  const event = SystemAuditEventEntity.create(crypto.randomUUID(), {
     actorAccountId: null,
     action: actions[transition.status],
     targetType: "system:integration_exchange",

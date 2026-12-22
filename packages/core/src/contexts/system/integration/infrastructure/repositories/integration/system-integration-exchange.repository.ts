@@ -1,6 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 
 export type SystemIntegrationExchangeWriteResult =
@@ -9,7 +9,6 @@ export type SystemIntegrationExchangeWriteResult =
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
 type ExchangeRow = Readonly<Record<string, unknown>>
-type Context = SystemD1Context
 
 /** 外部交換のidempotencyと楽観競合をD1で直列化する。 */
 export class SystemIntegrationExchangeRepository {

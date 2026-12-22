@@ -16,21 +16,21 @@ const connectorPropsSchema = z
   })
   .strict()
 
-type ConnectorProps = z.output<typeof connectorPropsSchema>
+type Props = z.output<typeof connectorPropsSchema>
 
 /** 外部境界の主体とtransportをsecretから分離して管理するSystem Connector。 */
 export class SystemConnectorEntity {
   readonly id: string
   readonly key: string
   readonly name: string
-  readonly direction: ConnectorProps["direction"]
-  readonly transport: ConnectorProps["transport"]
-  readonly status: ConnectorProps["status"]
+  readonly direction: Props["direction"]
+  readonly transport: Props["transport"]
+  readonly status: Props["status"]
   readonly revision: number
   readonly #createdAtEpochMilliseconds: number
   readonly #updatedAtEpochMilliseconds: number
 
-  private constructor(props: ConnectorProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.key = props.key
     this.name = props.name
@@ -61,7 +61,7 @@ export class SystemConnectorEntity {
   }
 
   revise(
-    input: Readonly<{ name: string; status: ConnectorProps["status"]; at: Date }>,
+    input: Readonly<{ name: string; status: Props["status"]; at: Date }>,
   ): SystemConnectorEntity | InvalidSystemIntegrationError {
     if (input.at.getTime() < this.#updatedAtEpochMilliseconds) {
       return new InvalidSystemIntegrationError("update_before_last_update")

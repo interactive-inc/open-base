@@ -1,9 +1,12 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { systemResourceScopeKey } from "@open-base/core/system/authorization/domain/definitions/system-resource-scope-key.definition"
+import { SystemResourceScopeKeyService } from "@open-base/core/system/authorization/domain/services/system-resource-scope-key.service"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 import { describe, expect, test } from "vitest"
+
+const systemResourceScopeKeyService = new SystemResourceScopeKeyService()
 
 const schema = `
 CREATE TABLE system_accounts (
@@ -40,7 +43,7 @@ describe("canonical System authorization", () => {
       INSERT INTO system_role_bindings VALUES ('707b116e-f378-438a-8961-d7548f7597ce', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 'd0632d53-fa2d-4749-8436-96bd3cb5aef6', 'example:organization', 'org-1', 1000, NULL);
     `,
     )
-    const repository = new SystemD1AuthorizationAdapter({ env: { DB: database } })
+    const repository = new SystemD1AuthorizationAdapter(createContext(database))
 
     const graph = await repository.loadForAccount(
       zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
@@ -65,7 +68,7 @@ describe("canonical System authorization", () => {
     expect(global.roleKeys).toEqual(["system:operator"])
     expect([
       ...(global.scopedPermissionKeys.get(
-        systemResourceScopeKey({ type: "example:organization", id: "org-1" }),
+        systemResourceScopeKeyService.create({ type: "example:organization", id: "org-1" }),
       ) ?? []),
     ]).toEqual(["example:write"])
 
@@ -116,7 +119,7 @@ describe("canonical System authorization", () => {
           createdAt,
         )
         .run()
-      const adapter = new SystemD1AuthorizationAdapter({ env: { DB: database } })
+      const adapter = new SystemD1AuthorizationAdapter(createContext(database))
       const activeGraph = await adapter.loadForAccount(accountId)
       expect(activeGraph).not.toBeNull()
       expect(activeGraph).not.toBeInstanceOf(Error)
@@ -181,7 +184,7 @@ describe("canonical System authorization", () => {
     `,
     )
     await database.prepare(updateSql).bind(value).run()
-    const adapter = new SystemD1AuthorizationAdapter({ env: { DB: database } })
+    const adapter = new SystemD1AuthorizationAdapter(createContext(database))
     expect(
       await adapter.loadForAccount(zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")),
     ).toBeInstanceOf(Error)
@@ -193,7 +196,7 @@ describe("canonical System authorization", () => {
       database,
       "INSERT INTO system_accounts VALUES ('d5858208-e680-4db8-a05d-8bf4f900c24e', 'suspended', 1, NULL, 1000, 1000)",
     )
-    const repository = new SystemD1AuthorizationAdapter({ env: { DB: database } })
+    const repository = new SystemD1AuthorizationAdapter(createContext(database))
 
     expect(
       await repository.resolveForAccount({

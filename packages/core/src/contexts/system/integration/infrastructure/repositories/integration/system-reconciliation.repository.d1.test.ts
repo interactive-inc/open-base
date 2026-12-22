@@ -1,4 +1,5 @@
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { ExternalAssertionEntity } from "@open-base/core/system/integration/domain/entities/external-assertion.entity"
 import { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
@@ -17,7 +18,7 @@ const secondReceivedAt = new Date("2026-01-01T00:00:02.000Z")
 describe("SystemReconciliationRepository", () => {
   test("外部の版が同じままでも、ローカルの版を進めた照合を同じassertionへ追加する", async () => {
     const fixture = await createFixture()
-    const repository = new SystemReconciliationRepository(fixture.context)
+    const repository = new SystemReconciliationRepository(createContext(fixture.context.env.DB))
 
     expect(
       await repository.write(createAssertion({}), createRun({ localDigest: digestA })),
@@ -71,7 +72,7 @@ describe("SystemReconciliationRepository", () => {
 
   test("保存済みのassertionと違う外部の事実を渡す照合は競合として拒否し、assertionを変えない", async () => {
     const fixture = await createFixture()
-    const repository = new SystemReconciliationRepository(fixture.context)
+    const repository = new SystemReconciliationRepository(createContext(fixture.context.env.DB))
     expect(
       await repository.write(createAssertion({}), createRun({ localDigest: digestA })),
     ).toMatchObject({ kind: "written" })
@@ -101,13 +102,13 @@ describe("SystemReconciliationRepository", () => {
 
   test("assertionの初回の作成が競合しても、保存済みの事実との一致を確かめて照合を追加する", async () => {
     const fixture = await createFixture()
-    const competitor = new SystemReconciliationRepository(fixture.context)
+    const competitor = new SystemReconciliationRepository(createContext(fixture.context.env.DB))
     const racing = createRacingDatabase(fixture.database, async () => {
       expect(
         await competitor.write(createAssertion({}), createRun({ localDigest: digestA })),
       ).toMatchObject({ kind: "written" })
     })
-    const repository = new SystemReconciliationRepository({ env: { DB: racing.database } })
+    const repository = new SystemReconciliationRepository(createContext(racing.database))
 
     expect(
       await repository.write(
@@ -152,7 +153,7 @@ describe("SystemReconciliationRepository", () => {
 
   test("初回の作成の競合で違う事実が先に保存された照合は拒否し、何も保存しない", async () => {
     const fixture = await createFixture()
-    const competitor = new SystemReconciliationRepository(fixture.context)
+    const competitor = new SystemReconciliationRepository(createContext(fixture.context.env.DB))
     const racing = createRacingDatabase(fixture.database, async () => {
       expect(
         await competitor.write(
@@ -161,7 +162,7 @@ describe("SystemReconciliationRepository", () => {
         ),
       ).toMatchObject({ kind: "written" })
     })
-    const repository = new SystemReconciliationRepository({ env: { DB: racing.database } })
+    const repository = new SystemReconciliationRepository(createContext(racing.database))
     const audit = createAuditEvent("d8f0b2c4-5e7a-4f9b-a1d3-4e6a8b0c2d5f")
 
     expect(
@@ -172,7 +173,7 @@ describe("SystemReconciliationRepository", () => {
           localVersion: "8",
           localDigest: digestB,
         }),
-        new SystemAuditEventRepository(fixture.context).prepareAppend(audit),
+        new SystemAuditEventRepository(createContext(fixture.context.env.DB)).prepareAppend(audit),
       ),
     ).toEqual({ kind: "conflict" })
     expect(racing.batchCalls()).toBe(1)
@@ -185,8 +186,8 @@ describe("SystemReconciliationRepository", () => {
 
   test("run・item・監査のどれかが保存できない照合は、assertionを含めて何も保存しない", async () => {
     const fixture = await createFixture()
-    const repository = new SystemReconciliationRepository(fixture.context)
-    const audits = new SystemAuditEventRepository(fixture.context)
+    const repository = new SystemReconciliationRepository(createContext(fixture.context.env.DB))
+    const audits = new SystemAuditEventRepository(createContext(fixture.context.env.DB))
     expect(
       await repository.write(
         createAssertion({}),
@@ -325,7 +326,7 @@ function createRun(overrides: RunOverrides): ReconciliationRunEntity {
 }
 
 function createAuditEvent(targetId: string): SystemAuditEventEntity {
-  const event = SystemAuditEventEntity.create({
+  const event = SystemAuditEventEntity.create(crypto.randomUUID(), {
     actorAccountId: null,
     action: SYSTEM_AUDIT_ACTIONS.systemIntegrationReconciliationRecorded,
     targetType: "system:integration_reconciliation",

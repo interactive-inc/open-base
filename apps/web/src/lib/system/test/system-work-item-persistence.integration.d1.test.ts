@@ -1,3 +1,6 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+import { systemWorkItemRules } from "@open-base/core/work/task/lib/work/system-work-item-rules"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createSystemWorkTestFixture } from "@system/test/create-system-work-test-fixture.test-support"
@@ -26,6 +29,7 @@ async function fixture() {
     .recipient("caf47224-b967-45fd-85b2-8d67e7bdd8c9")
   if (recipient instanceof Error) throw recipient
   const entity = await SystemWorkItemEntity.create({
+    auditEventId: crypto.randomUUID(),
     command,
     actor: owner.authorization.actor,
     authentication: owner.authorization.authentication,
@@ -51,10 +55,11 @@ async function fixture() {
         : undefined
     if (to instanceof Error) throw to
     const next = await previous.transition({
+      auditEventId: crypto.randomUUID(),
       command: {
         id: command.id,
         commandId: crypto.randomUUID(),
-        expectedRevision: previous.snapshot.revision,
+        expectedRevision: previous.revision,
         reason: "確認する",
         kind,
         ...props,
@@ -89,14 +94,14 @@ test("依頼、受領、成果、人の承認を監査付きで保存し、参�
     "approve",
     "45712a13-6a79-4dff-b2b0-d518052d6101",
     {
-      resultId: submitted.next.snapshot.result?.id,
-      resultDigest: submitted.next.snapshot.result?.digest,
+      resultId: submitted.next.result?.id,
+      resultDigest: submitted.next.result?.digest,
     },
   )
   expect(await approved.repository.append(approved.next, submitted.next)).toBeUndefined()
   const current = await f.owner.repository.findCurrent(f.command.id)
   if (current instanceof Error) throw current
-  expect(current?.snapshot.state).toBe("completed")
+  expect(current?.state).toBe("completed")
   expect(
     await (
       await f.authorized("28689052-c77f-42e5-8f85-1b461d9f5514")
@@ -181,16 +186,14 @@ test("受領で責任者と閲覧資格が切り替わり、管理者も人の�
     },
   )
   expect(await requested.repository.append(requested.next, f.entity)).toBeUndefined()
-  expect(String(requested.next.snapshot.accountable.accountId)).toBe(
-    "45712a13-6a79-4dff-b2b0-d518052d6101",
-  )
-  expect(requested.next.snapshot.recovery).toBe(true)
+  expect(String(requested.next.accountable.accountId)).toBe("45712a13-6a79-4dff-b2b0-d518052d6101")
+  expect(requested.next.recovery).toBe(true)
   const accepted = await f.transition(
     requested.next,
     "accept_handover",
     "86bb9cb9-9f16-4b64-865d-2e7954cf484d",
     {
-      handoverId: requested.next.snapshot.handover?.id,
+      handoverId: requested.next.handover?.id,
     },
   )
   expect(await accepted.repository.append(accepted.next, requested.next)).toBeUndefined()
@@ -199,9 +202,7 @@ test("受領で責任者と閲覧資格が切り替わり、管理者も人の�
     await f.authorized("86bb9cb9-9f16-4b64-865d-2e7954cf484d")
   ).repository.findCurrent(f.command.id)
   if (current instanceof Error) throw current
-  expect(String(current?.snapshot.accountable.accountId)).toBe(
-    "86bb9cb9-9f16-4b64-865d-2e7954cf484d",
-  )
+  expect(String(current?.accountable.accountId)).toBe("86bb9cb9-9f16-4b64-865d-2e7954cf484d")
 })
 
 test("証拠のclaimと添付linkが成果と同時に保存され、部分成功を許さない", async () => {
@@ -264,6 +265,13 @@ test("証拠のclaimと添付linkが成果と同時に保存され、部分成�
 
 test("現在のpermission、credential、step-upを失った主体を拒否する", async () => {
   const f = await fixture()
+  const context = createContext(f.db)
+  const authorizationAdapter = new SystemWorkAuthorizationAdapter(context)
+  const unauthenticated = await authorizationAdapter.authorize(undefined, {
+    permission: "system:work:read",
+    stepUpToken: null,
+  })
+  expect(unauthenticated).toMatchObject({ kind: "forbidden" })
   await execSql(
     f.db,
     "DELETE FROM system_iam_role_permissions WHERE role_id=(SELECT id FROM system_iam_roles WHERE key='role:worker') AND permission_key='system:work:perform'",
@@ -271,12 +279,12 @@ test("現在のpermission、credential、step-upを失った主体を拒否す�
   expect(
     await f
       .adapter("caf47224-b967-45fd-85b2-8d67e7bdd8c9")
-      .prepare({ permission: "system:work:perform", stepUpToken: null }),
+      .authorize({ permission: "system:work:perform", stepUpToken: null }),
   ).toMatchObject({ kind: "forbidden" })
   expect(
     await f
       .adapter("45712a13-6a79-4dff-b2b0-d518052d6101")
-      .prepare({ permission: "system:work:review", stepUpToken: "invalid" }),
+      .authorize({ permission: "system:work:review", stepUpToken: "invalid" }),
   ).toMatchObject({ kind: "forbidden" })
   await f.db
     .prepare(
@@ -290,7 +298,7 @@ test("現在のpermission、credential、step-upを失った主体を拒否す�
 test("domainを迂回する直接SQLでも不正な遷移、主体の差替え、欠落した状態を拒否する", async () => {
   const f = await fixture()
   const accepted = await f.transition(f.entity, "accept")
-  const value = accepted.next.snapshot
+  const value = systemWorkItemRules.schema.parse(accepted.next)
   const corruptions = [
     { ...value, state: "completed", action: "approve" },
     {
@@ -332,7 +340,7 @@ test("domainを迂回する直接SQLでも不正な遷移、主体の差替え�
             'token_version',json_extract(?1,'$.authentication.tokenVersion'),'credential_id',json_extract(?1,'$.authentication.credentialId'),
             'step_up_grant_id',json_extract(?1,'$.authentication.stepUpGrantId'),'recovery',json_extract(?1,'$.recovery')),
           ?2,?1,?3`)
-        .bind(snapshot, JSON.stringify(f.entity.snapshot), Date.parse(corrupted.recordedAt)),
+        .bind(snapshot, JSON.stringify(f.entity), Date.parse(corrupted.recordedAt)),
       f.db
         .prepare(`INSERT INTO task_revisions (work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,
         accountable_account_id,accountable_principal_id,assignee_account_id,assignee_principal_id,recorded_at,snapshot_json,audit_event_id)
@@ -370,7 +378,7 @@ test("外部Identityで準備した作業認可は保存直前のIdentity失効�
     "45712a13-6a79-4dff-b2b0-d518052d6101",
     "efcee2ea-dc22-4eb2-8e42-31e4515c717f",
   )
-  const authorization = await adapter.prepare({
+  const authorization = await adapter.authorize({
     permission: "system:work:create",
     stepUpToken: null,
   })
@@ -393,7 +401,7 @@ test("外部Identityで準備した作業認可は保存直前のIdentity失効�
     .run()
   await expect(f.db.batch([...assertions])).rejects.toThrow()
   expect(
-    await adapter.prepare({ permission: "system:work:create", stepUpToken: null }),
+    await adapter.authorize({ permission: "system:work:create", stepUpToken: null }),
   ).toBeInstanceOf(SystemWorkItemError)
 })
 
@@ -408,10 +416,10 @@ test("Sessionから発行したtokenの作業認可は保存直前のfamily失�
   expect(
     await f
       .adapter("45712a13-6a79-4dff-b2b0-d518052d6101", null, "missing-family")
-      .prepare({ permission: "system:work:create", stepUpToken: null }),
+      .authorize({ permission: "system:work:create", stepUpToken: null }),
   ).toBeInstanceOf(SystemWorkItemError)
   const adapter = f.adapter("45712a13-6a79-4dff-b2b0-d518052d6101", null, "owner-family")
-  const authorization = await adapter.prepare({
+  const authorization = await adapter.authorize({
     permission: "system:work:create",
     stepUpToken: null,
   })
@@ -425,6 +433,6 @@ test("Sessionから発行したtokenの作業認可は保存直前のfamily失�
     .run()
   await expect(f.db.batch([...assertions])).rejects.toThrow()
   expect(
-    await adapter.prepare({ permission: "system:work:create", stepUpToken: null }),
+    await adapter.authorize({ permission: "system:work:create", stepUpToken: null }),
   ).toBeInstanceOf(SystemWorkItemError)
 })

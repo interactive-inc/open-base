@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -5,7 +6,7 @@ import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-dat
 import { SystemManagedJobRunnerAdapter } from "@open-base/core/system/delivery/infrastructure/adapters/events/system-managed-job-runner.adapter"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
 import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 async function fixture(maxAttempts = 2) {
   const database = await createLocalD1Database({ schema: "" })
@@ -43,7 +44,7 @@ async function fixture(maxAttempts = 2) {
   }
   const queued = SystemDeliveryEntity.create(jobInput)
   if (queued instanceof Error) throw queued
-  const repository = new SystemDeliveryRepository({ env: { DB: database } })
+  const repository = new SystemDeliveryRepository(createContext(database))
   expect(await repository.create(queued, workerAccountId, null, [])).toMatchObject({
     status: "created",
   })
@@ -55,13 +56,15 @@ async function fixture(maxAttempts = 2) {
       database.prepare("INSERT INTO effects VALUES (?1)").bind(job.id),
     ],
   ) =>
-    new SystemManagedJobRunnerAdapter({
-      env: { DB: database },
-      workerAccountId,
-      handlerKey: "example.record",
-      clock: () => clock.at,
-      prepare,
-    }).run(10)
+    new SystemManagedJobRunnerAdapter(createContext(database)).run(
+      {
+        workerAccountId,
+        handlerKey: "example.record",
+        clock: () => clock.at,
+        prepare,
+      },
+      10,
+    )
   return { database, clock, jobInput, queued, repository, workerAccountId, run }
 }
 

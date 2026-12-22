@@ -1,11 +1,12 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
-import { PreparePreservedRecordDossierAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-dossier-authorization.adapter"
+import { AuthorizePreservedRecordDossierAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/authorize-preserved-record-dossier.adapter"
 import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
 import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 test("監査出力資格は期限の1ms前まで有効で、期限ちょうどの最終transactionを拒否する", async () => {
   const db = await createSystemAttachmentTestDatabase()
@@ -35,13 +36,16 @@ test("監査出力資格は期限の1ms前まで有効で、期限ちょうど�
     auditEventId: crypto.randomUUID(),
   })
   if (policy instanceof Error) throw policy
-  const appended = await new SystemAuditDisclosurePolicyRepository({
-    env: { DB: db },
-    assertions: [db.prepare("SELECT 1")],
-  }).append(policy, null)
+  const appended = await new SystemAuditDisclosurePolicyRepository(createContext(db)).append(
+    {
+      assertions: [db.prepare("SELECT 1")],
+    },
+    policy,
+    null,
+  )
   if (appended instanceof Error) throw appended
-  const reader = new PreparePreservedRecordDossierAuthorizationAdapter({
-    env: { DB: db },
+  const reader = new AuthorizePreservedRecordDossierAdapter(createContext(db))
+  const options = {
     purpose: "archive",
     authentication: {
       accountId: zAccountId.parse("70e2091f-b34d-4e08-abad-533415c4908c"),
@@ -52,8 +56,8 @@ test("監査出力資格は期限の1ms前まで有効で、期限ちょうど�
       identityBindingId: null,
       sessionFamilyId: null,
     },
-  })
-  const proof = await reader.prepare(at)
+  } as const
+  const proof = await reader.authorize(options, at)
   if (proof instanceof Error) throw proof
   const before = proof.assertions(new Date(expiresAt.getTime() - 1))
   if (before instanceof Error) throw before
@@ -62,7 +66,9 @@ test("監査出力資格は期限の1ms前まで有効で、期限ちょうど�
     const expired = proof.assertions(new Date(expiresAt.getTime() + offset))
     if (expired instanceof Error) throw expired
     expect(await db.batch(expired).catch((cause: unknown) => cause)).toBeInstanceOf(Error)
-    expect(await reader.prepare(new Date(expiresAt.getTime() + offset))).toBeInstanceOf(Error)
+    expect(await reader.authorize(options, new Date(expiresAt.getTime() + offset))).toBeInstanceOf(
+      Error,
+    )
   }
   await execSql(
     db,
@@ -71,5 +77,5 @@ test("監査出力資格は期限の1ms前まで有効で、期限ちょうど�
   const revoked = proof.assertions(at)
   if (revoked instanceof Error) throw revoked
   expect(await db.batch(revoked).catch((cause: unknown) => cause)).toBeInstanceOf(Error)
-  expect(await reader.prepare(at)).toBeInstanceOf(Error)
+  expect(await reader.authorize(options, at)).toBeInstanceOf(Error)
 })

@@ -1,15 +1,16 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
 import type {
   SystemAccessTokenIssuer,
   SystemSessionMaterial,
-} from "@open-base/core/system/identity/domain/definitions/auth/system-session-issuance.definition"
+} from "@open-base/core/system/identity/interface/ports/system-session-issuance"
 import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
 import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { zSessionFamilyId } from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
-import { zSessionId } from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
-import { zSessionTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/session-token-hash.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zSessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
+import { zSessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
+import { zSessionTokenHash } from "@open-base/core/system/identity/lib/authentication/session-token-hash"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
 import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
@@ -85,9 +86,9 @@ function createIssueSystemSession(
   ttlMilliseconds = sessionTtlMilliseconds,
   maxLifetimeMilliseconds = sessionMaxLifetimeMilliseconds,
 ): IssueSystemSession {
-  return new IssueSystemSession({
-    accountRepository: new SystemAccountRepository({ database: fixture.context.env.DB }),
-    sessionRepository: new SystemSessionRepository({ context: fixture.context }),
+  return new IssueSystemSession(createContext(fixture.database), {
+    accountRepository: new SystemAccountRepository(createContext(fixture.database)),
+    sessionRepository: new SystemSessionRepository(createContext(fixture.database)),
     materialService,
     accessTokenIssuer,
     sessionTtlMilliseconds: ttlMilliseconds,
@@ -101,10 +102,12 @@ function createRotateSystemSession(
   ttlMilliseconds = sessionTtlMilliseconds,
   maxLifetimeMilliseconds = sessionMaxLifetimeMilliseconds,
 ): RotateSystemSession {
-  return new RotateSystemSession({
-    accountRepository: new SystemAccountRepository({ database: fixture.context.env.DB }),
-    sessionRepository: new SystemSessionRepository({ context: fixture.context }),
-    auditAppender: new SystemAuditEventRepository(fixture.context),
+  return new RotateSystemSession(createContext(fixture.database), {
+    accountRepository: new SystemAccountRepository(createContext(fixture.database)),
+    sessionRepository: new SystemSessionRepository(createContext(fixture.database)),
+    systemAuditEventRepository: new SystemAuditEventRepository(
+      createContext(fixture.context.env.DB),
+    ),
     materialService,
     accessTokenIssuer,
     sessionTtlMilliseconds: ttlMilliseconds,
@@ -116,7 +119,7 @@ function createAuthenticateSystemSession(
   fixture: SystemSessionTestContext,
   materialService: SystemSessionMaterial,
 ) {
-  const repository = new SystemSessionRepository({ context: fixture.context })
+  const repository = new SystemSessionRepository(createContext(fixture.database))
   return {
     execute: (command: Parameters<typeof repository.authenticate>[0]) =>
       repository.authenticate(command, materialService),
@@ -127,8 +130,8 @@ function createRevokeSystemSession(
   fixture: SystemSessionTestContext,
   materialService: SystemSessionMaterial,
 ): RevokeSystemSession {
-  return new RevokeSystemSession({
-    sessionRepository: new SystemSessionRepository({ context: fixture.context }),
+  return new RevokeSystemSession(createContext(fixture.database), {
+    sessionRepository: new SystemSessionRepository(createContext(fixture.database)),
     materialService,
   })
 }

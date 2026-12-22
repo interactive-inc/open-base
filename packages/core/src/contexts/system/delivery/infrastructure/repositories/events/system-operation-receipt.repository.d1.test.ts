@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -24,7 +25,7 @@ async function fixture() {
   const database = await createLocalD1Database({
     schema: `${ddl}\nCREATE TABLE test_business_records (id TEXT PRIMARY KEY);`,
   })
-  const repository = new SystemOperationReceiptRepository({ env: { DB: database } })
+  const repository = new SystemOperationReceiptRepository(createContext(database))
   const entity = await SystemOperationReceiptEntity.create(input)
   if (entity instanceof Error) throw entity
   return { database, repository, entity }
@@ -47,8 +48,8 @@ test("準備だけでは保存せず、業務変更と結果を一緒に確定�
   const read = await repository.find(input)
   expect(read).toBeInstanceOf(SystemOperationReceiptEntity)
   if (!(read instanceof SystemOperationReceiptEntity)) throw read
-  expect(read.props).toEqual(entity.props)
-  expect(Object.isFrozen(read.props)).toBe(true)
+  expect(read).toEqual(entity)
+  expect(Object.isFrozen(read)).toBe(true)
   expect(
     await database
       .prepare("SELECT count(*) AS count FROM test_business_records")
@@ -120,8 +121,8 @@ test("入力の識別子・digest・結果JSONと容量を検証する", async (
   const second = await SystemOperationReceiptEntity.create({ ...input, result: { a: 1, b: 2 } })
   if (first instanceof Error || second instanceof Error)
     throw new Error("canonical result is invalid")
-  expect(first.props.resultJson).toBe(second.props.resultJson)
-  expect(first.props.resultDigest).toBe(second.props.resultDigest)
+  expect(first.resultJson).toBe(second.resultJson)
+  expect(first.resultDigest).toBe(second.resultDigest)
 })
 
 test("DDLとDrizzleの列を一致させ、DBでも壊れたJSONを拒否する", async () => {

@@ -1,7 +1,8 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { zIdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zIdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import {
   SystemPasswordCredentialAdapter,
@@ -40,7 +41,7 @@ function createService(database: D1Database, verifiedHashes: string[]) {
       return passwordHash === "valid-password-hash-value"
     },
   }
-  const repository = new SystemPasswordCredentialAdapter({ database })
+  const repository = new SystemPasswordCredentialAdapter(createContext(database))
   return {
     execute: (command: Parameters<typeof repository.authenticate>[0]) =>
       repository.authenticate(command, material),
@@ -148,7 +149,7 @@ function createAccountService(database: D1Database, verifiedHashes: string[]) {
       return passwordHash === hashOf(password)
     },
   }
-  const repository = new SystemPasswordCredentialAdapter({ database })
+  const repository = new SystemPasswordCredentialAdapter(createContext(database))
   return {
     execute: (command: Parameters<typeof repository.authenticateAccount>[0]) =>
       repository.authenticateAccount(command, material),

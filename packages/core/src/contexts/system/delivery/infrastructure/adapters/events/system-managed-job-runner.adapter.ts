@@ -1,11 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
-import { openSystemServiceOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/open-system-service-operation-authorization"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { OpenPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
+import { OpenSystemServiceOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/open-system-service-operation-authorization"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
 
@@ -16,8 +17,7 @@ const systemManagedJobAuditActions = Object.freeze({
   recovered: SYSTEM_AUDIT_ACTIONS.systemManagedJobRecovered,
 })
 
-type Context = Readonly<{
-  env: Readonly<{ DB: D1Database }>
+type OperationOptions = Readonly<{
   handlerKey: string
   workerAccountId: AccountId
   clock: () => Date
@@ -36,32 +36,32 @@ export class SystemManagedJobRunnerAdapter {
     Object.freeze(this)
   }
 
-  async run(limit: number): Promise<ReadonlyArray<Outcome> | Error> {
+  async run(options: OperationOptions, limit: number): Promise<ReadonlyArray<Outcome> | Error> {
     const repository = new SystemDeliveryRepository(this.c)
     const jobs = await repository.findReady({
-      handlerKey: this.c.handlerKey,
-      at: this.c.clock(),
+      handlerKey: options.handlerKey,
+      at: options.clock(),
       limit,
     })
     if (jobs instanceof Error) return jobs
     const outcomes: Outcome[] = []
     for (const job of jobs) {
-      const outcome = await this.execute(job)
+      const outcome = await this.execute(options, job)
       if (outcome instanceof Error) return outcome
       outcomes.push(outcome)
     }
     return outcomes
   }
 
-  private async authorization(at: Date) {
+  private async authorization(options: OperationOptions, at: Date) {
     try {
       const tokenVersion = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT token_version FROM system_accounts WHERE id = ${this.c.workerAccountId}`,
+        sql`SELECT token_version FROM system_accounts WHERE id = ${options.workerAccountId}`,
       ).first<number>("token_version")
       if (tokenVersion === null) return new Error("managed job Service is unavailable")
-      const authorization = await openSystemServiceOperationAuthorization(this.c).prepare({
-        accountId: this.c.workerAccountId,
+      const authorization = await new OpenSystemServiceOperationAuthorization(this.c).prepare({
+        accountId: options.workerAccountId,
         tokenVersion,
         sessionFamilyId: null,
         permissions: ["batch:execute"],
@@ -74,24 +74,27 @@ export class SystemManagedJobRunnerAdapter {
     }
   }
 
-  private async execute(original: SystemDeliveryEntity): Promise<Outcome | Error> {
+  private async execute(
+    options: OperationOptions,
+    original: SystemDeliveryEntity,
+  ): Promise<Outcome | Error> {
     const repository = new SystemDeliveryRepository(this.c)
-    const now = this.c.clock()
-    const authorization = await this.authorization(now)
+    const now = options.clock()
+    const authorization = await this.authorization(options, now)
     if (authorization instanceof Error) return authorization
-    const recover = await this.recover(original, now, authorization.assertions)
+    const recover = await this.recover(options, original, now, authorization.assertions)
     if (recover instanceof Error) return recover
     if (recover.status === "dead_letter" || recover.status === "conflict")
       return { id: original.id, status: recover.status }
     const current = recover.job
-    const material = openPrincipalSecrets()
+    const material = new OpenPrincipalSecrets()
     const rawToken = material.generateRawSecret()
     if (rawToken instanceof Error) return rawToken
     const hash = await material.hashRawSecret(rawToken)
     if (hash instanceof Error) return hash
-    const leased = current.claim(this.c.workerAccountId, hash, now, 60_000)
+    const leased = current.claim(options.workerAccountId, hash, now, 60_000)
     if (leased instanceof Error) return leased
-    const claimAudit = this.audit(current.id, "claimed", now)
+    const claimAudit = this.audit(options, current.id, "claimed", now)
     if (claimAudit instanceof Error) return claimAudit
     const claimed = await repository.update(current, leased, [
       ...authorization.assertions,
@@ -99,18 +102,18 @@ export class SystemManagedJobRunnerAdapter {
     ])
     if (claimed instanceof Error) return claimed
     if (claimed === "conflict") return { id: current.id, status: "conflict" }
-    const prepared = await this.c
+    const prepared = await options
       .prepare(leased, now)
       .catch((cause: unknown) => new Error("managed job preparation failed", { cause }))
-    const finishedAt = this.c.clock()
-    if (prepared instanceof Error) return this.fail(leased, hash, finishedAt)
-    const completed = leased.succeed(this.c.workerAccountId, hash, finishedAt)
+    const finishedAt = options.clock()
+    if (prepared instanceof Error) return this.fail(options, leased, hash, finishedAt)
+    const completed = leased.succeed(options.workerAccountId, hash, finishedAt)
     if (completed instanceof Error) return completed
     const completion = repository.prepareUpdate(leased, completed)
     if (completion instanceof Error) return completion
-    const audit = this.audit(current.id, "succeeded", finishedAt)
+    const audit = this.audit(options, current.id, "succeeded", finishedAt)
     if (audit instanceof Error) return audit
-    const currentAuthorization = await this.authorization(finishedAt)
+    const currentAuthorization = await this.authorization(options, finishedAt)
     if (currentAuthorization instanceof Error) return currentAuthorization
     try {
       const statements = [
@@ -126,23 +129,24 @@ export class SystemManagedJobRunnerAdapter {
       }
       return { id: current.id, status: "succeeded" }
     } catch {
-      return this.fail(leased, hash, this.c.clock())
+      return this.fail(options, leased, hash, options.clock())
     }
   }
 
   private async fail(
+    options: OperationOptions,
     leased: SystemDeliveryEntity,
     hash: string,
     at: Date,
   ): Promise<Outcome | Error> {
-    const authorization = await this.authorization(at)
+    const authorization = await this.authorization(options, at)
     if (authorization instanceof Error) return authorization
     const retryAt = new Date(
       at.getTime() + Math.min(3_600_000, 5_000 * 2 ** Math.min(leased.attempt, 10)),
     )
-    const failed = leased.fail(this.c.workerAccountId, hash, "handler.failed", at, retryAt)
+    const failed = leased.fail(options.workerAccountId, hash, "handler.failed", at, retryAt)
     if (failed instanceof Error) return failed
-    const audit = this.audit(leased.id, "failed", at)
+    const audit = this.audit(options, leased.id, "failed", at)
     if (audit instanceof Error) return audit
     const saved = await new SystemDeliveryRepository(this.c).update(leased, failed, [
       ...authorization.assertions,
@@ -154,6 +158,7 @@ export class SystemManagedJobRunnerAdapter {
   }
 
   private async recover(
+    options: OperationOptions,
     job: SystemDeliveryEntity,
     at: Date,
     assertions: ReadonlyArray<D1PreparedStatement>,
@@ -161,7 +166,7 @@ export class SystemManagedJobRunnerAdapter {
     if (job.status === "queued") return { status: "queued" as const, job }
     const recovered = job.recover(at)
     if (recovered instanceof Error) return recovered
-    const audit = this.audit(job.id, "recovered", at)
+    const audit = this.audit(options, job.id, "recovered", at)
     if (audit instanceof Error) return audit
     const saved = await new SystemDeliveryRepository(this.c).update(job, recovered, [
       ...assertions,
@@ -173,9 +178,14 @@ export class SystemManagedJobRunnerAdapter {
     return { status: "queued" as const, job: recovered }
   }
 
-  private audit(id: string, action: keyof typeof systemManagedJobAuditActions, at: Date) {
-    const event = createAuditEvent({
-      actorAccountId: this.c.workerAccountId,
+  private audit(
+    options: OperationOptions,
+    id: string,
+    action: keyof typeof systemManagedJobAuditActions,
+    at: Date,
+  ) {
+    const event = createAuditEvent(this.c.var.uuid(), {
+      actorAccountId: options.workerAccountId,
       action: systemManagedJobAuditActions[action],
       targetType: "system:job",
       targetId: id,
@@ -183,7 +193,7 @@ export class SystemManagedJobRunnerAdapter {
       reasonCode: action === "failed" ? "handler.failed" : null,
       authorizationJson: JSON.stringify({
         permission: "batch:execute",
-        handlerKey: this.c.handlerKey,
+        handlerKey: options.handlerKey,
       }),
       beforeJson: null,
       afterJson: null,
@@ -191,6 +201,6 @@ export class SystemManagedJobRunnerAdapter {
       occurredAt: at,
     })
     if (event instanceof Error) return event
-    return openAuditWriter(this.c).prepareAppend(event)
+    return new OpenAuditWriter(this.c).prepareAppend(event)
   }
 }

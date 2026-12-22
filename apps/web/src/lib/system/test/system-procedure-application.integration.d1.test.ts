@@ -1,8 +1,9 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { describe, expect, test } from "vitest"
 import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/workflow/publish-system-procedure"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { procedureKeySchema } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { procedureKeySchema } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 
@@ -28,15 +29,17 @@ async function createFixture(): Promise<{
 
   return {
     database,
-    repository: new SystemProcedureRepository({ env: { DB: database } }),
+    repository: new SystemProcedureRepository(createContext(database)),
   }
 }
 
 describe("System procedure application", () => {
   test("初版と次版を公開し、現在版だけを読む", async () => {
     const fixture = await createFixture()
-    const publish = new PublishSystemProcedure(fixture.repository)
-    const first = await publish.run({
+    const publish = new PublishSystemProcedure(createContext(fixture.database), {
+      systemProcedureRepository: fixture.repository,
+    })
+    const first = await publish.execute({
       key: "change",
       expectedRevision: 0,
       title: "Change",
@@ -48,7 +51,7 @@ describe("System procedure application", () => {
       createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
       createdAt: new Date(100),
     })
-    const second = await publish.run({
+    const second = await publish.execute({
       key: "change",
       expectedRevision: 1,
       title: "Change v2",
@@ -75,8 +78,10 @@ describe("System procedure application", () => {
 
   test("同じexpected revisionの並行公開は一方だけを受理する", async () => {
     const fixture = await createFixture()
-    const publish = new PublishSystemProcedure(fixture.repository)
-    const initial = await publish.run({
+    const publish = new PublishSystemProcedure(createContext(fixture.database), {
+      systemProcedureRepository: fixture.repository,
+    })
+    const initial = await publish.execute({
       key: "change",
       expectedRevision: 0,
       title: "Change",
@@ -91,7 +96,7 @@ describe("System procedure application", () => {
     if (initial instanceof Error || initial === "revision_conflict") throw initial
 
     const results = await Promise.all([
-      publish.run({
+      publish.execute({
         key: "change",
         expectedRevision: 1,
         title: "Left",
@@ -103,7 +108,7 @@ describe("System procedure application", () => {
         createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
         createdAt: new Date(110),
       }),
-      publish.run({
+      publish.execute({
         key: "change",
         expectedRevision: 1,
         title: "Right",
@@ -128,8 +133,10 @@ describe("System procedure application", () => {
 
   test("retire後は一覧と新規提案から除外する", async () => {
     const fixture = await createFixture()
-    const publish = new PublishSystemProcedure(fixture.repository)
-    const definition = await publish.run({
+    const publish = new PublishSystemProcedure(createContext(fixture.database), {
+      systemProcedureRepository: fixture.repository,
+    })
+    const definition = await publish.execute({
       key: "change",
       expectedRevision: 0,
       title: "Change",

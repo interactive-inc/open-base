@@ -1,7 +1,10 @@
-import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { AccountSessionService } from "@open-base/core/system/identity/domain/services/account-session.service"
+import type { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { describe, expect, test } from "vitest"
+
+const accountSessionService = new AccountSessionService()
 
 const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
 
@@ -23,11 +26,10 @@ function account(status: "active" | "suspended" | "locked", tokenVersion: number
 
 describe("resolveAccountSession", () => {
   test("active AccountEntityと同じtoken versionのSessionを許可する", async () => {
-    const resolved = await SystemAccountRepository.resolveSession({
-      accountRepository: repository(account("active", 3)),
-      accountId,
-      sessionTokenVersion: 3,
-    })
+    const resolved = accountSessionService.resolve(
+      await repository(account("active", 3)).find(accountId),
+      3,
+    )
 
     expect(resolved).toMatchObject({ kind: "accepted", account: { id: accountId } })
   })
@@ -39,33 +41,24 @@ describe("resolveAccountSession", () => {
   ] as const)(
     "canonical AccountEntityがSessionを拒否する理由を維持する",
     async (status, accountTokenVersion, sessionTokenVersion, reason) => {
-      const resolved = await SystemAccountRepository.resolveSession({
-        accountRepository: repository(account(status, accountTokenVersion)),
-        accountId,
+      const resolved = accountSessionService.resolve(
+        await repository(account(status, accountTokenVersion)).find(accountId),
         sessionTokenVersion,
-      })
+      )
 
       expect(resolved).toEqual({ kind: "rejected", reason })
     },
   )
 
   test("canonical AccountEntityが存在しなければ拒否する", async () => {
-    const resolved = await SystemAccountRepository.resolveSession({
-      accountRepository: repository(null),
-      accountId,
-      sessionTokenVersion: 0,
-    })
+    const resolved = accountSessionService.resolve(await repository(null).find(accountId), 0)
 
     expect(resolved).toEqual({ kind: "rejected", reason: "account_not_found" })
   })
 
   test("repository Errorを認証拒否へ畳まず呼出元へ返す", async () => {
     const readError = new Error("database unavailable")
-    const resolved = await SystemAccountRepository.resolveSession({
-      accountRepository: repository(readError),
-      accountId,
-      sessionTokenVersion: 0,
-    })
+    const resolved = accountSessionService.resolve(await repository(readError).find(accountId), 0)
 
     expect(resolved).toBe(readError)
   })

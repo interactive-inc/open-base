@@ -1,14 +1,15 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CancelSystemProcedure } from "@open-base/core/system/workflow/application/workflow/cancel-system-procedure"
 import { expect, vi, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
 import { createSystemWorkTestFixture } from "@system/test/create-system-work-test-fixture.test-support"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
 import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
 import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { SystemHTTPException } from "@/lib/system/errors"
 import { AccessTokenService } from "@open-base/core/system/identity/lib/auth/access-token-service"
@@ -37,8 +38,8 @@ async function fixture(subjectContext?: string) {
       SELECT id, 'system:procedure:read:all' FROM system_iam_roles WHERE key = 'role:recipient';
   `,
   )
-  const start = new StartSystemProcedure({
-    writer: new SystemD1WorkflowAdapter({ env: { DB: f.db } }),
+  const start = new StartSystemProcedure(createContext(f.db), {
+    writer: new SystemD1WorkflowAdapter(createContext(f.db)).withGuards({}),
   })
   const firstTask = {
     key: "review",
@@ -60,7 +61,7 @@ async function fixture(subjectContext?: string) {
     ],
     excludedAccountIds: [],
   }
-  const first = await start.run({
+  const first = await start.execute({
     seriesId: "c7a1e2f0-3b4d-4e5f-8a6b-7c8d9e0f1a2b",
     version: 1,
     procedureKey: "change",
@@ -75,7 +76,7 @@ async function fixture(subjectContext?: string) {
       : { subject: { context: subjectContext, kind: "entry", id: "entry", version: "1" } }),
   })
   if (first instanceof Error) throw first
-  const second = await start.run({
+  const second = await start.execute({
     seriesId: first.proposal.seriesId,
     version: 2,
     procedureKey: "change",
@@ -94,9 +95,9 @@ async function fixture(subjectContext?: string) {
   const secret = "proposal-history-test-secret"
   const app = systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (c, next) => {
       c.set("now", () => f.clock.now)
-      c.set("database", drizzle(f.db))
       await next()
     })
     .onError((error, c) =>
@@ -133,10 +134,9 @@ test("他contextの案件は共通の全件閲覧や申請者の権限でも開�
   const f = await fixture("records")
   expect((await f.request("45712a13-6a79-4dff-b2b0-d518052d6101")).status).toBe(404)
   expect((await f.request("86bb9cb9-9f16-4b64-865d-2e7954cf484d", 2)).status).toBe(404)
-  const internal = new SystemD1ProposalAdapter({ env: { DB: f.db } })
+  const internal = new SystemD1ProposalAdapter(createContext(f.db)).withVisibility({})
   expect(await internal.findByNumber(f.first.number)).not.toBeNull()
-  const restricted = new SystemD1ProposalAdapter({
-    env: { DB: f.db },
+  const restricted = new SystemD1ProposalAdapter(createContext(f.db)).withVisibility({
     visibleSubjectContexts: ["system"],
   })
   expect(await restricted.findByNumber(f.first.number)).toBeNull()
@@ -237,7 +237,7 @@ test("関係のない主体と管理者だけの権限を拒否し、関係に�
 test("参照中の権限取消は本文の開示と成功監査を拒否する", async () => {
   const f = await fixture()
   const original = SystemD1ProposalAdapter.prototype.listTasks.bind(
-    new SystemD1ProposalAdapter({ env: { DB: f.db } }),
+    new SystemD1ProposalAdapter(createContext(f.db)).withVisibility({}),
   )
   const spy = vi
     .spyOn(SystemD1ProposalAdapter.prototype, "listTasks")
@@ -294,14 +294,16 @@ test("保存済み本文とdigestが一致しない場合は履歴を開示し�
 test("参照中の案件変更は開示を拒否し、再試行で新しい状態を読む", async () => {
   const f = await fixture()
   const original = SystemD1ProposalAdapter.prototype.listTasks.bind(
-    new SystemD1ProposalAdapter({ env: { DB: f.db } }),
+    new SystemD1ProposalAdapter(createContext(f.db)).withVisibility({}),
   )
   const spy = vi
     .spyOn(SystemD1ProposalAdapter.prototype, "listTasks")
     .mockImplementationOnce(async (caseId) => {
       const tasks = await original(caseId)
       expect(
-        await new CancelSystemProcedure(new SystemD1WorkflowAdapter({ env: { DB: f.db } })).run({
+        await new CancelSystemProcedure(createContext(f.db), {
+          writer: new SystemD1WorkflowAdapter(createContext(f.db)).withGuards({}),
+        }).execute({
           number: f.second.number,
           createdByAccountId: zAccountId.parse("45712a13-6a79-4dff-b2b0-d518052d6101"),
           cancelledAt: f.clock.now,
