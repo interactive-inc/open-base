@@ -1,6 +1,16 @@
+import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 import { expect, test } from "vitest"
-import { recordFixedAssetRun } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset-run"
-import type { FixedAssetRunPreparation } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset-run"
+import {
+  RecordFixedAssetRun,
+  type FixedAssetRunReferences,
+} from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset-run"
 import {
   FixedAssetRunEntity,
   type FixedAssetRunCandidate,
@@ -10,11 +20,11 @@ import {
   assetOf,
   runOf,
   snapshotOf,
-} from "@open-base/core/accounting/fixed-asset/domain/fixed-asset.test-support"
+} from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
 
-const periodGuard = { name: "period" } as unknown as D1PreparedStatement
-const smeGuard = { name: "sme" } as unknown as D1PreparedStatement
-const journalStatement = { name: "journal" } as unknown as D1PreparedStatement
+const periodGuard = fakeWriteEffect({ name: "period" })
+const smeGuard = fakeWriteEffect({ name: "sme" })
+const journalStatement = fakeWriteEffect({ name: "journal" })
 const entryId = crypto.randomUUID()
 
 const candidate = (extra: Parameters<typeof assetOf>[0] = {}): FixedAssetRunCandidate => ({
@@ -29,21 +39,17 @@ function fake(state: {
   latest?: FixedAssetRunSnapshot
   closed?: boolean
 }) {
-  const saved: Array<{ run: FixedAssetRunEntity; references: readonly D1PreparedStatement[] }> = []
+  const saved: Array<{ run: FixedAssetRunEntity; references: readonly object[] }> = []
   const calls: string[] = []
   const context = {
-    runs: {
+    fixedAssetRunRepository: repositoryFake(FixedAssetRunRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
-      save: async (
-        run: FixedAssetRunEntity,
-        _key: string,
-        references: readonly D1PreparedStatement[],
-      ) => {
+      save: async (run: FixedAssetRunEntity, _key: string, references: readonly object[]) => {
         saved.push({ run, references })
-        return { id: run.snapshot.id, revision: 1 }
+        return { id: run.id, revision: 1 }
       },
-    },
-    assets: {
+    }),
+    fixedAssetRepository: repositoryFake(FixedAssetRepository, {
       candidates: async (through: string, limit: number) => {
         calls.push(`candidates:${through}:${limit}`)
         return state.candidates ?? []
@@ -56,9 +62,9 @@ function fake(state: {
         calls.push(`sme-guard:${adding}:${cap}`)
         return smeGuard
       },
-    },
+    }),
   }
-  const preparation: FixedAssetRunPreparation = {
+  const preparation: FixedAssetRunReferences<WriteEffect> = {
     openPeriod: async (date) => {
       calls.push(`period:${date}`)
       return state.closed ? "closed" : periodGuard
@@ -71,7 +77,12 @@ function fake(state: {
 test("締めていない期間の候補を記録し、期間の検査と仕訳の下書きを同じバッチに並べる", async () => {
   const { context, preparation, saved, calls } = fake({ candidates: [candidate()] })
   const command = runOf()
-  expect(await recordFixedAssetRun(context, command, "key", preparation)).toEqual({
+  expect(
+    await new RecordFixedAssetRun(unitContext, { ...context, ...preparation }).execute({
+      ...command,
+      key: "key",
+    }),
+  ).toEqual({
     id: command.id,
     revision: 1,
     lines: 1,
@@ -90,7 +101,10 @@ test("特例の資産があれば事業年度の合計を読み、上限の検�
     acquisition_cost_yen: 350000,
   })
   const { context, preparation, saved, calls } = fake({ candidates: [desk] })
-  await recordFixedAssetRun(context, runOf(), "key", preparation)
+  await new RecordFixedAssetRun(unitContext, { ...context, ...preparation }).execute({
+    ...runOf(),
+    key: "key",
+  })
   expect(calls).toEqual([
     "period:2027-09-30",
     "candidates:2027-09:201",
@@ -102,13 +116,25 @@ test("特例の資産があれば事業年度の合計を読み、上限の検�
 
 test("締めた期間と記録する資産の無い期間は記録しない", async () => {
   const closed = fake({ candidates: [candidate()], closed: true })
-  expect(await recordFixedAssetRun(closed.context, runOf(), "key", closed.preparation)).toBe(
-    "fixed_asset_period_closed",
-  )
+  expect(
+    await new RecordFixedAssetRun(unitContext, {
+      ...closed.context,
+      ...closed.preparation,
+    }).execute({
+      ...runOf(),
+      key: "key",
+    }),
+  ).toBe("fixed_asset_period_closed")
   const empty = fake({})
-  expect(await recordFixedAssetRun(empty.context, runOf(), "key", empty.preparation)).toBe(
-    "fixed_asset_run_empty",
-  )
+  expect(
+    await new RecordFixedAssetRun(unitContext, {
+      ...empty.context,
+      ...empty.preparation,
+    }).execute({
+      ...runOf(),
+      key: "key",
+    }),
+  ).toBe("fixed_asset_run_empty")
   expect([...closed.saved, ...empty.saved]).toEqual([])
 })
 
@@ -120,25 +146,38 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
     remaining: false,
   })
   if (typeof planned === "string") throw new Error(planned)
-  const replay = fake({ replay: { snapshot: planned.snapshot, revision: 1 } })
+  const replay = fake({
+    replay: { snapshot: planned.toSnapshot(), revision: 1 },
+  })
   expect(
-    await recordFixedAssetRun(replay.context, command, "key", replay.preparation),
+    await new RecordFixedAssetRun(unitContext, {
+      ...replay.context,
+      ...replay.preparation,
+    }).execute({
+      ...command,
+      key: "key",
+    }),
   ).toMatchObject({
     id: command.id,
     revision: 1,
     total_yen: 100000,
   })
   expect(
-    await recordFixedAssetRun(
-      replay.context,
-      { ...command, through_month: "2027-10" },
-      "key",
-      replay.preparation,
-    ),
+    await new RecordFixedAssetRun(unitContext, {
+      ...replay.context,
+      ...replay.preparation,
+    }).execute({
+      ...command,
+      through_month: "2027-10",
+      key: "key",
+    }),
   ).toBe("idempotency_key_reused")
-  const conflict = fake({ latest: planned.snapshot })
-  expect(await recordFixedAssetRun(conflict.context, command, "other", conflict.preparation)).toBe(
-    "fixed_asset_run_revision_conflict",
-  )
+  const conflict = fake({ latest: planned.toSnapshot() })
+  expect(
+    await new RecordFixedAssetRun(unitContext, {
+      ...conflict.context,
+      ...conflict.preparation,
+    }).execute({ ...command, key: "other" }),
+  ).toBe("fixed_asset_run_revision_conflict")
   expect(replay.calls).toEqual([])
 })

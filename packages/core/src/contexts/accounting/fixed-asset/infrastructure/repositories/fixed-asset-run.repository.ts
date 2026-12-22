@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { fixedAssetRunRevisions as runs } from "@open-base/core/database/schema/accounting/fixed-asset/fixed-assets"
 import {
@@ -5,10 +6,7 @@ import {
   type FixedAssetRunEntity,
   type FixedAssetRunSnapshot,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: runs, target: "fixed_asset_run" }
 const parse = (row: { snapshot_json: string }) =>
@@ -22,7 +20,7 @@ export type FixedAssetRunQuery = CatalogQuery &
   }>
 
 export class FixedAssetRunRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 検索語は理由に一致させる。 */
   list(query: FixedAssetRunQuery) {
@@ -35,8 +33,7 @@ export class FixedAssetRunRepository {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.fiscal_year.starts_on') = ${query.fiscal_year_starts_on}`,
       )
-    return readCatalogRevisions<FixedAssetRunSnapshot>(
-      this.c,
+    return this.c.var.revisions.read<FixedAssetRunSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -48,11 +45,13 @@ export class FixedAssetRunRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, runs, {
+    const loaded = await this.c.var.revisions.load(runs, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -60,6 +59,10 @@ export class FixedAssetRunRepository {
   }
 
   save(run: FixedAssetRunEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: run.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: run.toSnapshot(),
+      key,
+      references,
+    })
   }
 }

@@ -3,9 +3,9 @@ import { z } from "zod"
 import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import { stepUpToken } from "@/mcp/lib/tool-inputs"
-import { journalAccountCommandSchema } from "@open-base/core/accounting/journal/domain/account-command"
-import { journalEntryCommandSchema } from "@open-base/core/accounting/journal/domain/entry-command"
-import { journalPeriodCommandSchema } from "@open-base/core/accounting/journal/domain/period-command"
+import { journalAccountInputSchema } from "@/lib/journal/journal-account-input"
+import { journalEntryInputSchema } from "@/lib/journal/journal-entry-input"
+import { journalPeriodInputSchema } from "@/lib/journal/journal-period-input"
 
 const catalogQuery = {
   id: z.uuid().optional(),
@@ -28,7 +28,7 @@ export function registerJournalTools(server: McpServer) {
   server.tool(
     "journal_account_save",
     "Register, update or void an account in the chart of accounts only with explicit user intent. Code and category never change; sub-accounts can be added but not removed. Accounts used by posted lines cannot be voided. Expected revision 0 registers an account. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: journalAccountCommandSchema },
+    { idempotency_key: z.uuid(), record: journalAccountInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -59,7 +59,7 @@ export function registerJournalTools(server: McpServer) {
     "Draft, revise, post or discard a journal entry only with explicit user intent. Debits must equal credits in integer yen. Lines with a tax category get their tax calculated by the consumption tax rules, and tax lines must match it. Post only a draft revision another person approved, with its application number; this tool cannot approve. Entries in a closed period cannot be posted. Correct a posted entry with a reversal (same lines with sides swapped) and a replacement. Posting a reversal needs a step-up token from `base step-up`. Retry with the same body and key.",
     {
       idempotency_key: z.uuid(),
-      record: journalEntryCommandSchema,
+      record: journalEntryInputSchema,
       step_up_token: stepUpToken.optional(),
     },
     { ...write, idempotentHint: true },
@@ -107,7 +107,7 @@ export function registerJournalTools(server: McpServer) {
     "Request, confirm or withdraw closing or reopening a month or fiscal year only with explicit user intent. A fiscal year closes after all its months; a month in a closed fiscal year cannot reopen. Confirm only with the application number another person approved; this tool cannot approve. Confirming needs a step-up token from `base step-up`. Retry with the same body and key.",
     {
       idempotency_key: z.uuid(),
-      record: journalPeriodCommandSchema,
+      record: journalPeriodInputSchema,
       step_up_token: stepUpToken.optional(),
     },
     { ...write, idempotentHint: true },

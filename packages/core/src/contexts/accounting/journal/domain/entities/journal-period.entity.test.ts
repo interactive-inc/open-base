@@ -6,17 +6,14 @@ import {
   type JournalPeriodContext,
   type JournalPeriodSnapshot,
 } from "@open-base/core/accounting/journal/domain/entities/journal-period.entity"
-import {
-  journalPeriodCommandSchema,
-  type JournalPeriodCommand,
-} from "@open-base/core/accounting/journal/domain/period-command"
-import { journalPeriodRange } from "@open-base/core/accounting/journal/domain/values/journal-period.value"
+import { PeriodChangeValue } from "@open-base/core/accounting/journal/domain/values/period-change.value"
+import { journalPeriodRules } from "@open-base/core/accounting/journal/lib/journal-period-rules"
 import {
   approvalFor,
   approver,
   periodOf,
   preparer,
-} from "@open-base/core/accounting/journal/domain/journal.test-support"
+} from "@open-base/core/accounting/journal/test/journal.test-support"
 
 const context = (extra: Partial<JournalPeriodContext> = {}): JournalPeriodContext => ({
   accountId: preparer,
@@ -27,19 +24,19 @@ const context = (extra: Partial<JournalPeriodContext> = {}): JournalPeriodContex
 
 function saved(
   previous: JournalPeriodSnapshot | null,
-  command: JournalPeriodCommand,
+  command: Readonly<PeriodChangeValue>,
   extra: Partial<JournalPeriodContext> = {},
 ) {
   const result = JournalPeriodEntity.change(previous, command, context(extra))
   if (typeof result === "string") throw new Error(result)
-  return result.snapshot
+  return result.toSnapshot()
 }
 
 const next = (
   previous: JournalPeriodSnapshot,
-  change: JournalPeriodCommand["change"],
-  state: Pick<JournalPeriodCommand, "status" | "pending">,
-): JournalPeriodCommand => ({
+  change: PeriodChangeValue["change"],
+  state: Pick<PeriodChangeValue, "status" | "pending">,
+): Readonly<PeriodChangeValue> => ({
   ...journalPeriodCommandOf(previous),
   expected_revision: previous.expected_revision + 1,
   change,
@@ -60,14 +57,18 @@ function closedMonth(month: string) {
 
 describe("期間", () => {
   test("月は暦の月、年度は月の初日から月の末日までの1か月から12か月にする", () => {
-    expect(journalPeriodRange({ type: "month", month: "2028-02" })).toEqual({
+    expect(journalPeriodRules.range({ type: "month", month: "2028-02" })).toEqual({
       period_key: "month:2028-02",
       starts_on: "2028-02-01",
       ends_on: "2028-02-29",
       month_count: 1,
     })
     expect(
-      journalPeriodRange({ type: "year", starts_on: "2027-04-01", ends_on: "2028-03-31" }),
+      journalPeriodRules.range({
+        type: "year",
+        starts_on: "2027-04-01",
+        ends_on: "2028-03-31",
+      }),
     ).toMatchObject({ month_count: 12, period_key: "year:2027-04-01..2028-03-31" })
     for (const [starts_on, ends_on] of [
       ["2027-04-02", "2028-03-31"],
@@ -76,9 +77,13 @@ describe("期間", () => {
       ["2027-04-01", "2027-03-31"],
     ])
       expect(
-        journalPeriodRange({ type: "year", starts_on: starts_on!, ends_on: ends_on! }),
+        journalPeriodRules.range({
+          type: "year",
+          starts_on: starts_on!,
+          ends_on: ends_on!,
+        }),
       ).toBeNull()
-    expect(journalPeriodCommandSchema.safeParse(periodOf({ status: "closed" })).success).toBe(false)
+    expect(PeriodChangeValue.schema.safeParse(periodOf({ status: "closed" })).success).toBe(false)
   })
 })
 

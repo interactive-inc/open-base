@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -10,11 +12,9 @@ import {
   type InvoiceEntity,
   type InvoiceSnapshot,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
-import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/policies/check-invoice-original.policy"
-import { invoiceTaxGroupKey } from "@open-base/core/accounting/invoice/domain/schemas/invoice-tax.schema"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/services/check-invoice-original.service"
+import { invoiceTaxRules } from "@open-base/core/accounting/invoice/lib/invoice-tax-rules"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: invoices, target: "invoice" }
@@ -52,7 +52,7 @@ const latestRevision = (record: SQL) =>
   sql`(SELECT max(${invoices.revision}) FROM ${invoices} WHERE ${invoices.recordId} = ${record})`
 
 export class InvoiceRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 検索語は備考と明細の取引の内容のほか、元の請求書の識別子に一致させる。下書きと交付した請求書には
@@ -69,8 +69,7 @@ export class InvoiceRepository {
       ...(query.status === undefined ? [] : [sql`${field("$.status")} = ${query.status}`]),
       ...(query.kind === undefined ? [] : [sql`${field("$.kind")} = ${query.kind}`]),
     ]
-    const rows = await readCatalogRevisions<InvoiceSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<InvoiceSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -81,14 +80,14 @@ export class InvoiceRepository {
     )
     const numbers = await this.issues(rows.map((row) => row.record_id))
     return rows.map((row) => {
-      const {
-        record_id: _id,
-        revision,
-        actor_account_id: _actor,
-        recorded_at: _time,
-        request_id: _request,
-        ...snapshot
-      } = row
+      const revision = row.revision
+      const snapshot = omitKeys(row, [
+        "record_id",
+        "revision",
+        "actor_account_id",
+        "recorded_at",
+        "request_id",
+      ])
       const parsed = invoiceSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
       return {
         ...row,
@@ -101,7 +100,7 @@ export class InvoiceRepository {
   private async issues(ids: readonly string[]) {
     if (ids.length === 0) return new Map<string, { number: number; issued_at: string }>()
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({ invoice_id: issues.invoiceId, number: issues.number, issued_at: issues.issuedAt })
         .from(issues)
@@ -109,11 +108,13 @@ export class InvoiceRepository {
           sql`${issues.invoiceId} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`,
         ),
     )
-    const [result] = await this.c.db.batch<{
-      invoice_id: string
-      number: number
-      issued_at: string
-    }>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<{
+        invoice_id: string
+        number: number
+        issued_at: string
+      }>([statement, ...this.c.var.revisions.access.guards])
+    )[0]
     return new Map(
       (result?.results ?? []).map((row) => [
         row.invoice_id,
@@ -123,11 +124,13 @@ export class InvoiceRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, invoices, {
+    const loaded = await this.c.var.revisions.load(invoices, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -141,14 +144,14 @@ export class InvoiceRepository {
    */
   async findOriginal(id: string, excluding: string): Promise<InvoiceOriginalTarget | null> {
     const original = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({ snapshot_json: invoices.snapshotJson })
         .from(invoices)
         .where(and(eq(invoices.recordId, id), eq(invoices.revision, latestRevision(sql`${id}`)))),
     )
     const returns = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT current.snapshot_json AS snapshot_json FROM ${invoices} current
         WHERE json_extract(current.snapshot_json, '$.original.invoice_id') = ${id}
           AND json_extract(current.snapshot_json, '$.kind') = 'return'
@@ -156,18 +159,20 @@ export class InvoiceRepository {
           AND current.record_id != ${excluding}
           AND current.revision = (SELECT max(other.revision) FROM ${invoices} other WHERE other.record_id = current.record_id)`,
     )
-    const [found, returned] = await this.c.db.batch<{ snapshot_json: string }>([
+    const batch2 = await this.c.env.DB.batch<{ snapshot_json: string }>([
       original,
       returns,
-      ...this.c.guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const found = batch2[0]
+    const returned = batch2[1]
     const row = found?.results[0]
     if (!row) return null
     const snapshot = parse(row)
     const totals = new Map<string, bigint>()
     for (const item of returned?.results ?? [])
       for (const group of parse(item).tax_result.groups) {
-        const key = invoiceTaxGroupKey(group)
+        const key = invoiceTaxRules.groupKey(group)
         totals.set(key, (totals.get(key) ?? 0n) + BigInt(group.total_minor))
       }
     return {
@@ -176,7 +181,7 @@ export class InvoiceRepository {
       counterparty_id: snapshot.counterparty.id,
       issued_on: snapshot.issued_on,
       tax_result: snapshot.tax_result,
-      returned: [...totals].map(([key, total]) => ({ key, total_minor: Number(total) })),
+      returned: [...totals].map((entry) => ({ key: entry[0], total_minor: Number(entry[1]) })),
     }
   }
 
@@ -185,8 +190,7 @@ export class InvoiceRepository {
    * 振り、返還の上限、修正の結び付き、受注の明細と契約の期間の二重の請求をデータベースでも拒否する。
    */
   statements(entity: InvoiceEntity, key: string, references: readonly D1PreparedStatement[]) {
-    const { db, guards, accountId, requestId, now } = this.c
-    const snapshot = entity.snapshot
+    const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
     const columns = [
       invoices.recordId,
@@ -200,24 +204,24 @@ export class InvoiceRepository {
     const values = [
       snapshot.id,
       revision,
-      accountId,
-      requestId,
+      this.c.var.revisions.access.accountId,
+      this.c.var.revisions.access.requestId,
       key,
-      now.toISOString(),
+      this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(snapshot),
     ]
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${invoices} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
         values.map((value) => sql`${value}`),
         sql`, `,
       )})`,
     )
     return [
-      ...guards,
+      ...this.c.var.revisions.access.guards,
       ...references,
       insert,
-      ...this.c.audit(storage.target, snapshot.id, revision),
+      ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
     ]
   }
 
@@ -231,15 +235,14 @@ export class InvoiceRepository {
     references: readonly D1PreparedStatement[],
     effects: readonly D1PreparedStatement[] = [],
   ) {
-    const { db, guards, accountId } = this.c
-    const snapshot = entity.snapshot
+    const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
     try {
-      await db.batch([...this.statements(entity, key, references), ...effects])
+      await this.c.env.DB.batch([...this.statements(entity, key, references), ...effects])
       return { id: snapshot.id, revision }
     } catch (error) {
       const replay = toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select({
             record_id: invoices.recordId,
@@ -247,13 +250,20 @@ export class InvoiceRepository {
             snapshot_json: invoices.snapshotJson,
           })
           .from(invoices)
-          .where(and(eq(invoices.actorAccountId, accountId), eq(invoices.idempotencyKey, key))),
+          .where(
+            and(
+              eq(invoices.actorAccountId, this.c.var.revisions.access.accountId),
+              eq(invoices.idempotencyKey, key),
+            ),
+          ),
       )
-      const [result] = await db.batch<{
-        record_id: string
-        revision: number
-        snapshot_json: string
-      }>([replay, ...guards])
+      const result = (
+        await this.c.env.DB.batch<{
+          record_id: string
+          revision: number
+          snapshot_json: string
+        }>([replay, ...this.c.var.revisions.access.guards])
+      )[0]
       const prior = result?.results[0]
       if (prior)
         return prior.snapshot_json === JSON.stringify(snapshot)

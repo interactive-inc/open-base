@@ -1,12 +1,9 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareInvoiceActor } from "@/api/http/prepare-invoice-actor"
 import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
-
-const factory = createFactory<HonoEnv>()
 
 const querySchema = z.strictObject({
   counterparty_id: z.uuid().optional(),
@@ -20,9 +17,11 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareInvoiceActor(c, "invoice:read")
+    const actor = await c.var.requireEmployedActor("invoice:read")
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new InvoiceReceivableAdapter(actor).list(query)
+    const invoiceReceivableAdapter = new InvoiceReceivableAdapter(context)
+    const data = await invoiceReceivableAdapter.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

@@ -1,10 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
-import { readPostedAccountTotals } from "@open-base/core/accounting/journal/interface/queries/read-posted-account-totals"
-import { readJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
+import { ReadPostedAccountTotals } from "@open-base/core/accounting/journal/interface/queries/read-posted-account-totals"
+import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
 
 const budgets = "accounting/budgets"
 const journals = "accounting/journals"
@@ -484,7 +485,7 @@ test("予実は確定した版と締めた月の計上した仕訳だけを比�
     new Set(["budget.records.read", "journal_account.records.read"]),
   )
   // 仕訳の公開操作は計上した明細だけを科目と月で合計し、読んだ後に科目が変われば保存のバッチを取り消す。
-  const totals = await readPostedAccountTotals(db, {
+  const totals = await new ReadPostedAccountTotals(createContext(db)).execute({
     accountIds: [sales.id, supplies.id, crypto.randomUUID()],
     months: ["2027-04", "2027-05", "2027-06"],
   })
@@ -513,7 +514,7 @@ test("予実は確定した版と締めた月の計上した仕訳だけを比�
     debit_yen: 100000,
     credit_yen: 1300000,
   })
-  const heads = await readJournalAccounts(db, [sales.id])
+  const heads = await new ReadJournalAccounts(createContext(db)).execute([sales.id])
   expect(heads.accounts).toMatchObject([
     { id: sales.id, code: "400", normal_side: "credit", status: "active" },
   ])

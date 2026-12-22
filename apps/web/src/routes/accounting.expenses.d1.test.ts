@@ -1,10 +1,10 @@
-import { drizzle } from "drizzle-orm/d1"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
 const root = "accounting/expenses"
 const procedure = "expense_review@1"
@@ -92,11 +92,11 @@ async function setup(
     },
   )
   const { subjectOf, fixture, db, call, person } = api
-  const today = resolveCompanyBusinessDate({
+  const today = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.context.env.NOW!,
     timeZone: "Asia/Tokyo",
   }) as string
-  const attachments = new AttachmentAdapter({ var: { database: drizzle(db) } })
+  const attachments = new AttachmentAdapter(createContext(db))
   const hash = () => crypto.randomUUID().replaceAll("-", "").padEnd(64, "0")
   /** 立て替えた本人の添付を一つ作る。同じハッシュを渡すと、同じ内容の証憑を別に読み込んだものになる。 */
   const upload = async (sha256 = hash(), extra: Json = {}) => {

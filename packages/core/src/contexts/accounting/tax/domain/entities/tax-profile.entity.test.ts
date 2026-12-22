@@ -3,14 +3,11 @@ import {
   TaxProfileEntity,
   type TaxProfileSnapshot,
 } from "@open-base/core/accounting/tax/domain/entities/tax-profile.entity"
-import { registrationOn } from "@open-base/core/accounting/tax/domain/policies/registration-on.policy"
-import {
-  taxProfileCommandSchema,
-  type TaxProfileCommand,
-} from "@open-base/core/accounting/tax/domain/tax-profile-command"
+import { RegistrationOnService } from "@open-base/core/accounting/tax/domain/services/registration-on.service"
+import { TaxProfileChangeValue } from "@open-base/core/accounting/tax/domain/values/tax-profile-change.value"
 
 const counterparty = crypto.randomUUID()
-const supplier: TaxProfileCommand = {
+const supplier: Readonly<TaxProfileChangeValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Example Supplier",
@@ -28,7 +25,7 @@ const supplier: TaxProfileCommand = {
   change: { type: "registered" },
   reason: "Checked the registry",
 }
-const self: TaxProfileCommand = {
+const self: Readonly<TaxProfileChangeValue> = {
   ...supplier,
   id: crypto.randomUUID(),
   name: "Example Company",
@@ -37,12 +34,12 @@ const self: TaxProfileCommand = {
   invoice_rounding: "floor",
 }
 
-function saved(command: TaxProfileCommand): TaxProfileSnapshot {
+function saved(command: Readonly<TaxProfileChangeValue>): TaxProfileSnapshot {
   const entity = TaxProfileEntity.change(null, command)
   if (typeof entity === "string") throw new Error(entity)
-  return entity.snapshot
+  return entity.toSnapshot()
 }
-const next = (overrides: Partial<TaxProfileCommand>): TaxProfileCommand => ({
+const next = (overrides: Partial<TaxProfileChangeValue>): Readonly<TaxProfileChangeValue> => ({
   ...supplier,
   expected_revision: 1,
   change: { type: "updated" },
@@ -114,7 +111,7 @@ test("相手は変えられず、取消は内容を変えずに足し、取り�
   const entity = TaxProfileEntity.change(previous, voided)
   if (typeof entity === "string") throw new Error(entity)
   expect(entity.checksCounterparty).toBe(false)
-  expect(TaxProfileEntity.change(entity.snapshot, next({ expected_revision: 2 }))).toBe(
+  expect(TaxProfileEntity.change(entity.toSnapshot(), next({ expected_revision: 2 }))).toBe(
     "tax_profile_voided",
   )
   expect(TaxProfileEntity.change(previous, next({ expected_revision: 2 }))).toBe(
@@ -123,8 +120,8 @@ test("相手は変えられず、取消は内容を変えずに足し、取り�
 })
 
 test("一つの版の中で、登録の期間の順と、課税事業者か、自社と取引先の項目をそろえる", () => {
-  const valid = (overrides: Partial<TaxProfileCommand>) =>
-    taxProfileCommandSchema.safeParse({ ...supplier, ...overrides }).success
+  const valid = (overrides: Partial<TaxProfileChangeValue>) =>
+    TaxProfileChangeValue.schema.safeParse({ ...supplier, ...overrides }).success
   expect(valid({})).toBe(true)
   expect(valid({ taxable: "exempt" })).toBe(false)
   expect(valid({ taxable: "unknown", registrations: [] })).toBe(true)
@@ -163,12 +160,20 @@ test("登録は効力を生じた日から、効力を失う日の前日まで�
     { number: "T1234567890123", effective_on: "2023-10-01", expires_on: "2025-01-01" },
     { number: "T9876543210987", effective_on: "2025-06-01", expires_on: null },
   ]
-  expect(registrationOn(periods, "2023-09-30")).toBeNull()
-  expect(registrationOn(periods, "2023-10-01")?.number).toBe("T1234567890123")
-  expect(registrationOn(periods, "2024-12-31")?.number).toBe("T1234567890123")
-  expect(registrationOn(periods, "2025-01-01")).toBeNull()
-  expect(registrationOn(periods, "2025-05-31")).toBeNull()
-  expect(registrationOn(periods, "2025-06-01")?.number).toBe("T9876543210987")
-  expect(registrationOn(periods, "2099-12-31")?.number).toBe("T9876543210987")
-  expect(registrationOn([], "2025-06-01")).toBeNull()
+  expect(new RegistrationOnService().registrationOn(periods, "2023-09-30")).toBeNull()
+  expect(new RegistrationOnService().registrationOn(periods, "2023-10-01")?.number).toBe(
+    "T1234567890123",
+  )
+  expect(new RegistrationOnService().registrationOn(periods, "2024-12-31")?.number).toBe(
+    "T1234567890123",
+  )
+  expect(new RegistrationOnService().registrationOn(periods, "2025-01-01")).toBeNull()
+  expect(new RegistrationOnService().registrationOn(periods, "2025-05-31")).toBeNull()
+  expect(new RegistrationOnService().registrationOn(periods, "2025-06-01")?.number).toBe(
+    "T9876543210987",
+  )
+  expect(new RegistrationOnService().registrationOn(periods, "2099-12-31")?.number).toBe(
+    "T9876543210987",
+  )
+  expect(new RegistrationOnService().registrationOn([], "2025-06-01")).toBeNull()
 })

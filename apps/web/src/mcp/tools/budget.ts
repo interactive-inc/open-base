@@ -2,8 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
-import { budgetCommandSchema } from "@open-base/core/accounting/budget/domain/budget-command"
-import { BUDGET_MONTH_PATTERN } from "@open-base/core/accounting/budget/domain/values/budget-month.value"
+import { budgetInputSchema } from "@open-base/core/accounting/budget/interface/budget-input"
+import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
 
 /** 予算の版と、確定した予算と締めた月の仕訳の実績との差。確定は承認を受けてから記録し、このツールは承認しない。 */
 export function registerBudgetTools(server: McpServer) {
@@ -19,7 +19,7 @@ export function registerBudgetTools(server: McpServer) {
       status: z.enum(["draft", "confirmed", "cancelled"]).optional(),
       scope: z.enum(["company", "organization"]).optional(),
       organization_id: z.uuid().optional(),
-      month: z.string().regex(BUDGET_MONTH_PATTERN).optional(),
+      month: z.string().regex(budgetMonthRules.BUDGET_MONTH_PATTERN).optional(),
     },
     readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/budgets", { query })),
@@ -27,7 +27,7 @@ export function registerBudgetTools(server: McpServer) {
   server.tool(
     "budget_save",
     "Draft, confirm or cancel a budget only with explicit user intent. Expected revision 0 drafts it; the fiscal year (1 to 12 months) and scope never change, and one budget per scope may cover a month. Lines name an active journal account ID, a month in the fiscal year and a whole-yen amount, one line per account and month; the caller needs journal read access. Confirm only a draft revision another person approved, with its application number; this tool cannot approve. Confirming an organization budget fixes that unit's version for the day. An amendment adds a draft to a confirmed budget and the earlier confirmed revision stays in effect until the amendment is confirmed. Only a budget never confirmed can be cancelled, and cancelling is final; to remove such a budget entirely use budget_delete. The reason is optional for drafts and cancellations of a budget never confirmed, and required to confirm and for an amendment draft. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: budgetCommandSchema },
+    { idempotency_key: z.uuid(), record: budgetInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

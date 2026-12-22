@@ -13,17 +13,17 @@
 
 ## 承認
 
-ドメインが申請の本文（`domain/budget-approval.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認を取得する処理は合成側（`apps/web/src/api/http/prepare-budget-actor.ts`）が持つ。手続きは `BUDGET_APPROVAL_PROCEDURE`。
+ドメインが申請の本文（`lib/budget-approval-rules.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認を取得する処理は合成側（`apps/web/src/api/http/budget-integration.ts`）が持つ。手続きは `BUDGET_APPROVAL_PROCEDURE`。
 
 ## 予実
 
-- `domain/policies/compare-budget-actuals.policy` がデータベースを使わずに計算する。実績は締めた月の、科目が残高を持つ側の増減で、差は実績から予算を引いた額。締めていない月は null にし、合計に数えない。明細の無い月の予算は0。金額はBigIntで計算し、安全な整数に収まらなければ返さない。
+- `domain/services/compare-budget-actuals.service` がデータベースを使わずに計算する。実績は締めた月の、科目が残高を持つ側の増減で、差は実績から予算を引いた額。締めていない月は null にし、合計に数えない。明細の無い月の予算は0。金額はBigIntで計算し、安全な整数に収まらなければ返さない。
 - 結果に予算の版と申請番号、仕訳を読んだ日付の範囲、締めた月、最後に計上した番号、読んだ時刻を残す。保存はしない。
 - 仕訳に組織の軸が無いので、会社全体の予算だけを比べる。
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存しないため、仕訳と帳簿とCompanyへの依存は合成側が持つ。applicationは `BudgetPreparation` と `BudgetVariancePreparation` で受け取る。
+業務context同士は直接依存しないため、仕訳と帳簿とCompanyへの依存は合成側が持つ。予算の記録は `BudgetReferences` を受け取る。予実の照会（`interface/queries/read-budget-variance.ts`）は計上額を読む `ReadBudgetActuals` を受け取る。
 
 - 明細の科目は `accounting/journal` の `interface/queries/read-journal-accounts` で読み、返す文を予算の版の追記と同じバッチに並べる。
 - 実績は `accounting/journal` の `interface/queries/read-posted-account-totals` で、科目と月の合計、締めた月、最後の計上の番号を一度に読む。

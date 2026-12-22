@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import {
   invoiceAllocations as allocations,
@@ -6,7 +7,6 @@ import {
   invoiceRevisions as invoices,
 } from "@open-base/core/database/schema/accounting/invoice/invoices"
 import type { InvoiceReceivableTarget } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 売掛金の一覧。`overdue_on` を指定すると、その日より前が支払期日で残りのある請求書だけを返す。 */
@@ -54,7 +54,7 @@ const returnedOf = (invoice: SQL) =>
  * 入金の後なら残りは負になり、払い過ぎとして返す。送金はしない。
  */
 export class InvoiceReceivableAdapter {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 取り消していない請求書のうち、残りが0でないものを支払期日の順に返す。返した請求書の識別子と版を
@@ -62,7 +62,7 @@ export class InvoiceReceivableAdapter {
    */
   async list(query: InvoiceReceivableQuery) {
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT * FROM (
         SELECT i.invoice_id AS invoice_id, current.revision AS revision, i.number AS number,
           i.counterparty_id AS counterparty_id,
@@ -80,12 +80,14 @@ export class InvoiceReceivableAdapter {
         ${query.overdue_on === undefined ? sql`` : sql`AND due_on < ${query.overdue_on} AND total_minor - returned_minor - allocated_minor > 0`}
       ORDER BY due_on, number LIMIT ${query.limit} OFFSET ${query.offset}`,
     )
-    const [result] = await this.c.db.batch<Omit<ReceivableRow, "outstanding_minor">>([
-      statement,
-      ...this.c.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<Omit<ReceivableRow, "outstanding_minor">>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("invoice_receivable_read_unavailable")
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       "invoice",
       result.results.map((row) => ({ id: row.invoice_id, revision: row.revision })),
     )
@@ -107,7 +109,7 @@ export class InvoiceReceivableAdapter {
   ): Promise<InvoiceReceivableTarget[]> {
     if (ids.length === 0) return []
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT current.record_id AS id,
           json_extract(current.snapshot_json, '$.kind') AS kind,
           json_extract(current.snapshot_json, '$.status') AS status,
@@ -119,7 +121,12 @@ export class InvoiceReceivableAdapter {
         WHERE current.record_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))
           AND current.revision = ${latestOf(sql`current.record_id`)}`,
     )
-    const [result] = await this.c.db.batch<InvoiceReceivableTarget>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<InvoiceReceivableTarget>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("invoice_receivable_read_unavailable")
     return result.results
   }

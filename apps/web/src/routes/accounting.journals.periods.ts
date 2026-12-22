@@ -1,25 +1,25 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareJournalActor } from "@/api/http/prepare-journal-actor"
+import { JournalIntegration } from "@/api/http/journal-integration"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { journalPeriodCommandSchema } from "@open-base/core/accounting/journal/domain/period-command"
-import { saveJournalPeriod } from "@open-base/core/accounting/journal/application/save-journal-period"
+import { journalPeriodInputSchema } from "@/lib/journal/journal-period-input"
+import { RecordJournalPeriod } from "@open-base/core/accounting/journal/application/record-journal-period"
 import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 在籍と仕訳の参照権限を検査し、読んだ版を監査に残す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const actor = await prepareJournalActor(c, "journal:read")
+    const actor = await c.var.requireEmployedActor("journal:read")
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new JournalPeriodRepository(actor).list(query)
+    const journalPeriodRepository = new JournalPeriodRepository(context)
+    const data = await journalPeriodRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -30,18 +30,21 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と締めの権限を検査し、締めと解除の確定は本人以外のSystemの承認と直前の再認証を求める
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", journalPeriodCommandSchema),
+  zValidator("json", journalPeriodInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareJournalActor(c, "journal:close")
-    const result = await saveJournalPeriod(
-      new JournalPeriodRepository(actor),
-      command,
-      key.data,
-      actor,
-    )
+    const actor = await c.var.requireEmployedActor("journal:close", "journal:read")
+    const integration = new JournalIntegration(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const journalPeriodRepository = new JournalPeriodRepository(context)
+    const recordJournalPeriod = new RecordJournalPeriod(context, {
+      journalPeriodRepository,
+      accountId: integration.accountId,
+      authorize: integration.authorize,
+    })
+    const result = await recordJournalPeriod.execute({ ...command, key: key.data })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

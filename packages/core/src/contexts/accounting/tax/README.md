@@ -4,7 +4,7 @@
 
 ## 規則の版
 
-税率と経過措置は `domain/catalogs/tax-rate.catalog.ts`、登録の無い相手からの仕入を控除できる割合と一つの相手からの仕入の上限は `domain/catalogs/tax-deduction.catalog.ts` に、施行日の順の版として持つ。
+税率と経過措置は `lib/consumption-tax/tax-rate.rule.ts`、登録の無い相手からの仕入を控除できる割合と一つの相手からの仕入の上限は `lib/consumption-tax/tax-deduction.rule.ts` に、施行日の順の版として持つ。
 
 - 版は取引の日付で選ぶ。上限だけは課税期間の初日で選ぶ。版の無い日付は計算しない。
 - 公開した版の値は変えない。改正は新しい版を足し、前の版の `ends_on` を決める。`tax-rule-versions.test.ts` が公開した値を固定し、版が隙間なく続くことを確かめる。

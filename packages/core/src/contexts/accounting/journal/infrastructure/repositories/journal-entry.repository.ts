@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -10,10 +12,8 @@ import {
   type JournalEntryEntity,
   type JournalEntrySnapshot,
 } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
-import type { JournalCorrectionTarget } from "@open-base/core/accounting/journal/domain/policies/check-entry-correction.policy"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { JournalCorrectionTarget } from "@open-base/core/accounting/journal/domain/services/check-entry-correction.service"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: entries, target: "journal_entry" }
@@ -54,7 +54,7 @@ type PostingRow = {
 }
 
 export class JournalEntryRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 検索語は摘要のほか、元の記録の識別子に一致させる。下書きには申請の本文を、計上した仕訳には
@@ -76,8 +76,7 @@ export class JournalEntryRepository {
         : [sql`${field("$.counterparty.id")} = ${query.counterparty_id}`]),
       ...(query.status === undefined ? [] : [sql`${field("$.status")} = ${query.status}`]),
     ]
-    const rows = await readCatalogRevisions<JournalEntrySnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<JournalEntrySnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -89,14 +88,14 @@ export class JournalEntryRepository {
     const posted = rows.filter((row) => row.status === "posted").map((row) => row.record_id)
     const details = await this.postings(posted)
     return rows.map((row) => {
-      const {
-        record_id: _id,
-        revision,
-        actor_account_id: _actor,
-        recorded_at: _time,
-        request_id: _request,
-        ...snapshot
-      } = row
+      const revision = row.revision
+      const snapshot = omitKeys(row, [
+        "record_id",
+        "revision",
+        "actor_account_id",
+        "recorded_at",
+        "request_id",
+      ])
       const parsed = journalEntrySnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
@@ -120,22 +119,26 @@ export class JournalEntryRepository {
   private async postings(ids: readonly string[]) {
     if (ids.length === 0) return new Map<string, PostingRow>()
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT p.entry_id, p.number, p.posted_at,
         (SELECT r.entry_id FROM ${postings} r WHERE r.reverses_entry_id = p.entry_id) AS reversed_by,
         (SELECT json_group_array(n.entry_id) FROM ${postings} n WHERE n.replaces_entry_id = p.entry_id) AS replaced_by
       FROM ${postings} p WHERE p.entry_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
     )
-    const [result] = await this.c.db.batch<PostingRow>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<PostingRow>([statement, ...this.c.var.revisions.access.guards])
+    )[0]
     return new Map((result?.results ?? []).map((row) => [row.entry_id, row]))
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, entries, {
+    const loaded = await this.c.var.revisions.load(entries, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -146,7 +149,7 @@ export class JournalEntryRepository {
   /** 訂正する元の仕訳の最新の版と、取消の仕訳を計上したか。照合に使い、利用者には返さない。 */
   async findCorrectionTarget(id: string): Promise<JournalCorrectionTarget | null> {
     const latest = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({ snapshot_json: entries.snapshotJson })
         .from(entries)
@@ -155,17 +158,19 @@ export class JournalEntryRepository {
         .limit(1),
     )
     const reversal = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({ entry_id: postings.entryId })
         .from(postings)
         .where(eq(postings.reversesEntryId, id)),
     )
-    const [found, reversed] = await this.c.db.batch<{ snapshot_json?: string; entry_id?: string }>([
+    const batch2 = await this.c.env.DB.batch<{ snapshot_json?: string; entry_id?: string }>([
       latest,
       reversal,
-      ...this.c.guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const found = batch2[0]
+    const reversed = batch2[1]
     const row = found?.results[0]
     if (!row?.snapshot_json) return null
     return {
@@ -179,8 +184,7 @@ export class JournalEntryRepository {
    * 明細を写し、締めた期間、貸借の不一致、訂正の重複をデータベースでも拒否する。
    */
   statements(entry: JournalEntryEntity, key: string, references: readonly D1PreparedStatement[]) {
-    const { db, guards, accountId, requestId, now } = this.c
-    const snapshot = entry.snapshot
+    const snapshot = entry.toSnapshot()
     const revision = snapshot.expected_revision + 1
     const columns = [
       entries.recordId,
@@ -194,37 +198,36 @@ export class JournalEntryRepository {
     const values = [
       snapshot.id,
       revision,
-      accountId,
-      requestId,
+      this.c.var.revisions.access.accountId,
+      this.c.var.revisions.access.requestId,
       key,
-      now.toISOString(),
+      this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(snapshot),
     ]
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${entries} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
         values.map((value) => sql`${value}`),
         sql`, `,
       )})`,
     )
     return [
-      ...guards,
+      ...this.c.var.revisions.access.guards,
       ...references,
       insert,
-      ...this.c.audit(storage.target, snapshot.id, revision),
+      ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
     ]
   }
 
   async save(entry: JournalEntryEntity, key: string, references: readonly D1PreparedStatement[]) {
-    const { db, guards, accountId } = this.c
-    const snapshot = entry.snapshot
+    const snapshot = entry.toSnapshot()
     const revision = snapshot.expected_revision + 1
     try {
-      await db.batch(this.statements(entry, key, references))
+      await this.c.env.DB.batch(this.statements(entry, key, references))
       return { id: snapshot.id, revision }
     } catch (error) {
       const replay = toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select({
             record_id: entries.recordId,
@@ -232,13 +235,20 @@ export class JournalEntryRepository {
             snapshot_json: entries.snapshotJson,
           })
           .from(entries)
-          .where(and(eq(entries.actorAccountId, accountId), eq(entries.idempotencyKey, key))),
+          .where(
+            and(
+              eq(entries.actorAccountId, this.c.var.revisions.access.accountId),
+              eq(entries.idempotencyKey, key),
+            ),
+          ),
       )
-      const [result] = await db.batch<{
-        record_id: string
-        revision: number
-        snapshot_json: string
-      }>([replay, ...guards])
+      const result = (
+        await this.c.env.DB.batch<{
+          record_id: string
+          revision: number
+          snapshot_json: string
+        }>([replay, ...this.c.var.revisions.access.guards])
+      )[0]
       const prior = result?.results[0]
       if (prior)
         return prior.snapshot_json === JSON.stringify(snapshot)

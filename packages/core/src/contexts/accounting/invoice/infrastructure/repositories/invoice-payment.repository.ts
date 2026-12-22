@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { invoicePaymentRevisions as payments } from "@open-base/core/database/schema/accounting/invoice/invoices"
@@ -6,9 +7,7 @@ import {
   type InvoicePaymentEntity,
   type InvoicePaymentSnapshot,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: payments, target: "invoice_payment" }
@@ -34,7 +33,7 @@ export type InvoicePaymentQuery = CatalogQuery &
   }>
 
 export class InvoicePaymentRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 検索語は振込の照合に使う参照の文字列に一致させる。 */
   list(query: InvoicePaymentQuery) {
@@ -51,8 +50,7 @@ export class InvoicePaymentRepository {
             sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.allocations') allocation WHERE json_extract(allocation.value, '$.invoice_id') = ${query.invoice_id})`,
           ]),
     ]
-    return readCatalogRevisions<InvoicePaymentSnapshot>(
-      this.c,
+    return this.c.var.revisions.read<InvoicePaymentSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -64,11 +62,13 @@ export class InvoicePaymentRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, payments, {
+    const loaded = await this.c.var.revisions.load(payments, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -84,8 +84,7 @@ export class InvoicePaymentRepository {
     key: string,
     references: readonly D1PreparedStatement[],
   ) {
-    const { db, guards, accountId, requestId, now } = this.c
-    const snapshot = entity.snapshot
+    const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
     const columns = [
       payments.recordId,
@@ -99,24 +98,24 @@ export class InvoicePaymentRepository {
     const values = [
       snapshot.id,
       revision,
-      accountId,
-      requestId,
+      this.c.var.revisions.access.accountId,
+      this.c.var.revisions.access.requestId,
       key,
-      now.toISOString(),
+      this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(snapshot),
     ]
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${payments} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
         values.map((value) => sql`${value}`),
         sql`, `,
       )})`,
     )
     return [
-      ...guards,
+      ...this.c.var.revisions.access.guards,
       ...references,
       insert,
-      ...this.c.audit(storage.target, snapshot.id, revision),
+      ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
     ]
   }
 
@@ -127,15 +126,14 @@ export class InvoicePaymentRepository {
     references: readonly D1PreparedStatement[],
     effects: readonly D1PreparedStatement[] = [],
   ) {
-    const { db, guards, accountId } = this.c
-    const snapshot = entity.snapshot
+    const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
     try {
-      await db.batch([...this.statements(entity, key, references), ...effects])
+      await this.c.env.DB.batch([...this.statements(entity, key, references), ...effects])
       return { id: snapshot.id, revision }
     } catch (error) {
       const replay = toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select({
             record_id: payments.recordId,
@@ -143,13 +141,20 @@ export class InvoicePaymentRepository {
             snapshot_json: payments.snapshotJson,
           })
           .from(payments)
-          .where(and(eq(payments.actorAccountId, accountId), eq(payments.idempotencyKey, key))),
+          .where(
+            and(
+              eq(payments.actorAccountId, this.c.var.revisions.access.accountId),
+              eq(payments.idempotencyKey, key),
+            ),
+          ),
       )
-      const [result] = await db.batch<{
-        record_id: string
-        revision: number
-        snapshot_json: string
-      }>([replay, ...guards])
+      const result = (
+        await this.c.env.DB.batch<{
+          record_id: string
+          revision: number
+          snapshot_json: string
+        }>([replay, ...this.c.var.revisions.access.guards])
+      )[0]
       const prior = result?.results[0]
       if (prior)
         return prior.snapshot_json === JSON.stringify(snapshot)

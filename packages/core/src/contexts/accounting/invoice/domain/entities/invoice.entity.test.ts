@@ -5,10 +5,9 @@ import {
   invoiceCommandOf,
   type InvoiceSnapshot,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
-import type { InvoiceCommand } from "@open-base/core/accounting/invoice/domain/invoice-command"
-import { invoiceCommandSchema } from "@open-base/core/accounting/invoice/domain/invoice-command"
-import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/policies/check-invoice-original.policy"
-import { invoiceTaxGroupKey } from "@open-base/core/accounting/invoice/domain/schemas/invoice-tax.schema"
+import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
+import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/services/check-invoice-original.service"
+import { invoiceTaxRules } from "@open-base/core/accounting/invoice/lib/invoice-tax-rules"
 import {
   approvalFor,
   approver,
@@ -20,9 +19,9 @@ import {
   lineOf,
   preparer,
   taxOf,
-} from "@open-base/core/accounting/invoice/domain/invoice.test-support"
+} from "@open-base/core/accounting/invoice/test/invoice.test-support"
 
-function issuing(draft: InvoiceSnapshot, number = 7): InvoiceCommand {
+function issuing(draft: InvoiceSnapshot, number = 7): Readonly<InvoiceChangeValue> {
   return {
     ...invoiceCommandOf(draft),
     expected_revision: draft.expected_revision + 1,
@@ -32,17 +31,20 @@ function issuing(draft: InvoiceSnapshot, number = 7): InvoiceCommand {
   }
 }
 
-function issuedSnapshot(command: InvoiceCommand = draftOf(), original?: InvoiceOriginalTarget) {
+function issuedSnapshot(
+  command: Readonly<InvoiceChangeValue> = draftOf(),
+  original?: InvoiceOriginalTarget,
+) {
   const draft = InvoiceEntity.change(null, command, contextOf(command, { original }))
   if (typeof draft === "string") throw new Error(draft)
-  const issued = InvoiceEntity.change(draft.snapshot, issuing(draft.snapshot), {
+  const issued = InvoiceEntity.change(draft.toSnapshot(), issuing(draft.toSnapshot()), {
     ...contextOf(command, { original }),
     accountId: approver,
     drafting: null,
-    approval: approvalFor(invoiceApprovalPayloadOf(draft.snapshot)!),
+    approval: approvalFor(invoiceApprovalPayloadOf(draft.toSnapshot())!),
   })
   if (typeof issued === "string") throw new Error(issued)
-  return issued.snapshot
+  return issued.toSnapshot()
 }
 
 function originalOf(
@@ -60,7 +62,7 @@ function originalOf(
   }
 }
 
-function returnOf(original: InvoiceSnapshot, lines = original.lines): InvoiceCommand {
+function returnOf(original: InvoiceSnapshot, lines = original.lines): Readonly<InvoiceChangeValue> {
   return draftOf({
     kind: "return",
     original: { invoice_id: original.id },
@@ -77,8 +79,8 @@ test("下書きは計算した税額を写し、税率の組ごとの合計を�
   const entity = InvoiceEntity.change(null, command, contextOf(command))
   if (typeof entity === "string") throw new Error(entity)
   // 明細ごとでなく、税率ごとに一回だけ切り捨てる。10%の組は2000円で200円、8%の組は2002円で160円。
-  expect(entity.snapshot.tax_result.groups.map((group) => group.tax_minor)).toEqual([200, 160])
-  expect(entity.snapshot).toMatchObject({
+  expect(entity.taxResult.groups.map((group) => group.tax_minor)).toEqual([200, 160])
+  expect(entity.toSnapshot()).toMatchObject({
     total_minor: 4362,
     prepared_by: preparer,
     approval: null,
@@ -127,7 +129,7 @@ test("交付は本人以外が承認した直前の版だけで、交付した�
     approval: approvalFor(payload),
   })
   if (typeof issued === "string") throw new Error(issued)
-  expect(issued.snapshot).toMatchObject({
+  expect(issued.toSnapshot()).toMatchObject({
     status: "issued",
     prepared_by: preparer,
     approval: { application_number: 7, invoice_revision: 1 },
@@ -186,11 +188,14 @@ test("交付した請求書は取消だけを受け、取り消した請求書�
     approval: approvalFor(payload, { number: 9 }),
   })
   if (typeof voided === "string") throw new Error(voided)
-  expect(voided.snapshot).toMatchObject({ status: "voided", approval: { invoice_revision: 2 } })
+  expect(voided.toSnapshot()).toMatchObject({
+    status: "voided",
+    approval: { invoice_revision: 2 },
+  })
   expect(voided.checksReferences).toBe(false)
   const again = { ...voiding, expected_revision: 3 }
-  expect(InvoiceEntity.change(voided.snapshot, again, contextOf(again))).toBe("invoice_final")
-  expect(invoiceApprovalPayloadOf(voided.snapshot)).toBeNull()
+  expect(InvoiceEntity.change(voided.toSnapshot(), again, contextOf(again))).toBe("invoice_final")
+  expect(invoiceApprovalPayloadOf(voided.toSnapshot())).toBeNull()
 })
 
 test("取り消した請求書を修正して交付し直す請求書は、同じ相手の取り消した請求書だけを指す", () => {
@@ -218,8 +223,11 @@ test("返還の請求書は交付した元の請求書の税率の組ごとに�
   const partial = returnOf(issued, [lineOf(3000)])
   const entity = InvoiceEntity.change(null, partial, contextOf(partial, { original: target }))
   if (typeof entity === "string") throw new Error(entity)
-  expect(entity.snapshot).toMatchObject({ kind: "return", total_minor: 3300 })
-  const standard = invoiceTaxGroupKey(issued.tax_result.groups[0]!)
+  expect(entity.toSnapshot()).toMatchObject({
+    kind: "return",
+    total_minor: 3300,
+  })
+  const standard = invoiceTaxRules.groupKey(issued.tax_result.groups[0]!)
   const returned = { ...target, returned: [{ key: standard, total_minor: 8000 }] }
   expect(InvoiceEntity.change(null, partial, contextOf(partial, { original: returned }))).toBe(
     "invoice_return_exceeds",
@@ -246,19 +254,20 @@ test("返還の請求書は交付した元の請求書の税率の組ごとに�
 test("返還の請求書は元の請求書を指し、期日と取引の元を持たず、元の取引の日付で税率を選ぶ", () => {
   const issued = issuedSnapshot()
   const valid = returnOf(issued)
-  expect(invoiceCommandSchema.safeParse(valid).success).toBe(true)
+  expect(InvoiceChangeValue.schema.safeParse(valid).success).toBe(true)
   for (const invalid of [
     { ...valid, original: null },
     { ...valid, due_on: "2027-05-31" },
     { ...valid, lines: [lineOf(1000)] },
     { ...valid, basis: { type: "order", order_id: crypto.randomUUID() } },
   ])
-    expect(invoiceCommandSchema.safeParse(invalid).success).toBe(false)
-  expect(invoiceCommandSchema.safeParse(draftOf({ due_on: "2027-04-01" })).success).toBe(false)
-  expect(invoiceCommandSchema.safeParse(draftOf({ due_on: null })).success).toBe(false)
+    expect(InvoiceChangeValue.schema.safeParse(invalid).success).toBe(false)
+  expect(InvoiceChangeValue.schema.safeParse(draftOf({ due_on: "2027-04-01" })).success).toBe(false)
+  expect(InvoiceChangeValue.schema.safeParse(draftOf({ due_on: null })).success).toBe(false)
   expect(
-    invoiceCommandSchema.safeParse(draftOf({ lines: [{ ...lineOf(1000), amount_minor: 999 }] }))
-      .success,
+    InvoiceChangeValue.schema.safeParse(
+      draftOf({ lines: [{ ...lineOf(1000), amount_minor: 999 }] }),
+    ).success,
   ).toBe(false)
 })
 
@@ -290,10 +299,12 @@ test("受注から作る請求書は受注の顧客に、合意した明細を�
     expect(InvoiceEntity.change(null, command, contextOf(command, { order: mismatch }))).toBe(
       "invoice_order_mismatch",
     )
-  expect(invoiceCommandSchema.safeParse({ ...command, lines: [line, { ...line }] }).success).toBe(
+  expect(
+    InvoiceChangeValue.schema.safeParse({ ...command, lines: [line, { ...line }] }).success,
+  ).toBe(false)
+  expect(InvoiceChangeValue.schema.safeParse({ ...command, lines: [lineOf(500)] }).success).toBe(
     false,
   )
-  expect(invoiceCommandSchema.safeParse({ ...command, lines: [lineOf(500)] }).success).toBe(false)
 })
 
 test("古い版、別の請求書、下書きでない最初の版、種類や元を変える訂正は受けない", () => {
@@ -319,7 +330,10 @@ test("古い版、別の請求書、下書きでない最初の版、種類や�
     },
   )
   if (typeof revised === "string") throw new Error(revised)
-  expect(revised.snapshot).toMatchObject({ total_minor: 22000, prepared_by: approver })
+  expect(revised.toSnapshot()).toMatchObject({
+    total_minor: 22000,
+    prepared_by: approver,
+  })
   const discard = {
     ...command,
     expected_revision: 1,
@@ -328,6 +342,6 @@ test("古い版、別の請求書、下書きでない最初の版、種類や�
   } as const
   const discarded = InvoiceEntity.change(draft, discard, { ...contextOf(discard), drafting: null })
   if (typeof discarded === "string") throw new Error(discarded)
-  expect(discarded.snapshot.status).toBe("discarded")
+  expect(discarded.status).toBe("discarded")
   expect(discarded.checksReferences).toBe(false)
 })

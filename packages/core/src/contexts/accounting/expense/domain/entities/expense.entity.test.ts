@@ -5,8 +5,7 @@ import {
   expenseCommandOf,
   type ExpenseSnapshot,
 } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
-import type { ExpenseCommand } from "@open-base/core/accounting/expense/domain/expense-command"
-import { expenseCommandSchema } from "@open-base/core/accounting/expense/domain/expense-command"
+import { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import {
   approvalFor,
   approver,
@@ -19,9 +18,12 @@ import {
   settler,
   taxingOf,
   today,
-} from "@open-base/core/accounting/expense/domain/expense.test-support"
+} from "@open-base/core/accounting/expense/test/expense.test-support"
 
-function next(snapshot: ExpenseSnapshot, extra: Partial<ExpenseCommand>): ExpenseCommand {
+function next(
+  snapshot: ExpenseSnapshot,
+  extra: Partial<ExpenseChangeValue>,
+): Readonly<ExpenseChangeValue> {
   return {
     ...expenseCommandOf(snapshot),
     expected_revision: snapshot.expected_revision + 1,
@@ -41,18 +43,18 @@ function approved(draft: ExpenseSnapshot = draftSnapshot()) {
     contextOf(command, { approval: approvalFor(expenseApprovalPayloadOf(draft)!) }),
   )
   if (typeof entity === "string") throw new Error(entity)
-  return entity.snapshot
+  return entity.toSnapshot()
 }
 
 test("下書きは立て替えた本人を固定し、証憑ごとに版に足した日と受け取りからの日数を残す", () => {
   const command = draftOf({ evidence: [evidenceOf({ form: "scan", received_on: "2027-04-02" })] })
   const entity = ExpenseEntity.change(null, command, contextOf(command))
   if (typeof entity === "string") throw new Error(entity)
-  expect(entity.snapshot.claimant).toEqual({
+  expect(entity.claimant).toEqual({
     account_id: claimant,
     employee_id: expect.any(String),
   })
-  expect(entity.snapshot.inputs).toEqual([{ attached_on: today, input_days: 10 }])
+  expect(entity.inputs).toEqual([{ attached_on: today, input_days: 10 }])
   expect(entity.addedEvidence).toEqual(command.evidence)
   expect(entity.checksPayee).toBe(true)
   const future = draftOf({ evidence: [evidenceOf({ received_on: "2027-04-13" })] })
@@ -85,8 +87,8 @@ test("登録番号の無い領収書は登録の無い相手として、控除�
   })
   const entity = ExpenseEntity.change(null, command, contextOf(command))
   if (typeof entity === "string") throw new Error(entity)
-  expect(entity.snapshot.supplier.status).toBe("unregistered")
-  expect(entity.snapshot.tax_period).toEqual({ starts_on: "2027-04-01", prior_inclusive_minor: 0 })
+  expect(entity.supplier.status).toBe("unregistered")
+  expect(entity.taxPeriod).toEqual({ starts_on: "2027-04-01", prior_inclusive_minor: 0 })
   const registered = taxingOf(draftOf())
   expect(ExpenseEntity.change(null, command, contextOf(command, { drafting: registered }))).toBe(
     "expense_tax_mismatch",
@@ -109,7 +111,7 @@ test("訂正は本人だけで、証憑は外さず並びも変えずに後ろ�
   const entity = ExpenseEntity.change(draft, revised, contextOf(revised))
   if (typeof entity === "string") throw new Error(entity)
   expect(entity.addedEvidence).toEqual([added])
-  expect(entity.snapshot.inputs).toEqual([...draft.inputs, { attached_on: today, input_days: 0 }])
+  expect(entity.inputs).toEqual([...draft.inputs, { attached_on: today, input_days: 0 }])
   expect(ExpenseEntity.change(draft, revised, contextOf(revised, { accountId: settler }))).toBe(
     "expense_claimant_only",
   )
@@ -141,7 +143,7 @@ test("承認の版は直前の下書きの版を本文にした、本人以外�
   const approval = approvalFor(payload)
   const entity = ExpenseEntity.change(draft, command, contextOf(command, { approval }))
   if (typeof entity === "string") throw new Error(entity)
-  expect(entity.snapshot.approval).toEqual({ application_number: 7, expense_revision: 1 })
+  expect(entity.approval).toEqual({ application_number: 7, expense_revision: 1 })
   expect(entity.checksPayee).toBe(false)
   expect(entity.addedEvidence).toEqual([])
   const changed = { ...command, purpose: "Changed at approval" }
@@ -159,11 +161,11 @@ test("申請した後に訂正した下書きは、訂正前の版の承認で�
   })
   const second = ExpenseEntity.change(draft, revised, contextOf(revised))
   if (typeof second === "string") throw new Error(second)
-  const command = next(second.snapshot, {
+  const command = next(second.toSnapshot(), {
     status: "approved",
     change: { type: "approved", application_number: 7 },
   })
-  expect(ExpenseEntity.change(second.snapshot, command, contextOf(command, { approval }))).toBe(
+  expect(ExpenseEntity.change(second.toSnapshot(), command, contextOf(command, { approval }))).toBe(
     "expense_approval_invalid",
   )
 })
@@ -194,17 +196,17 @@ test("承認した経費は訂正できず、払い戻しの記録は精算の�
     contextOf(reimbursed, { accountId: settler, settles: true }),
   )
   if (typeof entity === "string") throw new Error(entity)
-  expect(entity.snapshot.claimant.account_id).toBe(claimant)
-  expect(entity.snapshot.prepared_by).toBe(claimant)
-  const again = next(entity.snapshot, {
+  expect(entity.claimant.account_id).toBe(claimant)
+  expect(entity.preparedBy).toBe(claimant)
+  const again = next(entity.toSnapshot(), {
     status: "voided",
     change: { type: "voided", application_number: 8 },
   })
-  expect(ExpenseEntity.change(entity.snapshot, again, contextOf(again, { settles: true }))).toBe(
-    "expense_final",
-  )
+  expect(
+    ExpenseEntity.change(entity.toSnapshot(), again, contextOf(again, { settles: true })),
+  ).toBe("expense_final")
   expect(() =>
-    expenseCommandSchema.parse({
+    ExpenseChangeValue.schema.parse({
       ...reimbursed,
       change: { ...reimbursed.change, reimbursed_on: "2027-04-01" },
     }),
@@ -230,8 +232,8 @@ test("承認した経費の取消は精算の権限と、取り消す人以外�
     contextOf(voiding, { accountId: settler, settles: true, approval }),
   )
   if (typeof voided === "string") throw new Error(voided)
-  expect(voided.snapshot.voiding).toEqual({ application_number: 9, expense_revision: 2 })
-  expect(voided.snapshot.approval).toEqual(snapshot.approval)
+  expect(voided.voiding).toEqual({ application_number: 9, expense_revision: 2 })
+  expect(voided.approval).toEqual(snapshot.approval)
   const replacement = draftOf({
     corrects: { expense_id: snapshot.id },
     evidence: snapshot.evidence,
@@ -263,15 +265,20 @@ test("下書きの取り下げは本人か精算の権限を持つ人だけで�
   ).toBe("expense_settlement_forbidden")
   const entity = ExpenseEntity.change(draft, discarding, contextOf(discarding))
   if (typeof entity === "string") throw new Error(entity)
-  expect(expenseApprovalPayloadOf(entity.snapshot)).toBeNull()
-  const revived = next(entity.snapshot, { status: "draft", change: { type: "revised" } })
-  expect(ExpenseEntity.change(entity.snapshot, revived, contextOf(revived))).toBe("expense_final")
+  expect(expenseApprovalPayloadOf(entity.toSnapshot())).toBeNull()
+  const revived = next(entity.toSnapshot(), {
+    status: "draft",
+    change: { type: "revised" },
+  })
+  expect(ExpenseEntity.change(entity.toSnapshot(), revived, contextOf(revived))).toBe(
+    "expense_final",
+  )
 })
 
 test("同じ証憑を一つの経費に二度結ばない", () => {
   const evidence = evidenceOf()
   expect(
-    expenseCommandSchema.safeParse(
+    ExpenseChangeValue.schema.safeParse(
       draftOf({ evidence: [evidence, { ...evidence, attachment_id: crypto.randomUUID() }] }),
     ).success,
   ).toBe(false)

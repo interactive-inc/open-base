@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 import {
@@ -11,13 +13,10 @@ import {
   type FixedAssetSnapshot,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
 import type { FixedAssetRunCandidate } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
-import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/domain/policies/compute-depreciation.policy"
-import type { FiscalYear } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-month.value"
+import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
+import type { FiscalYear } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: assets, target: "fixed_asset" }
@@ -75,13 +74,15 @@ const lastRecord = sql`d.fixed_asset_record_id = a.record_id AND d.to_month = (
 )`
 
 export class FixedAssetRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   private async all<T>(statement: SQL): Promise<T[]> {
-    const [result] = await this.c.db.batch<T>([
-      toD1Statement(this.c.db, statement),
-      ...this.c.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<T>([
+        toD1Statement(this.c.env.DB, statement),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("fixed_asset_read_unavailable")
     return result.results
   }
@@ -97,8 +98,7 @@ export class FixedAssetRepository {
     field("$.method", query.method)
     field("$.organization_unit_id", query.organization_unit_id)
     field("$.location.municipality", query.municipality)
-    const rows = await readCatalogRevisions<FixedAssetSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<FixedAssetSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -108,14 +108,14 @@ export class FixedAssetRepository {
       query,
     )
     return rows.map((row) => {
-      const {
-        record_id: _id,
-        revision,
-        actor_account_id: _actor,
-        recorded_at: _time,
-        request_id: _request,
-        ...snapshot
-      } = row
+      const revision = row.revision
+      const snapshot = omitKeys(row, [
+        "record_id",
+        "revision",
+        "actor_account_id",
+        "recorded_at",
+        "request_id",
+      ])
       const parsed = fixedAssetSnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
@@ -125,11 +125,13 @@ export class FixedAssetRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, assets, {
+    const loaded = await this.c.var.revisions.load(assets, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -150,17 +152,19 @@ export class FixedAssetRepository {
 
   /** 資産の最新の版と、記録した償却を古い順に。資産が無ければ null。 */
   async history(id: string) {
-    const [head, records] = await this.c.db.batch<Record<string, unknown>>([
+    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT a.revision, a.snapshot_json FROM ${assets} a WHERE a.record_id = ${id} AND ${latest}`,
       ),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT * FROM ${depreciations} WHERE fixed_asset_record_id = ${id} ORDER BY to_month`,
       ),
-      ...this.c.guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const head = batch2[0]
+    const records = batch2[1]
     const row = head?.results[0]
     if (!row) return null
     const parsed = z.object({ revision: z.number().int(), snapshot_json: z.string() }).parse(row)
@@ -233,7 +237,7 @@ export class FixedAssetRepository {
   /** 特例の上限を、保存の時の合計で確かめる文。同時に記録しても上限を超えない。 */
   smeGuard(year: FiscalYear, adding: number, cap: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`(SELECT coalesce(sum(amount_yen), 0) FROM ${depreciations}
         WHERE fiscal_starts_on = ${year.starts_on} AND method = 'immediate_sme') + ${adding} <= ${cap}`,
     )
@@ -252,21 +256,23 @@ export class FixedAssetRepository {
         json_extract(a.snapshot_json, '$.status') = 'in_service'
         OR json_extract(a.snapshot_json, '$.disposal.on') >= ${date}
       )`
-    const [listed, counted] = await this.c.db.batch<Record<string, unknown>>([
+    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT a.revision AS revision, a.snapshot_json AS snapshot_json FROM ${assets} a
           WHERE ${held} AND json_extract(a.snapshot_json, '$.method') NOT IN ('lump_sum', 'immediate')
           ORDER BY json_extract(a.snapshot_json, '$.location.municipality'), a.record_id LIMIT ${limit}`,
       ),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT json_extract(a.snapshot_json, '$.method') AS method, count(*) AS count FROM ${assets} a
           WHERE ${held} AND json_extract(a.snapshot_json, '$.method') IN ('lump_sum', 'immediate')
           GROUP BY json_extract(a.snapshot_json, '$.method')`,
       ),
-      ...this.c.guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const listed = batch2[0]
+    const counted = batch2[1]
     const row = z.object({ revision: z.number().int(), snapshot_json: z.string() })
     const count = z.object({ method: z.enum(["lump_sum", "immediate"]), count: z.number().int() })
     return {
@@ -284,6 +290,10 @@ export class FixedAssetRepository {
   }
 
   save(asset: FixedAssetEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: asset.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: asset.toSnapshot(),
+      key,
+      references,
+    })
   }
 }

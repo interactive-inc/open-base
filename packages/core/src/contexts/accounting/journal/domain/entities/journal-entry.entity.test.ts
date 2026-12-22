@@ -6,11 +6,8 @@ import {
   type JournalEntryContext,
   type JournalEntrySnapshot,
 } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
-import {
-  journalEntryCommandSchema,
-  type JournalEntryCommand,
-} from "@open-base/core/accounting/journal/domain/entry-command"
-import type { JournalTaxResult } from "@open-base/core/accounting/journal/domain/schemas/journal-tax.schema"
+import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
+import type { JournalTaxResult } from "@open-base/core/accounting/journal/lib/journal-tax-rules"
 import {
   accountOf,
   approvalFor,
@@ -19,7 +16,7 @@ import {
   draftOf,
   lineOf,
   preparer,
-} from "@open-base/core/accounting/journal/domain/journal.test-support"
+} from "@open-base/core/accounting/journal/test/journal.test-support"
 
 const context = (extra: Partial<JournalEntryContext> = {}): JournalEntryContext => ({
   accountId: preparer,
@@ -33,15 +30,15 @@ const context = (extra: Partial<JournalEntryContext> = {}): JournalEntryContext 
 
 function saved(
   previous: JournalEntrySnapshot | null,
-  command: JournalEntryCommand,
+  command: Readonly<EntryChangeValue>,
   extra: Partial<JournalEntryContext> = {},
 ) {
   const result = JournalEntryEntity.change(previous, command, context(extra))
   if (typeof result === "string") throw new Error(result)
-  return result.snapshot
+  return result.toSnapshot()
 }
 
-function posting(snapshot: JournalEntrySnapshot, number = 7): JournalEntryCommand {
+function posting(snapshot: JournalEntrySnapshot, number = 7): Readonly<EntryChangeValue> {
   return {
     ...journalEntryCommandOf(snapshot),
     expected_revision: snapshot.expected_revision + 1,
@@ -111,8 +108,8 @@ const taxResult = (extra: Partial<JournalTaxResult> = {}): JournalTaxResult => (
 
 describe("借方と貸方", () => {
   test("合計が一致しない版、正でない金額、安全な整数を超える合計を受け付けない", () => {
-    const parse = (lines: JournalEntryCommand["lines"]) =>
-      journalEntryCommandSchema.safeParse(draftOf({ lines })).success
+    const parse = (lines: EntryChangeValue["lines"]) =>
+      EntryChangeValue.schema.safeParse(draftOf({ lines })).success
     expect(parse([lineOf("debit", "100", 1000), lineOf("credit", "400", 1000)])).toBe(true)
     expect(parse([lineOf("debit", "100", 1000), lineOf("credit", "400", 999)])).toBe(false)
     expect(parse([lineOf("debit", "100", 0), lineOf("credit", "400", 0)])).toBe(false)
@@ -127,7 +124,7 @@ describe("借方と貸方", () => {
         lineOf("credit", "400", max),
       ]),
     ).toBe(false)
-    expect(journalEntryCommandSchema.safeParse(draftOf({ status: "posted" })).success).toBe(false)
+    expect(EntryChangeValue.schema.safeParse(draftOf({ status: "posted" })).success).toBe(false)
   })
 
   test("合計をBigIntで足し、借方の合計を版に残す", () => {
@@ -141,7 +138,7 @@ describe("借方と貸方", () => {
 
 describe("勘定科目", () => {
   test("行の科目と補助科目を、仕訳の日付で使える取り消していない最新の版で確かめる", () => {
-    const failure = (command: JournalEntryCommand, accounts = chart) =>
+    const failure = (command: Readonly<EntryChangeValue>, accounts = chart) =>
       JournalEntryEntity.change(null, command, context({ accounts }))
     expect(
       failure(draftOf({ lines: [lineOf("debit", "999", 1), lineOf("credit", "400", 1)] })),
@@ -168,7 +165,7 @@ describe("下書きと計上", () => {
       draftOf({ source: { context: "invoice", record_id: "INV-1", revision: 1 } }),
     )
     expect(draft).toMatchObject({ prepared_by: preparer, approval: null, total_minor: 1000 })
-    const revise = (extra: Partial<JournalEntryCommand>) =>
+    const revise = (extra: Partial<EntryChangeValue>) =>
       JournalEntryEntity.change(
         draft,
         {
@@ -181,7 +178,7 @@ describe("下書きと計上", () => {
       )
     const revised = revise({ description: "Changed" })
     if (typeof revised === "string") throw new Error(revised)
-    expect(revised.snapshot.prepared_by).toBe(approver)
+    expect(revised.preparedBy).toBe(approver)
     expect(revise({ source: null })).toBe("invalid_journal_entry_transition")
     expect(revise({ expected_revision: 2 })).toBe("journal_entry_revision_conflict")
     const evidence = (index: number) => ({
@@ -194,7 +191,7 @@ describe("下書きと計上", () => {
     const one = revise({ evidence: [evidence(1)] })
     if (typeof one === "string") throw new Error(one)
     expect(one.addedEvidence).toHaveLength(1)
-    const withEvidence = one.snapshot
+    const withEvidence = one.toSnapshot()
     const dropped = JournalEntryEntity.change(
       withEvidence,
       {
@@ -297,7 +294,7 @@ describe("消費税", () => {
     expect(saved(null, exclusive(100), { tax: taxResult() }).tax_result?.credit?.tax_minor).toBe(
       100,
     )
-    const failure = (command: JournalEntryCommand, tax: unknown) =>
+    const failure = (command: Readonly<EntryChangeValue>, tax: unknown) =>
       JournalEntryEntity.change(null, command, context({ tax }))
     expect(failure(exclusive(99), taxResult())).toBe("journal_tax_mismatch")
     expect(failure(exclusive(100), null)).toBe("journal_tax_mismatch")
@@ -358,7 +355,7 @@ describe("訂正", () => {
       corrects: { entry_id: original.id, kind: "reversal" },
     })
     const target = { snapshot: original, reversed: false }
-    const attempt = (command: JournalEntryCommand, original: typeof target | null) =>
+    const attempt = (command: Readonly<EntryChangeValue>, original: typeof target | null) =>
       JournalEntryEntity.change(null, command, context({ original }))
     expect(attempt(reversal, target)).toBeInstanceOf(JournalEntryEntity)
     expect(attempt(reversal, null)).toBe("journal_correction_invalid")

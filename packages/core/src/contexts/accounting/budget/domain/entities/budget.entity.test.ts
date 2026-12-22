@@ -7,10 +7,7 @@ import {
   type BudgetContext,
   type BudgetSnapshot,
 } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
-import {
-  budgetCommandSchema,
-  type BudgetCommand,
-} from "@open-base/core/accounting/budget/domain/budget-command"
+import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 import {
   approvalFor,
   approver,
@@ -19,7 +16,7 @@ import {
   sales,
   unitId,
   unitOf,
-} from "@open-base/core/accounting/budget/domain/budget.test-support"
+} from "@open-base/core/accounting/budget/test/budget.test-support"
 
 const context = (extra: Partial<BudgetContext> = {}): BudgetContext => ({
   accountId: drafter,
@@ -31,15 +28,18 @@ const context = (extra: Partial<BudgetContext> = {}): BudgetContext => ({
 
 function saved(
   previous: BudgetSnapshot | null,
-  command: BudgetCommand,
+  command: Readonly<BudgetChangeValue>,
   extra: Partial<BudgetContext> = {},
 ) {
   const entity = BudgetEntity.change(previous, command, context(extra))
   if (typeof entity === "string") throw new Error(entity)
-  return entity.snapshot
+  return entity.toSnapshot()
 }
 
-const next = (previous: BudgetSnapshot, extra: Partial<BudgetCommand>): BudgetCommand => ({
+const next = (
+  previous: BudgetSnapshot,
+  extra: Partial<BudgetChangeValue>,
+): Readonly<BudgetChangeValue> => ({
   ...budgetCommandOf(previous),
   expected_revision: previous.expected_revision + 1,
   ...extra,
@@ -119,18 +119,18 @@ describe("下書き", () => {
 
   test("明細の月が年度の外か、同じ科目と月の明細が二つあれば受け付けない", () => {
     const outside = draftOf({ lines: [{ account_id: sales, month: "2028-04", amount_yen: 1 }] })
-    expect(budgetCommandSchema.safeParse(outside).success).toBe(false)
+    expect(BudgetChangeValue.schema.safeParse(outside).success).toBe(false)
     const twice = draftOf({
       lines: [
         { account_id: sales, month: "2027-04", amount_yen: 1 },
         { account_id: sales, month: "2027-04", amount_yen: 2 },
       ],
     })
-    expect(budgetCommandSchema.safeParse(twice).success).toBe(false)
+    expect(BudgetChangeValue.schema.safeParse(twice).success).toBe(false)
     const long = draftOf({ fiscal_year: { starts_month: "2027-04", ends_month: "2028-04" } })
-    expect(budgetCommandSchema.safeParse(long).success).toBe(false)
+    expect(BudgetChangeValue.schema.safeParse(long).success).toBe(false)
     const fraction = draftOf({ lines: [{ account_id: sales, month: "2027-04", amount_yen: 1.5 }] })
-    expect(budgetCommandSchema.safeParse(fraction).success).toBe(false)
+    expect(BudgetChangeValue.schema.safeParse(fraction).success).toBe(false)
   })
 
   test("合計が安全な整数を超える予算は記録しない", () => {

@@ -1,19 +1,16 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareJournalActor } from "@/api/http/prepare-journal-actor"
-import { journalCodeSchema } from "@open-base/core/accounting/journal/domain/schemas/journal-field.schema"
+import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
 import { JournalBookAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-book.adapter"
-
-const factory = createFactory<HonoEnv>()
 
 const querySchema = z
   .strictObject({
-    account_code: journalCodeSchema,
-    sub_account_code: journalCodeSchema.optional(),
+    account_code: journalFieldRules.codeSchema,
+    sub_account_code: journalFieldRules.codeSchema.optional(),
     counterparty_id: z.uuid().optional(),
     from: z.iso.date(),
     to: z.iso.date(),
@@ -27,8 +24,10 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareJournalActor(c, "journal:read")
-    const result = await new JournalBookAdapter(actor).ledger(c.req.valid("query"))
+    const actor = await c.var.requireEmployedActor("journal:read")
+    const context = withRevisionAccess(c, actor)
+    const journalBookAdapter = new JournalBookAdapter(context)
+    const result = await journalBookAdapter.ledger(c.req.valid("query"))
     if (result === "journal_account_not_found") throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(422, { message: result })
     return c.json(result)

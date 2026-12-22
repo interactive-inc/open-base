@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareBudgetActor } from "@/api/http/prepare-budget-actor"
-import { readBudgetVariance } from "@open-base/core/accounting/budget/application/read-budget-variance"
-import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
+import { BudgetIntegration } from "@/api/http/budget-integration"
+import { ReadBudgetVariance } from "@open-base/core/accounting/budget/interface/queries/read-budget-variance"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ budget: z.uuid().lowercase() })
 const querySchema = z.strictObject({
   revision: z.coerce.number().int().min(1).max(2147483647).optional(),
@@ -20,14 +18,16 @@ export const GET = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareBudgetActor(c, "budget:read")
+    const actor = await c.var.requireEmployedActor("budget:read")
+    const integration = new BudgetIntegration(c, actor)
+    const context = withRevisionAccess(c, actor)
     const { budget: id } = c.req.valid("param")
-    const result = await readBudgetVariance(
-      { budgets: new BudgetRepository(actor) },
+    const readBudgetVariance = new ReadBudgetVariance(context, integration.readActuals)
+    const result = await readBudgetVariance.execute({
       id,
-      c.req.valid("query").revision,
-      actor.variance,
-    )
+      asOf: integration.asOf,
+      revision: c.req.valid("query").revision,
+    })
     if (typeof result === "string")
       throw new HTTPException(result === "budget_unavailable" ? 404 : 409, { message: result })
     await actor.disclose("budget", [{ id, revision: result.budget.revision }])

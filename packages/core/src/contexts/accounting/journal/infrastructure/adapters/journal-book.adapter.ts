@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql, type SQL } from "drizzle-orm"
 import {
   journalAccountRevisions as accounts,
@@ -5,11 +7,7 @@ import {
   journalLines as lines,
   journalPostings as postings,
 } from "@open-base/core/database/schema/accounting/journal/journals"
-import {
-  journalAccountCommandSchema,
-  normalSideOf,
-} from "@open-base/core/accounting/journal/domain/account-command"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export type JournalLedgerQuery = Readonly<{
@@ -67,14 +65,13 @@ function latestAccounts(db: D1Database, code?: string) {
  * 区分が残高を持つ側を正にする。読んだ仕訳と科目の版は監査に残す。
  */
 export class JournalBookAdapter {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 一つの科目の元帳。補助科目か取引先を指定すると補助簿になる。期首の残高は `from` より前の
    * 明細の合計で、残高は計上の順に足し上げる。相手の科目は反対の側の科目の番号を返す。
    */
   async ledger(query: JournalLedgerQuery) {
-    const { db, guards } = this.c
     const filters: SQL[] = [
       sql`l.journal_account_code = ${query.account_code}`,
       ...(query.sub_account_code === undefined
@@ -85,22 +82,22 @@ export class JournalBookAdapter {
         : [sql`l.counterparty_id = ${query.counterparty_id}`]),
     ]
     const where = sql.join(filters, sql` AND `)
-    const [account, opening, totals, rows] = await db.batch([
-      latestAccounts(db, query.account_code),
+    const batch2 = await this.c.env.DB.batch([
+      latestAccounts(this.c.env.DB, query.account_code),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT CAST(coalesce(sum(${signed}), 0) AS TEXT) AS net
           FROM ${lines} l WHERE ${where} AND l.entry_date < ${query.from}`,
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT
             CAST(coalesce(sum(CASE l.side WHEN 'debit' THEN l.amount_minor END), 0) AS TEXT) AS debit,
             CAST(coalesce(sum(CASE l.side WHEN 'credit' THEN l.amount_minor END), 0) AS TEXT) AS credit
           FROM ${lines} l WHERE ${where} AND l.entry_date >= ${query.from} AND l.entry_date <= ${query.to}`,
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT * FROM (
           SELECT l.entry_id, p.number AS entry_number, p.revision AS entry_revision, l.line_no,
             l.entry_date, l.side, l.amount_minor, l.sub_account_code, l.counterparty_id,
@@ -116,12 +113,16 @@ export class JournalBookAdapter {
           WHERE ${where} AND l.entry_date >= ${query.from} AND l.entry_date <= ${query.to}
         ) ORDER BY entry_date, entry_number, line_no LIMIT ${query.limit} OFFSET ${query.offset}`,
       ),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const account = batch2[0]
+    const opening = batch2[1]
+    const totals = batch2[2]
+    const rows = batch2[3]
     const found = (account?.results as AccountRow[] | undefined)?.[0]
     if (!found) return "journal_account_not_found" as const
-    const snapshot = journalAccountCommandSchema.parse(JSON.parse(found.snapshot_json))
-    const normal = normalSideOf(snapshot.category)
+    const snapshot = AccountChangeValue.schema.parse(JSON.parse(found.snapshot_json))
+    const normal = AccountChangeValue.normalSideOf(snapshot.category)
     const sign = normal === "debit" ? 1 : -1
     const sums = (totals?.results as { debit: string; credit: string }[] | undefined)?.[0]
     const base = toMinor((opening?.results as { net: string }[] | undefined)?.[0]?.net)
@@ -132,9 +133,9 @@ export class JournalBookAdapter {
     if (base === null || debit === null || credit === null || running.includes(null))
       return "journal_amount_out_of_range" as const
     const unique = new Map(listed.map((row) => [row.entry_id, row.entry_revision]))
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       "journal_entry",
-      [...unique].map(([id, revision]) => ({ id, revision })),
+      [...unique].map((entry) => ({ id: entry[0], revision: entry[1] })),
     )
     return {
       account: {
@@ -176,11 +177,10 @@ export class JournalBookAdapter {
    * 年度へ繰り越す振替は自動で行わず、導入先が振替の仕訳を計上する。
    */
   async trialBalance(query: JournalTrialBalanceQuery) {
-    const { db, guards } = this.c
-    const [chart, sums] = await db.batch([
-      latestAccounts(db),
+    const batch2 = await this.c.env.DB.batch([
+      latestAccounts(this.c.env.DB),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT l.journal_account_code AS account_code,
             CAST(coalesce(sum(CASE WHEN l.entry_date < ${query.from} THEN ${signed} END), 0) AS TEXT) AS opening,
             CAST(coalesce(sum(CASE WHEN l.entry_date >= ${query.from} AND l.side = 'debit' THEN l.amount_minor END), 0) AS TEXT) AS debit,
@@ -188,11 +188,13 @@ export class JournalBookAdapter {
           FROM ${lines} l WHERE l.entry_date <= ${query.to}
           GROUP BY l.journal_account_code ORDER BY l.journal_account_code`,
       ),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const chart = batch2[0]
+    const sums = batch2[1]
     const byCode = new Map(
       ((chart?.results ?? []) as AccountRow[]).map((row) => {
-        const snapshot = journalAccountCommandSchema.parse(JSON.parse(row.snapshot_json))
+        const snapshot = AccountChangeValue.schema.parse(JSON.parse(row.snapshot_json))
         return [snapshot.code, { row, snapshot }]
       }),
     )
@@ -213,7 +215,7 @@ export class JournalBookAdapter {
       const credit = toMinor(row.credit)
       if (!account || opening === null || debit === null || credit === null)
         return "journal_amount_out_of_range" as const
-      const normal = normalSideOf(account.snapshot.category)
+      const normal = AccountChangeValue.normalSideOf(account.snapshot.category)
       const sign = normal === "debit" ? 1 : -1
       net += BigInt(opening) + BigInt(debit) - BigInt(credit)
       debitTotal += BigInt(debit)
@@ -234,14 +236,14 @@ export class JournalBookAdapter {
     const debit = toMinor(String(debitTotal))
     const credit = toMinor(String(creditTotal))
     if (debit === null || credit === null) return "journal_amount_out_of_range" as const
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       "journal_account",
       listed.map((account) => ({ id: account.id, revision: account.revision })),
     )
     return {
       from: query.from,
       to: query.to,
-      accounts: listed.map(({ id: _id, revision: _revision, ...account }) => account),
+      accounts: listed.map((source) => omitKeys(source, ["id", "revision"])),
       debit_minor: debit,
       credit_minor: credit,
       balanced: net === 0n && debitTotal === creditTotal,

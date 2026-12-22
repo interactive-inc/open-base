@@ -1,17 +1,15 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareInvoiceActor } from "@/api/http/prepare-invoice-actor"
+import { InvoiceIntegration } from "@/api/http/invoice-integration"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { invoicePaymentCommandSchema } from "@open-base/core/accounting/invoice/domain/payment-command"
-import { saveInvoicePayment } from "@open-base/core/accounting/invoice/application/save-invoice-payment"
+import { invoicePaymentInputSchema } from "@open-base/core/accounting/invoice/interface/invoice-payment-input"
+import { RecordInvoicePayment } from "@open-base/core/accounting/invoice/application/record-invoice-payment"
 import { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
 import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
-
-const factory = createFactory<HonoEnv>()
 
 const querySchema = catalogQuerySchema
   .safeExtend({
@@ -27,9 +25,11 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareInvoiceActor(c, "invoice:read")
+    const actor = await c.var.requireEmployedActor("invoice:read")
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new InvoicePaymentRepository(actor).list(query)
+    const invoicePaymentRepository = new InvoicePaymentRepository(context)
+    const data = await invoicePaymentRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -40,17 +40,26 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と入金の記録の権限を検査し、請求書の残りを超える消し込みと同時の消し込みの競合をデータベースでも拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", invoicePaymentCommandSchema),
+  zValidator("json", invoicePaymentInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareInvoiceActor(c, "invoice:payment")
-    const store = {
-      payments: new InvoicePaymentRepository(actor),
-      receivables: new InvoiceReceivableAdapter(actor),
-    }
-    const result = await saveInvoicePayment(store, command, key.data, actor.payment)
+    const actor = await c.var.requireEmployedActor("invoice:payment", "invoice:read")
+    const integration = new InvoiceIntegration(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const invoicePaymentRepository = new InvoicePaymentRepository(context)
+    const invoiceReceivableAdapter = new InvoiceReceivableAdapter(context)
+    const recordInvoicePayment = new RecordInvoicePayment(context, {
+      invoicePaymentRepository,
+      invoiceReceivableAdapter,
+      references: integration.payer,
+      effects: integration.journal.payment,
+    })
+    const result = await recordInvoicePayment.execute({
+      ...command,
+      key: key.data,
+    })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

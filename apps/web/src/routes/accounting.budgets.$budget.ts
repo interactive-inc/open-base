@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareBudgetActor } from "@/api/http/prepare-budget-actor"
-import { deleteBudget } from "@open-base/core/accounting/budget/application/delete-budget"
+import { DeleteBudget } from "@open-base/core/accounting/budget/application/delete-budget"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ budget: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,13 +18,18 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareBudgetActor(c, "budget:write")
+    const actor = await c.var.requireEmployedActor("budget:write", "budget:read")
+    const context = withRevisionAccess(c, actor)
     const { budget: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteBudget(
-      { budgets: new BudgetRepository(actor) },
-      { id, expected_revision },
-    )
+    const budgetRepository = new BudgetRepository(context)
+    const deleteBudget = new DeleteBudget(context, {
+      budgetRepository,
+    })
+    const result = await deleteBudget.execute({
+      id,
+      expected_revision,
+    })
     if (result === "budget_unavailable") throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)

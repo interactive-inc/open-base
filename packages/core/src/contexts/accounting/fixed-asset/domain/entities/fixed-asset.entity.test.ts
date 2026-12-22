@@ -6,9 +6,9 @@ import {
   fixedAssetCommandOf,
   type FixedAssetSnapshot,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
-import { computeDepreciation } from "@open-base/core/accounting/fixed-asset/domain/policies/compute-depreciation.policy"
-import { resolveFixedAssetRule } from "@open-base/core/accounting/fixed-asset/domain/policies/resolve-fixed-asset-rule.policy"
-import type { FixedAssetCommand } from "@open-base/core/accounting/fixed-asset/domain/fixed-asset-command"
+import { DepreciationCalculator } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
+import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
+import type { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
 import {
   approvalFor,
   approver,
@@ -17,21 +17,21 @@ import {
   fiscal2027,
   requester,
   snapshotOf,
-} from "@open-base/core/accounting/fixed-asset/domain/fixed-asset.test-support"
-import type { DepreciationLine } from "@open-base/core/accounting/fixed-asset/domain/policies/compute-depreciation.policy"
-import type { FixedAssetRule } from "@open-base/core/accounting/fixed-asset/domain/policies/resolve-fixed-asset-rule.policy"
+} from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
+import type { DepreciationLine } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
+import type { FixedAssetRule } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
 
 const next = (
   snapshot: FixedAssetSnapshot,
-  extra: Partial<FixedAssetCommand>,
-): FixedAssetCommand => ({
+  extra: Partial<FixedAssetChangeValue>,
+): Readonly<FixedAssetChangeValue> => ({
   ...fixedAssetCommandOf(snapshot),
   expected_revision: snapshot.expected_revision + 1,
   ...extra,
 })
 
 /** 取得価額が基準以上の資産を、下書きから承認を受けて登録する。 */
-function registered(extra: Partial<FixedAssetCommand> = {}) {
+function registered(extra: Partial<FixedAssetChangeValue> = {}) {
   const draft = snapshotOf(
     null,
     assetOf({ change: { type: "drafted" }, ...extra }),
@@ -48,8 +48,8 @@ function registered(extra: Partial<FixedAssetCommand> = {}) {
 
 /** 9月まで償却を記録した状態。 */
 function throughSeptember(snapshot: FixedAssetSnapshot) {
-  const rule = resolveFixedAssetRule(snapshot) as FixedAssetRule
-  return computeDepreciation({
+  const rule = FixedAssetRuleResolver.resolveFixedAssetRule(snapshot) as FixedAssetRule
+  return DepreciationCalculator.computeDepreciation({
     content: snapshot,
     rule,
     last: null,
@@ -357,7 +357,7 @@ describe("除却と売却", () => {
         next(asset, { disposal: early, change: { type: "disposal_requested" } }),
         contextOf({ last }),
       ),
-    ).toMatchObject({ snapshot: { pending: "dispose" } })
+    ).toMatchObject({ pending: "dispose" })
     const earlyRequest = snapshotOf(
       asset,
       next(asset, { disposal: early, change: { type: "disposal_requested" } }),

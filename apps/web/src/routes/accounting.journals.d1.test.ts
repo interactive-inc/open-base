@@ -1,8 +1,9 @@
+import { createContext, withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
-import { openJournalDrafts } from "@open-base/core/accounting/journal/interface/operations/open-journal-drafts"
+import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 
 const root = "accounting/journals"
 const procedure = "journal_review@1"
@@ -846,7 +847,7 @@ test("他のcontextは公開操作で仕訳の下書きを自分のバッチに�
       return []
     },
   }
-  const drafts = openJournalDrafts(context, {
+  const drafts = new JournalDrafts(withRevisionAccess(createContext(context.db), context), {
     accountId: person.accountId,
     tax: async () => ({ result: null, guards: [] }),
     references: async () => [],

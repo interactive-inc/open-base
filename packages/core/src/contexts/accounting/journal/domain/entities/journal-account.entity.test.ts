@@ -4,11 +4,8 @@ import {
   accountUsableOn,
   type JournalAccountSnapshot,
 } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
-import {
-  journalAccountCommandSchema,
-  normalSideOf,
-} from "@open-base/core/accounting/journal/domain/account-command"
-import { accountOf } from "@open-base/core/accounting/journal/domain/journal.test-support"
+import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
+import { accountOf } from "@open-base/core/accounting/journal/test/journal.test-support"
 
 const sub = { code: "A01", name: "Customer A", valid_from: "2027-01-01", valid_until: "2027-07-01" }
 
@@ -27,13 +24,13 @@ function next(
 
 describe("勘定科目", () => {
   test("区分ごとに増える側を決め、有効期間の終わりは開始より後にする", () => {
-    expect(normalSideOf("asset")).toBe("debit")
-    expect(normalSideOf("expense")).toBe("debit")
-    expect(normalSideOf("liability")).toBe("credit")
-    expect(normalSideOf("equity")).toBe("credit")
-    expect(normalSideOf("revenue")).toBe("credit")
+    expect(AccountChangeValue.normalSideOf("asset")).toBe("debit")
+    expect(AccountChangeValue.normalSideOf("expense")).toBe("debit")
+    expect(AccountChangeValue.normalSideOf("liability")).toBe("credit")
+    expect(AccountChangeValue.normalSideOf("equity")).toBe("credit")
+    expect(AccountChangeValue.normalSideOf("revenue")).toBe("credit")
     const parse = (extra: Partial<JournalAccountSnapshot>) =>
-      journalAccountCommandSchema.safeParse(accountOf("100", "asset", extra)).success
+      AccountChangeValue.schema.safeParse(accountOf("100", "asset", extra)).success
     expect(parse({ valid_until: "2020-01-01" })).toBe(false)
     expect(parse({ sub_accounts: [sub, sub] })).toBe(false)
     expect(parse({ code: "-1" })).toBe(false)

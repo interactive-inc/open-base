@@ -1,26 +1,18 @@
 import { z } from "zod"
-import {
-  invoicePaymentCommandSchema,
-  invoicePaymentFieldsSchema,
-  isConsistentInvoicePayment,
-  type InvoicePaymentCommand,
-} from "@open-base/core/accounting/invoice/domain/payment-command"
-import {
-  invoiceMinorSchema,
-  sumMinor,
-} from "@open-base/core/accounting/invoice/domain/schemas/invoice-field.schema"
+import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
+import { invoiceFieldRules } from "@open-base/core/accounting/invoice/lib/invoice-field-rules"
 
 const derivedSchema = z.strictObject({
-  allocated_minor: invoiceMinorSchema,
-  unapplied_minor: invoiceMinorSchema,
+  allocated_minor: invoiceFieldRules.minorSchema,
+  unapplied_minor: invoiceFieldRules.minorSchema,
 })
 type Derived = z.infer<typeof derivedSchema>
 const DERIVED_KEYS = Object.keys(derivedSchema.shape)
 
-export const invoicePaymentSnapshotSchema = invoicePaymentFieldsSchema
+export const invoicePaymentSnapshotSchema = PaymentChangeValue.fieldsSchema
   .extend(derivedSchema.shape)
-  .refine(isConsistentInvoicePayment, "inconsistent invoice payment")
-export type InvoicePaymentSnapshot = InvoicePaymentCommand & Derived
+  .refine(PaymentChangeValue.isConsistent, "inconsistent invoice payment")
+export type InvoicePaymentSnapshot = PaymentChangeValue & Derived
 
 /**
  * 消し込む先の請求書の今の状態。`outstanding_minor` は、税込の額から交付した返還の請求書と、
@@ -42,13 +34,15 @@ export type InvoicePaymentFailure =
   | "invoice_overallocated"
 
 /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
-export function invoicePaymentCommandOf(snapshot: InvoicePaymentSnapshot): InvoicePaymentCommand {
-  const entries = Object.entries(snapshot).filter(([key]) => !DERIVED_KEYS.includes(key))
-  return invoicePaymentCommandSchema.parse(Object.fromEntries(entries))
+export function invoicePaymentCommandOf(
+  snapshot: InvoicePaymentSnapshot,
+): Readonly<PaymentChangeValue> {
+  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+  return PaymentChangeValue.schema.parse(Object.fromEntries(entries))
 }
 
 /** 受け取った事実は変えない。版を足して変えられるのは消し込みだけ。 */
-function keepsReceipt(previous: InvoicePaymentCommand, next: InvoicePaymentCommand) {
+function keepsReceipt(previous: PaymentChangeValue, next: PaymentChangeValue) {
   return (
     previous.counterparty.id === next.counterparty.id &&
     previous.counterparty.revision === next.counterparty.revision &&
@@ -60,26 +54,87 @@ function keepsReceipt(previous: InvoicePaymentCommand, next: InvoicePaymentComma
   )
 }
 
+type Props = Readonly<{
+  id: string
+  expectedRevision: number
+  counterparty: { id: string; revision: number; name: string }
+  receivedOn: string
+  amountMinor: number
+  method: "bank_transfer" | "cash" | "other"
+  reference: string | null
+  allocations: { invoice_id: string; amount_minor: number }[]
+  status: "active" | "voided"
+  change: { type: "recorded" } | { type: "reallocated" } | { type: "voided" }
+  reason: string
+  allocatedMinor: number
+  unappliedMinor: number
+  checksCounterparty: boolean
+}>
+
 /**
  * 入金の版。記録した入金は、受け取った日、額、方法を変えず、消し込みだけを版を足してやり直す。
  * 取り消した入金には版を足さない。消し込む先は同じ相手に交付して取り消していない請求書で、
  * 請求書ごとの残りを超えて消し込まない。
  */
 export class InvoicePaymentEntity {
-  private constructor(
-    readonly snapshot: Readonly<InvoicePaymentSnapshot>,
-    /** 取引先の版と名称を、版の追記と同じバッチで確かめるか。 */
-    readonly checksCounterparty: boolean,
-  ) {
+  readonly id
+  readonly expectedRevision
+  readonly counterparty
+  readonly receivedOn
+  readonly amountMinor
+  readonly method
+  readonly reference
+  readonly allocations
+  readonly status
+  readonly change
+  readonly reason
+  readonly allocatedMinor
+  readonly unappliedMinor
+  readonly checksCounterparty
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.counterparty = props.counterparty
+    this.receivedOn = props.receivedOn
+    this.amountMinor = props.amountMinor
+    this.method = props.method
+    this.reference = props.reference
+    this.allocations = props.allocations
+    this.status = props.status
+    this.change = props.change
+    this.reason = props.reason
+    this.allocatedMinor = props.allocatedMinor
+    this.unappliedMinor = props.unappliedMinor
+    this.checksCounterparty = props.checksCounterparty
     Object.freeze(this)
+  }
+
+  /** 現在の状態から履歴に残す業務項目だけを取り出す。 */
+  toSnapshot() {
+    return {
+      id: this.id,
+      expected_revision: this.expectedRevision,
+      counterparty: this.counterparty,
+      received_on: this.receivedOn,
+      amount_minor: this.amountMinor,
+      method: this.method,
+      reference: this.reference,
+      allocations: this.allocations,
+      status: this.status,
+      change: this.change,
+      reason: this.reason,
+      allocated_minor: this.allocatedMinor,
+      unapplied_minor: this.unappliedMinor,
+    }
   }
 
   static change(
     previous: InvoicePaymentSnapshot | null,
-    input: InvoicePaymentCommand,
+    input: PaymentChangeValue,
     targets: readonly InvoiceReceivableTarget[],
   ): InvoicePaymentEntity | InvoicePaymentFailure {
-    const next = invoicePaymentCommandSchema.parse(input)
+    const next = new PaymentChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "invoice_payment_revision_conflict"
     if (previous?.status === "voided") return "invoice_payment_final"
@@ -99,12 +154,39 @@ export class InvoicePaymentEntity {
         return "invoice_allocation_invalid"
       if (allocation.amount_minor > target.outstanding_minor) return "invoice_overallocated"
     }
-    const allocated = sumMinor(next.allocations.map((allocation) => allocation.amount_minor))
+    const allocated = invoiceFieldRules.sumMinor(
+      next.allocations.map((allocation) => allocation.amount_minor),
+    )
     const snapshot = invoicePaymentSnapshotSchema.parse({
-      ...next,
+      id: next.id,
+      expected_revision: next.expected_revision,
+      counterparty: next.counterparty,
+      received_on: next.received_on,
+      amount_minor: next.amount_minor,
+      method: next.method,
+      reference: next.reference,
+      allocations: next.allocations,
+      status: next.status,
+      change: next.change,
+      reason: next.reason,
       allocated_minor: Number(allocated),
       unapplied_minor: next.amount_minor - Number(allocated),
     })
-    return new InvoicePaymentEntity(snapshot, next.change.type === "recorded")
+    return new InvoicePaymentEntity({
+      id: snapshot.id,
+      expectedRevision: snapshot.expected_revision,
+      counterparty: snapshot.counterparty,
+      receivedOn: snapshot.received_on,
+      amountMinor: snapshot.amount_minor,
+      method: snapshot.method,
+      reference: snapshot.reference,
+      allocations: snapshot.allocations,
+      status: snapshot.status,
+      change: snapshot.change,
+      reason: snapshot.reason,
+      allocatedMinor: snapshot.allocated_minor,
+      unappliedMinor: snapshot.unapplied_minor,
+      checksCounterparty: next.change.type === "recorded",
+    })
   }
 }

@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { budgetRevisions as budgets } from "@open-base/core/database/schema/accounting/budget/budgets"
@@ -7,16 +9,10 @@ import {
   type BudgetEntity,
   type BudgetSnapshot,
 } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
-import type {
-  BudgetFiscalYear,
-  BudgetScope,
-} from "@open-base/core/accounting/budget/domain/budget-command"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import { type BudgetScope } from "@open-base/core/accounting/budget/lib/budget-scope-rules"
+import { type BudgetFiscalYear } from "@open-base/core/accounting/budget/lib/budget-fiscal-year-rules"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: budgets, target: "budget" }
@@ -36,7 +32,7 @@ export type BudgetQuery = CatalogQuery &
 export type BudgetRevision = Readonly<{ revision: number; snapshot: BudgetSnapshot }>
 
 export class BudgetRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 検索語は題名に一致させる。下書きの版には、承認に回す本文を付ける。 */
   async list(query: BudgetQuery) {
@@ -52,8 +48,7 @@ export class BudgetRepository {
     if (query.month !== undefined)
       conditions.push(sql`json_extract(current.snapshot_json, '$.fiscal_year.starts_month') <= ${query.month}
         AND json_extract(current.snapshot_json, '$.fiscal_year.ends_month') >= ${query.month}`)
-    const rows = await readCatalogRevisions<BudgetSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<BudgetSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -63,25 +58,27 @@ export class BudgetRepository {
       query,
     )
     return rows.map((row) => {
-      const {
-        record_id: _id,
-        revision,
-        actor_account_id: _actor,
-        recorded_at: _time,
-        request_id: _request,
-        ...snapshot
-      } = row
+      const revision = row.revision
+      const snapshot = omitKeys(row, [
+        "record_id",
+        "revision",
+        "actor_account_id",
+        "recorded_at",
+        "request_id",
+      ])
       const parsed = budgetSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
       return { ...row, approval_payload: budgetApprovalPayloadOf(parsed) }
     })
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, budgets, {
+    const loaded = await this.c.var.revisions.load(budgets, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -94,7 +91,7 @@ export class BudgetRepository {
     const latest = alias(budgets, "latest")
     const organization = scope.kind === "organization" ? scope.organization_id : null
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({ snapshot_json: budgets.snapshotJson })
         .from(budgets)
@@ -115,7 +112,12 @@ export class BudgetRepository {
           ),
         ),
     )
-    const [result] = await this.c.db.batch<{ snapshot_json: string }>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("budget_read_unavailable")
     return result.results.map(parse)
   }
@@ -125,10 +127,9 @@ export class BudgetRepository {
     id: string,
     revision: number | undefined,
   ): Promise<Readonly<{ latest: BudgetRevision; chosen: BudgetRevision | null }> | null> {
-    const { db, guards } = this.c
     const read = (chosen: SQL | undefined) =>
       toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select({ revision: budgets.revision, snapshot_json: budgets.snapshotJson })
           .from(budgets)
@@ -140,11 +141,13 @@ export class BudgetRepository {
       SELECT json_extract(head.snapshot_json, '$.confirmation.revision') FROM ${budgets} head
       WHERE head.record_id = ${id} ORDER BY head.revision DESC LIMIT 1
     )`
-    const [head, picked] = await db.batch<{ revision: number; snapshot_json: string }>([
+    const batch2 = await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
       read(undefined),
       read(revision === undefined ? confirmed : eq(budgets.revision, revision)),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const head = batch2[0]
+    const picked = batch2[1]
     const latest = head?.results[0]
     if (!latest) return null
     const chosen = picked?.results[0]
@@ -155,13 +158,17 @@ export class BudgetRepository {
   }
 
   save(budget: BudgetEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: budget.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: budget.toSnapshot(),
+      key,
+      references,
+    })
   }
 
   /**
    * 予算を全ての版ごと消し、消したことを同じバッチで監査に残す。確定の版が一つでもある予算は、triggerが削除を拒否する。
    */
-  delete(command: CatalogDeletionCommand) {
-    return deleteCatalogRecord(this.c, storage, command)
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, command)
   }
 }

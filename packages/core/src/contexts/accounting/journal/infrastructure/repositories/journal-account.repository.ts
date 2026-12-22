@@ -1,28 +1,25 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { journalAccountRevisions as accounts } from "@open-base/core/database/schema/accounting/journal/journals"
-import { journalAccountCommandSchema } from "@open-base/core/accounting/journal/domain/account-command"
+import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 import type {
   JournalAccountEntity,
   JournalAccountSnapshot,
 } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: accounts, target: "journal_account" }
 const parse = (row: { snapshot_json: string }) =>
-  journalAccountCommandSchema.parse(JSON.parse(row.snapshot_json))
+  AccountChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
 export class JournalAccountRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 検索語は名称のほか、科目の番号に一致させる。読んだ版は監査に残す。 */
   list(query: CatalogQuery) {
-    return readCatalogRevisions<JournalAccountSnapshot>(
-      this.c,
+    return this.c.var.revisions.read<JournalAccountSnapshot>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(current.snapshot_json,'$.code')=${search}`,
@@ -32,11 +29,13 @@ export class JournalAccountRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, accounts, {
+    const loaded = await this.c.var.revisions.load(accounts, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -51,7 +50,7 @@ export class JournalAccountRepository {
     if (codes.length === 0) return []
     const latest = alias(accounts, "latest")
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({ snapshot_json: accounts.snapshotJson })
         .from(accounts)
@@ -69,12 +68,20 @@ export class JournalAccountRepository {
           ),
         ),
     )
-    const [result] = await this.c.db.batch<{ snapshot_json: string }>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("journal_account_read_unavailable")
     return result.results.map(parse)
   }
 
   save(account: JournalAccountEntity, key: string) {
-    return saveCatalogRevision(this.c, storage, { command: account.snapshot, key })
+    return this.c.var.revisions.save(storage, {
+      command: account.toSnapshot(),
+      key,
+    })
   }
 }

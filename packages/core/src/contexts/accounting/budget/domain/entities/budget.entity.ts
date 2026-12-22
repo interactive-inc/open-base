@@ -1,14 +1,9 @@
+import { sameJson } from "@open-base/core/lib/object/utils"
+import { budgetLineRules } from "@open-base/core/accounting/budget/lib/budget-line-rules"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  budgetApplicationNumberSchema,
-  budgetCommandSchema,
-  budgetFieldsSchema,
-  budgetYenSchema,
-  isWellFormedBudget,
-  type BudgetCommand,
-} from "@open-base/core/accounting/budget/domain/budget-command"
-import { budgetApprovalPayload } from "@open-base/core/accounting/budget/domain/budget-approval"
+import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
+import { budgetApprovalRules } from "@open-base/core/accounting/budget/lib/budget-approval-rules"
 
 /** 確定の版に固定する組織の単位の版。合成側がCompanyの公開操作で確定する日の状態を読む。 */
 export const budgetOrganizationUnitSchema = z.strictObject({
@@ -26,7 +21,7 @@ export type BudgetOrganizationUnit = z.infer<typeof budgetOrganizationUnitSchema
 /** 最後に確定した版。補正の下書きを足しても、承認を受けて確定するまでこの版が有効な予算になる。 */
 const confirmationSchema = z.strictObject({
   revision: z.number().int().positive(),
-  application_number: budgetApplicationNumberSchema,
+  application_number: BudgetChangeValue.applicationNumberSchema,
   organization_unit: budgetOrganizationUnitSchema.nullable(),
 })
 
@@ -34,16 +29,16 @@ const derivedSchema = z.strictObject({
   status: z.enum(["draft", "confirmed", "cancelled"]),
   /** 最後の下書きの版を記録した人のアカウント。確定の承認は、この人以外の判断を求める。 */
   drafted_by: z.uuid(),
-  total_yen: budgetYenSchema,
+  total_yen: budgetLineRules.yenSchema,
   confirmation: confirmationSchema.nullable(),
 })
 const DERIVED_KEYS = Object.keys(derivedSchema.shape)
 
 const STATUS_OF = { drafted: "draft", confirmed: "confirmed", cancelled: "cancelled" } as const
 
-export const budgetSnapshotSchema = budgetFieldsSchema
+export const budgetSnapshotSchema = BudgetChangeValue.fieldsSchema
   .extend(derivedSchema.shape)
-  .refine(isWellFormedBudget, "invalid budget")
+  .refine(BudgetChangeValue.isWellFormed, "invalid budget")
   .refine(
     (value) =>
       value.status === STATUS_OF[value.change.type] &&
@@ -67,16 +62,17 @@ export type BudgetFailure =
   | "budget_reason_required"
 
 /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
-export function budgetCommandOf(snapshot: BudgetSnapshot): BudgetCommand {
-  const entries = Object.entries(snapshot).filter(([key]) => !DERIVED_KEYS.includes(key))
-  return budgetCommandSchema.parse(Object.fromEntries(entries))
+export function budgetCommandOf(snapshot: BudgetSnapshot): Readonly<BudgetChangeValue> {
+  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+  return BudgetChangeValue.schema.parse(Object.fromEntries(entries))
 }
 
 /** 下書きの版を承認に回す本文。下書きでなければ無い。 */
 export function budgetApprovalPayloadOf(snapshot: BudgetSnapshot) {
   if (snapshot.status !== "draft") return null
-  const { fiscal_year: year, scope } = snapshot
-  return budgetApprovalPayload(snapshot, {
+  const year = snapshot.fiscal_year
+  const scope = snapshot.scope
+  return budgetApprovalRules.payload(snapshot, {
     title: snapshot.title,
     fiscal_year: `${year.starts_month}..${year.ends_month}`,
     scope: scope.kind === "company" ? "company" : `organization:${scope.organization_id}`,
@@ -89,7 +85,7 @@ export function budgetApprovalPayloadOf(snapshot: BudgetSnapshot) {
  * 版に理由が要るか。確定の版と、確定した予算に足す補正の下書きは、承認を受けた予算を変える版なので理由を省けない。
  * 一度も確定していない予算の下書きと取消は、危険度の低い下書きとして理由を省ける。
  */
-export function requiresBudgetReason(previous: BudgetSnapshot | null, command: BudgetCommand) {
+export function requiresBudgetReason(previous: BudgetSnapshot | null, command: BudgetChangeValue) {
   return command.change.type === "confirmed" || (previous?.confirmation ?? null) !== null
 }
 
@@ -104,7 +100,7 @@ export function isDeletableBudget(latest: BudgetSnapshot) {
 /** 組織の単位を Company で確かめる版か。最初の版で今日あることを、確定の版で確定する日の版を確かめる。 */
 export function requiresBudgetOrganizationUnit(
   previous: BudgetSnapshot | null,
-  command: BudgetCommand,
+  command: BudgetChangeValue,
 ) {
   return (
     command.scope.kind === "organization" &&
@@ -112,12 +108,18 @@ export function requiresBudgetOrganizationUnit(
   )
 }
 
-const contentOf = (value: BudgetCommand | BudgetSnapshot) =>
-  JSON.stringify([value.title, value.fiscal_year, value.scope, value.lines])
-const sameScope = (left: BudgetCommand["scope"], right: BudgetCommand["scope"]) =>
-  JSON.stringify(left) === JSON.stringify(right)
-const overlaps = (left: BudgetCommand["fiscal_year"], right: BudgetCommand["fiscal_year"]) =>
-  left.starts_month <= right.ends_month && right.starts_month <= left.ends_month
+const contentOf = (value: BudgetChangeValue | BudgetSnapshot) => [
+  value.title,
+  value.fiscal_year,
+  value.scope,
+  value.lines,
+]
+const sameScope = (left: BudgetChangeValue["scope"], right: BudgetChangeValue["scope"]) =>
+  sameJson(left, right)
+const overlaps = (
+  left: BudgetChangeValue["fiscal_year"],
+  right: BudgetChangeValue["fiscal_year"],
+) => left.starts_month <= right.ends_month && right.starts_month <= left.ends_month
 
 export type BudgetContext = Readonly<{
   accountId: string
@@ -129,6 +131,36 @@ export type BudgetContext = Readonly<{
   others: readonly BudgetSnapshot[]
 }>
 
+type Props = Readonly<{
+  id: string
+  expectedRevision: number
+  title: string
+  fiscalYear: { starts_month: string; ends_month: string }
+  scope: { kind: "company" } | { kind: "organization"; organization_id: string }
+  lines: { account_id: string; month: string; amount_yen: number }[]
+  change:
+    | { type: "drafted" }
+    | { type: "confirmed"; application_number: number }
+    | { type: "cancelled" }
+  status: "confirmed" | "cancelled" | "draft"
+  draftedBy: string
+  totalYen: number
+  confirmation: {
+    revision: number
+    application_number: number
+    organization_unit: {
+      id: string
+      period_id: string
+      period_revision: number
+      code: string
+      name: string
+      organization_revision: number
+      as_of: string
+    } | null
+  } | null
+  reason: string | undefined
+}>
+
 /**
  * 予算の版。下書きは何度でも直せ、確定は直前の下書きの版を本文にした承認を、その下書きを記録した人以外が
  * 判断したときだけ足せる。確定の版は下書きの内容を変えない。補正は確定した予算に下書きを足し、承認を受けて
@@ -136,16 +168,59 @@ export type BudgetContext = Readonly<{
  * 足さない。年度と組織の単位は最初の版から変えず、同じ組織の単位で年度が重なる予算は一つだけ。
  */
 export class BudgetEntity {
-  private constructor(readonly snapshot: Readonly<BudgetSnapshot>) {
+  readonly id
+  readonly expectedRevision
+  readonly title
+  readonly fiscalYear
+  readonly scope
+  readonly lines
+  readonly change
+  readonly status
+  readonly draftedBy
+  readonly totalYen
+  readonly confirmation
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.title = props.title
+    this.fiscalYear = props.fiscalYear
+    this.scope = props.scope
+    this.lines = props.lines
+    this.change = props.change
+    this.status = props.status
+    this.draftedBy = props.draftedBy
+    this.totalYen = props.totalYen
+    this.confirmation = props.confirmation
+    this.reason = props.reason
     Object.freeze(this)
+  }
+
+  /** 現在の状態から履歴に残す業務項目だけを取り出す。 */
+  toSnapshot() {
+    return {
+      id: this.id,
+      expected_revision: this.expectedRevision,
+      title: this.title,
+      fiscal_year: this.fiscalYear,
+      scope: this.scope,
+      lines: this.lines,
+      change: this.change,
+      status: this.status,
+      drafted_by: this.draftedBy,
+      total_yen: this.totalYen,
+      confirmation: this.confirmation,
+      ...(this.reason === undefined ? {} : { reason: this.reason }),
+    }
   }
 
   static change(
     previous: BudgetSnapshot | null,
-    input: BudgetCommand,
+    input: BudgetChangeValue,
     context: BudgetContext,
   ): BudgetEntity | BudgetFailure {
-    const next = budgetCommandSchema.parse(input)
+    const next = new BudgetChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "budget_revision_conflict"
     if (previous?.status === "cancelled") return "budget_cancelled"
@@ -153,7 +228,7 @@ export class BudgetEntity {
       if (
         previous.id !== next.id ||
         !sameScope(previous.scope, next.scope) ||
-        JSON.stringify(previous.fiscal_year) !== JSON.stringify(next.fiscal_year)
+        !sameJson(previous.fiscal_year, next.fiscal_year)
       )
         return "invalid_budget_transition"
     } else {
@@ -169,9 +244,9 @@ export class BudgetEntity {
     }
     if (next.reason === undefined && requiresBudgetReason(previous, next))
       return "budget_reason_required"
-    const { type } = next.change
+    const type = next.change.type
     if (type !== "drafted") {
-      if (previous?.status !== "draft" || contentOf(previous) !== contentOf(next))
+      if (previous?.status !== "draft" || !sameJson(contentOf(previous), contentOf(next)))
         return "invalid_budget_transition"
       if (type === "cancelled" && previous.confirmation !== null) return "invalid_budget_transition"
     }
@@ -179,21 +254,40 @@ export class BudgetEntity {
     if (total > BigInt(Number.MAX_SAFE_INTEGER)) return "budget_amount_out_of_range"
     const confirmation = BudgetEntity.confirm(previous, next, context)
     if (typeof confirmation === "string") return confirmation
-    return new BudgetEntity(
-      budgetSnapshotSchema.parse({
-        ...next,
-        status: STATUS_OF[type],
-        drafted_by: type === "drafted" ? context.accountId : previous?.drafted_by,
-        total_yen: Number(total),
-        confirmation,
-      }),
-    )
+    const fields: Readonly<BudgetSnapshot> = budgetSnapshotSchema.parse({
+      id: next.id,
+      expected_revision: next.expected_revision,
+      title: next.title,
+      fiscal_year: next.fiscal_year,
+      scope: next.scope,
+      lines: next.lines,
+      change: next.change,
+      ...(next.reason === undefined ? {} : { reason: next.reason }),
+      status: STATUS_OF[type],
+      drafted_by: type === "drafted" ? context.accountId : previous?.drafted_by,
+      total_yen: Number(total),
+      confirmation,
+    })
+    return new BudgetEntity({
+      id: fields.id,
+      expectedRevision: fields.expected_revision,
+      title: fields.title,
+      fiscalYear: fields.fiscal_year,
+      scope: fields.scope,
+      lines: fields.lines,
+      change: fields.change,
+      status: fields.status,
+      draftedBy: fields.drafted_by,
+      totalYen: fields.total_yen,
+      confirmation: fields.confirmation,
+      reason: fields.reason,
+    })
   }
 
   /** 確定の版では直前の下書きの版に結び付いた承認を確かめ、組織の単位の版を固定する。それ以外は前の確定を残す。 */
   private static confirm(
     previous: BudgetSnapshot | null,
-    next: BudgetCommand,
+    next: BudgetChangeValue,
     context: BudgetContext,
   ) {
     if (next.change.type !== "confirmed") return previous?.confirmation ?? null

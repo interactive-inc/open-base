@@ -4,11 +4,8 @@ import {
   invoicePaymentCommandOf,
   type InvoiceReceivableTarget,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
-import {
-  invoicePaymentCommandSchema,
-  type InvoicePaymentCommand,
-} from "@open-base/core/accounting/invoice/domain/payment-command"
-import { customer } from "@open-base/core/accounting/invoice/domain/invoice.test-support"
+import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
+import { customer } from "@open-base/core/accounting/invoice/test/invoice.test-support"
 
 function targetOf(outstanding: number, extra: Partial<InvoiceReceivableTarget> = {}) {
   return {
@@ -21,7 +18,7 @@ function targetOf(outstanding: number, extra: Partial<InvoiceReceivableTarget> =
   } satisfies InvoiceReceivableTarget
 }
 
-function paymentOf(extra: Partial<InvoicePaymentCommand> = {}): InvoicePaymentCommand {
+function paymentOf(extra: Partial<PaymentChangeValue> = {}): Readonly<PaymentChangeValue> {
   return {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -38,7 +35,7 @@ function paymentOf(extra: Partial<InvoicePaymentCommand> = {}): InvoicePaymentCo
   }
 }
 
-function recorded(command: InvoicePaymentCommand, targets: InvoiceReceivableTarget[]) {
+function recorded(command: Readonly<PaymentChangeValue>, targets: InvoiceReceivableTarget[]) {
   const entity = InvoicePaymentEntity.change(null, command, targets)
   if (typeof entity === "string") throw new Error(entity)
   return entity
@@ -50,7 +47,10 @@ test("一部の入金は残りより少なく消し込み、払い過ぎは消�
     paymentOf({ amount_minor: 5000, allocations: [{ invoice_id: target.id, amount_minor: 5000 }] }),
     [target],
   )
-  expect(partial.snapshot).toMatchObject({ allocated_minor: 5000, unapplied_minor: 0 })
+  expect(partial.toSnapshot()).toMatchObject({
+    allocated_minor: 5000,
+    unapplied_minor: 0,
+  })
   expect(partial.checksCounterparty).toBe(true)
   const over = recorded(
     paymentOf({
@@ -59,9 +59,15 @@ test("一部の入金は残りより少なく消し込み、払い過ぎは消�
     }),
     [target],
   )
-  expect(over.snapshot).toMatchObject({ allocated_minor: 11000, unapplied_minor: 1000 })
+  expect(over.toSnapshot()).toMatchObject({
+    allocated_minor: 11000,
+    unapplied_minor: 1000,
+  })
   const unallocated = recorded(paymentOf(), [])
-  expect(unallocated.snapshot).toMatchObject({ allocated_minor: 0, unapplied_minor: 10000 })
+  expect(unallocated.toSnapshot()).toMatchObject({
+    allocated_minor: 0,
+    unapplied_minor: 10000,
+  })
 })
 
 test("一件の入金を複数の請求書に分けて消し込み、どの請求書でも残りを超えない", () => {
@@ -73,7 +79,7 @@ test("一件の入金を複数の請求書に分けて消し込み、どの請�
       { invoice_id: second.id, amount_minor: 4000 },
     ],
   })
-  expect(recorded(command, [first, second]).snapshot.unapplied_minor).toBe(0)
+  expect(recorded(command, [first, second]).unappliedMinor).toBe(0)
   expect(
     InvoicePaymentEntity.change(null, command, [first, { ...second, outstanding_minor: 3999 }]),
   ).toBe("invoice_overallocated")
@@ -84,7 +90,7 @@ test("一件の入金を複数の請求書に分けて消し込み、どの請�
       { invoice_id: second.id, amount_minor: 4001 },
     ],
   }
-  expect(invoicePaymentCommandSchema.safeParse(exceeding).success).toBe(false)
+  expect(PaymentChangeValue.schema.safeParse(exceeding).success).toBe(false)
   const duplicated = {
     ...command,
     allocations: [
@@ -92,7 +98,7 @@ test("一件の入金を複数の請求書に分けて消し込み、どの請�
       { invoice_id: first.id, amount_minor: 1 },
     ],
   }
-  expect(invoicePaymentCommandSchema.safeParse(duplicated).success).toBe(false)
+  expect(PaymentChangeValue.schema.safeParse(duplicated).success).toBe(false)
 })
 
 test("消し込む先は同じ相手に交付して取り消していない請求書だけ", () => {
@@ -113,9 +119,9 @@ test("消し込む先は同じ相手に交付して取り消していない請�
 
 test("記録した入金は受け取った事実を変えず、消し込みのやり直しと取消だけを受ける", () => {
   const target = targetOf(10000)
-  const payment = recorded(paymentOf(), [target]).snapshot
+  const payment = recorded(paymentOf(), [target]).toSnapshot()
   const command = invoicePaymentCommandOf(payment)
-  const reallocate: InvoicePaymentCommand = {
+  const reallocate: Readonly<PaymentChangeValue> = {
     ...command,
     expected_revision: 1,
     allocations: [{ invoice_id: target.id, amount_minor: 10000 }],
@@ -123,7 +129,7 @@ test("記録した入金は受け取った事実を変えず、消し込みの�
   }
   const reallocated = InvoicePaymentEntity.change(payment, reallocate, [target])
   if (typeof reallocated === "string") throw new Error(reallocated)
-  expect(reallocated.snapshot.allocated_minor).toBe(10000)
+  expect(reallocated.allocatedMinor).toBe(10000)
   expect(reallocated.checksCounterparty).toBe(false)
   expect(
     InvoicePaymentEntity.change(payment, { ...reallocate, amount_minor: 11000 }, [target]),
@@ -145,14 +151,24 @@ test("記録した入金は受け取った事実を変えず、消し込みの�
   } as const
   const voided = InvoicePaymentEntity.change(payment, voiding, [])
   if (typeof voided === "string") throw new Error(voided)
-  expect(voided.snapshot.unapplied_minor).toBe(10000)
+  expect(voided.unappliedMinor).toBe(10000)
   expect(
-    invoicePaymentCommandSchema.safeParse({
+    PaymentChangeValue.schema.safeParse({
       ...voiding,
       allocations: [{ invoice_id: target.id, amount_minor: 1 }],
     }).success,
   ).toBe(false)
   expect(
-    InvoicePaymentEntity.change(voided.snapshot, { ...voiding, expected_revision: 2 }, []),
+    InvoicePaymentEntity.change(voided.toSnapshot(), { ...voiding, expected_revision: 2 }, []),
   ).toBe("invoice_payment_final")
+})
+
+test("入金の変更は検証済みの明細を保持し、入力の配列を変更しても影響を受けない", () => {
+  const input = paymentOf()
+  const change = new PaymentChangeValue(input)
+  input.allocations.push({ invoice_id: crypto.randomUUID(), amount_minor: 100 })
+  expect(change.id).toBe(input.id)
+  expect(change.allocations).toEqual([])
+  expect(Object.isFrozen(change)).toBe(true)
+  expect(() => new PaymentChangeValue(paymentOf({ amount_minor: 0 }))).toThrow()
 })

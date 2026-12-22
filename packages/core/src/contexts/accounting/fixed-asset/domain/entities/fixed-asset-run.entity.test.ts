@@ -8,7 +8,7 @@ import {
   assetOf,
   runOf,
   snapshotOf,
-} from "@open-base/core/accounting/fixed-asset/domain/fixed-asset.test-support"
+} from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
 
 const candidate = (extra: Parameters<typeof assetOf>[0] = {}): FixedAssetRunCandidate => ({
   snapshot: snapshotOf(null, assetOf(extra)),
@@ -33,13 +33,11 @@ test("候補ごとに前の記録の次の月から指定の月までを一行�
     journalEntryId: entry,
   })
   if (typeof run === "string") throw new Error(run)
-  expect(
-    run.snapshot.lines.map((line) => [line.fixed_asset_id, line.from_month, line.amount_yen]),
-  ).toEqual([
+  expect(run.lines.map((line) => [line.fixed_asset_id, line.from_month, line.amount_yen])).toEqual([
     [rack.snapshot.id, "2027-04", 100000],
     [desk.snapshot.id, "2027-06", 350000],
   ])
-  expect(run.snapshot).toMatchObject({
+  expect(run.toSnapshot()).toMatchObject({
     total_yen: 450000,
     entry_date: "2027-09-30",
     journal_entry: { id: entry, revision: 1 },
@@ -47,9 +45,9 @@ test("候補ごとに前の記録の次の月から指定の月までを一行�
   })
   expect(run.smeCapYen).toBe(3000000)
   expect(run.smeAddingYen).toBe(350000)
-  expect(runJournalDraft(run.snapshot)).toMatchObject({
+  expect(runJournalDraft(run.toSnapshot())).toMatchObject({
     entry_date: "2027-09-30",
-    source: { context: "fixed_asset_depreciation", record_id: run.snapshot.id, revision: 1 },
+    source: { context: "fixed_asset_depreciation", record_id: run.id, revision: 1 },
     lines: [
       { role: "depreciation", side: "debit", amount_yen: 450000 },
       { role: "accumulated", side: "credit", amount_yen: 450000 },
@@ -80,7 +78,7 @@ test("上限を超えた候補は次の記録に回し、残りがあること�
   const many = Array.from({ length: 201 }, () => candidate())
   const run = FixedAssetRunEntity.plan(runOf(), many, context)
   if (typeof run === "string") throw new Error(run)
-  expect(run.snapshot.lines).toHaveLength(200)
-  expect(run.snapshot.remaining).toBe(true)
-  expect(run.snapshot.journal_entry).toBeNull()
+  expect(run.lines).toHaveLength(200)
+  expect(run.remaining).toBe(true)
+  expect(run.journalEntry).toBeNull()
 })

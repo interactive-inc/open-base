@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { expenseRevisions as expenses } from "@open-base/core/database/schema/accounting/expense/expenses"
@@ -8,9 +10,7 @@ import {
   type ExpenseEntity,
   type ExpenseSnapshot,
 } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: expenses, target: "expense" }
@@ -53,7 +53,7 @@ const latestRevision = (record: SQL) =>
   sql`(SELECT max(${expenses.revision}) FROM ${expenses} WHERE ${expenses.recordId} = ${record})`
 
 export class ExpenseRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 検索語は支払先の名称と登録番号、用途、備考、証憑の名前に一致させる。`owner` を渡すと、その人が
@@ -84,8 +84,7 @@ export class ExpenseRepository {
             sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.evidence') item JOIN json_each(current.snapshot_json, '$.inputs') input ON input.key = item.key WHERE json_extract(item.value, '$.form') = 'scan' AND json_extract(input.value, '$.input_days') > ${query.scan_input_over})`,
           ]),
     ]
-    const rows = await readCatalogRevisions<ExpenseSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<ExpenseSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -95,25 +94,27 @@ export class ExpenseRepository {
       query,
     )
     return rows.map((row) => {
-      const {
-        record_id: _id,
-        revision,
-        actor_account_id: _actor,
-        recorded_at: _time,
-        request_id: _request,
-        ...snapshot
-      } = row
+      const revision = row.revision
+      const snapshot = omitKeys(row, [
+        "record_id",
+        "revision",
+        "actor_account_id",
+        "recorded_at",
+        "request_id",
+      ])
       const parsed = expenseSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
       return { ...row, approval_payload: expenseApprovalPayloadOf(parsed) }
     })
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, expenses, {
+    const loaded = await this.c.var.revisions.load(expenses, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -124,13 +125,18 @@ export class ExpenseRepository {
   /** 取り消した経費を直して申請し直すときの、元の経費の最新の版。照合に使い、利用者には返さない。 */
   async findCorrected(id: string): Promise<ExpenseCorrectedTarget | null> {
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({ snapshot_json: expenses.snapshotJson })
         .from(expenses)
         .where(and(eq(expenses.recordId, id), eq(expenses.revision, latestRevision(sql`${id}`)))),
     )
-    const [found] = await this.c.db.batch<{ snapshot_json: string }>([statement, ...this.c.guards])
+    const found = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = found?.results[0]
     if (!row) return null
     const snapshot = parse(row)
@@ -147,7 +153,7 @@ export class ExpenseRepository {
    */
   async priorFromPayee(counterpartyId: string, from: string, to: string, excluding: string) {
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT coalesce(sum(json_extract(current.snapshot_json, '$.total_minor')), 0) AS total
         FROM ${expenses} current
         WHERE json_extract(current.snapshot_json, '$.payee.counterparty.id') = ${counterpartyId}
@@ -157,7 +163,12 @@ export class ExpenseRepository {
           AND current.record_id != ${excluding}
           AND current.revision = (SELECT max(other.revision) FROM ${expenses} other WHERE other.record_id = current.record_id)`,
     )
-    const [result] = await this.c.db.batch<{ total: number }>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<{ total: number }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return result?.results[0]?.total ?? 0
   }
 
@@ -166,8 +177,7 @@ export class ExpenseRepository {
    * 二重の申請、承認した内容の変更、証憑の取り外し、本人の払い戻しの記録をデータベースでも拒否する。
    */
   statements(entity: ExpenseEntity, key: string, references: readonly D1PreparedStatement[]) {
-    const { db, guards, accountId, requestId, now } = this.c
-    const snapshot = entity.snapshot
+    const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
     const columns = [
       expenses.recordId,
@@ -181,24 +191,24 @@ export class ExpenseRepository {
     const values = [
       snapshot.id,
       revision,
-      accountId,
-      requestId,
+      this.c.var.revisions.access.accountId,
+      this.c.var.revisions.access.requestId,
       key,
-      now.toISOString(),
+      this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(snapshot),
     ]
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${expenses} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
         values.map((value) => sql`${value}`),
         sql`, `,
       )})`,
     )
     return [
-      ...guards,
+      ...this.c.var.revisions.access.guards,
       ...references,
       insert,
-      ...this.c.audit(storage.target, snapshot.id, revision),
+      ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
     ]
   }
 
@@ -212,15 +222,14 @@ export class ExpenseRepository {
     references: readonly D1PreparedStatement[],
     effects: readonly D1PreparedStatement[] = [],
   ) {
-    const { db, guards, accountId } = this.c
-    const snapshot = entity.snapshot
+    const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
     try {
-      await db.batch([...this.statements(entity, key, references), ...effects])
+      await this.c.env.DB.batch([...this.statements(entity, key, references), ...effects])
       return { id: snapshot.id, revision }
     } catch (error) {
       const replay = toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select({
             record_id: expenses.recordId,
@@ -228,13 +237,20 @@ export class ExpenseRepository {
             snapshot_json: expenses.snapshotJson,
           })
           .from(expenses)
-          .where(and(eq(expenses.actorAccountId, accountId), eq(expenses.idempotencyKey, key))),
+          .where(
+            and(
+              eq(expenses.actorAccountId, this.c.var.revisions.access.accountId),
+              eq(expenses.idempotencyKey, key),
+            ),
+          ),
       )
-      const [result] = await db.batch<{
-        record_id: string
-        revision: number
-        snapshot_json: string
-      }>([replay, ...guards])
+      const result = (
+        await this.c.env.DB.batch<{
+          record_id: string
+          revision: number
+          snapshot_json: string
+        }>([replay, ...this.c.var.revisions.access.guards])
+      )[0]
       const prior = result?.results[0]
       if (prior)
         return prior.snapshot_json === JSON.stringify(snapshot)

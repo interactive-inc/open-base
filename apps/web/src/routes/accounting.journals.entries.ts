@@ -1,18 +1,16 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareJournalActor } from "@/api/http/prepare-journal-actor"
+import { JournalIntegration } from "@/api/http/journal-integration"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { journalEntryCommandSchema } from "@open-base/core/accounting/journal/domain/entry-command"
-import { saveJournalEntry } from "@open-base/core/accounting/journal/application/save-journal-entry"
+import { journalEntryInputSchema } from "@/lib/journal/journal-entry-input"
+import { RecordJournalEntry } from "@open-base/core/accounting/journal/application/record-journal-entry"
 import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
 import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
-
-const factory = createFactory<HonoEnv>()
 
 const amount = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional()
 const querySchema = catalogQuerySchema
@@ -37,9 +35,11 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareJournalActor(c, "journal:read")
+    const actor = await c.var.requireEmployedActor("journal:read")
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new JournalEntryRepository(actor).list(query)
+    const journalEntryRepository = new JournalEntryRepository(context)
+    const data = await journalEntryRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -50,18 +50,30 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と仕訳の変更権限を検査し、計上はSystemの承認、取消の仕訳の計上は再認証も求め、締めた期間への計上をデータベースでも拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", journalEntryCommandSchema),
+  zValidator("json", journalEntryInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareJournalActor(c, "journal:write")
-    const store = {
-      entries: new JournalEntryRepository(actor),
-      accounts: new JournalAccountRepository(actor),
-      periods: new JournalPeriodRepository(actor),
-    }
-    const result = await saveJournalEntry(store, command, key.data, actor)
+    const actor = await c.var.requireEmployedActor("journal:write", "journal:read")
+    const integration = new JournalIntegration(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const journalEntryRepository = new JournalEntryRepository(context)
+    const journalAccountRepository = new JournalAccountRepository(context)
+    const journalPeriodRepository = new JournalPeriodRepository(context)
+    const recordJournalEntry = new RecordJournalEntry(context, {
+      journalEntryRepository,
+      journalAccountRepository,
+      journalPeriodRepository,
+      accountId: integration.accountId,
+      authorize: integration.authorize,
+      tax: integration.tax,
+      references: integration.references,
+    })
+    const result = await recordJournalEntry.execute({
+      ...command,
+      key: key.data,
+    })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

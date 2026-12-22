@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
-import { openTaxCalculator } from "@open-base/core/accounting/tax/interface/operations/open-tax-calculator"
+import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/open-tax-calculator"
 
-const calculator = openTaxCalculator()
+const calculator = new TaxCalculator()
 
 test("他のcontextから渡された入力を検証してから計算し、形の違う入力は計算しない", () => {
   const invoice = {

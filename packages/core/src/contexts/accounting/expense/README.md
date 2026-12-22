@@ -16,11 +16,11 @@
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存しないため、合成側（`apps/web/src/api/http/prepare-expense-actor.ts`）が各所有者の公開操作を呼び、`application` の `ExpensePreparation` として渡す。
+業務context同士は直接依存しないため、合成側（`apps/web/src/api/http/expense-integration.ts`）が各所有者の公開操作を呼び、`application` の `ExpenseReferences` として渡す。
 
-- 支払先の登録と税額は `apps/web/src/api/http/prepare-expense-tax.ts` が `accounting/tax` の `open-tax-registrations` と `open-tax-calculator` で求め、`domain/policies/reconcile-expense-tax.policy.ts` が明細と照合する。読んだ登録情報の版は `require-tax-profile-version` で同じバッチに確かめる。
-- 証憑はSystemの添付を `prepare-system-attachment-evidence` で申請した人の持ち物として確かめ、版の追記と同じバッチで結び付ける。支払先の取引先は `external/counterparty` の照合の文を同じバッチに並べる。
-- 仕訳の下書きは `apps/web/src/api/http/prepare-expense-journal.ts` が `accounting/journal` の `open-journal-drafts` で作り、版の追記と同じバッチに並べる。
+- 支払先の登録と税額は `apps/web/src/api/http/expense-tax-calculation.ts` が `accounting/tax` の `open-tax-registrations` と `open-tax-calculator` で求め、`domain/services/reconcile-expense-tax.service.ts` が明細と照合する。読んだ登録情報の版は `require-tax-profile-version` で同じバッチに確かめる。
+- 証憑はSystemの添付を `system-attachment-evidence` で申請した人の持ち物として確かめ、版の追記と同じバッチで結び付ける。支払先の取引先は `external/counterparty` の照合の文を同じバッチに並べる。
+- 仕訳の下書きは `apps/web/src/api/http/expense-journal-writer.ts` が `accounting/journal` の `journal-drafts` で作り、版の追記と同じバッチに並べる。
 
 ## 検証
 

@@ -1,18 +1,15 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareFixedAssetActor } from "@/api/http/prepare-fixed-asset-actor"
 import {
   MAX_SCHEDULE_YEARS,
-  readFixedAssetSchedule,
-} from "@open-base/core/accounting/fixed-asset/application/read-fixed-asset-schedule"
-import { fiscalYearRange } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-month.value"
-import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
+  ReadFixedAssetSchedule,
+} from "@open-base/core/accounting/fixed-asset/interface/queries/read-fixed-asset-schedule"
+import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ asset: z.uuid().lowercase() })
 const querySchema = z
   .strictObject({
@@ -24,7 +21,10 @@ const querySchema = z
   .refine(
     (query) =>
       query.starts_on === undefined ||
-      fiscalYearRange({ starts_on: query.starts_on, ends_on: query.ends_on ?? "" }) !== null,
+      fixedAssetMonthRules.fiscalYearRange({
+        starts_on: query.starts_on,
+        ends_on: query.ends_on ?? "",
+      }) !== null,
     "invalid fiscal year",
   )
 
@@ -34,15 +34,20 @@ export const GET = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareFixedAssetActor(c, "fixed_asset:read")
+    const actor = await c.var.requireEmployedActor("fixed_asset:read")
+    const context = withRevisionAccess(c, actor)
     const { asset: id } = c.req.valid("param")
     const query = c.req.valid("query")
-    const result = await readFixedAssetSchedule({ assets: new FixedAssetRepository(actor) }, id, {
-      fiscalYear:
-        query.starts_on && query.ends_on
-          ? { starts_on: query.starts_on, ends_on: query.ends_on }
-          : null,
-      years: query.years,
+    const readFixedAssetSchedule = new ReadFixedAssetSchedule(context)
+    const result = await readFixedAssetSchedule.execute({
+      id,
+      query: {
+        fiscalYear:
+          query.starts_on && query.ends_on
+            ? { starts_on: query.starts_on, ends_on: query.ends_on }
+            : null,
+        years: query.years,
+      },
     })
     if (typeof result === "string") throw new HTTPException(404, { message: result })
     await actor.disclose("fixed_asset", [{ id, revision: result.revision }])
