@@ -23,7 +23,7 @@ import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/sy
 
 const decisionTaskService = new DecisionTaskService()
 
-type Input = Readonly<{
+type Props = Readonly<{
   proposal: SystemProposalView
   decisionTarget: Readonly<{
     proposalVersion: number
@@ -46,9 +46,9 @@ export class AuthorizeCompanyProcedureDecision {
     Object.freeze(this)
   }
 
-  async execute(input: Input) {
-    const proposal = input.proposal
-    const expected = SystemDecisionTargetValue.create(input.decisionTarget)
+  async execute(props: Props) {
+    const proposal = props.proposal
+    const expected = SystemDecisionTargetValue.create(props.decisionTarget)
     const current = SystemDecisionTargetValue.create({
       proposalVersion: proposal.version,
       proposalDigest: proposal.digest,
@@ -85,12 +85,12 @@ export class AuthorizeCompanyProcedureDecision {
       caseId: proposal.caseId,
       taskKey: task.key,
       round: task.round,
-      at: input.decidedAt,
+      at: props.decidedAt,
     })
     if (candidates instanceof Error)
       return new CompanyUnexpectedError("判断候補を取得できません", { cause: candidates })
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
-      accountIds: [...candidates, input.actorAccountId, proposal.createdByAccountId],
+      accountIds: [...candidates, props.actorAccountId, proposal.createdByAccountId],
       employeeCodes: (policy.workflow?.steps ?? []).flatMap((stage) =>
         [...stage.approvers, ...stage.escalation_approvers].flatMap((selector) =>
           selector.type === "employee" ? [selector.employee_code] : [],
@@ -110,44 +110,44 @@ export class AuthorizeCompanyProcedureDecision {
         )
         .map((attestation) => attestation.representedAccountId),
     )
-    const delegation = candidates.includes(input.actorAccountId)
+    const delegation = candidates.includes(props.actorAccountId)
       ? null
       : await query.findDelegation({
           caseId: proposal.caseId,
           taskKey: task.key,
           round: task.round,
-          actorAccountId: input.actorAccountId,
+          actorAccountId: props.actorAccountId,
           candidateAccountIds: candidates.filter((accountId) => !decidedAccountIds.has(accountId)),
-          at: input.decidedAt,
+          at: props.decidedAt,
         })
     if (delegation instanceof Error)
       return new CompanyUnexpectedError("委任を取得できません", { cause: delegation })
     if (
-      !candidates.includes(input.actorAccountId) &&
+      !candidates.includes(props.actorAccountId) &&
       (delegation === null || !step.allow_delegation || task.delegationPolicy === "forbidden")
     )
       return new CompanyForbiddenError("この段階の判断資格がありません")
-    const representedAccountId = delegation?.representedAccountId ?? input.actorAccountId
+    const representedAccountId = delegation?.representedAccountId ?? props.actorAccountId
     const directory = new OpenCompanyEmployeeDirectory({
       env: this.c.env,
-      var: { ...this.c.var, now: () => input.decidedAt },
+      var: { ...this.c.var, now: () => props.decidedAt },
     })
     const people = await directory.findForAccountIds([
-      ...new Set([input.actorAccountId, representedAccountId, proposal.createdByAccountId]),
+      ...new Set([props.actorAccountId, representedAccountId, proposal.createdByAccountId]),
     ])
     if (people instanceof Error)
       return new CompanyUnexpectedError("判断者の在籍を取得できません", { cause: people })
-    const actor = people.find((person) => person.accountId === input.actorAccountId)?.employee
+    const actor = people.find((person) => person.accountId === props.actorAccountId)?.employee
     const represented = people.find((person) => person.accountId === representedAccountId)?.employee
     const applicant = people.find(
       (person) => person.accountId === proposal.createdByAccountId,
     )?.employee
     if (
-      actor?.id !== input.actorEmployeeId ||
+      actor?.id !== props.actorEmployeeId ||
       actor.employment?.status !== "ACTIVE" ||
       represented?.employment?.status !== "ACTIVE" ||
-      input.excludedEmployeeIds.has(actor.id) ||
-      input.excludedEmployeeIds.has(represented.id)
+      props.excludedEmployeeIds.has(actor.id) ||
+      props.excludedEmployeeIds.has(represented.id)
     )
       return new CompanyForbiddenError("現在の判断者資格を確認できません")
     if (applicant?.employment === null || applicant === undefined)
@@ -157,15 +157,15 @@ export class AuthorizeCompanyProcedureDecision {
       task,
       payload: parsed.payload,
       representedAccountId,
-      subjectEmployeeId: input.subjectEmployeeId,
-      targetDepartmentCode: input.targetDepartmentCode,
-      excludedEmployeeIds: input.excludedEmployeeIds,
+      subjectEmployeeId: props.subjectEmployeeId,
+      targetDepartmentCode: props.targetDepartmentCode,
+      excludedEmployeeIds: props.excludedEmployeeIds,
       dueAt: task.dueAt,
-      decidedAt: input.decidedAt,
+      decidedAt: props.decidedAt,
     })
     if (qualified !== true) return new CompanyForbiddenError("会社上の判断資格がありません")
     const action =
-      input.action === "reject" && step.rejection_behavior === "return" ? "return" : input.action
+      props.action === "reject" && step.rejection_behavior === "return" ? "return" : props.action
     if (action === "return" && task.returnPolicy === "forbidden")
       return new CompanyForbiddenError("差戻しは許可されていません")
     const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
@@ -182,7 +182,7 @@ export class AuthorizeCompanyProcedureDecision {
         approvalTask,
         policy,
         payload: parsed.payload,
-        activatedAt: input.decidedAt,
+        activatedAt: props.decidedAt,
         afterTaskKey: task.key,
         applicant: {
           employeeId: applicant.id,
@@ -193,9 +193,9 @@ export class AuthorizeCompanyProcedureDecision {
           organizationUnitName: applicant.primaryAssignment?.organizationUnitName ?? null,
           positionTitle: applicant.primaryAssignment?.positionTitle ?? null,
         },
-        authoritySubjectEmployeeId: input.subjectEmployeeId,
-        targetDepartmentCode: input.targetDepartmentCode,
-        excludedEmployeeIds: input.excludedEmployeeIds,
+        authoritySubjectEmployeeId: props.subjectEmployeeId,
+        targetDepartmentCode: props.targetDepartmentCode,
+        excludedEmployeeIds: props.excludedEmployeeIds,
       })
       if (next instanceof Error) {
         nextGuards = [
@@ -226,7 +226,7 @@ export class AuthorizeCompanyProcedureDecision {
       caseId: caseId.data,
       taskKey: task.key,
       round: task.round,
-      actorAccountId: input.actorAccountId,
+      actorAccountId: props.actorAccountId,
       representedAccountId,
       delegationId: delegation?.id ?? null,
       action,

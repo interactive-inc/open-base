@@ -55,11 +55,11 @@ export class JournalIntegration {
       )
         throw new HTTPException(403, { message: "counterparty_reference_forbidden" })
       parties.push(
-        new RequireCustomerVersion(this.c).execute(
-          counterparty.id,
-          counterparty.revision,
-          counterparty.name,
-        ),
+        new RequireCustomerVersion(this.c).execute({
+          id: counterparty.id,
+          revision: counterparty.revision,
+          name: counterparty.name,
+        }),
       )
     }
     if (!entry.addedEvidence.length) return parties

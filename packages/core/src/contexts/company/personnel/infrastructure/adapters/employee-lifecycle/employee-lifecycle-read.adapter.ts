@@ -79,7 +79,7 @@ export class EmployeeLifecycleReadAdapter {
       const results2 = await Promise.all([
         toD1Statement(
           this.c.env.DB,
-          sql`${new CompanyEmploymentStateSql().execute(asOf)} SELECT employee.id, employee.employee_code AS code,
+          sql`${new CompanyEmploymentStateSql().execute({ businessDate: asOf })} SELECT employee.id, employee.employee_code AS code,
                       COALESCE(revision.revision, 0) AS employee_revision,
                       COALESCE((SELECT revision FROM company_organization_lifecycle_states WHERE id = 1), 0)
                         AS organization_revision

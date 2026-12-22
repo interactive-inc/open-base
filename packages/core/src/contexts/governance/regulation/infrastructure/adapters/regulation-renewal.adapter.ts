@@ -27,29 +27,31 @@ export class RegulationRenewalAdapter {
     }>,
   ) {
     const batch = new SystemNotificationPublicationBatch(this.c)
-    const statements = batch.execute([
-      {
-        message: {
-          id: this.c.var.uuid(),
-          kind: "regulation:renewal_reminded",
-          title: input.title,
-          body: null,
-          source: { type: "governance:regulation", id: input.regulationId },
-          action: null,
-          resourceScope: null,
-          priority: "normal",
-          publicationKey: `regulation:${input.regulationId}:reminder:${input.eventId}`,
-          createdAt: input.now,
-        },
-        deliveries: [
-          {
+    const statements = batch.execute({
+      inputs: [
+        {
+          message: {
             id: this.c.var.uuid(),
-            recipientAccountId: input.accountId,
-            deliveredAt: input.now,
+            kind: "regulation:renewal_reminded",
+            title: input.title,
+            body: null,
+            source: { type: "governance:regulation", id: input.regulationId },
+            action: null,
+            resourceScope: null,
+            priority: "normal",
+            publicationKey: `regulation:${input.regulationId}:reminder:${input.eventId}`,
+            createdAt: input.now,
           },
-        ],
-      },
-    ])
+          deliveries: [
+            {
+              id: this.c.var.uuid(),
+              recipientAccountId: input.accountId,
+              deliveredAt: input.now,
+            },
+          ],
+        },
+      ],
+    })
     return statements
   }
 }

@@ -3,16 +3,18 @@ import { sql } from "drizzle-orm"
 import { offeringCatalogRevisions as offerings } from "@open-base/core/database/schema/catalog/offering/offerings"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
+type Props = Readonly<{
+  items: readonly { offering_id: string; offering_revision: number; offering_name: string }[]
+  date: string
+}>
+
 /** 各明細の品名と版を検証する。価格は見積ごとの提示条件なので標準価格で上書きしない。 */
 export class RequireCurrentOfferings {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  execute(
-    items: readonly { offering_id: string; offering_revision: number; offering_name: string }[],
-    date: string,
-  ) {
-    const references = items.map((item) => ({
+  execute(props: Props) {
+    const references = props.items.map((item) => ({
       id: item.offering_id,
       revision: item.offering_revision,
       name: item.offering_name,
@@ -24,8 +26,8 @@ export class RequireCurrentOfferings {
    WHERE (SELECT revision=json_extract(item.value,'$.revision')
      AND json_extract(snapshot_json,'$.name')=json_extract(item.value,'$.name')
      AND json_extract(snapshot_json,'$.status')='active'
-     AND coalesce(json_extract(snapshot_json,'$.available_from'),${date})<=${date}
-     AND coalesce(json_extract(snapshot_json,'$.available_through'),${date})>=${date}
+     AND coalesce(json_extract(snapshot_json,'$.available_from'),${props.date})<=${props.date}
+     AND coalesce(json_extract(snapshot_json,'$.available_through'),${props.date})>=${props.date}
      FROM ${offerings} WHERE record_id=json_extract(item.value,'$.id')
      ORDER BY revision DESC LIMIT 1) IS NOT 1
  )`,

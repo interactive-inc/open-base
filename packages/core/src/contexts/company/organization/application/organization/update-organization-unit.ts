@@ -181,7 +181,7 @@ export class UpdateOrganizationUnit {
         cause: change,
       })
     }
-    const validation = await this.deps.validator.execute(change)
+    const validation = await this.deps.validator.execute({ change })
     if (validation.kind === "conflict" || validation.kind === "operation_conflict") {
       const replay = await this.deps.organizationWorkforceChangeRepository.find({
         operationId,

@@ -7,11 +7,16 @@ import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entit
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+type Props = Readonly<{
+  id: string
+  revision: number
+}>
+
 export class ReadSubmittedQuotation {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(id: string, revision: number) {
+  async execute(props: Props) {
     const row = await toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -21,7 +26,7 @@ export class ReadSubmittedQuotation {
           actor_account_id: quotations.actorAccountId,
         })
         .from(quotations)
-        .where(and(eq(quotations.recordId, id), eq(quotations.revision, revision))),
+        .where(and(eq(quotations.recordId, props.id), eq(quotations.revision, props.revision))),
     ).first<{ snapshot_json: string; recorded_at: string; actor_account_id: string }>()
     if (!row) return null
     const quote = QuotationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
@@ -29,7 +34,7 @@ export class ReadSubmittedQuotation {
     if (!payload) return null
     const guard = batchGuard(
       this.c.env.DB,
-      sql`(SELECT max(${quotations.revision}) FROM ${quotations} WHERE ${quotations.recordId}=${id})=${revision}`,
+      sql`(SELECT max(${quotations.revision}) FROM ${quotations} WHERE ${quotations.recordId}=${props.id})=${props.revision}`,
     )
     return {
       quote,

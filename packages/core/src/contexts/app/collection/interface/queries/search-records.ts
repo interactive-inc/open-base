@@ -65,7 +65,7 @@ export class SearchRecords {
       actor: props.actor,
       employeeDate: props.employeeDate,
       extensionSource: props.extensionSource,
-    }).execute(query, definition, publication.version)
+    }).execute({ query, definition, version: publication.version })
     if (prepared instanceof ApplicationError) return prepared
     const search = prepared.query
     const fields = prepared.fields

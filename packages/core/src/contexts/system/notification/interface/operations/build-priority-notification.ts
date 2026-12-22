@@ -4,41 +4,41 @@ import { NotificationDeliveryEntity } from "@open-base/core/system/notification/
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
 import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
 
+type Props = Readonly<{
+  kind: string
+  source: { type: string; id: string }
+  publicationKey: string
+  title: string
+  body: string
+  at: Date
+  recipients: readonly string[]
+}>
+
 export class BuildPriorityNotification {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  execute(
-    input: Readonly<{
-      kind: string
-      source: { type: string; id: string }
-      publicationKey: string
-      title: string
-      body: string
-      at: Date
-      recipients: readonly string[]
-    }>,
-  ) {
+  execute(props: Props) {
     const message = NotificationMessageEntity.create({
       id: this.c.var.uuid(),
-      kind: input.kind,
-      title: input.title,
-      body: input.body,
-      source: input.source,
+      kind: props.kind,
+      title: props.title,
+      body: props.body,
+      source: props.source,
       action: null,
       resourceScope: null,
       priority: "high",
-      publicationKey: input.publicationKey,
-      createdAt: input.at,
+      publicationKey: props.publicationKey,
+      createdAt: props.at,
     })
     if (message instanceof Error) return message
     const deliveries = []
-    for (const recipientAccountId of input.recipients) {
+    for (const recipientAccountId of props.recipients) {
       const delivery = NotificationDeliveryEntity.create({
         id: this.c.var.uuid(),
         messageId: message.id,
         recipientAccountId,
-        deliveredAt: input.at,
+        deliveredAt: props.at,
         readAt: null,
         dismissedAt: null,
       })

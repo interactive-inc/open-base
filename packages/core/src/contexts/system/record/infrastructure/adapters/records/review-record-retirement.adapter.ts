@@ -17,15 +17,21 @@ type OperationOptions = RecordProcedureDecisionContext &
   }>
 type Command = Readonly<{ authentication: SystemReadAuthentication; number: number }>
 
+type Props = Readonly<{
+  options: OperationOptions
+  authentication: SystemReadAuthentication
+  number: number
+}>
+
 /** 固定した撤去計画と検査結果を現在の判断資格で開示し、開示前に監査を確定する。 */
 export class ReviewRecordRetirementAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(options: OperationOptions, input: Command) {
+  async execute(props: Props) {
     try {
-      return await this.review(options, input)
+      return await this.review(props.options, props)
     } catch (cause) {
       return new RecordRetirementReviewError("unavailable", { cause })
     }

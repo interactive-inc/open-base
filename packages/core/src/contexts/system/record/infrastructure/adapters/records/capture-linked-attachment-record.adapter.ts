@@ -54,7 +54,7 @@ export class CaptureLinkedAttachmentRecordAdapter {
         return new Error("linked attachment source unavailable")
       const bytes = await new OpenVerifyAttachmentContent(this.c)
         .forStorage(options)
-        .execute(row, "linked")
+        .execute({ attachment: row, expectedStatus: "linked" })
       if (bytes instanceof Error) return bytes
       const attachment = await AttachmentRecordContentValue.create(
         {

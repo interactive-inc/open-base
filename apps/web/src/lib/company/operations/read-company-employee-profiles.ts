@@ -39,7 +39,7 @@ export async function readCompanyEmployeeProfiles(
   try {
     const rows = await toD1Statement(
       input.database,
-      sql`${new CompanyEmployeeProfileSql().execute(effectiveOn)}
+      sql`${new CompanyEmployeeProfileSql().execute({ businessDate: effectiveOn })}
          SELECT id, official_name, employee_code FROM employee_profiles
          WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
     ).all<{ id: string; official_name: string | null; employee_code: string | null }>()

@@ -5,6 +5,10 @@ import { journalPeriodRevisions as periods } from "@open-base/core/database/sche
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+type Props = Readonly<{
+  date: string
+}>
+
 export class ReadJournalDateClosure {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -23,8 +27,8 @@ export class ReadJournalDateClosure {
    * 返す文は、保存の時までにその日付を含む期間が締められたら同じバッチ全体を取り消すので、記録の保存に並べると
    * 締めと競合した記録が残らない。
    */
-  async execute(date: string) {
-    const day = z.iso.date().parse(date)
+  async execute(props: Props) {
+    const day = z.iso.date().parse(props.date)
     const result = (
       await this.c.env.DB.batch<{ period_key: string }>([
         toD1Statement(this.c.env.DB, this.closedOn(day)),

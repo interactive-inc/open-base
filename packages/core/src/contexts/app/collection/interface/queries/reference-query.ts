@@ -100,7 +100,7 @@ export class ReferenceQuery {
     return {
       prefix:
         directory && props.employeeDate
-          ? new ActiveEmployeeNames().execute(props.employeeDate)
+          ? new ActiveEmployeeNames().execute({ businessDate: props.employeeDate })
           : sql``,
       select: sql`json_object(${sql.join(selections, sql`,`)})`,
       filters,

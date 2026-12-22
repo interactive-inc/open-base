@@ -11,6 +11,13 @@ import {
 /** ある日に在任する役員等の任期の版と、読んだ会社版。 */
 export type CompanyOfficer = OfficerTerm & Readonly<{ organization_revision: number }>
 
+type Props = Readonly<{
+  organizationId: string
+  officerIds?: ReadonlyArray<string>
+  kinds?: ReadonlyArray<CompanyOfficerKind>
+  effectiveOn: CalendarDate
+}>
+
 /**
  * 役員等の任期を、ある日に有効な版で同じ会社版から読む公開境界。従業員でない社外取締役や社外監査役、法人の会計監査人も
  * 返す。識別子を渡すとその任期だけを、渡さないとその日に在任する全員を返す。区分を渡すと区分で絞る。その日に在任しない
@@ -19,37 +26,30 @@ export type CompanyOfficer = OfficerTerm & Readonly<{ organization_revision: num
  */
 export class ReadCompanyOfficers {
   constructor(private readonly c: Context) {}
-  async execute(
-    input: Readonly<{
-      organizationId: string
-      officerIds?: ReadonlyArray<string>
-      kinds?: ReadonlyArray<CompanyOfficerKind>
-      effectiveOn: CalendarDate
-    }>,
-  ): Promise<ReadonlyMap<string, CompanyOfficer> | Error> {
-    const ids = input.officerIds === undefined ? undefined : [...new Set(input.officerIds)]
+  async execute(props: Props): Promise<ReadonlyMap<string, CompanyOfficer> | Error> {
+    const ids = props.officerIds === undefined ? undefined : [...new Set(props.officerIds)]
     if (ids !== undefined && ids.length === 0) return new Map()
     if (
-      !ResourceRevisionValue.isIdentifier(input.organizationId) ||
+      !ResourceRevisionValue.isIdentifier(props.organizationId) ||
       (ids !== undefined &&
         (ids.length > 100 || !ids.every((id) => ResourceRevisionValue.isIdentifier(id))))
     )
       return new Error("Invalid Company officer query")
     const resources = new ReadCompanyResources(this.c)
     const result = await resources.findMany({
-      organizationId: input.organizationId,
+      organizationId: props.organizationId,
       types: ["officer"],
       ...(ids === undefined ? {} : { ids }),
-      effectiveOn: input.effectiveOn,
+      effectiveOn: props.effectiveOn,
     })
     if (!result.ok)
       return result.cause instanceof Error ? result.cause : new Error("Company officer read failed")
     const officers = new Map<string, CompanyOfficer>()
     for (const resource of result.resources) {
-      if (!resource.contains(input.effectiveOn)) continue
+      if (!resource.contains(props.effectiveOn)) continue
       const term = OfficerTermValue.fromRecord(resource)
       if (term === null) continue
-      if (input.kinds !== undefined && !input.kinds.includes(term.kind)) continue
+      if (props.kinds !== undefined && !props.kinds.includes(term.kind)) continue
       officers.set(term.officer_id, { ...term, organization_revision: result.organizationRevision })
     }
     return officers

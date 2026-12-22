@@ -19,6 +19,13 @@ export type AttachmentErasureExecution = Readonly<{
   attachmentIds: ReadonlyArray<string>
 }>
 
+type Props = Readonly<{
+  authentication: SystemReadAuthentication
+  proposal: SystemProposalView
+  executionGuards: ReadonlyArray<D1PreparedStatement>
+  at: Date
+}>
+
 /**
  * 承認済みの消去案件だけを、一回限りの実行許可を消費して実行する。
  * DEKの破棄、案件の実行済み化、破棄の監査を一つのD1 batchで確定し、どれかが失敗すれば何も残さない。
@@ -29,16 +36,9 @@ export class ExecuteAttachmentErasureAdapter {
     Object.freeze(this)
   }
 
-  async execute(
-    input: Readonly<{
-      authentication: SystemReadAuthentication
-      proposal: SystemProposalView
-      executionGuards: ReadonlyArray<D1PreparedStatement>
-      at: Date
-    }>,
-  ): Promise<AttachmentErasureExecution | AttachmentErasureError> {
+  async execute(props: Props): Promise<AttachmentErasureExecution | AttachmentErasureError> {
     try {
-      return await this.run(input)
+      return await this.run(props)
     } catch (cause) {
       return new AttachmentErasureError("unavailable", { cause })
     }

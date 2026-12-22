@@ -5,18 +5,25 @@ import { sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+type Props = Readonly<{
+  contactId: string
+  personId: string
+}>
+
 /** 他の業務が人物の連絡先を指すときに、保存と同じバッチで、連絡先がその人物の持つものであることを確かめる。 */
 export class RequirePersonContact {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  execute(contactId: string, personId: string) {
+  execute(props: Props) {
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS ${new QueryBuilder()
         .select({ one: sql`1` })
         .from(contacts)
-        .where(personOwnership(contactId, personId))} THEN 1 ELSE json_extract('', '$') END AS ok`,
+        .where(
+          personOwnership(props.contactId, props.personId),
+        )} THEN 1 ELSE json_extract('', '$') END AS ok`,
     )
   }
 }

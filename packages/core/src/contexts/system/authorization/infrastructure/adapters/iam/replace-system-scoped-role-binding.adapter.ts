@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 
-type OperationOptions = Readonly<{
+type Props = Readonly<{
   actorAccountId: string
   targetAccountId: string
   bindingId: string
@@ -24,9 +24,9 @@ export class ReplaceSystemScopedRoleBindingAdapter {
   }
 
   async execute(
-    options: OperationOptions,
+    props: Props,
   ): Promise<"replaced" | "forbidden" | "not_found" | "conflict" | "last_manager" | Error> {
-    const c = options
+    const c = props
     const now = c.now.getTime()
     const expectedBindings = JSON.stringify(c.expectedBindings)
     const statements = [

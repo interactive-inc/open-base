@@ -5,14 +5,18 @@ import {
   zAccountId,
 } from "@open-base/core/system/identity/lib/authentication/account-id"
 
+type Props = Readonly<{
+  accountIdInput: string
+}>
+
 /** Company の操作主体が active な canonical System Account かを確認する。 */
 export class ResolveActiveSystemAccountId {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(accountIdInput: string): Promise<AccountId | Error> {
-    const accountId = zAccountId.safeParse(accountIdInput)
+  async execute(props: Props): Promise<AccountId | Error> {
+    const accountId = zAccountId.safeParse(props.accountIdInput)
     if (!accountId.success) return new Error("canonical System Account ID is invalid")
 
     const account = await new OpenAccountDirectory(this.c).find(accountId.data)

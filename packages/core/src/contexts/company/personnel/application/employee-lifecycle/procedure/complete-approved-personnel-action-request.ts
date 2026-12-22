@@ -169,7 +169,7 @@ export class CompleteApprovedPersonnelActionRequest<Effect> {
       expectedPayloadFingerprint: request.payloadFingerprint,
     })
     if (prepared instanceof CompanyOperationError) return prepared
-    const accountId = await this.deps.accounts.execute(props.session.accountId)
+    const accountId = await this.deps.accounts.execute({ accountIdInput: props.session.accountId })
     if (accountId instanceof Error) {
       return new CompanyUnexpectedError("実行者のSystemアカウントを解決できません", {
         cause: accountId,

@@ -26,7 +26,11 @@ export class DisclosePreservedRecordDossier {
     if (!z.uuid().safeParse(props.recordId).success) return new Error("invalid record identifier")
     const prepared = await this.persistence.prepare(props.recordId, this.c.var.now())
     if (prepared instanceof Error) return prepared
-    const verified = await this.verifier.execute({ env: this.storage }, prepared.record, "linked")
+    const verified = await this.verifier.execute({
+      options: { env: this.storage },
+      record: prepared.record,
+      expectedStatus: "linked",
+    })
     if (verified instanceof Error) return verified
     const at = this.c.var.now()
     const audit = createAuditEvent(this.c.var.uuid(), {

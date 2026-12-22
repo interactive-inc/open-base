@@ -57,23 +57,26 @@ export class InquiryReferences {
       case "person": {
         this.reference("person")
         if (
-          !(await new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute(
-            requester.person_id,
-          ))
+          !(await new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute({
+            id: requester.person_id,
+          }))
         )
           return new NotFoundError("person_not_found")
-        const statements = [new RequireKnownPerson(this.c).execute(requester.person_id)]
+        const statements = [new RequireKnownPerson(this.c).execute({ id: requester.person_id })]
         if (requester.contact_id !== null) {
           this.reference("contact")
           if (
-            !(await new IsPersonContact(withRevisionAccess(this.c, this.actor)).execute(
-              requester.contact_id,
-              requester.person_id,
-            ))
+            !(await new IsPersonContact(withRevisionAccess(this.c, this.actor)).execute({
+              contactId: requester.contact_id,
+              personId: requester.person_id,
+            }))
           )
             return new NotFoundError("contact_not_found")
           statements.push(
-            new RequirePersonContact(this.c).execute(requester.contact_id, requester.person_id),
+            new RequirePersonContact(this.c).execute({
+              contactId: requester.contact_id,
+              personId: requester.person_id,
+            }),
           )
         }
         return statements
@@ -81,21 +84,21 @@ export class InquiryReferences {
       case "organization":
         this.reference("organization")
         if (
-          !(await new IsKnownOrganization(withRevisionAccess(this.c, this.actor)).execute(
-            requester.organization_id,
-          ))
+          !(await new IsKnownOrganization(withRevisionAccess(this.c, this.actor)).execute({
+            id: requester.organization_id,
+          }))
         )
           return new NotFoundError("organization_not_found")
-        return [new RequireKnownOrganization(this.c).execute(requester.organization_id)]
+        return [new RequireKnownOrganization(this.c).execute({ id: requester.organization_id })]
       case "counterparty":
         this.reference("counterparty")
         if (
-          !(await new IsKnownCounterparty(withRevisionAccess(this.c, this.actor)).execute(
-            requester.counterparty_id,
-          ))
+          !(await new IsKnownCounterparty(withRevisionAccess(this.c, this.actor)).execute({
+            id: requester.counterparty_id,
+          }))
         )
           return new NotFoundError("counterparty_not_found")
-        return [new RequireKnownCounterparty(this.c).execute(requester.counterparty_id)]
+        return [new RequireKnownCounterparty(this.c).execute({ id: requester.counterparty_id })]
       case "employee":
         return (await this.isKnownEmployee(requester.employee_id))
           ? []
@@ -119,27 +122,27 @@ export class InquiryReferences {
         if (target.type === "person") {
           this.reference("person")
           if (
-            !(await new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute(
-              target.person_id,
-            ))
+            !(await new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute({
+              id: target.person_id,
+            }))
           )
             return new NotFoundError("person_not_found")
           return {
-            statements: [new RequireKnownPerson(this.c).execute(target.person_id)],
+            statements: [new RequireKnownPerson(this.c).execute({ id: target.person_id })],
             corporateNumber: null,
           }
         }
         this.reference("organization")
         const organization = await new ReadOrganizationCorporateNumber(
           withRevisionAccess(this.c, this.actor),
-        ).execute(target.organization_id)
+        ).execute({ id: target.organization_id })
         if (!organization) return new NotFoundError("organization_not_found")
         return {
           statements: [
-            new RequireOrganizationCorporateNumber(this.c).execute(
-              target.organization_id,
-              organization.corporate_number,
-            ),
+            new RequireOrganizationCorporateNumber(this.c).execute({
+              id: target.organization_id,
+              corporateNumber: organization.corporate_number,
+            }),
           ],
           corporateNumber: organization.corporate_number,
         }

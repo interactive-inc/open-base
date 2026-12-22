@@ -44,6 +44,9 @@
 - Repository と Adapter は `Deps` の直下に実体の型で宣言する。業務固有の照会や承認処理も直接受け取り、`preparation` にまとめない。
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置く。閲覧の監査だけを記録する処理も照会として扱う。
 - Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` を別名の変数に代入しない。
+- 照会、公開操作、Adapterの `execute` も同じく `props: Props` 一つを受け取る。引数が一つの値だけでも項目名を付ける。
+- `Deps` には依存するモジュール（Repository、Adapter、公開操作、port）だけを並べる。関数の型や値をその場に書かない。ほかの業務に確かめることは `interface/ports` に名前を付けて定義し、合成側が実装する。日時、主体、設定などの値は `Props` で渡す。
+- HTTPとMCPの入力のスキーマは `apps/web/src/api/http/<分類>` に置く。Coreに新しく置かない。
 - `packages/core/src/contexts` 配下の本番コードは全層で分割代入を使わない。
 - 他のクラスの引数の型（`Props`）を別名で公開しない。domainの外でEntityや値オブジェクトの `schema` を使わない。保存の形や入力の形は、使う側が自分で定義する。形が同じでも意味が違えば共有しない。未対応のファイルは `scripts/web/borrowed-shapes.ts` にあり、増やさない。
 - 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。`errors.ts` と `utils.ts` は例外。計算や変換が対象のクラスに属するなら、そのクラスのメソッドにする。

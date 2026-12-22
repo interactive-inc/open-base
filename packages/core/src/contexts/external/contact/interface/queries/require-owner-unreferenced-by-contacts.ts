@@ -10,6 +10,8 @@ const paths = {
   department: "$.owner.department_id",
 } as const
 
+type Props = Readonly<{ type: keyof typeof paths; id: string }>
+
 /**
  * 社外の人物、所属、組織、部署を消すときに、削除と同じバッチで連絡先の持ち主の参照を検査する。連絡先のどの版も持ち主と
  * していなければ通し、一つでもしていれば全体を取り消す。組織の部署の連絡先は組織も指すので、組織の検査に入る。
@@ -18,11 +20,11 @@ export class RequireOwnerUnreferencedByContacts {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  execute(owner: Readonly<{ type: keyof typeof paths; id: string }>) {
+  execute(props: Props) {
     return batchGuard(
       this.c.env.DB,
       sql`NOT EXISTS (SELECT 1 FROM ${contacts}
-      WHERE json_extract(${contacts.snapshotJson}, ${paths[owner.type]}) = ${owner.id})`,
+      WHERE json_extract(${contacts.snapshotJson}, ${paths[props.type]}) = ${props.id})`,
     )
   }
 }

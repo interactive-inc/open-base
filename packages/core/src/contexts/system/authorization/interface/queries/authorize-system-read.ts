@@ -12,13 +12,15 @@ const snapshotSchema = z.object({
 })
 const permissionsSchema = z.array(z.string().min(1))
 
+type Props = Readonly<{ authentication: SystemReadAuthentication; at: Date }>
+
 /** 現在のBearer発行元・Session familyの未失効と権限を読み、開示監査の前後でも同じ資格と期限を要求する。 */
 export class AuthorizeSystemRead {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(props: Readonly<{ authentication: SystemReadAuthentication; at: Date }>) {
+  async execute(props: Props) {
     if (
       !Number.isSafeInteger(props.at.getTime()) ||
       props.at.getTime() < 0 ||

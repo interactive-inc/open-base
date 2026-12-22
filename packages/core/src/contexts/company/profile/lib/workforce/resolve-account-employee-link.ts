@@ -35,6 +35,10 @@ export type ResolveAccountEmployeeLinkResult =
   | Readonly<{ kind: "invalid_link"; error: AccountEmployeeLinkResolutionError }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
+type Props = Readonly<{
+  query: AccountEmployeeLinkQuery
+}>
+
 /**
  * Company が所有する Account と Employee の対応を一意に解決し、System が提供する
  * Account eligibility も同じ読取境界で検査する。評価不能時は対応を推測しない。
@@ -47,10 +51,10 @@ export class ResolveAccountEmployeeLink {
     Object.freeze(this)
   }
 
-  async execute(query: AccountEmployeeLinkQuery): Promise<ResolveAccountEmployeeLinkResult> {
+  async execute(props: Props): Promise<ResolveAccountEmployeeLinkResult> {
     let loaded: AccountEmployeeLinkReadPortResult
     try {
-      loaded = await this.linkPort.find(query)
+      loaded = await this.linkPort.find(props.query)
     } catch (cause) {
       return { kind: "unavailable", cause }
     }
@@ -65,13 +69,13 @@ export class ResolveAccountEmployeeLink {
     }
 
     const record = loaded.records[0]!
-    if (query.kind === "by_account" && record.link.accountId !== query.accountId) {
+    if (props.query.kind === "by_account" && record.link.accountId !== props.query.accountId) {
       return {
         kind: "invalid_link",
         error: new AccountEmployeeLinkResolutionError("account_link_account_mismatch"),
       }
     }
-    if (query.kind === "by_employee" && record.link.employeeId !== query.employeeId) {
+    if (props.query.kind === "by_employee" && record.link.employeeId !== props.query.employeeId) {
       return {
         kind: "invalid_link",
         error: new AccountEmployeeLinkResolutionError("account_link_employee_mismatch"),

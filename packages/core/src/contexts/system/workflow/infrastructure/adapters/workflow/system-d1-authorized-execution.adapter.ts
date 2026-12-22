@@ -6,23 +6,23 @@ import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/dat
 import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
 import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 
+type Props = Readonly<{
+  authorization: ExecutionAuthorizationSnapshot
+  proposalDigest: ProposalDigest
+  executedAt: Date
+  operationStatements: ReadonlyArray<D1PreparedStatement>
+  completionStatements?: ReadonlyArray<D1PreparedStatement>
+}>
+
 /** 承認済みCaseの一回限り実行許可と下位contextの変更を同じD1 batchへ閉じる。 */
 export class SystemD1AuthorizedExecutionAdapter {
   constructor(private readonly c: Context) {}
 
-  async execute(
-    input: Readonly<{
-      authorization: ExecutionAuthorizationSnapshot
-      proposalDigest: ProposalDigest
-      executedAt: Date
-      operationStatements: ReadonlyArray<D1PreparedStatement>
-      completionStatements?: ReadonlyArray<D1PreparedStatement>
-    }>,
-  ): Promise<true | Error> {
+  async execute(props: Props): Promise<true | Error> {
     const used = consumeExecutionAuthorizationSnapshot(
-      input.authorization,
-      input.proposalDigest,
-      input.executedAt,
+      props.authorization,
+      props.proposalDigest,
+      props.executedAt,
     )
     if (used instanceof Error) return used
     const database = this.c.env.DB
@@ -40,24 +40,24 @@ export class SystemD1AuthorizedExecutionAdapter {
              )`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
-        ...input.operationStatements,
+        ...props.operationStatements,
         toD1Statement(
           database,
           sql`UPDATE system_execution_authorizations
              SET used_at = ${used.usedAt?.getTime() ?? -1}
              WHERE id = ${used.id} AND used_at IS NULL
-               AND proposal_digest = ${input.proposalDigest}
+               AND proposal_digest = ${props.proposalDigest}
                AND granted_at <= ${used.usedAt?.getTime() ?? -1} AND expires_at > ${used.usedAt?.getTime() ?? -1}`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
         toD1Statement(
           database,
           sql`UPDATE system_cases
-             SET status = 'executed', updated_at = ${input.executedAt.getTime()}
-             WHERE id = ${used.caseId} AND status = 'approved' AND proposal_digest = ${input.proposalDigest}`,
+             SET status = 'executed', updated_at = ${props.executedAt.getTime()}
+             WHERE id = ${used.caseId} AND status = 'approved' AND proposal_digest = ${props.proposalDigest}`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
-        ...(input.completionStatements ?? []),
+        ...(props.completionStatements ?? []),
       ])
       return true
     } catch (cause) {

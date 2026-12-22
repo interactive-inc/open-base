@@ -9,5 +9,5 @@ import { RequireObjectiveUnreferencedByProjects } from "@open-base/core/work/pro
 export function objectiveDeletionGuards(c: Context, id: string) {
   const projects = new RequireObjectiveUnreferencedByProjects(c)
   const targets = new RequireObjectiveUnreferencedByTargets(c)
-  return [projects.execute(id), targets.execute(id)]
+  return [projects.execute({ objectiveId: id }), targets.execute({ objectiveId: id })]
 }

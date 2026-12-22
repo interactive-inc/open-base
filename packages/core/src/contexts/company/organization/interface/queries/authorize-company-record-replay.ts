@@ -8,18 +8,20 @@ import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organizat
 import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-decision-human-accounts.adapter"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 
+type Props = Parameters<RecordRetirementDecisionContext["prepareReplay"]>[0]
+
 /** 保存済み判断の主体・代表者・委任と会社資格を現在時点で検査する。新しい判断は生成しない。 */
 export class AuthorizeCompanyRecordReplay {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(input: Parameters<RecordRetirementDecisionContext["prepareReplay"]>[0]) {
-    const at = input.at
+  async execute(props: Props) {
+    const at = props.at
     if (!Number.isSafeInteger(at.getTime()))
       return new CompanyForbiddenError("判断の再送時点を確認できません")
-    const proposal = input.proposal
-    const original = input.attestation
+    const proposal = props.proposal
+    const original = props.attestation
     const policy = CompanyProcedureDecisionValue.parse(JSON.parse(proposal.decisionPolicyJson))
     if (policy instanceof Error) return policy
     const step = policy.workflow?.steps.find((step) => step.key === original.taskKey)

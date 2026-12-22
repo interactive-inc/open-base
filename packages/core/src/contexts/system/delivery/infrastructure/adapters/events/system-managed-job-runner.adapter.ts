@@ -30,6 +30,11 @@ type OperationOptions = Readonly<{
 
 type Outcome = Readonly<{ id: string; status: "succeeded" | "queued" | "dead_letter" | "conflict" }>
 
+type Props = Readonly<{
+  options: OperationOptions
+  original: SystemDeliveryEntity
+}>
+
 /** 登録した処理をServiceのleaseで動かし、業務変更と完了記録を一括で確定する。 */
 export class SystemManagedJobRunnerAdapter {
   constructor(private readonly c: Context) {
@@ -46,7 +51,7 @@ export class SystemManagedJobRunnerAdapter {
     if (jobs instanceof Error) return jobs
     const outcomes: Outcome[] = []
     for (const job of jobs) {
-      const outcome = await this.execute(options, job)
+      const outcome = await this.execute({ options, original: job })
       if (outcome instanceof Error) return outcome
       outcomes.push(outcome)
     }
@@ -74,27 +79,24 @@ export class SystemManagedJobRunnerAdapter {
     }
   }
 
-  private async execute(
-    options: OperationOptions,
-    original: SystemDeliveryEntity,
-  ): Promise<Outcome | Error> {
+  private async execute(props: Props): Promise<Outcome | Error> {
     const repository = new SystemDeliveryRepository(this.c)
-    const now = options.clock()
-    const authorization = await this.authorization(options, now)
+    const now = props.options.clock()
+    const authorization = await this.authorization(props.options, now)
     if (authorization instanceof Error) return authorization
-    const recover = await this.recover(options, original, now, authorization.assertions)
+    const recover = await this.recover(props.options, props.original, now, authorization.assertions)
     if (recover instanceof Error) return recover
     if (recover.status === "dead_letter" || recover.status === "conflict")
-      return { id: original.id, status: recover.status }
+      return { id: props.original.id, status: recover.status }
     const current = recover.job
     const material = new OpenPrincipalSecrets()
     const rawToken = material.generateRawSecret()
     if (rawToken instanceof Error) return rawToken
     const hash = await material.hashRawSecret(rawToken)
     if (hash instanceof Error) return hash
-    const leased = current.claim(options.workerAccountId, hash, now, 60_000)
+    const leased = current.claim(props.options.workerAccountId, hash, now, 60_000)
     if (leased instanceof Error) return leased
-    const claimAudit = this.audit(options, current.id, "claimed", now)
+    const claimAudit = this.audit(props.options, current.id, "claimed", now)
     if (claimAudit instanceof Error) return claimAudit
     const claimed = await repository.update(current, leased, [
       ...authorization.assertions,
@@ -102,18 +104,18 @@ export class SystemManagedJobRunnerAdapter {
     ])
     if (claimed instanceof Error) return claimed
     if (claimed === "conflict") return { id: current.id, status: "conflict" }
-    const prepared = await options
+    const prepared = await props.options
       .prepare(leased, now)
       .catch((cause: unknown) => new Error("managed job preparation failed", { cause }))
-    const finishedAt = options.clock()
-    if (prepared instanceof Error) return this.fail(options, leased, hash, finishedAt)
-    const completed = leased.succeed(options.workerAccountId, hash, finishedAt)
+    const finishedAt = props.options.clock()
+    if (prepared instanceof Error) return this.fail(props.options, leased, hash, finishedAt)
+    const completed = leased.succeed(props.options.workerAccountId, hash, finishedAt)
     if (completed instanceof Error) return completed
     const completion = repository.prepareUpdate(leased, completed)
     if (completion instanceof Error) return completion
-    const audit = this.audit(options, current.id, "succeeded", finishedAt)
+    const audit = this.audit(props.options, current.id, "succeeded", finishedAt)
     if (audit instanceof Error) return audit
-    const currentAuthorization = await this.authorization(options, finishedAt)
+    const currentAuthorization = await this.authorization(props.options, finishedAt)
     if (currentAuthorization instanceof Error) return currentAuthorization
     try {
       const statements = [
@@ -129,7 +131,7 @@ export class SystemManagedJobRunnerAdapter {
       }
       return { id: current.id, status: "succeeded" }
     } catch {
-      return this.fail(options, leased, hash, options.clock())
+      return this.fail(props.options, leased, hash, props.options.clock())
     }
   }
 

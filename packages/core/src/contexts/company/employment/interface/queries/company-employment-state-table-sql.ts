@@ -1,6 +1,10 @@
 import { sql, type SQL } from "drizzle-orm"
 import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
 
+type Props = Readonly<{
+  businessDate: string
+}>
+
 /**
  * businessDate の会社営業日について、雇用1件につき1行の氏名・在籍状態・雇用区分の材料を返す。
  * 行は company_employments の id と employee_id を持ち、相関しない派生表として1文につき1回だけ計算される。
@@ -8,8 +12,8 @@ import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/in
  * 雇用区分は未接続の判定を呼び出し側の行ごとの式へ残すため、件数と候補値だけを返す。
  */
 export class CompanyEmploymentStateTableSql {
-  execute(businessDate: string): SQL {
-    return sql`${new CompanyEmploymentStateSql().execute(businessDate)},
+  execute(props: Props): SQL {
+    return sql`${new CompanyEmploymentStateSql().execute({ businessDate: props.businessDate })},
   employee_names AS (
     SELECT id AS employee_id, count(*) AS employee_count,
       CASE WHEN count(*) = 1 AND typeof(min(official_name)) = 'text'
@@ -33,13 +37,13 @@ export class CompanyEmploymentStateTableSql {
   terminated_pairs AS (
     SELECT DISTINCT employee_id, period_id AS employment_id
     FROM latest_employment_periods
-    WHERE is_void = 0 AND ends_on <= ${businessDate}
+    WHERE is_void = 0 AND ends_on <= ${props.businessDate}
   ),
   resolved_employment_periods AS (
     SELECT period_id, employee_id,
-      CASE WHEN ends_on <= ${businessDate} THEN date(ends_on, '-1 day') ELSE ${businessDate} END AS read_on
+      CASE WHEN ends_on <= ${props.businessDate} THEN date(ends_on, '-1 day') ELSE ${props.businessDate} END AS read_on
     FROM latest_employment_periods
-    WHERE is_void = 0 AND starts_on <= ${businessDate}
+    WHERE is_void = 0 AND starts_on <= ${props.businessDate}
   ),
   resolved_counts AS (
     SELECT period_id, employee_id, count(*) AS resolved_count

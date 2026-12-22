@@ -10,14 +10,14 @@ export class FacilityGuards {
   ) {}
   readonly available = (id: string) => {
     const equipment = new RequireAvailableFacility(this.c)
-    return equipment.execute(id)
+    return equipment.execute({ id })
   }
   readonly unbooked = (id: string) => {
     const bookings = new RequireUnbookedFacility(this.c)
-    return bookings.execute(id, this.now)
+    return bookings.execute({ id, now: this.now })
   }
   readonly unreferenced = (id: string) => {
     const bookings = new RequireFacilityUnreferenced(this.c)
-    return [bookings.execute(id)]
+    return [bookings.execute({ facilityId: id })]
   }
 }

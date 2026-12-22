@@ -19,6 +19,15 @@ type ActorQuery = Readonly<{
   sessionFamilyId: string | null
 }>
 
+type Props = Readonly<{
+  accountId: string
+  tokenVersion: number
+  sessionFamilyId: string | null
+  permissions: ReadonlyArray<string>
+  now: Date
+  requireExplicitPermissions?: boolean
+}>
+
 /** 人の現在のglobal権限を確認し、保存・結果読取のtransactionでも状態と付与元を照合する。 */
 export class AuthorizeHumanOperation {
   constructor(private readonly c: Context) {
@@ -26,37 +35,30 @@ export class AuthorizeHumanOperation {
   }
 
   async execute(
-    input: Readonly<{
-      accountId: string
-      tokenVersion: number
-      sessionFamilyId: string | null
-      permissions: ReadonlyArray<string>
-      now: Date
-      requireExplicitPermissions?: boolean
-    }>,
+    props: Props,
   ): Promise<
     | Readonly<{ principalId: string; assertions: ReadonlyArray<D1PreparedStatement> }>
     | "forbidden"
     | Error
   > {
     if (
-      !zAccountId.safeParse(input.accountId).success ||
-      !Number.isSafeInteger(input.tokenVersion) ||
-      input.tokenVersion < 0 ||
-      !Number.isSafeInteger(input.now.getTime()) ||
-      input.now.getTime() < 0 ||
-      input.permissions.length === 0 ||
-      input.permissions.length > 100 ||
-      input.permissions.some((permission) => !permissionKeySchema.safeParse(permission).success)
+      !zAccountId.safeParse(props.accountId).success ||
+      !Number.isSafeInteger(props.tokenVersion) ||
+      props.tokenVersion < 0 ||
+      !Number.isSafeInteger(props.now.getTime()) ||
+      props.now.getTime() < 0 ||
+      props.permissions.length === 0 ||
+      props.permissions.length > 100 ||
+      props.permissions.some((permission) => !permissionKeySchema.safeParse(permission).success)
     )
       return "forbidden"
     const actor = AuthorizeHumanOperation.authorizedActor({
-      accountId: input.accountId,
-      tokenVersion: input.tokenVersion,
-      now: input.now.getTime(),
-      permissions: JSON.stringify(input.permissions),
-      explicit: input.requireExplicitPermissions === true ? 1 : 0,
-      sessionFamilyId: input.sessionFamilyId,
+      accountId: props.accountId,
+      tokenVersion: props.tokenVersion,
+      now: props.now.getTime(),
+      permissions: JSON.stringify(props.permissions),
+      explicit: props.requireExplicitPermissions === true ? 1 : 0,
+      sessionFamilyId: props.sessionFamilyId,
     })
     try {
       const snapshot = await toD1Statement(this.c.env.DB, actor).first<Snapshot>()

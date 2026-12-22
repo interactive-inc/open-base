@@ -86,7 +86,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
     const resolvedCount = column("resolved_count")
     const bindingCount = column("binding_count")
     const candidateType = column("employment_type")
-    const body = new CompanyEmploymentStateTableSql().execute(asOf)
+    const body = new CompanyEmploymentStateTableSql().execute({ businessDate: asOf })
     const typeOrUnbound = (predicate: SQL) =>
       sql<boolean>`(${resolvedCount} = 1 AND (${bindingCount} = 0
         OR (${bindingCount} = 1 AND ${predicate})))`
@@ -132,7 +132,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
     if (bindingError !== null) return bindingError
     try {
       const database = c.database
-      const history = new CompanyEmploymentStateSql().execute(asOf)
+      const history = new CompanyEmploymentStateSql().execute({ businessDate: asOf })
       const rows = await database.select({
         id: sql<string>`id`,
         official_name: sql<string>`official_name`,

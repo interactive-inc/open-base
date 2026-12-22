@@ -549,10 +549,10 @@ test("商談と受注の公開操作の文は、読んだ後に版が足され�
     reason: "Register",
   }
   expect((await call("commerce/opportunities", deal)).status).toBe(200)
-  const forecast = await new ReadForecastOpportunities(createContext(db)).execute(
-    { from: period.starts_on, to: period.ends_on },
-    1,
-  )
+  const forecast = await new ReadForecastOpportunities(createContext(db)).execute({
+    range: { from: period.starts_on, to: period.ends_on },
+    limit: 1,
+  })
   expect(forecast).toMatchObject({
     opportunities: [
       { id: deal.id, revision: 1, stage: "lead", expected_close_on: today, amount_yen: 1000 },
@@ -577,10 +577,10 @@ test("商談と受注の公開操作の文は、読んだ後に版が足され�
   expect((await call("commerce/opportunities", second)).status).toBe(200)
   expect(
     (
-      await new ReadForecastOpportunities(createContext(db)).execute(
-        { from: period.starts_on, to: period.ends_on },
-        1,
-      )
+      await new ReadForecastOpportunities(createContext(db)).execute({
+        range: { from: period.starts_on, to: period.ends_on },
+        limit: 1,
+      })
     ).truncated,
   ).toBe(true)
 })

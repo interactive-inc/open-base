@@ -311,11 +311,11 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
         },
       ],
     ] as const) {
-      const prepared = new CompileRecordSearch({ actor }).execute(
-        appSearch.parse({ appId: "library", limit: 100, ...params }),
-        collectionRules.appDefinition.parse(definition),
-        1,
-      )
+      const prepared = new CompileRecordSearch({ actor }).execute({
+        query: appSearch.parse({ appId: "library", limit: 100, ...params }),
+        definition: collectionRules.appDefinition.parse(definition),
+        version: 1,
+      })
       if (prepared instanceof ApplicationError) throw prepared
       const { query } = prepared
       const plan = await toD1Statement(database, sql`EXPLAIN QUERY PLAN ${query}`).all<{

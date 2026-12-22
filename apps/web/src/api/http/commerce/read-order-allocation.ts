@@ -19,6 +19,6 @@ export function readOrderAllocation(
     )
       throw new HTTPException(403, { message: "order_reference_forbidden" })
     const orders = new ReadConfirmedOrder(c)
-    return orders.execute(orderId, lineNumber)
+    return orders.execute({ id: orderId, lineNumber })
   }
 }

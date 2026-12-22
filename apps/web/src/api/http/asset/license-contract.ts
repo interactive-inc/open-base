@@ -19,5 +19,11 @@ export function licenseContract(
 
   if (disabled.includes("contract") || !actor.permissionKeys.has("contract:read"))
     throw new HTTPException(403, { message: "contract_reference_forbidden" })
-  return [contract.execute(reference, reference.counterparty_id, today)]
+  return [
+    contract.execute({
+      contract: reference,
+      counterpartyId: reference.counterparty_id,
+      date: today,
+    }),
+  ]
 }

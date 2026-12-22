@@ -25,6 +25,6 @@ export function objectiveReference(
       throw new HTTPException(403, { message: "objective_reference_forbidden" })
     const today = c.var.businessDateOf(actor.now.toISOString())
     const viewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
-    return new RequireVisibleObjective(c).execute(reference, viewer)
+    return new RequireVisibleObjective(c).execute({ reference, viewer })
   }
 }

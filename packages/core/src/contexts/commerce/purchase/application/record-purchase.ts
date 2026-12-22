@@ -8,11 +8,7 @@ import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 
 type Deps = Readonly<{
-  accountId: string
-  at: Date
-  procedure: string | undefined
   approval: VerifyApprovedSubmission
-  onApproved: () => void
   references: (purchase: PurchaseEntity) => readonly WriteEffect[]
   purchaseRepository: PurchaseRepository
 }>
@@ -120,6 +116,9 @@ type Props = Readonly<{
     | { type: "cancelled" }
   reason: string
   key: string
+  accountId: string
+  at: Date
+  procedure: string | undefined
 }>
 
 /**
@@ -140,7 +139,10 @@ export class RecordPurchase {
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
     if (replay)
-      return sameJson(PurchaseEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(
+        PurchaseEntity.commandOf(replay.snapshot),
+        omitKeys(props, ["key", "accountId", "at", "procedure"]),
+      )
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
@@ -151,9 +153,9 @@ export class RecordPurchase {
         number: props.change.application_number,
         author: latest.requested_by,
         submittedAt: recordedAt,
-        accountId: this.deps.accountId,
-        procedure: this.deps.procedure,
-        at: this.deps.at,
+        accountId: props.accountId,
+        procedure: props.procedure,
+        at: props.at,
       })
       if (authorization instanceof UnavailableError)
         return new UnavailableError("purchase_approval_unavailable", undefined, {
@@ -161,14 +163,17 @@ export class RecordPurchase {
         })
       if (authorization instanceof ApplicationError)
         return new ConflictError("purchase_approval_invalid", undefined, { cause: authorization })
-      this.deps.onApproved()
     }
     const document = PurchaseEntity.noticeDocument(props)
-    const purchase = PurchaseEntity.change(latest, omitKeys(props, ["key"]), {
-      accountId: this.deps.accountId,
-      approval: authorization?.approval ?? null,
-      noticeDigest: document === null ? null : await toSha256Hex(document),
-    })
+    const purchase = PurchaseEntity.change(
+      latest,
+      omitKeys(props, ["key", "accountId", "at", "procedure"]),
+      {
+        accountId: props.accountId,
+        approval: authorization?.approval ?? null,
+        noticeDigest: document === null ? null : await toSha256Hex(document),
+      },
+    )
     if (purchase instanceof ApplicationError) return purchase
     return this.deps.purchaseRepository.save(purchase, props.key, [
       ...(authorization ? [authorization.guard] : []),

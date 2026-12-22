@@ -42,30 +42,32 @@ export type ReadOrganizationWorkforceStateResult =
     }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
-type Props = Readonly<{
+type Deps = Readonly<{
   organization: OrganizationUnitReadPort
   workforce: WorkforceSnapshotReadPort
   reporting: CompanyReportingRelationsReadPort
 }>
 
+type Props = Readonly<{ asOf: CalendarDate }>
+
 /** 同一revisionのOrgUnit、Assignment、Responsibilityを一つの時点snapshotとして読む。 */
 export class ReadOrganizationWorkforceState {
-  constructor(private readonly props: Props) {
+  constructor(private readonly deps: Deps) {
     Object.freeze(this)
   }
 
-  async execute(asOf: CalendarDate): Promise<ReadOrganizationWorkforceStateResult> {
+  async execute(props: Props): Promise<ReadOrganizationWorkforceStateResult> {
     try {
-      const reporting = await this.props.reporting.readSnapshot(asOf)
+      const reporting = await this.deps.reporting.readSnapshot(props.asOf)
       if (!reporting.ok) return { kind: "unavailable", cause: reporting.cause }
-      const organization = await this.props.organization.readSnapshot(asOf)
+      const organization = await this.deps.organization.readSnapshot(props.asOf)
       if (!organization.ok) return { kind: "unavailable", cause: organization.cause }
       const organizationError = new ValidateOrganizationUnitSnapshotService().validate(
         organization.snapshot,
       )
       if (organizationError !== null) return { kind: "invalid", error: organizationError }
 
-      const workforce = await this.props.workforce.readAllSnapshot(asOf)
+      const workforce = await this.deps.workforce.readAllSnapshot(props.asOf)
       if (!workforce.ok) return { kind: "unavailable", cause: workforce.cause }
       const workforceError = new ValidateWorkforceSchedulesService().validate({
         schedules: workforce.schedules,
@@ -84,15 +86,15 @@ export class ReadOrganizationWorkforceState {
             assignments: schedule.assignments,
             responsibilities: schedule.responsibilities,
           },
-          asOf,
+          props.asOf,
         )
         if (employee instanceof Error) return { kind: "invalid", error: employee }
         employees.push(employee)
       }
 
-      const revision = await this.props.organization.readRevision()
+      const revision = await this.deps.organization.readRevision()
       if (!revision.ok) return { kind: "unavailable", cause: revision.cause }
-      const companyRevision = await this.props.reporting.readRevision()
+      const companyRevision = await this.deps.reporting.readRevision()
       if (!companyRevision.ok) return { kind: "unavailable", cause: companyRevision.cause }
       if (
         revision.revision !== organization.snapshot.revision ||
@@ -114,7 +116,7 @@ export class ReadOrganizationWorkforceState {
         snapshot: {
           schemaVersion: 1,
           source: "lifecycle",
-          asOf,
+          asOf: props.asOf,
           organizationRevision: organization.snapshot.revision,
           companyRevision: reporting.companyRevision,
         },

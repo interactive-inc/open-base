@@ -27,8 +27,8 @@ export class PersonReferences {
     guards: readonly D1PreparedStatement[],
   ) {
     const db = this.c.env.DB
-    const employee = new EmployeeHoldsEmailSql().execute(today, emails)
-    const account = new AccountHoldsEmailSql().execute(emails)
+    const employee = new EmployeeHoldsEmailSql().execute({ businessDate: today, emails })
+    const account = new AccountHoldsEmailSql().execute({ emails })
     const internal = sql`(${employee} OR ${account})`
     const statement = toD1Statement(db, sql`SELECT ${internal} AS internal`)
     const results = await db.batch<{ internal: number }>([statement, ...guards])

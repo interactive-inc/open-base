@@ -197,9 +197,12 @@ export class PersonnelActionCompletionAdapter {
       },
     }
 
-    const result = await new ValidateOrganizationChange(this.c).execute(change, {
-      organization: new ReadOrganizationUnits(this.c),
-      workforce,
+    const result = await new ValidateOrganizationChange(this.c).execute({
+      change,
+      sources: {
+        organization: new ReadOrganizationUnits(this.c),
+        workforce,
+      },
     })
     if (result.kind === "valid") return null
     if (result.kind === "conflict") {

@@ -18,6 +18,12 @@ type SearchOptions = Readonly<{
   extensionSource?: string | undefined
 }>
 
+type Props = Readonly<{
+  query: z.infer<typeof appSearch>
+  definition: z.infer<typeof collectionRules.appDefinition>
+  version: number
+}>
+
 /** 閲覧者が読める行と項目だけを返す検索の文を、公開中の定義から組み立てる。 */
 export class CompileRecordSearch {
   private match(field: string) {
@@ -27,21 +33,17 @@ export class CompileRecordSearch {
   constructor(private readonly options: SearchOptions) {
     Object.freeze(this)
   }
-  execute(
-    query: z.infer<typeof appSearch>,
-    definition: z.infer<typeof collectionRules.appDefinition>,
-    version: number,
-  ) {
+  execute(props: Props) {
     const organizationId = this.options.actor.organizationId
-    const appId = query.appId
-    const collection = definition.collections.find((c) => c.id === query.collectionId)
+    const appId = props.query.appId
+    const collection = props.definition.collections.find((c) => c.id === props.query.collectionId)
     if (
       !collection ||
       (!this.options.actor.canManage &&
         ((!this.options.actor.employeeId &&
           !(this.options.actor.grant?.mode === "autonomous" && collection.access === "members")) ||
           collection.access === "managers" ||
-          query.state === "void"))
+          props.query.state === "void"))
     )
       return new ForbiddenError("", "forbidden")
     const fields = new Map(
@@ -50,16 +52,16 @@ export class CompileRecordSearch {
         .map((f) => [f.id, f]),
     )
     if (
-      query.appId.startsWith("ext:") !== Boolean(this.options.extensionSource) ||
-      (query.standard && !this.options.extensionSource)
+      props.query.appId.startsWith("ext:") !== Boolean(this.options.extensionSource) ||
+      (props.query.standard && !this.options.extensionSource)
     )
       return new ForbiddenError("", "forbidden")
     const conditions: SQL[] = [
       sql`r.organization_id=${organizationId}`,
       sql`r.app_id=${appId}`,
       sql`r.collection_id=${collection.id}`,
-      sql`r.state=${query.state}`,
-      sql`${version}=(SELECT max(version) FROM ${collectionPublications} WHERE organization_id=${organizationId} AND app_id=${appId})`,
+      sql`r.state=${props.query.state}`,
+      sql`${props.version}=(SELECT max(version) FROM ${collectionPublications} WHERE organization_id=${organizationId} AND app_id=${appId})`,
     ]
     if (
       !this.options.actor.canManage &&
@@ -67,11 +69,12 @@ export class CompileRecordSearch {
       this.options.actor.employeeId
     )
       conditions.push(sql`r.owner_id=${this.options.actor.employeeId}`)
-    if (query.standard?.name)
-      conditions.push(sql`instr(lower(r.base_name),lower(${query.standard.name}))>0`)
-    if (query.standard?.status) conditions.push(sql`r.base_status=${query.standard.status}`)
-    if (query.recordId) conditions.push(sql`r.record_id=${query.recordId}`)
-    for (const item of query.filters) {
+    if (props.query.standard?.name)
+      conditions.push(sql`instr(lower(r.base_name),lower(${props.query.standard.name}))>0`)
+    if (props.query.standard?.status)
+      conditions.push(sql`r.base_status=${props.query.standard.status}`)
+    if (props.query.recordId) conditions.push(sql`r.record_id=${props.query.recordId}`)
+    for (const item of props.query.filters) {
       const spec = fields.get(item.field)
       if (!spec) return new ForbiddenError("", "forbidden")
       const candidates = sql`SELECT v.record_id FROM ${collectionValues} v WHERE v.organization_id=${organizationId} AND v.app_id=${appId} AND v.collection_id=${collection.id} AND v.field_id=${item.field}`
@@ -107,11 +110,11 @@ export class CompileRecordSearch {
       conditions.push(sql`r.record_id IN (${candidates} AND ${comparison})`)
     }
     let occupancy = sql`NULL`
-    if (query.occupancy) {
-      const collectionId = query.occupancy.collectionId
-      const field = query.occupancy.field
-      const occupied = query.occupancy.occupied
-      const source = definition.collections.find((c) => c.id === collectionId)
+    if (props.query.occupancy) {
+      const collectionId = props.query.occupancy.collectionId
+      const field = props.query.occupancy.field
+      const occupied = props.query.occupancy.occupied
+      const source = props.definition.collections.find((c) => c.id === collectionId)
       const reference = source?.fields.find((f) => f.id === field)
       if (
         !reference ||
@@ -125,36 +128,36 @@ export class CompileRecordSearch {
       if (occupied !== undefined) conditions.push(sql`${occupancy}=${occupied ? 1 : 0}`)
     }
     const refs = new ReferenceQuery().execute({
-      definition,
+      definition: props.definition,
       collection,
-      query,
+      query: props.query,
       employeeDate: this.options.employeeDate,
       manager: this.options.actor.canManage,
     })
     if (!refs) return new ForbiddenError("", "forbidden")
     conditions.push(...refs.filters)
     let order = refs.order ?? sql`r.record_id`
-    if (query.standard?.orderByName) {
-      if (query.sort || refs.order) return new UnprocessableError("", "invalid")
-      order = sql`r.base_name ${query.standard.orderByName === "desc" ? sql`DESC` : sql`ASC`},r.record_id`
+    if (props.query.standard?.orderByName) {
+      if (props.query.sort || refs.order) return new UnprocessableError("", "invalid")
+      order = sql`r.base_name ${props.query.standard.orderByName === "desc" ? sql`DESC` : sql`ASC`},r.record_id`
     }
-    if (query.sort) {
-      const spec = fields.get(query.sort.field)
+    if (props.query.sort) {
+      const spec = fields.get(props.query.sort.field)
       if (!spec || spec.many) return new ForbiddenError("", "forbidden")
       const column = spec.kind === "number" ? sql`v.numeric_value` : sql`json_extract(v.scalar,'$')`
-      order = sql`(SELECT ${column} FROM ${collectionValues} v WHERE ${this.match(spec.id)}) ${query.sort.direction === "desc" ? sql`DESC` : sql`ASC`} NULLS LAST,r.record_id`
+      order = sql`(SELECT ${column} FROM ${collectionValues} v WHERE ${this.match(spec.id)}) ${props.query.sort.direction === "desc" ? sql`DESC` : sql`ASC`} NULLS LAST,r.record_id`
     }
     const source = this.options.extensionSource
       ? sql`(SELECT ${organizationId} AS organization_id,${appId} AS app_id,${collection.id} AS collection_id,b.record_id,
     b.revision as standard_revision,b.name AS base_name,b.status AS base_status,json_object('name',b.name,'status',b.status,'revision',b.revision) AS standard,
-    coalesce(x.values_json,'{}') AS values_json,coalesce(x.revision,0) AS revision,coalesce(x.version,${version}) AS version,
+    coalesce(x.values_json,'{}') AS values_json,coalesce(x.revision,0) AS revision,coalesce(x.version,${props.version}) AS version,
     coalesce(x.state,'active') AS state,x.created_at,x.ended_at
     FROM (${
       // 拡張の列は所有者が公開する固定の問い合わせで、外から来た値を含まない。
       sql.raw(this.options.extensionSource)
     }) b LEFT JOIN ${collectionRecords} x ON x.organization_id=${organizationId} AND x.app_id=${appId} AND x.collection_id=${collection.id} AND x.record_id=b.record_id)`
       : collectionRecords
-    const statement = sql`${refs.prefix}${this.options.extensionSource ? sql`SELECT r.standard_revision,r.standard,` : sql`SELECT NULL AS standard,`}${refs.select} AS expanded,r.created_at,r.ended_at,r.record_id,r.values_json,r.revision,r.state,r.version,${occupancy} AS occupied FROM ${source} r ${refs.joins} WHERE ${sql.join(conditions, sql` AND `)} ORDER BY ${order} LIMIT ${query.limit + 1} OFFSET ${query.offset}`
+    const statement = sql`${refs.prefix}${this.options.extensionSource ? sql`SELECT r.standard_revision,r.standard,` : sql`SELECT NULL AS standard,`}${refs.select} AS expanded,r.created_at,r.ended_at,r.record_id,r.values_json,r.revision,r.state,r.version,${occupancy} AS occupied FROM ${source} r ${refs.joins} WHERE ${sql.join(conditions, sql` AND `)} ORDER BY ${order} LIMIT ${props.query.limit + 1} OFFSET ${props.query.offset}`
     return { query: statement, fields }
   }
 }

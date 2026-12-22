@@ -5,22 +5,24 @@ import { ReturnSystemTask } from "@open-base/core/system/workflow/application/wo
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
 import type { ApproveSystemTaskCommand } from "@open-base/core/system/workflow/interface/ports/task-decision"
 
+type Props = Readonly<{
+  writer: SystemWorkflowWriter
+  action: "approve" | "reject" | "return"
+  command: ApproveSystemTaskCommand
+}>
+
 export class DecideWorkflowTask {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  execute(
-    writer: SystemWorkflowWriter,
-    action: "approve" | "reject" | "return",
-    command: ApproveSystemTaskCommand,
-  ) {
-    switch (action) {
+  execute(props: Props) {
+    switch (props.action) {
       case "approve":
-        return new ApproveSystemTask(this.c, { writer }).execute(command)
+        return new ApproveSystemTask(this.c, { writer: props.writer }).execute(props.command)
       case "reject":
-        return new RejectSystemTask(this.c, { writer }).execute(command)
+        return new RejectSystemTask(this.c, { writer: props.writer }).execute(props.command)
       case "return":
-        return new ReturnSystemTask(this.c, { writer }).execute(command)
+        return new ReturnSystemTask(this.c, { writer: props.writer }).execute(props.command)
     }
   }
 }

@@ -138,9 +138,12 @@ export class ValidatePersonnelOrganizationChange {
       },
     }
 
-    const result = await new ValidateOrganizationChange(this.c).execute(change, {
-      organization: props.organization,
-      workforce,
+    const result = await new ValidateOrganizationChange(this.c).execute({
+      change,
+      sources: {
+        organization: props.organization,
+        workforce,
+      },
     })
     if (result.kind === "valid") return null
     if (result.kind === "conflict") {

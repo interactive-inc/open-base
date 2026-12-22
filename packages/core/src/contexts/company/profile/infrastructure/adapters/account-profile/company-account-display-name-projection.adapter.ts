@@ -67,7 +67,7 @@ export class CompanyAccountDisplayNameProjectionAdapter {
             AND current_display_employee.resource_type = 'employee'
             AND current_display_employee.resource_id = display_employee.resource_id
             AND current_display_employee.effective_from <= ${asOf}
-            AND ${sql.raw(new CompanyEffectiveResourceRevisionSql().execute("current_display_employee"))}
+            AND ${sql.raw(new CompanyEffectiveResourceRevisionSql().execute({ alias: "current_display_employee" }))}
           ORDER BY effective_from DESC, revision DESC LIMIT 1)
       JOIN company_resource_revisions display_person
         ON display_person.organization_id = display_employee.organization_id
@@ -79,7 +79,7 @@ export class CompanyAccountDisplayNameProjectionAdapter {
             AND current_display_person.resource_type = 'person'
             AND current_display_person.resource_id = display_person.resource_id
             AND current_display_person.effective_from <= ${asOf}
-            AND ${sql.raw(new CompanyEffectiveResourceRevisionSql().execute("current_display_person"))}
+            AND ${sql.raw(new CompanyEffectiveResourceRevisionSql().execute({ alias: "current_display_person" }))}
           ORDER BY effective_from DESC, revision DESC LIMIT 1)
       WHERE display_link.account_id = ${accountId}
         AND display_link.organization_id = ${organizationId}

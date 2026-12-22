@@ -60,7 +60,7 @@ export class ResolveLiveEmployeeAccess {
     try {
       const states = await toD1Statement(
         this.c.env.DB,
-        sql`${new CompanyEmploymentStateSql().execute(businessDate)}
+        sql`${new CompanyEmploymentStateSql().execute({ businessDate })}
          SELECT employee_id, status, employment_starts_on, employment_ends_on,
                 status_starts_on, status_ends_on
          FROM current_employment_states

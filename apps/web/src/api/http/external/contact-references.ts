@@ -26,33 +26,33 @@ export class ContactReferences {
       isKnownOwner: async (owner: ContactOwner) => {
         switch (owner.type) {
           case "person":
-            return new IsKnownPerson(this.c).execute(owner.person_id)
+            return new IsKnownPerson(this.c).execute({ id: owner.person_id })
           case "affiliation":
-            return new IsKnownAffiliation(this.c).execute(owner.affiliation_id)
+            return new IsKnownAffiliation(this.c).execute({ id: owner.affiliation_id })
           case "organization":
-            return new IsKnownOrganization(this.c).execute(owner.organization_id)
+            return new IsKnownOrganization(this.c).execute({ id: owner.organization_id })
           case "department":
             return (
-              (await new ReadDepartmentPeriods(this.c).execute(
-                owner.organization_id,
-                owner.department_id,
-              )) !== null
+              (await new ReadDepartmentPeriods(this.c).execute({
+                organizationId: owner.organization_id,
+                id: owner.department_id,
+              })) !== null
             )
         }
       },
       requireKnownOwner: (owner: ContactOwner) => {
         switch (owner.type) {
           case "person":
-            return new RequireKnownPerson(this.c).execute(owner.person_id)
+            return new RequireKnownPerson(this.c).execute({ id: owner.person_id })
           case "affiliation":
-            return new RequireKnownAffiliation(this.c).execute(owner.affiliation_id)
+            return new RequireKnownAffiliation(this.c).execute({ id: owner.affiliation_id })
           case "organization":
-            return new RequireKnownOrganization(this.c).execute(owner.organization_id)
+            return new RequireKnownOrganization(this.c).execute({ id: owner.organization_id })
           case "department":
-            return new RequireKnownDepartment(this.c).execute(
-              owner.organization_id,
-              owner.department_id,
-            )
+            return new RequireKnownDepartment(this.c).execute({
+              organizationId: owner.organization_id,
+              id: owner.department_id,
+            })
         }
       },
     }
@@ -60,7 +60,7 @@ export class ContactReferences {
   get deletion(): ContactDeletionReferences<D1PreparedStatement> {
     return {
       unreferenced: (id) => [
-        new RequireContactUnreferenced(this.c).execute(id),
+        new RequireContactUnreferenced(this.c).execute({ contactId: id }),
         new RequireExternalUnreferencedByInquiries(this.c).execute({
           type: "contact",
           id,

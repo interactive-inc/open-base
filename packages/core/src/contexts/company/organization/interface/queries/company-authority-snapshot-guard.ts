@@ -4,23 +4,23 @@ import { OpenTaskApprovalGuard } from "@open-base/core/system/workflow/interface
 import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
+type Props = Readonly<{
+  approvalTask?: SystemTaskApprovalTarget
+  employeeCodes: ReadonlyArray<string>
+  accountIds: ReadonlyArray<AccountId>
+}>
+
 /** Companyの資格参照とSystemの判断保存の間に起きた変更を、同じbatch内で拒否する。 */
 export class CompanyAuthoritySnapshotGuard {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(
-    input: Readonly<{
-      approvalTask?: SystemTaskApprovalTarget
-      employeeCodes: ReadonlyArray<string>
-      accountIds: ReadonlyArray<AccountId>
-    }>,
-  ): Promise<D1PreparedStatement | Error> {
+  async execute(props: Props): Promise<D1PreparedStatement | Error> {
     try {
       const references = JSON.stringify({
-        employeeCodes: [...new Set(input.employeeCodes)].sort(),
-        accountIds: [...new Set(input.accountIds)].sort(),
+        employeeCodes: [...new Set(props.employeeCodes)].sort(),
+        accountIds: [...new Set(props.accountIds)].sort(),
       })
       const snapshots = new CompanyAuthoritySnapshotAdapter(this.c)
       const snapshot = await snapshots.findSnapshot(references)
@@ -28,7 +28,7 @@ export class CompanyAuthoritySnapshotGuard {
 
       return new OpenTaskApprovalGuard(this.c)
         .withAuthorization({
-          approvalTask: input.approvalTask,
+          approvalTask: props.approvalTask,
         })
         .prepare(snapshots.requireUnchanged(references, snapshot))
     } catch (cause) {

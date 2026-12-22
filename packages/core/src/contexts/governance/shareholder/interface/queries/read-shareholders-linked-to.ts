@@ -9,6 +9,10 @@ export type ShareholderLinkedSubject =
   | Readonly<{ type: "person"; person_id: string }>
   | Readonly<{ type: "organization"; organization_id: string }>
 
+type Props = Readonly<{
+  subject: ShareholderLinkedSubject
+}>
+
 /**
  * 社外の人物か組織に今結び付いている株主名簿の記載の識別子と、結び付けの版を読む。個人情報の請求の対応が、本人の
  * 記載を探すための公開の読み取り。名簿の記載の中身は返さず、氏名や住所の一致では探さない。結び付けを外した記載は
@@ -18,12 +22,12 @@ export class ReadShareholdersLinkedTo {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(subject: ShareholderLinkedSubject) {
+  async execute(props: Props) {
     const latest = alias(links, "latest")
     const expected =
-      subject.type === "person"
-        ? sql`json_object('type', 'person', 'person_id', ${subject.person_id})`
-        : sql`json_object('type', 'organization', 'organization_id', ${subject.organization_id})`
+      props.subject.type === "person"
+        ? sql`json_object('type', 'person', 'person_id', ${props.subject.person_id})`
+        : sql`json_object('type', 'organization', 'organization_id', ${props.subject.organization_id})`
     // D1の結果はDrizzleの写像を通らないので、行は表の列名で読む。
     const result = (
       await this.c.env.DB.batch<{ record_id: string; revision: number }>([

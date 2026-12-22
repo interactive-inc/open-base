@@ -28,18 +28,23 @@ export class AffiliationReferences {
   readonly today: ReturnType<HonoEnv["Variables"]["businessDateOf"]>
   get parties(): AffiliationChecks<D1PreparedStatement> {
     return {
-      isKnownPerson: (id) => new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute(id),
+      isKnownPerson: (id) =>
+        new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute({ id }),
       isKnownOrganization: (id) =>
-        new IsKnownOrganization(withRevisionAccess(this.c, this.actor)).execute(id),
+        new IsKnownOrganization(withRevisionAccess(this.c, this.actor)).execute({ id }),
       readDepartmentPeriods: (organizationId, departmentId) =>
-        new ReadDepartmentPeriods(withRevisionAccess(this.c, this.actor)).execute(
+        new ReadDepartmentPeriods(withRevisionAccess(this.c, this.actor)).execute({
           organizationId,
-          departmentId,
-        ),
-      requireKnownPerson: (id) => new RequireKnownPerson(this.c).execute(id),
-      requireKnownOrganization: (id) => new RequireKnownOrganization(this.c).execute(id),
+          id: departmentId,
+        }),
+      requireKnownPerson: (id) => new RequireKnownPerson(this.c).execute({ id }),
+      requireKnownOrganization: (id) => new RequireKnownOrganization(this.c).execute({ id }),
       requireDepartmentRevision: (organizationId, departmentId, revision) =>
-        new RequireDepartmentRevision(this.c).execute(organizationId, departmentId, revision),
+        new RequireDepartmentRevision(this.c).execute({
+          organizationId,
+          id: departmentId,
+          revision,
+        }),
     }
   }
   get deletion(): AffiliationDeletionReferences<D1PreparedStatement> {

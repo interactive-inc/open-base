@@ -3,7 +3,7 @@ import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/in
 
 /** 一覧と単体参照で共通の在籍・主務・組織時点を使う。businessDate は会社営業日。 */
 export function companyEmployeeDirectorySql(businessDate: string): SQL {
-  return sql`${new CompanyEmploymentStateSql().execute(businessDate)},
+  return sql`${new CompanyEmploymentStateSql().execute({ businessDate })},
   current_employment AS (
     SELECT employee_id, min(employment_id) AS id,
            CASE min(status) WHEN 'active' THEN 'ACTIVE' WHEN 'leave' THEN 'ON_LEAVE' END AS status,

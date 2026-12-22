@@ -191,7 +191,7 @@ test("在籍する従業員と閉じていないアカウントのメールア�
   const guard = (emails: string[]) =>
     batchGuard(
       db,
-      sql`NOT (${new EmployeeHoldsEmailSql().execute("2026-01-01", emails)} OR ${new AccountHoldsEmailSql().execute(emails)})`,
+      sql`NOT (${new EmployeeHoldsEmailSql().execute({ businessDate: "2026-01-01", emails })} OR ${new AccountHoldsEmailSql().execute({ emails })})`,
     )
   await expect(db.batch([guard(["agent@example.com"])])).rejects.toThrow()
   // 従業員のメールアドレスは、在籍する日にだけ社内の人のものとして扱う。
@@ -199,7 +199,7 @@ test("在籍する従業員と閉じていないアカウントのメールア�
     const [result] = await db.batch<{ hit: number }>([
       toD1Statement(
         db,
-        sql`SELECT ${new EmployeeHoldsEmailSql().execute(date, ["member-2@example.com"])} AS hit`,
+        sql`SELECT ${new EmployeeHoldsEmailSql().execute({ businessDate: date, emails: ["member-2@example.com"] })} AS hit`,
       ),
     ])
     return result?.results[0]?.hit

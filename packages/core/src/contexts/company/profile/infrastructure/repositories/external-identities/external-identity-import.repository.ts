@@ -406,7 +406,9 @@ export class ExternalIdentityImportRepository {
     const input = context.input
     if (input.newEmployee === null || input.initialRoleId === null)
       return { kind: "invalid", reason: "employment_and_role_required" }
-    const existingEmail = await new ReadSystemIdentityByEmail(this.c).execute(input.email)
+    const existingEmail = await new ReadSystemIdentityByEmail(this.c).execute({
+      email: input.email,
+    })
     if (existingEmail instanceof Error) return { kind: "unavailable", cause: existingEmail }
     if (existingEmail !== null)
       return { kind: "conflict", reason: "explicit_account_link_required" }

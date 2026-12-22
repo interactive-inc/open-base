@@ -37,7 +37,7 @@ export class FindPersonnelActionRequestAdapter {
         return new CompanyUnexpectedError("人事変更申請を取得できません", { cause: effectiveOn })
       const row = await toD1Statement(
         this.c.env.DB,
-        sql`${new CompanyEmployeeProfileSql().execute(effectiveOn)}
+        sql`${new CompanyEmployeeProfileSql().execute({ businessDate: effectiveOn })}
        SELECT request.id, request.application_id, request.system_proposal_series_id,
               request.target_employee_id, request.target_department_code,
               COALESCE(target.employee_code, json_extract(request.subject_snapshot_json, '$.employeeCode'))

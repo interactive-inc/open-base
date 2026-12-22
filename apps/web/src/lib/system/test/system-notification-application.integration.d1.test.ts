@@ -167,7 +167,7 @@ describe("canonical System Notification Application + D1 repository", () => {
       ],
     }
     const batch = new SystemNotificationPublicationBatch(createContext(database))
-    const statements = batch.execute(input.publications)
+    const statements = batch.execute({ inputs: input.publications })
     if (statements instanceof Error) throw statements
     expect(statements).toHaveLength(4)
     await database.batch([
@@ -182,7 +182,9 @@ describe("canonical System Notification Application + D1 repository", () => {
         .prepare("SELECT count(*) FROM system_notification_deliveries")
         .first<number>("count(*)"),
     ).toBe(1)
-    expect(batch.execute([{ ...input.publications[0]!, deliveries: [] }])).toBeInstanceOf(Error)
+    expect(
+      batch.execute({ inputs: [{ ...input.publications[0]!, deliveries: [] }] }),
+    ).toBeInstanceOf(Error)
   })
 
   test("複数のMessageとDeliveryを件数非依存の4 queryで原子的にpublish・retryする", async () => {

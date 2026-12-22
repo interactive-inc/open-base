@@ -15,26 +15,27 @@ type OperationOptions = Context &
     assertions: ReadonlyArray<D1PreparedStatement>
   }>
 
+type Props = Readonly<{
+  options: OperationOptions
+  authentication: SystemReadAuthentication
+  recordId: string
+  purpose: string
+  source: PreservedRecordSourceValue
+}>
+
 /** 現在の開示資格で保全本文を復号・監査し、期待する原記録の内容と来歴を照合する。 */
 export class VerifyPreservedRecordSourceAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(
-    options: OperationOptions,
-    input: Readonly<{
-      authentication: SystemReadAuthentication
-      recordId: string
-      purpose: string
-      source: PreservedRecordSourceValue
-    }>,
-  ) {
-    if (options.assertions.length === 0) return new Error("source verification guards required")
+  async execute(props: Props) {
+    if (props.options.assertions.length === 0)
+      return new Error("source verification guards required")
     const recordAuthorization = new PreservedRecordAuthorizationAdapter(this.c)
     const proof = await recordAuthorization.authorize({
       action: "read",
-      authentication: input.authentication,
+      authentication: props.authentication,
       at: this.c.var.now(),
     })
     if (proof instanceof Error) return proof
@@ -45,20 +46,25 @@ export class VerifyPreservedRecordSourceAdapter {
     if (first === undefined)
       return new Error("record source verification authorization unavailable")
     const persistence = new DisclosePreservedRecordPersistenceAdapter(this.c).withAuthorization({
-      assertions: [first, ...authorization.slice(1), ...options.assertions],
+      assertions: [first, ...authorization.slice(1), ...props.options.assertions],
     })
     const verifier = new VerifyPreservedRecordContentAdapter(this.c)
-    const query = new DisclosePreservedRecordContent(this.c, persistence, verifier, options.env)
+    const query = new DisclosePreservedRecordContent(
+      this.c,
+      persistence,
+      verifier,
+      props.options.env,
+    )
     const disclosed = await query.execute({
-      accountId: input.authentication.accountId,
-      recordId: input.recordId,
+      accountId: props.authentication.accountId,
+      recordId: props.recordId,
       action: "read",
-      purpose: input.purpose,
+      purpose: props.purpose,
     })
     if (disclosed instanceof Error) return disclosed
     const source = PreservedRecordSourceValue.create(disclosed.source)
     if (source instanceof Error) return source
-    if (!input.source.matchesSource(source))
+    if (!props.source.matchesSource(source))
       return new Error("preserved content differs from expected source")
     const record = await new PreservedRecordRepository(this.c).find(
       {

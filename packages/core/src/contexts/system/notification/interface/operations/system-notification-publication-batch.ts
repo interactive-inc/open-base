@@ -22,14 +22,16 @@ export type SystemNotificationPublicationInput = Readonly<{
   deliveries: ReadonlyArray<Readonly<{ id: string; recipientAccountId: string; deliveredAt: Date }>>
 }>
 
+type Props = Readonly<{
+  inputs: readonly SystemNotificationPublicationInput[]
+}>
+
 /** 呼び出し側の業務statementと同じD1 batchに追加するportableなSystem通知操作。 */
 export class SystemNotificationPublicationBatch {
   constructor(private readonly c: Context) {}
-  execute(
-    inputs: readonly SystemNotificationPublicationInput[],
-  ): readonly D1PreparedStatement[] | Error {
+  execute(props: Props): readonly D1PreparedStatement[] | Error {
     const publications = []
-    for (const publication of inputs) {
+    for (const publication of props.inputs) {
       const message = NotificationMessageEntity.create(publication.message)
       if (message instanceof Error) return message
       const deliveries = []

@@ -4,7 +4,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
 
-type OperationOptions = Readonly<{
+type Props = Readonly<{
   actorAccountId: string
   targetAccountId: string
   resourceType: string
@@ -27,9 +27,9 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
   }
 
   async execute(
-    options: OperationOptions,
+    props: Props,
   ): Promise<"revoked" | "forbidden" | "conflict" | "last_manager" | Error> {
-    const c = options
+    const c = props
     const bindingIds = JSON.stringify(c.bindingIds)
     const invitationIds = JSON.stringify(c.invitationIds)
     const relatedResourceIds = JSON.stringify(c.invitationRelatedResourceIds)

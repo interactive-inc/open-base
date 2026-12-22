@@ -91,8 +91,8 @@ export async function runScheduledWhistleblowingIntakeNotice(
     })
     if (dates.length === 0) continue
     const publicationBatch = new SystemNotificationPublicationBatch(context)
-    const statements = publicationBatch.execute(
-      dates.map((date) => ({
+    const statements = publicationBatch.execute({
+      inputs: dates.map((date) => ({
         message: {
           id: crypto.randomUUID(),
           ...WHISTLEBLOWING_INTAKE_NOTICE,
@@ -105,7 +105,7 @@ export async function runScheduledWhistleblowingIntakeNotice(
         },
         deliveries: [{ id: crypto.randomUUID(), recipientAccountId: accountId, deliveredAt: now }],
       })),
-    )
+    })
     if (statements instanceof Error) return statements
     try {
       await db.batch([...statements])

@@ -47,7 +47,10 @@ export class EmployeeProfileSnapshotAdapter {
       const at = input.organizationRevision
       // 版の選び方は別名と会社版の列だけを埋め込む固定の条件。値を含まない。
       const effective = sql.raw(
-        new CompanyEffectiveResourceRevisionSql().execute("resource", "snapshot.revision"),
+        new CompanyEffectiveResourceRevisionSql().execute({
+          alias: "resource",
+          organizationRevision: "snapshot.revision",
+        }),
       )
       const row = await toD1Statement(
         this.c.env.DB,

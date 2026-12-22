@@ -7,7 +7,7 @@ import { expect, test } from "vitest"
 async function profile(database: D1Database, employeeId: string) {
   return toD1Statement(
     database,
-    sql`${new CompanyEmployeeProfileSql().execute("2030-06-01")}
+    sql`${new CompanyEmployeeProfileSql().execute({ businessDate: "2030-06-01" })}
        SELECT official_name, employee_code, email, phone FROM employee_profiles WHERE id = ${employeeId}`,
   ).first<Record<string, string | null>>()
 }

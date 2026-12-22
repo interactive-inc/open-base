@@ -8,38 +8,40 @@ import { PreservedRecordPayloadValue } from "@open-base/core/system/record/domai
 
 type OperationOptions = SystemAttachmentStorageContext
 
+type Props = Readonly<{
+  options: OperationOptions
+  record: PreservedRecordEntity
+  expectedStatus: "pending" | "linked"
+}>
+
 /** 暗号化された保全本文を読み戻し、原記録と取得情報の一致を検証する。 */
 export class VerifyPreservedRecordContentAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(
-    options: OperationOptions,
-    record: PreservedRecordEntity,
-    expectedStatus: "pending" | "linked",
-  ) {
-    const attachment = await new OpenAttachmentLookup(this.c).findById(record.attachmentId)
+  async execute(props: Props) {
+    const attachment = await new OpenAttachmentLookup(this.c).findById(props.record.attachmentId)
     if (attachment instanceof Error) return attachment
     if (
       !attachment ||
-      attachment.status !== expectedStatus ||
-      attachment.ownerAccountId !== record.actorAccountId ||
+      attachment.status !== props.expectedStatus ||
+      attachment.ownerAccountId !== props.record.actorAccountId ||
       (attachment.contentType !== "application/vnd.record-preservation+json" &&
         attachment.contentType !== RECORD_BINARY_CONTENT_TYPE) ||
-      attachment.plaintextSha256 !== record.attachmentDigest ||
-      attachment.createdAt.getTime() > Date.parse(record.finalizedAt) ||
+      attachment.plaintextSha256 !== props.record.attachmentDigest ||
+      attachment.createdAt.getTime() > Date.parse(props.record.finalizedAt) ||
       attachment.wrappedDek === null ||
       attachment.wrappedDekIv === null
     )
       return new Error("prepared record attachment is unavailable or mismatched")
     const bytes = await new OpenVerifyAttachmentContent(this.c)
-      .forStorage(options)
-      .execute(attachment, expectedStatus)
+      .forStorage(props.options)
+      .execute({ attachment, expectedStatus: props.expectedStatus })
     if (bytes instanceof Error) return bytes
     const payload = await PreservedRecordPayloadValue.restore(
       bytes,
-      record.source,
+      props.record.source,
       attachment.contentType === RECORD_BINARY_CONTENT_TYPE ? "binary" : "json",
     )
     if (payload instanceof Error) return payload

@@ -17,5 +17,7 @@ export function resolveCompanyAccountEmployeeLink(
   eligibility: AccountEligibilityPort,
   query: AccountEmployeeLinkQuery,
 ): Promise<ResolveAccountEmployeeLinkResult> {
-  return new ResolveAccountEmployeeLink(new ReadAccountEmployeeLink(c), eligibility).execute(query)
+  return new ResolveAccountEmployeeLink(new ReadAccountEmployeeLink(c), eligibility).execute({
+    query,
+  })
 }

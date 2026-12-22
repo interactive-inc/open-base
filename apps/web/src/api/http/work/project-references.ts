@@ -37,8 +37,8 @@ export function projectReferences(
       return validateExternal(c, external, connector, kind, id)
     const guard =
       kind === "customer"
-        ? new RequireActiveCustomer(c).execute(id, date)
-        : new RequireActiveOffering(c).execute(id, date)
+        ? new RequireActiveCustomer(c).execute({ id, date })
+        : new RequireActiveOffering(c).execute({ id, date })
     return { source: { kind: "local" as const }, guard }
   }
 }
@@ -54,7 +54,7 @@ async function validateExternal(
   const directory = external.env.PROJECT_REFERENCE_DIRECTORY
   if (!directory || !z.uuid().lowercase().safeParse(connector).success) throw failed()
   const registered = await new RequireOutboundConnector(c)
-    .execute(connector, external.guards)
+    .execute({ id: connector, guards: external.guards })
     .catch(() => null)
   if (!registered) throw failed()
   const input = {

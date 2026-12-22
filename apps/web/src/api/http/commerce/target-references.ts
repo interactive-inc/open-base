@@ -56,10 +56,10 @@ export class TargetReferences {
       !this.actor.permissionKeys.has("order:read")
     )
       throw new HTTPException(403, { message: "sales_reference_forbidden" })
-    const forecast = await new ReadForecastOpportunities(this.c).execute(
-      { from: period.starts_on, to: period.ends_on },
-      TargetChangeValue.MAX_TARGET_SOURCES,
-    )
+    const forecast = await new ReadForecastOpportunities(this.c).execute({
+      range: { from: period.starts_on, to: period.ends_on },
+      limit: TargetChangeValue.MAX_TARGET_SOURCES,
+    })
     const results = await new ReadConfirmedOrderTotals(this.c).execute({
       from: midnight(period.starts_on, -1),
       before: midnight(period.ends_on, 2),

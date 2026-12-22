@@ -70,9 +70,9 @@ export class PrivacyReferences {
   private readonly knownPerson = async (personId: string) => {
     this.reference("person")
     const isKnownPerson = new IsKnownPerson(withRevisionAccess(this.c, this.actor))
-    if (!(await isKnownPerson.execute(personId))) return null
+    if (!(await isKnownPerson.execute({ id: personId }))) return null
     const requireKnownPerson = new RequireKnownPerson(this.c)
-    return [requireKnownPerson.execute(personId)]
+    return [requireKnownPerson.execute({ id: personId })]
   }
 
   readonly checkRequester = async (
@@ -105,10 +105,10 @@ export class PrivacyReferences {
       case "person": {
         this.reference("person")
         const hasPersonRevision = new HasPersonRevision(withRevisionAccess(this.c, this.actor))
-        if (!(await hasPersonRevision.execute(target.person_id, target.revision)))
+        if (!(await hasPersonRevision.execute({ id: target.person_id, revision: target.revision })))
           return new NotFoundError("person_revision_not_found")
         const requirePersonRevision = new RequirePersonRevision(this.c)
-        return [requirePersonRevision.execute(target.person_id, target.revision)]
+        return [requirePersonRevision.execute({ id: target.person_id, revision: target.revision })]
       }
       case "employee": {
         const companyResources = new ReadCompanyResources(this.c)
@@ -152,8 +152,10 @@ export class PrivacyReferences {
       withRevisionAccess(this.c, this.actor),
     )
     const linked = await readShareholdersLinkedTo.execute({
-      type: "person",
-      person_id: personId,
+      subject: {
+        type: "person",
+        person_id: personId,
+      },
     })
     return linked.map((row) => row.shareholder_id)
   }
@@ -339,10 +341,10 @@ export class PrivacyReferences {
     if (counterparty.type === "organization") {
       this.reference("organization")
       const isKnownOrganization = new IsKnownOrganization(withRevisionAccess(this.c, this.actor))
-      if (!(await isKnownOrganization.execute(counterparty.organization_id)))
+      if (!(await isKnownOrganization.execute({ id: counterparty.organization_id })))
         return new NotFoundError("organization_not_found")
       const requireKnownOrganization = new RequireKnownOrganization(this.c)
-      statements.push(requireKnownOrganization.execute(counterparty.organization_id))
+      statements.push(requireKnownOrganization.execute({ id: counterparty.organization_id }))
     }
     const people = new Set(
       command.subjects.flatMap((subject) => (subject.type === "person" ? [subject.person_id] : [])),

@@ -103,9 +103,9 @@ test("records project effort, computes forecasts, and retains corrected revision
     isKnownSubject: (subject: { id: string }) =>
       new IsKnownOrganization(
         withRevisionAccess(createContext(catalogActor.db), catalogActor),
-      ).execute(subject.id),
+      ).execute({ id: subject.id }),
     requireKnownSubject: (subject: { id: string }) =>
-      new RequireKnownOrganization(createContext(fixture.database)).execute(subject.id),
+      new RequireKnownOrganization(createContext(fixture.database)).execute({ id: subject.id }),
   }
   const subject = await recordExternalOrganization(fixture.database, actor.accountId)
   const offerings = new OfferingRepository(

@@ -22,14 +22,21 @@ type Command = Readonly<{
   number: number
   includeOriginal: boolean
 }>
+type Props = Readonly<{
+  options: OperationOptions
+  authentication: SystemReadAuthentication
+  number: number
+  includeOriginal: boolean
+}>
+
 /** 判断対象と原文を現在の資格で開示し、返却前に開示監査を確定する。 */
 export class ReviewRecordPreservationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(options: OperationOptions, input: Command) {
+  async execute(props: Props) {
     try {
-      return await this.review(options, input)
+      return await this.review(props.options, props)
     } catch (cause) {
       return cause instanceof RecordPreservationReviewError
         ? cause
@@ -131,11 +138,11 @@ export class ReviewRecordPreservationAdapter {
         at: proposal.createdAt,
       })
       if (pending instanceof Error) throw new RecordPreservationReviewError("unavailable")
-      const verified = await new VerifyPreservedRecordContentAdapter(this.c).execute(
+      const verified = await new VerifyPreservedRecordContentAdapter(this.c).execute({
         options,
-        pending.record,
-        "pending",
-      )
+        record: pending.record,
+        expectedStatus: "pending",
+      })
       if (verified instanceof Error) throw new RecordPreservationReviewError("unavailable")
       return {
         source: verified.payload.source.fields(),

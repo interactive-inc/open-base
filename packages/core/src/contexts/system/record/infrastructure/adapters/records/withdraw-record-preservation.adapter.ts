@@ -20,14 +20,22 @@ type Command = Readonly<{
   proposalDigest: string
   reason: string
 }>
+type Props = Readonly<{
+  options: OperationOptions
+  authentication: SystemReadAuthentication
+  number: number
+  proposalDigest: string
+  reason: string
+}>
+
 /** 申請者の未完了提案だけを取り下げ、理由と取消を同時に保存する。 */
 export class WithdrawRecordPreservationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(options: OperationOptions, input: Command) {
+  async execute(props: Props) {
     try {
-      return await this.withdraw(options, input)
+      return await this.withdraw(props.options, props)
     } catch (cause) {
       return cause instanceof RecordPreservationWithdrawalError
         ? cause

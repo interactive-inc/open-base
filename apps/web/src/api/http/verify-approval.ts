@@ -2,8 +2,8 @@ import type { Context } from "hono"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { HonoEnv } from "@/bindings"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
-import { requestControls } from "@/lib/http/request-controls"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 
 type ApprovalRequest = Parameters<VerifyApprovedSubmission["execute"]>[0] & {
   subject:
@@ -19,7 +19,7 @@ type ApprovalRequest = Parameters<VerifyApprovedSubmission["execute"]>[0] & {
     | "whistleblowing"
 }
 export async function verifyApproval(c: Context<HonoEnv>, input: ApprovalRequest) {
-  const verifier = new VerifyApprovedSubmission(c)
+  const verifier = new VerifyRequestApproval(c)
   const result = await verifier.execute(input)
   if (result instanceof UnavailableError)
     throw toHttpException(
@@ -35,6 +35,5 @@ export async function verifyApproval(c: Context<HonoEnv>, input: ApprovalRequest
         { cause: result },
       ),
     )
-  requestControls.mark(c, "approval")
   return result
 }

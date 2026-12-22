@@ -1,7 +1,6 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
-import { requestControls } from "@/lib/http/request-controls"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -48,19 +47,18 @@ export const POST = factory.createHandlers(
     const references = new PurchaseReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const repository = new PurchaseRepository(context)
-    const approval = new VerifyApprovedSubmission(context)
+    const approval = new VerifyRequestApproval(c)
     const recordPurchase = new RecordPurchase(context, {
       purchaseRepository: repository,
-      accountId: actor.accountId,
-      at: actor.now,
-      procedure: c.env.PURCHASE_REQUEST_PROCEDURE,
       approval,
       references: references.requireSupplierAndContract,
-      onApproved: () => requestControls.mark(c, "approval"),
     })
     const result = await recordPurchase.execute({
       ...command,
       key: key.data,
+      accountId: actor.accountId,
+      at: actor.now,
+      procedure: c.env.PURCHASE_REQUEST_PROCEDURE,
     })
     if (result instanceof ApplicationError) throw toHttpException(result)
     return c.json(result)

@@ -6,6 +6,11 @@ import { OrganizationChangeValue } from "@open-base/core/external/organization/d
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+type Props = Readonly<{
+  organizationId: string
+  id: string
+}>
+
 /**
  * 部署が存在した期間を、最新の版で読む。他の業務が部署を指す記録の期間を確かめるのに使う。部署が別の組織にあるか
  * 記録が無ければ null を返す。名称と親の部署は返さない。読んだ版は `requireDepartmentRevision` で保存と同じバッチで
@@ -16,8 +21,7 @@ export class ReadDepartmentPeriods {
     Object.freeze(this)
   }
   async execute(
-    organizationId: string,
-    id: string,
+    props: Props,
   ): Promise<Readonly<{ revision: number; periods: ReadonlyArray<HalfOpenPeriod> }> | null> {
     const result = (
       await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
@@ -26,7 +30,7 @@ export class ReadDepartmentPeriods {
           new QueryBuilder()
             .select({ revision: departments.revision, snapshot_json: departments.snapshotJson })
             .from(departments)
-            .where(eq(departments.recordId, id))
+            .where(eq(departments.recordId, props.id))
             .orderBy(desc(departments.revision))
             .limit(1),
         ),
@@ -38,7 +42,7 @@ export class ReadDepartmentPeriods {
     const department = OrganizationChangeValue.departmentCommandSchema.parse(
       JSON.parse(row.snapshot_json),
     )
-    if (department.organization_id !== organizationId) return null
+    if (department.organization_id !== props.organizationId) return null
     return {
       revision: row.revision,
       periods: department.periods.map(

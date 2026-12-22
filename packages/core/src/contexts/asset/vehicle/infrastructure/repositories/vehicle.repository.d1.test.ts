@@ -160,18 +160,22 @@ test("triggerは種類の変更、手放した車両への版、更新を拒否�
     /catalog_revision_immutable/,
   )
   const [found] = await db.batch<{ ok: number }>([
-    new RequireRegisteredVehicle(createContext(db)).execute(vehicleId),
+    new RequireRegisteredVehicle(createContext(db)).execute({ id: vehicleId }),
   ])
   expect(found?.results[0]?.ok).toBe(1)
   await expect(
-    db.batch([new RequireRegisteredVehicle(createContext(db)).execute(crypto.randomUUID())]),
+    db.batch([
+      new RequireRegisteredVehicle(createContext(db)).execute({ id: crypto.randomUUID() }),
+    ]),
   ).rejects.toThrow()
 })
 
 test("理由を省いて版を足し、運転の記録が指さない車両だけを読んだ最新の版で全ての版ごと消す", async () => {
   const { db, vehicles, context } = await setup()
   const preparation = {
-    unreferenced: (id: string) => [new RequireVehicleUnreferenced(createContext(db)).execute(id)],
+    unreferenced: (id: string) => [
+      new RequireVehicleUnreferenced(createContext(db)).execute({ vehicleId: id }),
+    ],
   }
   await new RecordVehicle(createContext(db), { vehicleRepository: vehicles }).execute({
     ...vehicleOf(),

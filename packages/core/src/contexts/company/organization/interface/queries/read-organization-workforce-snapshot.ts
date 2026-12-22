@@ -57,7 +57,7 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
     if (effectiveOn instanceof Error) throw effectiveOn
     return toD1Statement(
       this.c.env.DB,
-      sql`${new CompanyEmployeeProfileSql().execute(effectiveOn)}
+      sql`${new CompanyEmployeeProfileSql().execute({ businessDate: effectiveOn })}
        SELECT id, employee_code AS employeeCode, official_name AS officialName, email, phone
        FROM employee_profiles
        ORDER BY id`,

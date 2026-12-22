@@ -9,41 +9,41 @@ import {
 import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 
+type Props = Parameters<RecordProcedureDecisionContext["prepareDecision"]>[0]
+
 /** 記録の手続きを判断する人間のAccount対応と会社資格を固定する。 */
 export class AuthorizeCompanyRecordDecision {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(
-    input: Parameters<RecordProcedureDecisionContext["prepareDecision"]>[0],
-  ): ReturnType<RecordProcedureDecisionContext["prepareDecision"]> {
-    const at = input.decidedAt
+  async execute(props: Props): ReturnType<RecordProcedureDecisionContext["prepareDecision"]> {
+    const at = props.decidedAt
     const accountGuard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
-      accountIds: [input.actorAccountId],
+      accountIds: [props.actorAccountId],
       employeeCodes: [],
     })
     if (accountGuard instanceof Error) return new CompanyUnexpectedError("判断資格を取得できません")
     const employees = await new OpenCompanyEmployeeDirectory({
       env: this.c.env,
       var: { ...this.c.var, now: () => at },
-    }).findForAccountIds([input.actorAccountId])
+    }).findForAccountIds([props.actorAccountId])
     if (employees instanceof Error) return new CompanyUnexpectedError("判断資格を取得できません")
     const employee = employees[0]?.employee
     if (employee === undefined) return new CompanyForbiddenError("判断資格がありません")
     const decision = await new AuthorizeCompanyProcedureDecision(this.c).execute({
-      proposal: input.proposal,
+      proposal: props.proposal,
       decisionTarget: {
-        proposalVersion: input.decisionTarget.proposalVersion,
-        proposalDigest: input.decisionTarget.proposalDigest,
-        taskKey: input.decisionTarget.taskKey,
-        taskRound: input.decisionTarget.taskRound,
+        proposalVersion: props.decisionTarget.proposalVersion,
+        proposalDigest: props.decisionTarget.proposalDigest,
+        taskKey: props.decisionTarget.taskKey,
+        taskRound: props.decisionTarget.taskRound,
       },
-      actorAccountId: input.actorAccountId,
+      actorAccountId: props.actorAccountId,
       actorEmployeeId: employee.id,
       subjectEmployeeId: null,
       targetDepartmentCode: null,
       excludedEmployeeIds: new Set(),
-      action: input.action,
+      action: props.action,
       decidedAt: at,
     })
     if (decision instanceof CompanyConflictError) return decision

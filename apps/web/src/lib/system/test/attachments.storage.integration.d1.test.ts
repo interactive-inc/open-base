@@ -255,11 +255,11 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
     }
     const record = PreservedRecordEntity.create(recordInput)
     if (record instanceof Error) throw record
-    const verified = await new VerifyPreservedRecordContentAdapter(context).execute(
-      context,
+    const verified = await new VerifyPreservedRecordContentAdapter(context).execute({
+      options: context,
       record,
-      "pending",
-    )
+      expectedStatus: "pending",
+    })
     if (verified instanceof Error) throw verified
     expect(new TextDecoder().decode(verified.payload.content.toBytes())).toBe(fixture.text)
     for (const mismatch of [
@@ -271,11 +271,11 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
       const different = PreservedRecordEntity.create(mismatch)
       if (different instanceof Error) throw different
       expect(
-        await new VerifyPreservedRecordContentAdapter(context).execute(
-          context,
-          different,
-          "pending",
-        ),
+        await new VerifyPreservedRecordContentAdapter(context).execute({
+          options: context,
+          record: different,
+          expectedStatus: "pending",
+        }),
       ).toBeInstanceOf(Error)
     }
     const ciphertext = await new AttachmentObjectAdapter(context).get(context, row.objectKey)
@@ -315,7 +315,11 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
     expect(bucket.size()).toBe(1)
     await bucket.put(row.objectKey, new Uint8Array([1, 2, 3]).buffer)
     expect(
-      await new VerifyPreservedRecordContentAdapter(context).execute(context, record, "pending"),
+      await new VerifyPreservedRecordContentAdapter(context).execute({
+        options: context,
+        record,
+        expectedStatus: "pending",
+      }),
     ).toBeInstanceOf(Error)
     expect(await new AttachmentAdapter(context).findById(row.id)).toMatchObject({
       status: "pending",
@@ -512,11 +516,11 @@ test("encrypted original is verified before atomic finalization and failed sourc
     )
     if (beforeSubmission instanceof Error) throw beforeSubmission
     expect(beforeSubmission.map((attachment) => attachment.id)).toContain(row.id)
-    const verifiedForSubmission = await new VerifyPreservedRecordContentAdapter(context).execute(
-      context,
+    const verifiedForSubmission = await new VerifyPreservedRecordContentAdapter(context).execute({
+      options: context,
       record,
-      "pending",
-    )
+      expectedStatus: "pending",
+    })
     if (verifiedForSubmission instanceof Error) throw verifiedForSubmission
     const submissionGuard = new RequireAttachmentContent(context).prepare(
       verifiedForSubmission.attachment,
@@ -1132,11 +1136,11 @@ test("25MiBの原記録を暗号化して準備し、保存実体から完全に
     auditEventId: crypto.randomUUID(),
   })
   if (record instanceof Error) throw record
-  const verified = await new VerifyPreservedRecordContentAdapter(context).execute(
-    context,
+  const verified = await new VerifyPreservedRecordContentAdapter(context).execute({
+    options: context,
     record,
-    "pending",
-  )
+    expectedStatus: "pending",
+  })
   if (verified instanceof Error) throw verified
   const restored = verified.payload.content.toBytes()
   expect(restored.byteLength).toBe(content.byteLength)

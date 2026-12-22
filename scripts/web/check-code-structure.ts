@@ -14,6 +14,7 @@ const repositoryRoot = resolve(packageRoot, "../..")
  * - 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。
  * - ユースケースは失敗を `lib/errors` の `ApplicationError` か所有者の Error で返し、文字列では返さない。
  * - クラスの引数の型と `schema` をほかのファイルから借りない。入力、引数、クラスの項目は、それぞれが自分で書く。
+ * - クラスの `execute` は、同じファイルの `type Props` を `props: Props` で一つだけ受け取る。
  */
 export type StructureViolation = Readonly<{ file: string; reason: string }>
 
@@ -47,6 +48,25 @@ export function inspectSingleRole(file: string, text: string): StructureViolatio
   const names = exportedOperations(source)
   if (names.length <= 1) return []
   return [{ file, reason: `一つのファイルが複数の処理を公開しています: ${names.join(", ")}` }]
+}
+
+/** `execute` の引数が、同じファイルに書いた `props: Props` 一つになっているか。引数の無いものはそのままでよい。 */
+export function inspectExecuteProps(file: string, text: string): StructureViolation[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const violations: StructureViolation[] = []
+  for (const statement of source.statements) {
+    if (!ts.isClassDeclaration(statement)) continue
+    for (const member of statement.members) {
+      if (!ts.isMethodDeclaration(member) || member.name.getText(source) !== "execute") continue
+      const parameters = member.parameters.map((it) => it.getText(source)).join(", ")
+      if (parameters === "" || /^props: Props(?:<\w+>)?$/.test(parameters)) continue
+      violations.push({
+        file,
+        reason: `execute は同じファイルの type Props を props: Props で受け取ってください: ${parameters.replace(/\s+/g, " ")}`,
+      })
+    }
+  }
+  return violations
 }
 
 /** `execute` の戻り値の型に、文字列そのものが含まれるユースケースを探す。 */
@@ -152,6 +172,7 @@ const HTTP_ROOT_FILES = new Set([
   "linked-catalog-query.schema.ts",
   "require-extension-access.ts",
   "verify-approval.ts",
+  "verify-request-approval.ts",
 ])
 
 export function inspectHttpRoot(files: readonly string[]): StructureViolation[] {
@@ -202,6 +223,7 @@ function main(): void {
     ),
     ...inspectHttpRoot(globSync("*.ts", { cwd: httpRoot }).map((file) => resolve(httpRoot, file))),
     ...files.flatMap((file) => inspectSingleRole(file, readFileSync(file, "utf8"))),
+    ...files.flatMap((file) => inspectExecuteProps(file, readFileSync(file, "utf8"))),
     ...useCases.flatMap((file) => inspectUseCaseFailures(program, file)),
   ]
   if (violations.length > 0) {

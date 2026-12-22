@@ -15,20 +15,24 @@ export type SystemIdentityByEmail = Readonly<{
   identityId: IdentityId
 }>
 
+type Props = Readonly<{
+  email: string
+}>
+
 /** verified email を持つactive System Identityを検索する。 */
 export class ReadSystemIdentityByEmail {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(email: string): Promise<SystemIdentityByEmail | null | Error> {
+  async execute(props: Props): Promise<SystemIdentityByEmail | null | Error> {
     try {
       const row = await toD1Statement(
         this.c.env.DB,
         sql`SELECT identity.id AS identity_id, identity.account_id
          FROM system_identity_profiles profile
          INNER JOIN system_identity_bindings identity ON identity.id = profile.identity_id
-         WHERE lower(profile.email) = lower(${email})
+         WHERE lower(profile.email) = lower(${props.email})
            AND profile.email_verified = 1
            AND identity.activated_at IS NOT NULL
            AND identity.revoked_at IS NULL

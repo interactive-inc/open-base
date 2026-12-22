@@ -32,11 +32,11 @@ export class TaxIntegration {
       throw new HTTPException(403, { message: "counterparty_reference_forbidden" })
     const { counterparty_id, counterparty_revision, counterparty_name } = subject
     return [
-      new RequireCustomerVersion(this.c).execute(
-        counterparty_id,
-        counterparty_revision,
-        counterparty_name,
-      ),
+      new RequireCustomerVersion(this.c).execute({
+        id: counterparty_id,
+        revision: counterparty_revision,
+        name: counterparty_name,
+      }),
     ]
   }
 }

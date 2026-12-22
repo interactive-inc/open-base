@@ -28,8 +28,8 @@ export class PlanReferences {
       today: this.today,
       areActiveEmployees: this.areActiveEmployees,
       isOpenProject: (projectId) =>
-        new ReadOpenProject(withRevisionAccess(this.c, this.actor)).execute(projectId),
-      requireOpenProject: (projectId) => new RequireOpenProject(this.c).execute(projectId),
+        new ReadOpenProject(withRevisionAccess(this.c, this.actor)).execute({ projectId }),
+      requireOpenProject: (projectId) => new RequireOpenProject(this.c).execute({ projectId }),
     }
   }
 }

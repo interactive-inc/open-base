@@ -37,10 +37,13 @@ export const GET = factory.createHandlers(
     if (session === null) throw new UnauthorizedError()
     const query = context.req.valid("query")
     const listPersonnelActionRequests = new ListPersonnelActionRequests(context)
-    const requests = await listPersonnelActionRequests.execute(session, {
-      targetEmployeeCode: query.target_employee_code,
-      status: query.status,
-      limit: query.limit,
+    const requests = await listPersonnelActionRequests.execute({
+      session,
+      filters: {
+        targetEmployeeCode: query.target_employee_code,
+        status: query.status,
+        limit: query.limit,
+      },
     })
     if (requests instanceof ApplicationError) throw toHttpException(requests)
     return context.json(

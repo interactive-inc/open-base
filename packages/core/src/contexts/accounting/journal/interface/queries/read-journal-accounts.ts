@@ -5,6 +5,10 @@ import { toJournalAccountHead } from "@open-base/core/accounting/journal/interfa
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+type Props = Readonly<{
+  accountIds: readonly string[]
+}>
+
 export class ReadJournalAccounts {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -26,8 +30,8 @@ export class ReadJournalAccounts {
    * 指定の勘定科目の最新の版を返す。無い科目は返さない。返す文は、読んだ科目に版が足されたら同じバッチ全体を取り消す
    * ので、他のcontextが科目を指す記録の保存に並べると、保存の時まで科目が取り消されていないことを確かめられる。
    */
-  async execute(accountIds: readonly string[]) {
-    const ids = [...new Set(accountIds)]
+  async execute(props: Props) {
+    const ids = [...new Set(props.accountIds)]
     const result = (
       await this.c.env.DB.batch<{ id: string; revision: number; snapshot_json: string }>([
         this.statement(ids),

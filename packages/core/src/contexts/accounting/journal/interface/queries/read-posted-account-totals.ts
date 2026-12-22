@@ -17,6 +17,8 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const monthSchema = z.string().regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
 
+type Props = Readonly<{ accountIds: readonly string[]; months: readonly string[] }>
+
 export class ReadPostedAccountTotals {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -28,9 +30,9 @@ export class ReadPostedAccountTotals {
    * 締めてある月、最後に計上した仕訳の番号も、同じ一度の読み取りで返す。仕訳には組織の軸が無いので、会社全体の合計に
    * なる。識別子と月の一覧は一つのJSONの値で束縛し、件数によらず束縛の数は増えない。
    */
-  async execute(input: Readonly<{ accountIds: readonly string[]; months: readonly string[] }>) {
-    const ids = [...new Set(input.accountIds)]
-    const months = [...new Set(input.months.map((month) => monthSchema.parse(month)))].sort()
+  async execute(props: Props) {
+    const ids = [...new Set(props.accountIds)]
+    const months = [...new Set(props.months.map((month) => monthSchema.parse(month)))].sort()
     const from = `${months[0] ?? "1900-01"}-01`
     const to = `${months[months.length - 1] ?? "1900-01"}-31`
     const active = sql`SELECT a.record_id, json_extract(a.snapshot_json, '$.code') AS code FROM ${accounts} a

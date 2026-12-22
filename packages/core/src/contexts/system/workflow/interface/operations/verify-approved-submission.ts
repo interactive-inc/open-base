@@ -3,6 +3,15 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { ReadSystemApprovalEvidence } from "@open-base/core/system/workflow/interface/operations/read-system-approval-evidence"
 
+type Props = Readonly<{
+  procedure: string | undefined
+  number: number
+  author: string
+  submittedAt: string
+  accountId: string
+  at: Date
+}>
+
 /**
  * 業務の版を確定する前に、申請番号の承認を確かめる。手続き（`<key>@<revision>`）、申請した人、
  * 業務の版を記録した時刻より後の申請、申請した人とも代理とも異なる人の最終の承認を求める。
@@ -10,28 +19,19 @@ import { ReadSystemApprovalEvidence } from "@open-base/core/system/workflow/inte
  * 正本を読めなければ `approval_unavailable`、承認として使えなければ `approval_invalid` を返す。
  */
 export class VerifyApprovedSubmission {
-  constructor(private readonly c: Context) {
+  constructor(protected readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(
-    input: Readonly<{
-      procedure: string | undefined
-      number: number
-      author: string
-      submittedAt: string
-      accountId: string
-      at: Date
-    }>,
-  ) {
-    const procedure = input.procedure
+  async execute(props: Props) {
+    const procedure = props.procedure
     if (!procedure) return new UnavailableError("approval_unavailable")
-    const evidence = await new ReadSystemApprovalEvidence(this.c).execute(input)
+    const evidence = await new ReadSystemApprovalEvidence(this.c).execute(props)
     if (evidence instanceof ApplicationError) return evidence
     const approval = ApprovedSubmission.verify({
       proposal: evidence.proposal,
       decisions: evidence.decisions,
-      author: input.author,
-      submittedAt: input.submittedAt,
+      author: props.author,
+      submittedAt: props.submittedAt,
       procedure,
     })
     if (!approval) return new ConflictError("approval_invalid")

@@ -1,3 +1,5 @@
+type Props = Readonly<{ alias: string; organizationRevision?: string }>
+
 /**
  * `alias` が指す company_resource_revisions の版が、有効な履歴に残る条件を返す。
  *
@@ -9,26 +11,26 @@
  * 渡さない場合は現在までのすべてを使う。候補を会社版で絞るのは利用側の役割とする。
  */
 export class CompanyEffectiveResourceRevisionSql {
-  execute(alias: string, organizationRevision: string | null = null): string {
+  execute(props: Props): string {
     const through = (other: string) =>
-      organizationRevision === null
+      props.organizationRevision === undefined
         ? ""
-        : `AND ${other}.organization_revision <= ${organizationRevision}`
+        : `AND ${other}.organization_revision <= ${props.organizationRevision}`
     const sameResource = (other: string) =>
-      `${other}.organization_id = ${alias}.organization_id
-        AND ${other}.resource_type = ${alias}.resource_type
-        AND ${other}.resource_id = ${alias}.resource_id`
-    return `NOT (${alias}.state = 'void' AND ${alias}.corrects_revision IS NOT NULL)
+      `${other}.organization_id = ${props.alias}.organization_id
+        AND ${other}.resource_type = ${props.alias}.resource_type
+        AND ${other}.resource_id = ${props.alias}.resource_id`
+    return `NOT (${props.alias}.state = 'void' AND ${props.alias}.corrects_revision IS NOT NULL)
     AND NOT EXISTS (
-      SELECT 1 FROM company_resource_revisions AS ${alias}_same_date
-      WHERE ${sameResource(`${alias}_same_date`)}
-        AND ${alias}_same_date.effective_from = ${alias}.effective_from
-        AND ${alias}_same_date.revision > ${alias}.revision ${through(`${alias}_same_date`)}
+      SELECT 1 FROM company_resource_revisions AS ${props.alias}_same_date
+      WHERE ${sameResource(`${props.alias}_same_date`)}
+        AND ${props.alias}_same_date.effective_from = ${props.alias}.effective_from
+        AND ${props.alias}_same_date.revision > ${props.alias}.revision ${through(`${props.alias}_same_date`)}
     )
     AND NOT EXISTS (
-      SELECT 1 FROM company_resource_revisions AS ${alias}_correction
-      WHERE ${sameResource(`${alias}_correction`)}
-        AND ${alias}_correction.corrects_revision = ${alias}.revision ${through(`${alias}_correction`)}
+      SELECT 1 FROM company_resource_revisions AS ${props.alias}_correction
+      WHERE ${sameResource(`${props.alias}_correction`)}
+        AND ${props.alias}_correction.corrects_revision = ${props.alias}.revision ${through(`${props.alias}_correction`)}
     )`
   }
 }

@@ -31,14 +31,30 @@ type Command = Readonly<{
     comment: string | null
   }>
 }>
+type Props = Readonly<{
+  options: OperationOptions
+  authentication: SystemReadAuthentication
+  number: number
+  action: "approve" | "reject"
+  body: Readonly<{
+    decision_target: Readonly<{
+      proposal_version: number
+      proposal_digest: string
+      task_key: string
+      task_round: number
+    }>
+    comment: string | null
+  }>
+}>
+
 /** 同じ人間・判断対象・コメントの再送だけを受理し、資格を再検査して判断する。 */
 export class DecideRecordRetirementAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(options: OperationOptions, input: Command) {
+  async execute(props: Props) {
     try {
-      return await this.decide(options, input)
+      return await this.decide(props.options, props)
     } catch (cause) {
       return new RecordRetirementDecisionError("unavailable", { cause })
     }
@@ -178,12 +194,9 @@ export class DecideRecordRetirementAdapter {
           ...qualification.guards,
           guard(now),
         ])
-        const verified = await new VerifyRecordProcedureReplayAdapter(this.c).execute([
-          ...assertions,
-          ...qualification.guards,
-          guard(now),
-          ...approvalGuards,
-        ])
+        const verified = await new VerifyRecordProcedureReplayAdapter(this.c).execute({
+          assertions: [...assertions, ...qualification.guards, guard(now), ...approvalGuards],
+        })
         if (verified instanceof Error) return new RecordRetirementDecisionError("conflict")
         return { status: proposal.status === "executed" ? "approved" : proposal.status }
       }
@@ -223,7 +236,11 @@ export class DecideRecordRetirementAdapter {
     const command = { ...decision, comment: body.comment, decidedAt: at }
     if (!["approve", "reject", "return"].includes(decision.action))
       return new RecordRetirementDecisionError("unavailable")
-    const approved = await new DecideWorkflowTask(this.c).execute(writer, decision.action, command)
+    const approved = await new DecideWorkflowTask(this.c).execute({
+      writer,
+      action: decision.action,
+      command,
+    })
     if (approved instanceof Error) return new RecordRetirementDecisionError("conflict")
     return { status: approved.caseStatus }
   }

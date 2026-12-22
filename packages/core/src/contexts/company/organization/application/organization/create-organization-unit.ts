@@ -149,7 +149,7 @@ export class CreateOrganizationUnit {
         cause: change,
       })
     }
-    const validation = await this.deps.validator.execute(change)
+    const validation = await this.deps.validator.execute({ change })
     if (validation.kind === "conflict" || validation.kind === "operation_conflict") {
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }

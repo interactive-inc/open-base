@@ -33,14 +33,15 @@ export class ShareholderSubject {
       throw new HTTPException(403, { message: feature + "_reference_forbidden" })
     if (subject.type === "person") {
       const people = new IsKnownPerson(withRevisionAccess(this.c, this.actor))
-      if (!(await people.execute(subject.person_id))) return new NotFoundError("person_not_found")
+      if (!(await people.execute({ id: subject.person_id })))
+        return new NotFoundError("person_not_found")
       const guard = new RequireKnownPerson(c)
-      return [guard.execute(subject.person_id)]
+      return [guard.execute({ id: subject.person_id })]
     }
     const organizations = new IsKnownOrganization(withRevisionAccess(this.c, this.actor))
-    if (!(await organizations.execute(subject.organization_id)))
+    if (!(await organizations.execute({ id: subject.organization_id })))
       return new NotFoundError("organization_not_found")
     const guard = new RequireKnownOrganization(c)
-    return [guard.execute(subject.organization_id)]
+    return [guard.execute({ id: subject.organization_id })]
   }
 }

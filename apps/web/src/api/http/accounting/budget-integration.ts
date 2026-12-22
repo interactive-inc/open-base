@@ -58,7 +58,7 @@ export class BudgetIntegration {
   /** 明細の科目が取り消していない最新の版かを読み、読んだ版を監査に残す。 */
   readonly accounts: BudgetReferences<D1PreparedStatement>["accounts"] = async (accountIds) => {
     this.requireJournal()
-    const read = await new ReadJournalAccounts(this.c).execute(accountIds)
+    const read = await new ReadJournalAccounts(this.c).execute({ accountIds })
     const active = new Set(
       read.accounts.flatMap((account) => (account.status === "active" ? [account.id] : [])),
     )

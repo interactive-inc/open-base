@@ -21,28 +21,30 @@ export class IncidentNotificationAdapter {
   constructor(private readonly c: Context) {}
   publication(input: IncidentReminder, now: Date) {
     const publicationBatch = new SystemNotificationPublicationBatch(this.c)
-    return publicationBatch.execute([
-      {
-        message: {
-          id: this.c.var.uuid(),
-          kind: "incident:deadline_reminded",
-          title: `事故と漏えいの${DEADLINE_LABELS[input.deadline]}は${input.dueOn}です`,
-          body: null,
-          source: { type: "compliance:incident", id: input.incidentId },
-          action: null,
-          resourceScope: null,
-          priority: "high",
-          publicationKey: input.publicationKey,
-          createdAt: now,
-        },
-        deliveries: [
-          {
+    return publicationBatch.execute({
+      inputs: [
+        {
+          message: {
             id: this.c.var.uuid(),
-            recipientAccountId: input.accountId,
-            deliveredAt: now,
+            kind: "incident:deadline_reminded",
+            title: `事故と漏えいの${DEADLINE_LABELS[input.deadline]}は${input.dueOn}です`,
+            body: null,
+            source: { type: "compliance:incident", id: input.incidentId },
+            action: null,
+            resourceScope: null,
+            priority: "high",
+            publicationKey: input.publicationKey,
+            createdAt: now,
           },
-        ],
-      },
-    ])
+          deliveries: [
+            {
+              id: this.c.var.uuid(),
+              recipientAccountId: input.accountId,
+              deliveredAt: now,
+            },
+          ],
+        },
+      ],
+    })
   }
 }

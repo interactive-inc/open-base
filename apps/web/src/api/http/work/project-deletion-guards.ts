@@ -10,6 +10,6 @@ export function projectDeletionGuards(
   c: Context,
 ): ClientProjectDeletionReferences<D1PreparedStatement> {
   return {
-    unreferenced: (projectId) => [new RequireProjectUnreferenced(c).execute(projectId)],
+    unreferenced: (projectId) => [new RequireProjectUnreferenced(c).execute({ projectId })],
   }
 }

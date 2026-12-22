@@ -14,7 +14,7 @@ import { shiftInputSchema } from "@open-base/core/attendance/shift/interface/shi
 import { assetInputSchema } from "@open-base/core/asset/equipment/interface/asset-input"
 import { bookingInputSchema } from "@open-base/core/asset/booking/interface/booking-input"
 import { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
-import { orderInputSchema } from "@open-base/core/commerce/order/interface/order-input"
+import { orderInputSchema } from "@/api/http/commerce/order-input"
 import { contractInputSchema } from "@open-base/core/commerce/contract/interface/contract-input"
 import { purchaseInputSchema } from "@open-base/core/commerce/purchase/interface/purchase-input"
 import { quotationInputSchema } from "@open-base/core/commerce/quotation/interface/quotation-input"

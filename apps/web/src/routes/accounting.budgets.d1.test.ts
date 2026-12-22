@@ -515,7 +515,7 @@ test("予実は確定した版と締めた月の計上した仕訳だけを比�
     debit_yen: 100000,
     credit_yen: 1300000,
   })
-  const heads = await new ReadJournalAccounts(createContext(db)).execute([sales.id])
+  const heads = await new ReadJournalAccounts(createContext(db)).execute({ accountIds: [sales.id] })
   expect(heads.accounts).toMatchObject([
     { id: sales.id, code: "400", normal_side: "credit", status: "active" },
   ])

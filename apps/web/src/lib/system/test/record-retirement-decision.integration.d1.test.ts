@@ -147,8 +147,8 @@ async function fixture() {
         })
       restores.push(() => saving.mockRestore())
     }
-    return new DecideRecordRetirementAdapter(createContext(db)).execute(
-      {
+    return new DecideRecordRetirementAdapter(createContext(db)).execute({
+      options: {
         ...context,
         var: { ...createContext(db).var, ...context.var },
         source: {
@@ -161,29 +161,28 @@ async function fixture() {
           return { ...command(voter), action: "reject", guards: [db.prepare("SELECT 1")] }
         },
       },
-      {
-        authentication: {
-          accountId: voter,
-          tokenVersion: 0,
-          issuedAtMs: 0,
-          expiresAtMs: at.getTime() + 60000,
-          machineCredentialId: null,
-          identityBindingId: null,
-          sessionFamilyId: null,
-        },
-        number: started.number,
-        action: "reject",
-        body: {
-          decision_target: {
-            proposal_version: 1,
-            proposal_digest: started.proposal.digest,
-            task_key: "review",
-            task_round: 1,
-          },
-          comment: null,
-        },
+
+      authentication: {
+        accountId: voter,
+        tokenVersion: 0,
+        issuedAtMs: 0,
+        expiresAtMs: at.getTime() + 60000,
+        machineCredentialId: null,
+        identityBindingId: null,
+        sessionFamilyId: null,
       },
-    )
+      number: started.number,
+      action: "reject",
+      body: {
+        decision_target: {
+          proposal_version: 1,
+          proposal_digest: started.proposal.digest,
+          task_key: "review",
+          task_round: 1,
+        },
+        comment: null,
+      },
+    })
   }
   const coverage = {
     planId: input.plan.id,

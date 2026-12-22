@@ -580,12 +580,14 @@ test("結び付けは人の本人が根拠とともに記録し、相手を確�
     audit: () => [],
   })
   const readLinks = new ReadShareholdersLinkedTo(context)
-  expect(await readLinks.execute(subject)).toEqual([{ shareholder_id: acme.id, link_revision: 1 }])
+  expect(await readLinks.execute({ subject })).toEqual([
+    { shareholder_id: acme.id, link_revision: 1 },
+  ])
   // 結び付けを外す版も人が記録し、前の版を残す。
   await ok(links, { ...link, expected_revision: 1, subject: null, reason: "Wrong company" })
   const after = await ok<{ links: Json[] }>(`${shareholders}/${acme.id}`)
   expect(after.links.map((row) => row.revision)).toEqual([2, 1])
-  expect(await readLinks.execute(subject)).toEqual([])
+  expect(await readLinks.execute({ subject })).toEqual([])
 })
 
 test("閲覧と謄写の請求は受け付けた内容を変えず、拒むのは人の本人が125条3項の事由で記録する", async () => {

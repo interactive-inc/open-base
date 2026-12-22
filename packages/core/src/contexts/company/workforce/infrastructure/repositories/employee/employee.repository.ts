@@ -22,7 +22,7 @@ export class EmployeeRepository {
       try {
         const row = await toD1Statement(
           this.c.env.DB,
-          sql`${new CompanyEmployeeProfileSql().execute(props.asOf)}
+          sql`${new CompanyEmployeeProfileSql().execute({ businessDate: props.asOf })}
            SELECT id, official_name AS officialName, employee_code AS employeeCode, email, phone
            FROM employee_profiles WHERE id = ${props.id}`,
         ).first<{

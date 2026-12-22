@@ -8,6 +8,12 @@ import { toSha256Hex } from "@open-base/core/system/attachment/lib/encryption/to
 
 type OperationOptions = SystemAttachmentStorageContext
 
+type Props = Readonly<{
+  options: OperationOptions
+  attachment: SystemAttachmentRow
+  expectedStatus: "pending" | "linked"
+}>
+
 /** 添付実体を復号し、固定されたメタデータと照合する。呼出側が閲覧資格と保存・開示時の再検査を担う。 */
 export class VerifyAttachmentContentAdapter {
   constructor(private readonly c: Context) {
@@ -15,41 +21,42 @@ export class VerifyAttachmentContentAdapter {
   }
 
   forStorage(options: OperationOptions) {
-    return Object.freeze({ execute: this.execute.bind(this, options) })
+    return Object.freeze({
+      execute: (props: Omit<Props, "options">) => this.execute({ ...props, options }),
+    })
   }
 
-  async execute(
-    options: OperationOptions,
-    attachment: SystemAttachmentRow,
-    expectedStatus: "pending" | "linked",
-  ) {
+  async execute(props: Props) {
     if (
-      attachment.status !== expectedStatus ||
-      attachment.erasedAt !== null ||
-      attachment.wrappedDek === null ||
-      attachment.wrappedDekIv === null
+      props.attachment.status !== props.expectedStatus ||
+      props.attachment.erasedAt !== null ||
+      props.attachment.wrappedDek === null ||
+      props.attachment.wrappedDekIv === null
     )
       return new Error("attachment content is unavailable")
-    const registry = AttachmentKekRegistry.fromEnv(options.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistry.fromEnv(props.options.env.ATTACHMENT_KEKS)
     if (registry instanceof Error) return registry
-    const key = registry.resolve(attachment.kekVersion)
+    const key = registry.resolve(props.attachment.kekVersion)
     if (key instanceof Error) return key
-    const ciphertext = await new AttachmentObjectAdapter(this.c).get(options, attachment.objectKey)
+    const ciphertext = await new AttachmentObjectAdapter(this.c).get(
+      props.options,
+      props.attachment.objectKey,
+    )
     if (ciphertext instanceof Error) return ciphertext
     const content = await decryptAttachment(
       ciphertext,
       {
-        wrappedDek: attachment.wrappedDek,
-        wrappedDekIv: attachment.wrappedDekIv,
-        contentIv: attachment.contentIv,
-        kekVersion: attachment.kekVersion,
+        wrappedDek: props.attachment.wrappedDek,
+        wrappedDekIv: props.attachment.wrappedDekIv,
+        contentIv: props.attachment.contentIv,
+        kekVersion: props.attachment.kekVersion,
       },
       key,
     )
     if (content instanceof Error) return content
     if (
-      content.byteLength !== attachment.byteSize ||
-      (await toSha256Hex(content)) !== attachment.plaintextSha256
+      content.byteLength !== props.attachment.byteSize ||
+      (await toSha256Hex(content)) !== props.attachment.plaintextSha256
     )
       return new Error("attachment content digest or size does not match")
     return content

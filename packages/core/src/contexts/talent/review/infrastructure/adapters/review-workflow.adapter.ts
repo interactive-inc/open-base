@@ -292,10 +292,14 @@ export class ReviewWorkflowAdapter {
       decisionGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...prepared.guards],
       decisionEffects: effects,
     })
-    const result = await new DecideWorkflowTask(this.c).execute(writer, input.action, {
-      ...prepared,
-      comment: command.reason,
-      decidedAt: session.now(),
+    const result = await new DecideWorkflowTask(this.c).execute({
+      writer,
+      action: input.action,
+      command: {
+        ...prepared,
+        comment: command.reason,
+        decidedAt: session.now(),
+      },
     })
     if (result instanceof Error) {
       const replay = await this.revealed(session, sheet.id, command)

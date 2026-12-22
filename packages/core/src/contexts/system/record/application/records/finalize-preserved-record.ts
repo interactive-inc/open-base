@@ -17,9 +17,11 @@ type Deps = SystemAttachmentStorageContext &
   Readonly<{
     verifier: Readonly<{
       execute: (
-        options: OperationOptions,
-        record: PreservedRecordEntity,
-        expectedStatus: "pending" | "linked",
+        props: Readonly<{
+          options: OperationOptions
+          record: PreservedRecordEntity
+          expectedStatus: "pending" | "linked"
+        }>,
       ) => Promise<
         | Error
         | Readonly<{
@@ -116,7 +118,11 @@ export class FinalizePreservedRecord {
     if (authorized instanceof Error) return authorized
     const existing = await this.deps.persistence.find(props)
     if (existing !== null) return existing
-    const verified = await this.deps.verifier.execute(this.deps, props.record, "pending")
+    const verified = await this.deps.verifier.execute({
+      options: this.deps,
+      record: props.record,
+      expectedStatus: "pending",
+    })
     if (verified instanceof Error) {
       const raced = await this.deps.persistence.find(props)
       return raced ?? verified

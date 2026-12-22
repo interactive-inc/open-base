@@ -11,14 +11,16 @@ import {
   type OrgResponsibilityProjectionRow,
 } from "@open-base/core/company/organization/interface/queries/utils"
 
+type Props<TSchedule> = Readonly<{
+  schedules: ReadonlyArray<TSchedule>
+  assignmentRows: ReadonlyArray<OrgAssignmentProjectionRow>
+  responsibilityRows: ReadonlyArray<OrgResponsibilityProjectionRow>
+}>
+
 /** 組織の期間ごとの最新の版を、従業員ごとの履歴に合成する。 */
 export class AttachOrganizationPeriods {
   execute<TSchedule extends WorkforceScheduleProps | WorkforceLifecycleSchedule>(
-    props: Readonly<{
-      schedules: ReadonlyArray<TSchedule>
-      assignmentRows: ReadonlyArray<OrgAssignmentProjectionRow>
-      responsibilityRows: ReadonlyArray<OrgResponsibilityProjectionRow>
-    }>,
+    props: Props<TSchedule>,
   ): ReadonlyArray<TSchedule> {
     const assignmentsByEmployee = new Map<
       OrgAssignmentPeriod["employeeId"],

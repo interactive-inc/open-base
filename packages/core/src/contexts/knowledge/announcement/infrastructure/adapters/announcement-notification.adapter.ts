@@ -21,27 +21,29 @@ export class AnnouncementNotificationAdapter {
     const accountIds = [...new Set(input.accountIds)]
     if (!accountIds.length) return []
     const publicationBatch = new SystemNotificationPublicationBatch(this.c)
-    const statements = publicationBatch.execute([
-      {
-        message: {
-          id: this.c.var.uuid(),
-          kind: `announcement:${input.kind}`,
-          title: input.title,
-          body: null,
-          source: { type: "knowledge:announcement", id: input.announcementId },
-          action: null,
-          resourceScope: null,
-          priority: "normal",
-          publicationKey: `announcement:${input.publicationKey}`,
-          createdAt: at,
+    const statements = publicationBatch.execute({
+      inputs: [
+        {
+          message: {
+            id: this.c.var.uuid(),
+            kind: `announcement:${input.kind}`,
+            title: input.title,
+            body: null,
+            source: { type: "knowledge:announcement", id: input.announcementId },
+            action: null,
+            resourceScope: null,
+            priority: "normal",
+            publicationKey: `announcement:${input.publicationKey}`,
+            createdAt: at,
+          },
+          deliveries: accountIds.map((recipientAccountId) => ({
+            id: this.c.var.uuid(),
+            recipientAccountId,
+            deliveredAt: at,
+          })),
         },
-        deliveries: accountIds.map((recipientAccountId) => ({
-          id: this.c.var.uuid(),
-          recipientAccountId,
-          deliveredAt: at,
-        })),
-      },
-    ])
+      ],
+    })
     if (statements instanceof Error)
       return new UnavailableError("announcement_notification_unavailable", undefined, {
         cause: statements,

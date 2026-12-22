@@ -41,15 +41,30 @@ type Command = Readonly<{
       }>
 }>
 
+type Props = Readonly<{
+  options: OperationOptions
+  authentication: SystemReadAuthentication
+  procedureKey: ProcedureKey
+  conditions: z.infer<typeof recordPreservationRequestSchema>
+  revision:
+    | Readonly<{ mode: "create"; idempotencyKey: string }>
+    | Readonly<{
+        mode: "resubmit"
+        number: number
+        previousVersion: number
+        previousDigest: string
+      }>
+}>
+
 /** 原記録と解決済み資格を固定し、初回提出・再提出・再送を同じ条件で扱う。 */
 export class SubmitRecordPreservationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(options: OperationOptions, input: Command) {
+  async execute(props: Props) {
     try {
-      return await this.submit(options, input)
+      return await this.submit(props.options, props)
     } catch (cause) {
       return new RecordPreservationSubmissionError("unavailable", { cause })
     }
@@ -221,11 +236,11 @@ export class SubmitRecordPreservationAdapter {
       at,
     })
     if (finalization instanceof Error) return new RecordPreservationSubmissionError("invalid")
-    const verified = await new VerifyPreservedRecordContentAdapter(this.c).execute(
+    const verified = await new VerifyPreservedRecordContentAdapter(this.c).execute({
       options,
-      finalization.record,
-      "pending",
-    )
+      record: finalization.record,
+      expectedStatus: "pending",
+    })
     if (verified instanceof Error) return new RecordPreservationSubmissionError("unavailable")
     const guards = proof.assertions(options.var.now())
     if (guards instanceof Error) return new RecordPreservationSubmissionError("forbidden")

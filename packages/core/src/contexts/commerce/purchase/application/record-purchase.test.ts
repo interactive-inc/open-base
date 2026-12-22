@@ -62,15 +62,9 @@ function dependencies(accountId: string = requester) {
       return { approval: approvalFor(PurchaseEntity.approvalPayload(requested)!), guard }
     },
   })
-  const deps = {
-    accountId,
-    at: new Date("2026-05-10T00:00:00Z"),
-    procedure: "test",
-    approval,
-    onApproved: () => {},
-    references: () => [reference],
-  }
-  return { deps, calls }
+  const deps = { approval, references: () => [reference] }
+  const request = { accountId, at: new Date("2026-05-10T00:00:00Z"), procedure: "test" }
+  return { deps, request, calls }
 }
 
 function requestSnapshot() {
@@ -85,13 +79,14 @@ function requestSnapshot() {
 
 test("依頼は取引先と契約の照合を同じバッチに並べて保存する", async () => {
   const { repository, saved } = fake({})
-  const { deps, calls } = dependencies()
+  const { deps, request, calls } = dependencies()
   expect(
     await new RecordPurchase(unitContext, {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
       ...deps,
     }).execute({
       ...requested,
+      ...request,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
@@ -105,7 +100,7 @@ test("依頼は取引先と契約の照合を同じバッチに並べて保存�
 test("発注は依頼した人と依頼の版の時刻で承認を確かめ、承認の照合を先に並べる", async () => {
   const latest = requestSnapshot()
   const { repository, saved } = fake({ latest, recordedAt: "2026-05-01T00:00:00Z" })
-  const { deps, calls } = dependencies(crypto.randomUUID())
+  const { deps, request, calls } = dependencies(crypto.randomUUID())
   const command = ordered()
   expect(
     await new RecordPurchase(unitContext, {
@@ -113,6 +108,7 @@ test("発注は依頼した人と依頼の版の時刻で承認を確かめ、�
       ...deps,
     }).execute({
       ...command,
+      ...request,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
@@ -143,6 +139,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
       ...never,
     }).execute({
       ...requested,
+      ...dependencies().request,
       key: "key",
     }),
   ).toEqual({
@@ -156,6 +153,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
     }).execute({
       ...requested,
       name: "Other",
+      ...dependencies().request,
       key: "key",
     }),
     ConflictError,
@@ -178,6 +176,7 @@ test("古い版を前提にした書込みは承認を確かめる前に競合�
       ...deps,
     }).execute({
       ...ordered(),
+      ...dependencies().request,
       key: "key",
     }),
     ConflictError,

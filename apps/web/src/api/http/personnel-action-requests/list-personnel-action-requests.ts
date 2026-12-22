@@ -16,6 +16,11 @@ type Filters = Readonly<{
   limit: number
 }>
 
+type Props = Readonly<{
+  session: CompanySessionValue
+  filters: Filters
+}>
+
 /** Company申請とSystemの判断状態を、現在の参加者scopeで一覧へ合成する。 */
 export class ListPersonnelActionRequests {
   constructor(private readonly c: Context) {
@@ -23,8 +28,7 @@ export class ListPersonnelActionRequests {
   }
 
   async execute(
-    session: CompanySessionValue,
-    filters: Filters,
+    props: Props,
   ): Promise<ReadonlyArray<PersonnelActionRequestRecord> | UnexpectedError> {
     try {
       const rows = await listCompanyPersonnelActionRequests(this.c)
@@ -34,8 +38,8 @@ export class ListPersonnelActionRequests {
       const workflowReferences = new ReadSystemWorkflowReferences(this.c)
       const workflows = await workflowReferences.readSystemWorkflowReferences({
         numbers: rows.map((row) => row.application_id),
-        actorAccountId: session.accountId,
-        includeAll: session.hasPermission("employee:lifecycle:read:all"),
+        actorAccountId: props.session.accountId,
+        includeAll: props.session.hasPermission("employee:lifecycle:read:all"),
         at: new Date(this.c.env.NOW ?? Date.now()),
       })
       if (workflows instanceof Error) {
@@ -66,7 +70,10 @@ export class ListPersonnelActionRequests {
           row.target_employee_id === null ? row.target_employee_name : target?.officialName
         if (targetCode == null || targetName == null || requester?.employeeCode == null)
           return new UnexpectedError("人事変更申請の人物情報を取得できません")
-        if (filters.targetEmployeeCode !== undefined && targetCode !== filters.targetEmployeeCode)
+        if (
+          props.filters.targetEmployeeCode !== undefined &&
+          targetCode !== props.filters.targetEmployeeCode
+        )
           continue
         const action = personnelActionInputSchema.safeParse(JSON.parse(row.payload_json))
         if (
@@ -86,7 +93,7 @@ export class ListPersonnelActionRequests {
               : workflow.status === "approved" || workflow.status === "executed"
                 ? "approved"
                 : "rejected"
-        if (filters.status !== undefined && filters.status !== status) continue
+        if (props.filters.status !== undefined && props.filters.status !== status) continue
         requests.push({
           id: row.id,
           applicationId: row.application_id,
@@ -112,7 +119,7 @@ export class ListPersonnelActionRequests {
           appliedActionId: row.applied_action_id,
           withdrawnAt: row.withdrawn_at,
         })
-        if (requests.length === filters.limit) break
+        if (requests.length === props.filters.limit) break
       }
       return requests
     } catch (cause) {

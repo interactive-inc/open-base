@@ -83,7 +83,7 @@ export class CurrentOrganizationReadModelAdapter {
         organization: new ReadOrganizationUnits(this.c),
         workforce: new ReadOrganizationWorkforceSnapshot(this.c),
         reporting: new CompanyReportingRelationsReadAdapter(this.c),
-      }).execute(CalendarDateValue.restore(businessDate))
+      }).execute({ asOf: CalendarDateValue.restore(businessDate) })
       if (snapshot.kind !== "found") {
         return new CompanyUnavailableError(
           "Company organization snapshotを安全に解決できません",

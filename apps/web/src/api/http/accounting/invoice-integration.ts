@@ -106,7 +106,7 @@ export class InvoiceIntegration {
   /** 確定して取り消していない受注の合意した条件。 */
   readonly order = async (id: string) => {
     this.requires("order", "order:read")
-    return new ReadOrderAgreement(this.c).execute(id)
+    return new ReadOrderAgreement(this.c).execute({ id })
   }
 
   /**
@@ -120,28 +120,34 @@ export class InvoiceIntegration {
     const { counterparty, contact, basis, issuedOn: issued_on, issuer, status } = invoice
     this.requires("counterparty", "counterparty:read")
     const statements = [
-      new RequireActiveParty(this.c).execute(counterparty.id, "customer", issued_on),
-      new RequireCustomerVersion(this.c).execute(
-        counterparty.id,
-        counterparty.revision,
-        counterparty.name,
-      ),
+      new RequireActiveParty(this.c).execute({
+        id: counterparty.id,
+        role: "customer",
+        date: issued_on,
+      }),
+      new RequireCustomerVersion(this.c).execute({
+        id: counterparty.id,
+        revision: counterparty.revision,
+        name: counterparty.name,
+      }),
     ]
     if (contact !== null) {
       this.requires("contact", "contact:read")
       const subject = await new ReadCounterpartySubject(
         withRevisionAccess(this.c, this.actor),
-      ).execute(counterparty.id)
+      ).execute({ id: counterparty.id })
       if (subject === null) throw new HTTPException(404, { message: "counterparty_not_found" })
       if (
-        !(await new IsSubjectContact(withRevisionAccess(this.c, this.actor)).execute(
+        !(await new IsSubjectContact(withRevisionAccess(this.c, this.actor)).execute({
           contact,
           subject,
-          issued_on,
-        ))
+          on: issued_on,
+        }))
       )
         throw new HTTPException(409, { message: "invoice_contact_mismatch" })
-      statements.push(new RequireSubjectContact(this.c).execute(contact, subject, issued_on))
+      statements.push(
+        new RequireSubjectContact(this.c).execute({ contact, subject, on: issued_on }),
+      )
     }
     if (status === "issued")
       statements.push(new RequireTaxProfileVersion(this.c).execute(issuer.profile))
@@ -150,8 +156,16 @@ export class InvoiceIntegration {
     const contract = { id: basis.contract_id, revision: basis.contract_revision }
     return [
       ...statements,
-      new RequireActiveContract(this.c).execute(contract, counterparty.id, basis.period.starts_on),
-      new RequireActiveContract(this.c).execute(contract, counterparty.id, basis.period.ends_on),
+      new RequireActiveContract(this.c).execute({
+        contract,
+        counterpartyId: counterparty.id,
+        date: basis.period.starts_on,
+      }),
+      new RequireActiveContract(this.c).execute({
+        contract,
+        counterpartyId: counterparty.id,
+        date: basis.period.ends_on,
+      }),
     ]
   }
 
@@ -161,11 +175,11 @@ export class InvoiceIntegration {
     this.requires("counterparty", "counterparty:read")
     const { counterparty } = payment
     return [
-      new RequireCustomerVersion(this.c).execute(
-        counterparty.id,
-        counterparty.revision,
-        counterparty.name,
-      ),
+      new RequireCustomerVersion(this.c).execute({
+        id: counterparty.id,
+        revision: counterparty.revision,
+        name: counterparty.name,
+      }),
     ]
   }
 }

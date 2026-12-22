@@ -164,7 +164,7 @@ function direct(db: D1Database, owner: Person) {
     areActiveEmployees: async () => true,
     isOpenProject: async () => true,
     requireOpenProject: (projectId: string) =>
-      new RequireOpenProject(createContext(db)).execute(projectId),
+      new RequireOpenProject(createContext(db)).execute({ projectId }),
   }
   return { repository, preparation }
 }

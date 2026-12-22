@@ -1,6 +1,10 @@
 import { sql, type SQL } from "drizzle-orm"
 import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 
+type Props = Readonly<{
+  businessDate: string
+}>
+
 /**
  * businessDate の会社営業日に、従業員ごとの正本から氏名、従業員 code、連絡先を読む CTE を返す。
  *
@@ -13,18 +17,18 @@ import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/rev
  * 利用側は最後の CTE `employee_profiles` に対して SELECT を続ける。
  */
 export class CompanyEmployeeProfileSql {
-  execute(businessDate: string): SQL {
+  execute(props: Props): SQL {
     return sql`WITH ranked_profiles AS (
     SELECT resource.*, row_number() OVER (
       PARTITION BY organization_id, resource_type, resource_id
-      ORDER BY CASE WHEN effective_from <= ${businessDate} AND (effective_to IS NULL OR ${businessDate} < effective_to)
+      ORDER BY CASE WHEN effective_from <= ${props.businessDate} AND (effective_to IS NULL OR ${props.businessDate} < effective_to)
           THEN 0 ELSE 1 END,
         effective_from DESC, revision DESC) AS profile_rank
     FROM company_resource_revisions AS resource
     WHERE resource_type IN ('person', 'employee')
       AND ${
         // 版の選び方は別名だけを埋め込む固定の条件。値を含まない。
-        sql.raw(new CompanyEffectiveResourceRevisionSql().execute("resource"))
+        sql.raw(new CompanyEffectiveResourceRevisionSql().execute({ alias: "resource" }))
       }
   ),
   profiles AS (SELECT * FROM ranked_profiles WHERE profile_rank = 1 AND state = 'active'),

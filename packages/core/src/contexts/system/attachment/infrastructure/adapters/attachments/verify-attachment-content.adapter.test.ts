@@ -34,7 +34,11 @@ test("一般添付の実バイトを検証し、欠落・改変・サイズ不�
   }
   const verify = (attachment: SystemAttachmentRow) => {
     const app = systemFactory.createApp().get("/verify", async (c) => {
-      const content = await new VerifyAttachmentContentAdapter(c).execute(c, attachment, "linked")
+      const content = await new VerifyAttachmentContentAdapter(c).execute({
+        options: c,
+        attachment,
+        expectedStatus: "linked",
+      })
       if (content instanceof Error) return c.json({ error: "unavailable" }, 409)
       return c.json({ bytes: [...content] })
     })

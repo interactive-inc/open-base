@@ -70,32 +70,34 @@ export class EmployeeNotificationAdapter {
     // 通知と配送は一件ずつ対応するため、同じ UUID を両方の主キーに使う。
     const notificationId = crypto.randomUUID()
     const publicationBatch = new SystemNotificationPublicationBatch(this.c)
-    const statements = publicationBatch.execute([
-      {
-        message: {
-          id: notificationId,
-          kind: `company:${props.kind}`,
-          title: props.title,
-          body: props.body,
-          source: {
-            type: "company:notification.source",
-            id: JSON.stringify({ domain: props.sourceDomain, id: props.sourceId }),
-          },
-          action: null,
-          resourceScope: null,
-          priority: "normal",
-          publicationKey: null,
-          createdAt,
-        },
-        deliveries: [
-          {
+    const statements = publicationBatch.execute({
+      inputs: [
+        {
+          message: {
             id: notificationId,
-            recipientAccountId: recipientAccountId.data,
-            deliveredAt: createdAt,
+            kind: `company:${props.kind}`,
+            title: props.title,
+            body: props.body,
+            source: {
+              type: "company:notification.source",
+              id: JSON.stringify({ domain: props.sourceDomain, id: props.sourceId }),
+            },
+            action: null,
+            resourceScope: null,
+            priority: "normal",
+            publicationKey: null,
+            createdAt,
           },
-        ],
-      },
-    ])
+          deliveries: [
+            {
+              id: notificationId,
+              recipientAccountId: recipientAccountId.data,
+              deliveredAt: createdAt,
+            },
+          ],
+        },
+      ],
+    })
     if (statements instanceof Error) return statements
     const batch = [...(options.guards ?? []), ...statements]
 

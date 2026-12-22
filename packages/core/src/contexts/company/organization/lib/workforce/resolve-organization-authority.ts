@@ -28,6 +28,12 @@ export type ResolveOrganizationAuthorityResult =
     }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
+type Props = Readonly<{
+  subjectEmployeeId: EmployeeId | null
+  criteria: ReadonlyArray<OrganizationalAuthorityCriterion>
+  asOf: CalendarDate
+}>
+
 /** 同一organization revisionの全Workforce stateからCompany組織資格を解決する。 */
 export class ResolveOrganizationAuthority {
   constructor(
@@ -40,15 +46,11 @@ export class ResolveOrganizationAuthority {
     Object.freeze(this)
   }
 
-  async execute(
-    props: Readonly<{
-      subjectEmployeeId: EmployeeId | null
-      criteria: ReadonlyArray<OrganizationalAuthorityCriterion>
-      asOf: CalendarDate
-    }>,
-  ): Promise<ResolveOrganizationAuthorityResult> {
+  async execute(props: Props): Promise<ResolveOrganizationAuthorityResult> {
     try {
-      const snapshot = await new ReadOrganizationWorkforceState(this.ports).execute(props.asOf)
+      const snapshot = await new ReadOrganizationWorkforceState(this.ports).execute({
+        asOf: props.asOf,
+      })
       if (snapshot.kind !== "found") return snapshot
 
       const resolution = new ResolveOrganizationalAuthorityService().resolve({

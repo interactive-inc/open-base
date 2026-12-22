@@ -7,6 +7,11 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 /** 一度に読む記載の上限。 */
 export const MAX_SHAREHOLDER_REFERENCES = 1000
 
+type Props = Readonly<{
+  ids: ReadonlyArray<string>
+  on: string
+}>
+
 /**
  * 株主名簿の記載ごとに、ある日に有効な版の番号を読む。有効日がその日以前の版のうち最後の版で、その日に記載が無ければ
  * 返さない。他の業務が株主を指すときに、その日の版を固定するための公開の読み取りで、氏名と住所は返さない。識別子の一覧は
@@ -16,8 +21,8 @@ export class ReadShareholderRevisionsOn {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(ids: ReadonlyArray<string>, on: string) {
-    const unique = [...new Set(ids)]
+  async execute(props: Props) {
+    const unique = [...new Set(props.ids)]
     if (unique.length === 0) return new Map<string, number>()
     if (unique.length > MAX_SHAREHOLDER_REFERENCES) throw new Error("too many shareholders")
     const result = (
@@ -33,7 +38,7 @@ export class ReadShareholderRevisionsOn {
             .where(
               and(
                 sql`${shareholders.recordId} IN (SELECT value FROM json_each(${JSON.stringify(unique)}))`,
-                sql`json_extract(${shareholders.snapshotJson}, '$.effective_on') <= ${on}`,
+                sql`json_extract(${shareholders.snapshotJson}, '$.effective_on') <= ${props.on}`,
               ),
             )
             .groupBy(shareholders.recordId),

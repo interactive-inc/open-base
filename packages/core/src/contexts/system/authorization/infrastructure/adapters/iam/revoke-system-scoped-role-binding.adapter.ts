@@ -4,7 +4,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 import type { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 
-type OperationOptions = Readonly<{
+type Props = Readonly<{
   actorAccountId: string
   targetAccountId: string
   binding: RoleBindingEntity
@@ -75,9 +75,9 @@ export class RevokeSystemScopedRoleBindingAdapter {
   }
 
   async execute(
-    options: OperationOptions,
+    props: Props,
   ): Promise<"revoked" | "already_revoked" | "forbidden" | "not_found" | "last_manager" | Error> {
-    const c = options
+    const c = props
     const now = c.now.getTime()
     try {
       const statements = [

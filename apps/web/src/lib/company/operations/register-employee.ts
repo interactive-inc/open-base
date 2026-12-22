@@ -43,6 +43,17 @@ type Deps = Readonly<{
   enrollment: SystemPasskeyEnrollmentAdapter
 }>
 
+type Props = {
+  action: Extract<PersonnelActionInput, { kind: "hire" }>
+  expectedCompanyRevision?: number
+  email: string
+  password?: string
+  oidcSubject?: string
+  roleKey: "member" | "manager" | "hr" | "root"
+  idempotencyKey: string
+  now: Date
+}
+
 /**
  * Company採用、System Account、選択したIdentity、Role、両者のlinkを一つのD1 batchで作る。
  * パスキー方式では登録用の招待も同時に作る。
@@ -85,16 +96,7 @@ export class RegisterEmployee {
     Object.freeze(this)
   }
 
-  async execute(input: {
-    action: Extract<PersonnelActionInput, { kind: "hire" }>
-    expectedCompanyRevision?: number
-    email: string
-    password?: string
-    oidcSubject?: string
-    roleKey: "member" | "manager" | "hr" | "root"
-    idempotencyKey: string
-    now: Date
-  }): Promise<
+  async execute(props: Props): Promise<
     | {
         code: string
         name: string
@@ -122,7 +124,7 @@ export class RegisterEmployee {
       )
     }
     if (
-      input.roleKey !== BASELINE_REGISTRATION_ROLE_KEY &&
+      props.roleKey !== BASELINE_REGISTRATION_ROLE_KEY &&
       !session.hasPermission("employee:assign_role")
     ) {
       return new ForbiddenError("このRoleを割り当てる権限がありません", "forbidden")
@@ -130,51 +132,51 @@ export class RegisterEmployee {
     const method = readSignInMethod(this.c.env)
     if (method === null)
       return new ValidationError("認証方式の設定が不正です", "invalid_sign_in_method")
-    if (method === "oidc" && !input.oidcSubject?.trim())
+    if (method === "oidc" && !props.oidcSubject?.trim())
       return new ValidationError("外部認証の主体が必要です", "identity_subject_required")
-    if (method !== "password" && input.password !== undefined)
+    if (method !== "password" && props.password !== undefined)
       return new ValidationError("この方式ではパスワードを使いません", "unexpected_password")
-    if (method !== "oidc" && input.oidcSubject !== undefined)
+    if (method !== "oidc" && props.oidcSubject !== undefined)
       return new ValidationError("この方式では外部認証の主体を使いません", "unexpected_subject")
     const roleDirectory = new OpenRoleDirectory(this.c)
     const roles = await roleDirectory.findMany()
     if (roles instanceof Error) {
       return new UnexpectedError("System Roleを取得できません", { cause: roles })
     }
-    const role = roles.find((candidate) => candidate.key === `company:${input.roleKey}`)
+    const role = roles.find((candidate) => candidate.key === `company:${props.roleKey}`)
     if (role === undefined) return new ValidationError("Roleが見つかりません", "role_not_found")
     if (!role.permissionKeys.every((permission) => session.hasPermission(permission))) {
       return new ForbiddenError("保持していない権限を含むRoleは割り当てられません", "forbidden")
     }
     const payloadFingerprint = await new FingerprintPersonnelActionService().fingerprint(
-      `prospective:${input.action.employeeCode}`,
-      input.action,
-      input.expectedCompanyRevision,
+      `prospective:${props.action.employeeCode}`,
+      props.action,
+      props.expectedCompanyRevision,
     )
     const registrationReplayInput = {
-      idempotencyKey: input.idempotencyKey,
+      idempotencyKey: props.idempotencyKey,
       payloadFingerprint,
       actorAccountId: session.accountId,
-      employeeCode: input.action.employeeCode,
-      employeeName: input.action.employeeName,
-      email: input.email,
-      roleKey: input.roleKey,
+      employeeCode: props.action.employeeCode,
+      employeeName: props.action.employeeName,
+      email: props.email,
+      roleKey: props.roleKey,
       provider: method,
       subject:
         method === "passkey"
           ? null
           : method === "password"
-            ? input.email.toLowerCase()
-            : input.oidcSubject!,
-      departmentName: input.action.departmentCode ?? null,
-      positionTitle: input.action.positionTitle ?? null,
+            ? props.email.toLowerCase()
+            : props.oidcSubject!,
+      departmentName: props.action.departmentCode ?? null,
+      positionTitle: props.action.positionTitle ?? null,
     } as const
     const replay = await this.findCompletedRegistration(registrationReplayInput)
     if (replay instanceof ApplicationError) return replay
     if (replay !== null) return replay
     const [existingEmployee, existingIdentity] = await Promise.all([
-      this.deps.employees.findByCode(input.action.employeeCode),
-      this.deps.provisioning.hasRegisteredEmail(input.email),
+      this.deps.employees.findByCode(props.action.employeeCode),
+      this.deps.provisioning.hasRegisteredEmail(props.email),
     ])
     if (existingEmployee instanceof Error) {
       return new UnexpectedError("従業員コードを検査できません", { cause: existingEmployee })
@@ -197,11 +199,11 @@ export class RegisterEmployee {
     const prepared = await this.deps.completion.prepare({
       session,
       employeeId: null,
-      input: input.action,
+      input: props.action,
       sourceApplicationId: null,
-      idempotencyKey: input.idempotencyKey,
+      idempotencyKey: props.idempotencyKey,
       requestedByEmployeeId: session.employeeId,
-      expectedCompanyRevision: input.expectedCompanyRevision,
+      expectedCompanyRevision: props.expectedCompanyRevision,
       expectedEmployeeRevision: 0,
       expectedOrganizationRevision: organizationRevision,
       expectedPayloadFingerprint: payloadFingerprint,
@@ -213,7 +215,7 @@ export class RegisterEmployee {
     }
     let passwordHash: string | null = null
     if (method === "password") {
-      const password = SystemPasswordValue.create(input.password ?? "")
+      const password = SystemPasswordValue.create(props.password ?? "")
       if (!(password instanceof SystemPasswordValue))
         return new ValidationError("パスワードの形式が不正です", "invalid_password")
       const pepper = this.c.env.PEPPER_SECRET
@@ -226,15 +228,15 @@ export class RegisterEmployee {
         ? ({ provider: method } as const)
         : {
             provider: method,
-            subject: method === "password" ? input.email.toLowerCase() : input.oidcSubject!,
+            subject: method === "password" ? props.email.toLowerCase() : props.oidcSubject!,
             passwordHash,
           }
     const system = this.deps.provisioning.prepare({
       actorAccountId: session.accountId,
       ...identity,
-      email: input.email,
+      email: props.email,
       roleId: role.id,
-      now: input.now,
+      now: props.now,
     })
     if (system instanceof Error) {
       return new UnexpectedError("System Accountを準備できません", { cause: system })
@@ -246,7 +248,7 @@ export class RegisterEmployee {
         identityId: system.identityId,
         reason: "provisioning",
         issuedByAccountId: session.accountId,
-        now: input.now,
+        now: props.now,
       })
     }
     if (enrollment instanceof Error) {
@@ -256,7 +258,7 @@ export class RegisterEmployee {
       ...prepared.persistence,
       prospectiveEmployee: {
         ...prepared.persistence.prospectiveEmployee!,
-        email: input.email,
+        email: props.email,
         accountId: system.accountId,
       },
     }
@@ -273,8 +275,8 @@ export class RegisterEmployee {
         this.deps.profile.prepare({
           organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
           accountId: system.accountId,
-          displayName: input.action.employeeName,
-          at: input.now.getTime(),
+          displayName: props.action.employeeName,
+          at: props.now.getTime(),
         }),
         ...system.identityStatements,
         ...(enrollment?.statements ?? []),
@@ -301,12 +303,12 @@ export class RegisterEmployee {
       return new UnexpectedError("従業員を登録できません", { cause })
     }
     return {
-      code: input.action.employeeCode,
-      name: input.action.employeeName,
-      departmentName: input.action.departmentCode ?? null,
-      positionTitle: input.action.positionTitle ?? null,
-      email: input.email,
-      role: input.roleKey,
+      code: props.action.employeeCode,
+      name: props.action.employeeName,
+      departmentName: props.action.departmentCode ?? null,
+      positionTitle: props.action.positionTitle ?? null,
+      email: props.email,
+      role: props.roleKey,
       replayed: false,
       passkeyEnrollment:
         enrollment === null ? null : { token: enrollment.token, expiresAt: enrollment.expiresAt },

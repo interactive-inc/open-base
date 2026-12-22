@@ -4,6 +4,7 @@ import {
   inspectSingleRole,
   compareWithPending,
   inspectBorrowedShapes,
+  inspectExecuteProps,
 } from "./check-code-structure"
 
 test("処理を二つ公開するファイルを断り、添えた型、定数、スキーマと多重定義は許す", () => {
@@ -40,6 +41,20 @@ test("引数の型の公開と、domainの外でのクラスのschemaの利用�
   expect(inspectBorrowedShapes(value, "type Props = {}")).toEqual([])
   expect(inspectBorrowedShapes(route, `${imported}use(OrderValue.schema)`)).toHaveLength(1)
   expect(inspectBorrowedShapes(route, `${imported}new OrderValue({})`)).toEqual([])
+})
+
+test("executeは props: Props を一つだけ受け取る", () => {
+  const inspect = (parameters: string) =>
+    inspectExecuteProps("a.ts", `class A { async execute(${parameters}) {} }`)
+  for (const allowed of ["", "props: Props", "props: Props<T>"])
+    expect(inspect(allowed)).toEqual([])
+  for (const rejected of [
+    "id: string",
+    "input: Props",
+    "props: { id: string }",
+    "props: Props, at: Date",
+  ])
+    expect(inspect(rejected)).toHaveLength(1)
 })
 
 test("未対応の一覧は減る方向にだけ動く", () => {

@@ -22,7 +22,7 @@ test("対応が一意でも資格の照会に失敗したら本人として扱�
       },
       eligibility,
     )
-    expect((await operation.execute({ kind: "by_account", accountId })).kind).toBe(
+    expect((await operation.execute({ query: { kind: "by_account", accountId } })).kind).toBe(
       records.length === 1 ? "unavailable" : "invalid_link",
     )
   }

@@ -91,8 +91,8 @@ export class ExpenseIntegration {
       this.requires("counterparty", "counterparty:read")
       const { id, revision, name } = payee.counterparty
       statements.push(
-        new RequireActiveParty(this.c).execute(id, "supplier", spent_on),
-        new RequireCustomerVersion(this.c).execute(id, revision, name),
+        new RequireActiveParty(this.c).execute({ id, role: "supplier", date: spent_on }),
+        new RequireCustomerVersion(this.c).execute({ id, revision, name }),
       )
     }
     if (!expense.addedEvidence.length) return statements

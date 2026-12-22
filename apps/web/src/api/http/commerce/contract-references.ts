@@ -37,13 +37,19 @@ export class ContractReferences {
     const id = contract.counterpartyId
     return [
       ...(counterpartyCheck === "active"
-        ? [new RequireActiveParty(this.c).execute(id, contract.counterpartyRole, this.date)]
+        ? [
+            new RequireActiveParty(this.c).execute({
+              id,
+              role: contract.counterpartyRole,
+              date: this.date,
+            }),
+          ]
         : []),
-      new RequireCustomerVersion(this.c).execute(
+      new RequireCustomerVersion(this.c).execute({
         id,
-        contract.counterpartyRevision,
-        contract.counterpartyName,
-      ),
+        revision: contract.counterpartyRevision,
+        name: contract.counterpartyName,
+      }),
     ]
   }
   readonly requireDocuments = async (contract: ContractEntity) => {

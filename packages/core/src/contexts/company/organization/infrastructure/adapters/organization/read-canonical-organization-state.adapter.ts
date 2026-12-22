@@ -32,7 +32,7 @@ export class ReadCanonicalOrganizationStateAdapter {
       organization: new ReadOrganizationUnits(this.c),
       workforce: new ReadOrganizationWorkforceSnapshot(this.c),
       reporting: new CompanyReportingRelationsReadAdapter(this.c),
-    }).execute(CalendarDateValue.restore(businessDate))
+    }).execute({ asOf: CalendarDateValue.restore(businessDate) })
     if (result.kind === "unavailable") {
       return new CompanyUnavailableError(
         "Company組織snapshotを読み出せません",

@@ -28,6 +28,11 @@ export type ReadWorkforceStateResult =
   | Readonly<{ kind: "invalid_organization"; error: OrganizationInvariantViolation }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
+type Props = {
+  employeeId: EmployeeId
+  asOf: CalendarDate
+}
+
 /** 製品固有の永続化をportの外へ閉じ、Companyの基準日時点状態を読む。 */
 export class ReadWorkforceState {
   constructor(
@@ -39,10 +44,7 @@ export class ReadWorkforceState {
     Object.freeze(this)
   }
 
-  async execute(props: {
-    employeeId: EmployeeId
-    asOf: CalendarDate
-  }): Promise<ReadWorkforceStateResult> {
+  async execute(props: Props): Promise<ReadWorkforceStateResult> {
     let organization
     let loaded: WorkforceLifecycleReadPortResult
     try {

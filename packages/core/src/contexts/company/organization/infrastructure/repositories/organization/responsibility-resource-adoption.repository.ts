@@ -174,7 +174,7 @@ export class ResponsibilityResourceAdoptionRepository {
       responsibilities: responsibilities.map((entry) => entry.period),
     })
     if (change instanceof Error) return this.invalid(change)
-    const validation = await new ValidateOrganizationChange(this.c).execute(change)
+    const validation = await new ValidateOrganizationChange(this.c).execute({ change })
     if (validation.kind === "conflict" || validation.kind === "operation_conflict")
       return this.conflict()
     if (validation.kind === "invalid") return this.invalid(validation.error)

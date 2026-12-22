@@ -72,7 +72,7 @@ export class FixedAssetIntegration {
   /** 日付を含む仕訳の期間を締めていなければ、保存の時まで締めないことを確かめる文。 */
   readonly openPeriod: FixedAssetReferences<D1PreparedStatement>["openPeriod"] = async (date) => {
     this.requireJournal()
-    const closure = await new ReadJournalDateClosure(this.c).execute(date)
+    const closure = await new ReadJournalDateClosure(this.c).execute({ date })
     return closure.closed_periods.length > 0 ? "closed" : closure.guard
   }
 

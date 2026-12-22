@@ -2,18 +2,23 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+type Props = Readonly<{
+  id: string
+  guards: readonly D1PreparedStatement[]
+}>
+
 export class RequireOutboundConnector {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(id: string, guards: readonly D1PreparedStatement[]) {
+  async execute(props: Props) {
     const db = this.c.env.DB
-    const condition = this.outboundConnector(id)
+    const condition = this.outboundConnector(props.id)
 
     const result = (
       await db.batch<{ revision: number }>([
         toD1Statement(db, sql`SELECT revision FROM system_connectors WHERE ${condition}`),
-        ...guards,
+        ...props.guards,
       ])
     )[0]
     const current = result?.results[0]

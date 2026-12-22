@@ -10,9 +10,9 @@ import { RequireOfferingUnreferencedByProjects } from "@open-base/core/work/proj
  */
 export function offeringDeletionGuards(c: Context) {
   return (offeringId: string) => [
-    new RequireOfferingUnreferencedByInventory(c).execute(offeringId),
-    new RequireOfferingUnreferencedByQuotations(c).execute(offeringId),
-    new RequireOfferingUnreferencedByOrders(c).execute(offeringId),
-    new RequireOfferingUnreferencedByProjects(c).execute(offeringId),
+    new RequireOfferingUnreferencedByInventory(c).execute({ offeringId }),
+    new RequireOfferingUnreferencedByQuotations(c).execute({ offeringId }),
+    new RequireOfferingUnreferencedByOrders(c).execute({ offeringId }),
+    new RequireOfferingUnreferencedByProjects(c).execute({ offeringId }),
   ]
 }

@@ -54,34 +54,36 @@ export class CounterpartyReferences {
       isKnownSubject: async (subject) => {
         this.allow(subject)
         return subject.type === "organization"
-          ? new IsKnownOrganization(withRevisionAccess(this.c, this.actor)).execute(subject.id)
-          : new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute(subject.id)
+          ? new IsKnownOrganization(withRevisionAccess(this.c, this.actor)).execute({
+              id: subject.id,
+            })
+          : new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute({ id: subject.id })
       },
       requireKnownSubject: (subject) => {
         this.allow(subject)
         return subject.type === "organization"
-          ? new RequireKnownOrganization(this.c).execute(subject.id)
-          : new RequireKnownPerson(this.c).execute(subject.id)
+          ? new RequireKnownOrganization(this.c).execute({ id: subject.id })
+          : new RequireKnownPerson(this.c).execute({ id: subject.id })
       },
     }
   }
   get deletion(): CustomerDeletionReferences<D1PreparedStatement> {
     return {
       unreferenced: (id) => [
-        new RequireCounterpartyUnreferencedByOpportunities(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByQuotations(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByOrders(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByContracts(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByPurchases(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByInvoices(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByExpenses(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByJournals(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByTaxProfiles(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByProjects(this.c).execute(id),
-        new RequireCounterpartyUnreferencedByLicenses(this.c).execute(id),
+        new RequireCounterpartyUnreferencedByOpportunities(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByQuotations(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByOrders(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByContracts(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByPurchases(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByInvoices(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByExpenses(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByJournals(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByTaxProfiles(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByProjects(this.c).execute({ counterpartyId: id }),
+        new RequireCounterpartyUnreferencedByLicenses(this.c).execute({ counterpartyId: id }),
         new RequireCounterpartyUnreferencedByExtensions(
           withRevisionAccess(this.c, this.actor),
-        ).execute(id),
+        ).execute({ counterpartyId: id }),
         new RequireExternalUnreferencedByInquiries(this.c).execute({
           type: "counterparty",
           id,

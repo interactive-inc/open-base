@@ -529,11 +529,15 @@ test("品目のどれかの版が指す商品・サービスは、削除と同�
   const { db, item } = await prepared()
   await expect(
     db.batch([
-      new RequireOfferingUnreferencedByInventory(createContext(db)).execute(item.offering.id),
+      new RequireOfferingUnreferencedByInventory(createContext(db)).execute({
+        offeringId: item.offering.id,
+      }),
     ]),
   ).rejects.toThrow()
   const [passed] = await db.batch<{ ok: number }>([
-    new RequireOfferingUnreferencedByInventory(createContext(db)).execute(crypto.randomUUID()),
+    new RequireOfferingUnreferencedByInventory(createContext(db)).execute({
+      offeringId: crypto.randomUUID(),
+    }),
   ])
   expect(passed?.results[0]?.ok).toBe(1)
 })

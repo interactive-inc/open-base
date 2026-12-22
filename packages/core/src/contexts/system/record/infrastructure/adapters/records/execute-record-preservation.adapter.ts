@@ -21,15 +21,22 @@ type Command = Readonly<{
   proposalDigest: string
 }>
 
+type Props = Readonly<{
+  options: OperationOptions
+  authentication: SystemReadAuthentication
+  number: number
+  proposalDigest: string
+}>
+
 /** 承認済みの原記録を、現在の資格と原本一致を条件に一回だけ確定する。 */
 export class ExecuteRecordPreservationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(options: OperationOptions, input: Command) {
+  async execute(props: Props) {
     try {
-      return await this.finalize(options, input)
+      return await this.finalize(props.options, props)
     } catch (cause) {
       return new RecordPreservationExecutionError("unavailable", { cause })
     }

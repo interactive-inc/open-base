@@ -42,7 +42,11 @@ export class DisclosePreservedRecordContent {
     if (policy === null) return new PreservedRecordDisclosureDeniedError()
     const request = { ...command, at: this.c.var.now() }
     if (!policy.permits(request)) return new PreservedRecordDisclosureDeniedError()
-    const verified = await this.verifier.execute({ env: this.storage }, record, "linked")
+    const verified = await this.verifier.execute({
+      options: { env: this.storage },
+      record,
+      expectedStatus: "linked",
+    })
     if (verified instanceof Error) return verified
     const at = this.c.var.now()
     if (!policy.permits({ ...request, at })) return new PreservedRecordDisclosureDeniedError()
