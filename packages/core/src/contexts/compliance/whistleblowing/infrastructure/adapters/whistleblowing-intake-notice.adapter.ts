@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
   whistleblowingAccessEvents as events,
@@ -12,7 +13,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
  * 返さない。
  */
 export class WhistleblowingIntakeNoticeAdapter {
-  constructor(private readonly c: Readonly<{ db: D1Database }>) {}
+  constructor(private readonly c: Context) {}
 
   /** `from` から `before` の前日までで、知らせる日。 */
   async datesFor(
@@ -23,16 +24,18 @@ export class WhistleblowingIntakeNoticeAdapter {
       before: string
     }>,
   ): Promise<string[]> {
-    const { results } = await toD1Statement(
-      this.c.db,
-      sql`SELECT DISTINCT event.occurred_on AS occurred_on FROM ${events} event
+    const results = (
+      await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT DISTINCT event.occurred_on AS occurred_on FROM ${events} event
         JOIN ${reports} report ON report.id = event.report_id
         WHERE event.actor = 'reporter' AND event.action IN ('submitted', 'message_added')
           AND event.occurred_on >= ${input.from} AND event.occurred_on < ${input.before}
           AND json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${JSON.stringify(input.kinds)}))
           AND report.id NOT IN (${excludedReportIds(input.employeeId)})
         ORDER BY event.occurred_on`,
-    ).all<{ occurred_on: string }>()
+      ).all<{ occurred_on: string }>()
+    ).results
     return results.map((row) => row.occurred_on)
   }
 }

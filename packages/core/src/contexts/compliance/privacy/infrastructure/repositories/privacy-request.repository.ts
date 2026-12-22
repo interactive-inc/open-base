@@ -1,27 +1,26 @@
+import {
+  PrivacyRequestValue,
+  type PrivacyRequestChange,
+  type PrivacyRequestKind,
+  type PrivacyRequestStatus,
+} from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql, type SQL } from "drizzle-orm"
 import {
   privacyRequestRevisions as requests,
   privacyRequestVerifications as verifications,
 } from "@open-base/core/database/schema/compliance/privacy/privacy"
-import {
-  privacyRequestCommandSchema,
-  type PrivacyRequestCommand,
-  type PrivacyRequestKind,
-  type PrivacyRequestStatus,
-} from "@open-base/core/compliance/privacy/domain/privacy-command"
-import { privacyApprovalPayloadOf } from "@open-base/core/compliance/privacy/domain/privacy-approval"
+import { privacyApprovalRules } from "@open-base/core/compliance/privacy/lib/privacy-approval-rules"
 import type { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
-import type { PrivacyVerificationState } from "@open-base/core/compliance/privacy/domain/policies/is-identity-verified.policy"
+import type { PrivacyVerificationState } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: requests, target: "privacy_request" }
 const parse = (row: { snapshot_json: string }) =>
-  privacyRequestCommandSchema.parse(JSON.parse(row.snapshot_json))
+  PrivacyRequestValue.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 請求の対象（請求者か代理人）の、最後の本人確認の結果。記録した順で最後のものを使う。 */
 export function latestVerification(requestId: SQL, subject: "requester" | "agent") {
@@ -41,7 +40,7 @@ export type PrivacyRequestQuery = Omit<CatalogQuery, "search"> &
 
 /** 書き込みの前に読む、請求の最新の版と、記録した人と時刻と、本人確認の最後の結果。 */
 export type PrivacyRequestState = Readonly<{
-  request: PrivacyRequestCommand
+  request: PrivacyRequestChange
   revision: number
   recordedAt: string
   actorAccountId: string
@@ -51,14 +50,18 @@ export type PrivacyRequestState = Readonly<{
 const result = (value: unknown) => (value === "verified" || value === "failed" ? value : null)
 
 export class PrivacyRequestRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 請求の版を一覧する。請求者、種類、状態で絞り、名前や範囲で検索しない。案を書いた版には承認に回す本文を付ける。
    * 読んだ識別子と版だけを監査に残す。
    */
   async list(query: PrivacyRequestQuery) {
-    const { person_id, employee_id, kind, status, ...page } = query
+    const person_id = query.person_id
+    const employee_id = query.employee_id
+    const kind = query.kind
+    const status = query.status
+    const page = omitKeys(query, ["person_id", "employee_id", "kind", "status"])
     const field = (path: string, value: string | undefined) =>
       value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
     const filters: SQL[] = [
@@ -67,8 +70,7 @@ export class PrivacyRequestRepository {
       ...field("$.kind", kind),
       ...field("$.status", status),
     ]
-    const rows = await readCatalogRevisions<PrivacyRequestCommand>(
-      this.c,
+    const rows = await this.c.var.revisions.read<PrivacyRequestChange>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -78,7 +80,7 @@ export class PrivacyRequestRepository {
     )
     return rows.map((row) => ({
       ...row,
-      approval_payload: privacyApprovalPayloadOf({
+      approval_payload: privacyApprovalRules.privacyApprovalPayloadOf({
         id: row.record_id,
         expected_revision: row.revision - 1,
         kind: row.kind,
@@ -88,7 +90,8 @@ export class PrivacyRequestRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay } = await loadCatalogRevision(this.c, requests, { id, key, compare: "latest" })
+    const replay = (await this.c.var.revisions.load(requests, { id, key, compare: "latest" }))
+      .replay
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -97,26 +100,28 @@ export class PrivacyRequestRepository {
 
   /** 請求の最新の版と、本人確認の最後の結果を一度に読む。記録が無ければ null。 */
   async readState(id: string): Promise<PrivacyRequestState | null> {
-    const [rows] = await this.c.db.batch<{
-      revision: number
-      recorded_at: string
-      actor_account_id: string
-      snapshot_json: string
-      requester_result: string | null
-      agent_result: string | null
-    }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT current.revision AS revision, current.recorded_at AS recorded_at,
+    const rows = (
+      await this.c.env.DB.batch<{
+        revision: number
+        recorded_at: string
+        actor_account_id: string
+        snapshot_json: string
+        requester_result: string | null
+        agent_result: string | null
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.revision AS revision, current.recorded_at AS recorded_at,
             current.actor_account_id AS actor_account_id, current.snapshot_json AS snapshot_json,
             ${latestVerification(sql`current.record_id`, "requester")} AS requester_result,
             ${latestVerification(sql`current.record_id`, "agent")} AS agent_result
           FROM ${requests} current
           WHERE current.record_id = ${id}
           ORDER BY current.revision DESC LIMIT 1`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = rows?.results[0]
     if (!row) return null
     return {
@@ -131,12 +136,26 @@ export class PrivacyRequestRepository {
   /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
   requireRevision(id: string, revision: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`(SELECT max(${requests.revision}) FROM ${requests} WHERE ${requests.recordId} = ${id}) = ${revision}`,
     )
   }
 
   save(request: PrivacyRequestEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: request.snapshot, key, references })
+    const command = {
+      id: request.id,
+      expected_revision: request.baseRevision,
+      kind: request.kind,
+      requester: request.requester,
+      agent: request.agent,
+      scope: request.scope,
+      received_at: request.receivedAt,
+      due_on: request.dueOn,
+      status: request.status,
+      proposal: request.proposal,
+      response: request.response,
+      reason: request.reason,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

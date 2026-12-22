@@ -1,25 +1,22 @@
+import { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
+import { whistleblowingDesignationRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import {
-  prepareWhistleblowingManager,
+  requireWhistleblowingManager,
   whistleblowingFailure,
-} from "@/api/http/prepare-whistleblowing-actor"
-import {
-  WHISTLEBLOWING_DESIGNATION_STATUSES,
-  whistleblowingDesignationSchema,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
-import { saveWhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/application/save-whistleblowing-designation"
+} from "@/api/http/whistleblowing-access"
+import { RecordWhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-designation"
 import { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
 
-const factory = createFactory<HonoEnv>()
 const querySchema = z
   .strictObject({
     id: z.uuid().lowercase().optional(),
-    status: z.enum(WHISTLEBLOWING_DESIGNATION_STATUSES).optional(),
+    status: z.enum(whistleblowingDesignationRules.WHISTLEBLOWING_DESIGNATION_STATUSES).optional(),
     history: z
       .enum(["true", "false"])
       .default("false")
@@ -34,9 +31,11 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareWhistleblowingManager(c, "whistleblowing:designation:read")
+    const actor = await requireWhistleblowingManager(c, "whistleblowing:designation:read")
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new WhistleblowingDesignationRepository(actor).list(query)
+    const whistleblowingDesignationRepository = new WhistleblowingDesignationRepository(context)
+    const data = await whistleblowingDesignationRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -47,21 +46,27 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と指定の変更の権限を検査して人の本人だけが案と解除の案を書き、指定と解除はSystemの申請で案を書いた人とも代理とも異なる人の承認を同じバッチで照合し、受諾は権限ではなく指定された本人であることで許す
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", whistleblowingDesignationSchema),
+  zValidator("json", whistleblowingDesignationRules.whistleblowingDesignationSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareWhistleblowingManager(
+    const actor = await requireWhistleblowingManager(
       c,
       command.change.type === "acknowledged" ? "acknowledge" : "whistleblowing:designation:write",
     )
-    const result = await saveWhistleblowingDesignation(
-      { designations: new WhistleblowingDesignationRepository(actor) },
-      command,
-      key.data,
-      actor.designation,
-    )
+    const context = withRevisionAccess(c, actor)
+    const designationsRepository = new WhistleblowingDesignationRepository(context)
+    const employeeAdapter = new WhistleblowingEmployeeAdapter(context)
+    const recordWhistleblowingDesignation = new RecordWhistleblowingDesignation(context, {
+      designationsRepository,
+      today: actor.today,
+      actorEmployeeId: actor.employeeId ?? "",
+      decidedByHuman: actor.human,
+      authorize: actor.authorize,
+      employeeAdapter,
+    })
+    const result = await recordWhistleblowingDesignation.execute({ ...command, key: key.data })
     if (typeof result === "string") whistleblowingFailure(result)
     return c.json(result)
   },

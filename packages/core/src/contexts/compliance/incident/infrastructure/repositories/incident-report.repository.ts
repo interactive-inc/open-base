@@ -1,25 +1,19 @@
+import { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { incidentReports as reports } from "@open-base/core/database/schema/compliance/incident/incidents"
-import {
-  incidentReportCommandSchema,
-  type IncidentReportCommand,
-} from "@open-base/core/compliance/incident/domain/incident-command"
 import type { IncidentReportEntity } from "@open-base/core/compliance/incident/domain/entities/incident-report.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: reports, target: "incident_report" }
 const parse = (row: { snapshot_json: string }) =>
-  incidentReportCommandSchema.parse(JSON.parse(row.snapshot_json))
+  IncidentReportChange.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む記録の数。 */
 const PAGE = 500
 
 export class IncidentReportRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 事故ごとの報告と通知の記録をすべて読む。訂正された記録も残して返す。読んだ識別子だけを監査に残す。事故の
@@ -29,7 +23,7 @@ export class IncidentReportRepository {
     if (incidentIds.length === 0) return []
     const ids = JSON.stringify([...new Set(incidentIds)])
     const rows: Array<
-      Omit<IncidentReportCommand, "expected_revision"> & {
+      Omit<IncidentReportChange, "expected_revision"> & {
         record_id: string
         revision: number
         recorded_at: string
@@ -37,8 +31,7 @@ export class IncidentReportRepository {
       }
     > = []
     for (let offset = 0; ; offset += PAGE) {
-      const page = await readCatalogRevisions<IncidentReportCommand>(
-        this.c,
+      const page = await this.c.var.revisions.read<IncidentReportChange>(
         {
           ...storage,
           predicate: () => sql`0`,
@@ -52,11 +45,13 @@ export class IncidentReportRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, reports, {
+    const loaded = await this.c.var.revisions.load(reports, {
       id,
       key,
       compare: "first",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       existing: current ? parse(current) : null,
@@ -65,18 +60,20 @@ export class IncidentReportRepository {
 
   /** 訂正する記録と、その記録をすでに訂正した記録があるかを一度に読む。 */
   async readCorrected(id: string) {
-    const [target, corrections] = await this.c.db.batch<{ snapshot_json: string }>([
+    const batch2 = await this.c.env.DB.batch<{ snapshot_json: string }>([
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT snapshot_json FROM ${reports} WHERE record_id = ${id} LIMIT 1`,
       ),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT snapshot_json FROM ${reports}
           WHERE json_extract(snapshot_json, '$.corrects_id') = ${id} LIMIT 1`,
       ),
-      ...this.c.guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const target = batch2[0]
+    const corrections = batch2[1]
     const row = target?.results[0]
     return {
       corrected: row ? parse(row) : undefined,
@@ -85,6 +82,17 @@ export class IncidentReportRepository {
   }
 
   save(report: IncidentReportEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: report.snapshot, key, references })
+    const command = {
+      id: report.id,
+      expected_revision: 0 as const,
+      incident_id: report.incidentId,
+      kind: report.kind,
+      recipient: report.recipient,
+      sent_at: report.sentAt,
+      content: report.content,
+      note: report.note,
+      corrects_id: report.correctsId,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
-import { now, verificationOf } from "@open-base/core/compliance/privacy/domain/privacy.test-support"
+import { now, verificationOf } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 test("本人確認は人が終えていない請求に記録し、代理人の確認は代理人のいる請求に限る", () => {
   const context = { status: "received" as const, hasAgent: false, now, recordedByHuman: true }

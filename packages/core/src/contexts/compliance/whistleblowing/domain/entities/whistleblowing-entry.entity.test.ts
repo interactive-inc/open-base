@@ -3,7 +3,7 @@ import { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblo
 import {
   entryOf,
   today,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing.test-support"
+} from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const plain = { today, corrected: null, alreadyCorrected: false }
 

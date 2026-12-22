@@ -1,3 +1,10 @@
+import {
+  WhistleblowingReportRevisionValue,
+  type WhistleblowingStatus,
+} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
+import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql, type SQL } from "drizzle-orm"
 import {
   whistleblowingEntries as entries,
@@ -5,20 +12,13 @@ import {
   whistleblowingReporterMessages as messages,
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
-import {
-  whistleblowingReportRevisionSchema,
-  type WhistleblowingKind,
-  type WhistleblowingStatus,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
-import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
+import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 import type {
   WhistleblowingHandlerContext,
   WhistleblowingRecordReference,
 } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionAccess } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import type {
@@ -30,6 +30,9 @@ import { openWhistleblowingReporterMessage } from "@open-base/core/compliance/wh
 import { openWhistleblowingSubmission } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
 import { openRecord, sealRecord } from "@open-base/core/lib/crypto/json-sealer"
 import { UnavailableError } from "@open-base/core/lib/errors"
+
+export type WhistleblowingReportAccess = Omit<WhistleblowingHandlerContext, "db"> &
+  WhistleblowingContentContext
 
 /** 平文で残す項目。状態の変化と集計に使う。理由は暗号化する。 */
 const PLAIN = ["id", "expected_revision", "status", "outcome"]
@@ -53,7 +56,7 @@ async function openRevision(
     bindingOf(id, row.revision),
   )
   if (opened instanceof Error) return opened
-  const parsed = whistleblowingReportRevisionSchema.safeParse(opened)
+  const parsed = WhistleblowingReportRevisionValue.schema.safeParse(opened)
   return parsed.success ? parsed.data : new Error("whistleblowing_report_revision_invalid")
 }
 
@@ -88,16 +91,15 @@ type Summary = Readonly<{
 }>
 
 /** 担当者の読み書きを、資格と指定を確かめる文と監査の一行と同じバッチに並べる。 */
-export function catalogContextOf(
-  c: WhistleblowingHandlerContext,
+export function revisionAccessOf(
+  access: Omit<WhistleblowingHandlerContext, "db">,
   audit: readonly D1PreparedStatement[],
-): CatalogStorageContext {
+): RevisionAccess {
   return {
-    db: c.db,
-    guards: c.guards,
-    accountId: c.accountId,
-    requestId: c.requestId,
-    now: c.now,
+    guards: access.guards,
+    accountId: access.accountId,
+    requestId: access.requestId,
+    now: access.now,
     disclose: async () => {},
     audit: () => audit,
   }
@@ -108,10 +110,10 @@ export function catalogContextOf(
  * 残す。監査に残せなければ返さない。
  */
 export class WhistleblowingReportRevisionRepository {
-  constructor(private readonly c: WhistleblowingHandlerContext & WhistleblowingContentContext) {}
+  constructor(private readonly c: Context) {}
 
-  private summarySql(where: SQL) {
-    const kinds = JSON.stringify(this.c.kinds)
+  private summarySql(where: SQL, access: WhistleblowingReportAccess) {
+    const kinds = JSON.stringify(access.kinds)
     return sql`SELECT * FROM (
       SELECT report.id AS id, json_extract(report.content_json, '$.kind') AS kind,
         json_extract(report.content_json, '$.identity_type') AS identity, report.received_on AS received_on,
@@ -121,28 +123,31 @@ export class WhistleblowingReportRevisionRepository {
           AS revision
       FROM ${reports} report
       WHERE json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${kinds}))
-        AND report.id NOT IN (${excludedReportIds(this.c.employeeId)})
+        AND report.id NOT IN (${excludedReportIds(access.employeeId)})
     ) WHERE ${where}`
   }
 
   /** 受け持つ種類の通報を、受け付けた日の新しい順に一覧する。中身と通報者の情報は返さない。 */
-  async list(query: WhistleblowingReportQuery) {
+  async list(query: WhistleblowingReportQuery, access: WhistleblowingReportAccess) {
     const filters: SQL[] = [sql`1`]
     if (query.status !== undefined) filters.push(sql`status = ${query.status}`)
     if (query.kind !== undefined) filters.push(sql`kind = ${query.kind}`)
-    const [result] = await this.c.db.batch<Summary>([
-      toD1Statement(
-        this.c.db,
-        sql`${this.summarySql(sql.join(filters, sql` AND `))}
+    const result = (
+      await this.c.env.DB.batch<Summary>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`${this.summarySql(sql.join(filters, sql` AND `), access)}
           ORDER BY received_on DESC, id LIMIT ${query.limit} OFFSET ${query.offset}`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...access.guards,
+      ])
+    )[0]
     const rows = result?.results ?? []
     await this.disclose(
       "listed",
       null,
       rows.map((row) => ({ type: "report", id: row.id, revision: row.revision })),
+      access,
     )
     return rows
   }
@@ -151,30 +156,33 @@ export class WhistleblowingReportRevisionRepository {
    * 受け持つ種類の通報の中身、通報者の情報、担当者の版、記録、通報者が足した情報を返す。受け持たない種類と無い通報は
    * 同じく null を返す。暗号化した中身を開けなければ、監査に残さず失敗を返す。
    */
-  async read(id: string) {
-    const [summary, content, history, recorded, added] = await this.c.db.batch<
-      Record<string, unknown>
-    >([
-      toD1Statement(this.c.db, this.summarySql(sql`id = ${id}`)),
-      toD1Statement(this.c.db, sql`SELECT content_json FROM ${reports} WHERE id = ${id}`),
+  async read(id: string, access: WhistleblowingReportAccess) {
+    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
+      toD1Statement(this.c.env.DB, this.summarySql(sql`id = ${id}`, access)),
+      toD1Statement(this.c.env.DB, sql`SELECT content_json FROM ${reports} WHERE id = ${id}`),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT revision, actor_account_id, recorded_at, snapshot_json FROM ${revisions}
           WHERE record_id = ${id} ORDER BY revision DESC`,
       ),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT record_id, actor_account_id, recorded_at, snapshot_json FROM ${entries}
           WHERE json_extract(snapshot_json, '$.report_id') = ${id}
           ORDER BY json_extract(snapshot_json, '$.occurred_on'), recorded_at, record_id`,
       ),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT sequence, received_on, content_json FROM ${messages}
           WHERE report_id = ${id} ORDER BY sequence`,
       ),
-      ...this.c.guards,
+      ...access.guards,
     ])
+    const summary = batch2[0]
+    const content = batch2[1]
+    const history = batch2[2]
+    const recorded = batch2[3]
+    const added = batch2[4]
     const row = summary?.results[0] as Summary | undefined
     const source = content?.results[0] as { content_json: string } | undefined
     if (!row || !source) return null
@@ -195,33 +203,42 @@ export class WhistleblowingReportRevisionRepository {
       received_on: string
       content_json: string
     }>
-    const submission = await openWhistleblowingSubmission(this.c.contents, id, source.content_json)
+    const submission = await openWhistleblowingSubmission(access.contents, id, source.content_json)
     const versions = await Promise.all(
-      revisionRows.map(async ({ snapshot_json, ...metadata }) => {
-        const opened = await openRevision(this.c.contents, id, { ...metadata, snapshot_json })
+      revisionRows.map(async (source) => {
+        const metadata = omitKeys(source, ["snapshot_json"])
+
+        const opened = await openRevision(access.contents, id, {
+          ...metadata,
+          snapshot_json: source.snapshot_json,
+        })
         if (opened instanceof Error) return opened
-        const { expected_revision: _, ...snapshot } = opened
+        const snapshot = omitKeys(opened, ["expected_revision"])
         return { ...snapshot, ...metadata }
       }),
     )
     const recordedEntries = await Promise.all(
-      entryRows.map(async ({ snapshot_json, ...metadata }) => {
-        const opened = await openWhistleblowingEntry(this.c.contents, {
+      entryRows.map(async (source) => {
+        const metadata = omitKeys(source, ["snapshot_json"])
+
+        const opened = await openWhistleblowingEntry(access.contents, {
           record_id: metadata.record_id,
-          snapshot_json,
+          snapshot_json: source.snapshot_json,
         })
         if (opened instanceof Error) return opened
-        const { expected_revision: _, ...snapshot } = opened
+        const snapshot = omitKeys(opened, ["expected_revision"])
         return { ...snapshot, ...metadata }
       }),
     )
     const reporterMessages = await Promise.all(
-      messageRows.map(async ({ content_json, ...metadata }) => {
+      messageRows.map(async (source) => {
+        const metadata = omitKeys(source, ["content_json"])
+
         const opened = await openWhistleblowingReporterMessage(
-          this.c.contents,
+          access.contents,
           id,
           metadata.sequence,
-          content_json,
+          source.content_json,
         )
         return opened instanceof Error ? opened : { ...metadata, ...opened }
       }),
@@ -230,15 +247,20 @@ export class WhistleblowingReportRevisionRepository {
       (value) => value instanceof Error,
     )
     if (failed || submission instanceof Error) return contentUnavailable(failed)
-    await this.disclose("read", id, [
-      { type: "report", id, revision: row.revision },
-      ...entryRows.map((entry) => ({ type: "entry" as const, id: entry.record_id, revision: 1 })),
-      ...messageRows.map((message) => ({
-        type: "reporter_message" as const,
-        id,
-        revision: message.sequence,
-      })),
-    ])
+    await this.disclose(
+      "read",
+      id,
+      [
+        { type: "report", id, revision: row.revision },
+        ...entryRows.map((entry) => ({ type: "entry" as const, id: entry.record_id, revision: 1 })),
+        ...messageRows.map((message) => ({
+          type: "reporter_message" as const,
+          id,
+          revision: message.sequence,
+        })),
+      ],
+      access,
+    )
     return {
       ...row,
       submission,
@@ -252,16 +274,21 @@ export class WhistleblowingReportRevisionRepository {
    * 書き込みの前に、受け持つ種類の通報の今の状態を読む。受け持たない種類と無い通報は null。通報の中身を今の鍵で開けること
    * も確かめ、開けなければ失敗を返す。鍵が違うまま版や記録を足し、読めない記録を混ぜないため。
    */
-  async readState(id: string): Promise<WhistleblowingReportState | UnavailableError | null> {
-    const [result, content] = await this.c.db.batch<Record<string, unknown>>([
-      toD1Statement(this.c.db, this.summarySql(sql`id = ${id}`)),
-      toD1Statement(this.c.db, sql`SELECT content_json FROM ${reports} WHERE id = ${id}`),
-      ...this.c.guards,
+  async readState(
+    id: string,
+    access: WhistleblowingReportAccess,
+  ): Promise<WhistleblowingReportState | UnavailableError | null> {
+    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
+      toD1Statement(this.c.env.DB, this.summarySql(sql`id = ${id}`, access)),
+      toD1Statement(this.c.env.DB, sql`SELECT content_json FROM ${reports} WHERE id = ${id}`),
+      ...access.guards,
     ])
+    const result = batch2[0]
+    const content = batch2[1]
     const row = result?.results[0] as Summary | undefined
     const source = content?.results[0] as { content_json: string } | undefined
     if (!row || !source) return null
-    const opened = await openWhistleblowingSubmission(this.c.contents, id, source.content_json)
+    const opened = await openWhistleblowingSubmission(access.contents, id, source.content_json)
     if (opened instanceof Error) return contentUnavailable(opened)
     return { kind: row.kind, status: row.status, revision: row.revision }
   }
@@ -269,22 +296,24 @@ export class WhistleblowingReportRevisionRepository {
   /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
   requireRevision(id: string, revision: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`coalesce((SELECT max(${revisions.revision}) FROM ${revisions}
         WHERE ${revisions.recordId} = ${id}), 0) = ${revision}`,
     )
   }
 
   /** 同じ冪等キーで記録した版。開けなければ失敗を返す。 */
-  async load(id: string, key: string) {
-    const { replay } = await loadCatalogRevision(catalogContextOf(this.c, []), revisions, {
-      id,
-      key,
-      compare: "latest",
-    })
+  async load(id: string, key: string, access: WhistleblowingReportAccess) {
+    const replay = (
+      await this.c.var.revisions.forActor(revisionAccessOf(access, [])).load(revisions, {
+        id,
+        key,
+        compare: "latest",
+      })
+    ).replay
     if (!replay) return null
     const snapshot = await openRevision(
-      this.c.contents,
+      access.contents,
       JSON.parse(replay.snapshot_json).id,
       replay,
     )
@@ -300,34 +329,53 @@ export class WhistleblowingReportRevisionRepository {
     revision: WhistleblowingReportRevisionEntity,
     key: string,
     references: readonly D1PreparedStatement[],
+    access: WhistleblowingReportAccess,
   ) {
-    const { id } = revision.snapshot
-    const next = revision.snapshot.expected_revision + 1
-    const stored = await sealRecord(this.c.contents, revision.snapshot, PLAIN, bindingOf(id, next))
-    if (stored instanceof Error) return "whistleblowing_content_unavailable" as const
-    const expected = JSON.stringify(revision.snapshot)
-    return saveCatalogRevision(
-      catalogContextOf(this.c, [
-        this.c.record("revised", id, [{ type: "report_revision", id, revision: next }]),
-      ]),
-      { table: revisions, target: "whistleblowing_report" },
-      {
-        command: stored as { id: string; expected_revision: number },
-        key,
-        references,
-        same: async (prior) => {
-          const opened = await openRevision(this.c.contents, prior.record_id, prior)
-          return !(opened instanceof Error) && JSON.stringify(opened) === expected
-        },
-      },
+    const id = revision.id
+    const next = revision.baseRevision + 1
+    const stored = await sealRecord(
+      access.contents,
+      this.toRecord(revision),
+      PLAIN,
+      bindingOf(id, next),
     )
+    if (stored instanceof Error) return "whistleblowing_content_unavailable" as const
+    const expected = JSON.stringify(this.toRecord(revision))
+    return this.c.var.revisions
+      .forActor(
+        revisionAccessOf(access, [
+          access.record("revised", id, [{ type: "report_revision", id, revision: next }]),
+        ]),
+      )
+      .save(
+        { table: revisions, target: "whistleblowing_report" },
+        {
+          command: stored as { id: string; expected_revision: number },
+          key,
+          references,
+          same: async (prior) => {
+            const opened = await openRevision(access.contents, prior.record_id, prior)
+            return !(opened instanceof Error) && JSON.stringify(opened) === expected
+          },
+        },
+      )
   }
 
   private async disclose(
     action: "listed" | "read",
     reportId: string | null,
     records: ReadonlyArray<WhistleblowingRecordReference>,
+    access: WhistleblowingReportAccess,
   ) {
-    await this.c.db.batch([...this.c.guards, this.c.record(action, reportId, records)])
+    await this.c.env.DB.batch([...access.guards, access.record(action, reportId, records)])
+  }
+  private toRecord(entity: WhistleblowingReportRevisionEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.baseRevision,
+      status: entity.status,
+      outcome: entity.outcome,
+      reason: entity.reason,
+    }
   }
 }

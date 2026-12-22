@@ -1,7 +1,7 @@
 import {
-  whistleblowingExclusionSchema,
+  WhistleblowingExclusionValue,
   type WhistleblowingExclusion,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
+} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 
 export type WhistleblowingExclusionFailure =
   | "whistleblowing_human_handler_required"
@@ -24,6 +24,16 @@ export type WhistleblowingExclusionContext = Readonly<{
   openExists: boolean
 }>
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  reportId: string
+  employeeId: string
+  basis: "self_declared" | "recorded"
+  status: "excluded" | "lifted"
+  reason: string
+}>
+
 /**
  * 通報ごとに担当者を外す記録の版。外す（`excluded`）か、外したことを取り消す（`lifted`）かだけで、取り消した記録は
  * 終わり。通報、従業員、根拠は最初の版から変えない。
@@ -34,7 +44,22 @@ export type WhistleblowingExclusionContext = Readonly<{
  *   外された本人はそもそもその通報に触れられないが、ここでも拒否する。
  */
 export class WhistleblowingExclusionEntity {
-  private constructor(readonly snapshot: Readonly<WhistleblowingExclusion>) {
+  readonly id
+  readonly baseRevision
+  readonly reportId
+  readonly employeeId
+  readonly basis
+  readonly status
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.reportId = props.reportId
+    this.employeeId = props.employeeId
+    this.basis = props.basis
+    this.status = props.status
+    this.reason = props.reason
     Object.freeze(this)
   }
 
@@ -43,7 +68,7 @@ export class WhistleblowingExclusionEntity {
     input: WhistleblowingExclusion,
     context: WhistleblowingExclusionContext,
   ): WhistleblowingExclusionEntity | WhistleblowingExclusionFailure {
-    const next = Object.freeze(whistleblowingExclusionSchema.parse(input))
+    const next = new WhistleblowingExclusionValue(input)
     if (!context.decidedByHuman) return "whistleblowing_human_handler_required"
     const self = next.employee_id === context.actorEmployeeId
     if (current === null) {
@@ -53,7 +78,15 @@ export class WhistleblowingExclusionEntity {
         return "whistleblowing_exclusion_basis_mismatch"
       if (!self && !context.targetDesignated) return "whistleblowing_exclusion_target_not_handler"
       if (context.openExists) return "whistleblowing_exclusion_exists"
-      return new WhistleblowingExclusionEntity(next)
+      return new WhistleblowingExclusionEntity({
+        id: next.id,
+        baseRevision: next.expected_revision,
+        reportId: next.report_id,
+        employeeId: next.employee_id,
+        basis: next.basis,
+        status: next.status,
+        reason: next.reason,
+      })
     }
     if (
       next.report_id !== current.report_id ||
@@ -65,6 +98,14 @@ export class WhistleblowingExclusionEntity {
       return "whistleblowing_exclusion_transition_invalid"
     if (current.basis === "self_declared") return "whistleblowing_exclusion_self_declared_permanent"
     if (self) return "whistleblowing_exclusion_self_lift"
-    return new WhistleblowingExclusionEntity(next)
+    return new WhistleblowingExclusionEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      reportId: next.report_id,
+      employeeId: next.employee_id,
+      basis: next.basis,
+      status: next.status,
+      reason: next.reason,
+    })
   }
 }

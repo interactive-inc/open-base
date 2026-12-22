@@ -1,25 +1,25 @@
-import { sql, type SQL } from "drizzle-orm"
-import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import {
-  whistleblowingDesignationSchema,
+  whistleblowingDesignationRules,
   type WhistleblowingDesignation,
   type WhistleblowingDesignationStatus,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
+} from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
+import { sql, type SQL } from "drizzle-orm"
+import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type {
   WhistleblowingDesignationEntity,
   WhistleblowingDesignationState,
 } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
-import { whistleblowingApprovalPayloadOf } from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-approval"
+import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: designations, target: "whistleblowing_designation" }
 const parse = (row: { snapshot_json: string }) =>
-  whistleblowingDesignationSchema.parse(JSON.parse(row.snapshot_json))
+  whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(
+    JSON.parse(row.snapshot_json),
+  )
 
 export type WhistleblowingDesignationQuery = Readonly<{
   id?: string
@@ -34,13 +34,13 @@ export type WhistleblowingDesignationQuery = Readonly<{
  * 含まない。
  */
 export class WhistleblowingDesignationRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 指定の版を一覧する。案の版には申請に回す本文を添える。読んだ識別子と版をSystemの監査に残す。 */
   async list(query: WhistleblowingDesignationQuery) {
-    const { status, ...page } = query
-    const rows = await readCatalogRevisions<WhistleblowingDesignation>(
-      this.c,
+    const status = query.status
+    const page = omitKeys(query, ["status"])
+    const rows = await this.c.var.revisions.read<WhistleblowingDesignation>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -53,16 +53,21 @@ export class WhistleblowingDesignationRepository {
     )
     return rows.map((row) => ({
       ...row,
-      approval_payload: whistleblowingApprovalPayloadOf(row, row.revision),
+      approval_payload: whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(
+        row,
+        row.revision,
+      ),
     }))
   }
 
   async load(id: string, key: string) {
-    const { replay } = await loadCatalogRevision(this.c, designations, {
-      id,
-      key,
-      compare: "latest",
-    })
+    const replay = (
+      await this.c.var.revisions.load(designations, {
+        id,
+        key,
+        compare: "latest",
+      })
+    ).replay
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -71,19 +76,21 @@ export class WhistleblowingDesignationRepository {
 
   /** 指定の最新の版と、その版を記録した人と時刻。記録が無ければ null。 */
   async readState(id: string): Promise<WhistleblowingDesignationState | null> {
-    const [rows] = await this.c.db.batch<{
-      revision: number
-      recorded_at: string
-      actor_account_id: string
-      snapshot_json: string
-    }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT revision, recorded_at, actor_account_id, snapshot_json FROM ${designations}
+    const rows = (
+      await this.c.env.DB.batch<{
+        revision: number
+        recorded_at: string
+        actor_account_id: string
+        snapshot_json: string
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision, recorded_at, actor_account_id, snapshot_json FROM ${designations}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = rows?.results[0]
     if (!row) return null
     return {
@@ -96,17 +103,19 @@ export class WhistleblowingDesignationRepository {
 
   /** 同じ従業員に、取り下げも解除もしていない指定があるか。 */
   async hasOpenFor(employeeId: string) {
-    const [rows] = await this.c.db.batch<{ id: string }>([
-      toD1Statement(this.c.db, openFor(employeeId)),
-      ...this.c.guards,
-    ])
+    const rows = (
+      await this.c.env.DB.batch<{ id: string }>([
+        toD1Statement(this.c.env.DB, openFor(employeeId)),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return (rows?.results.length ?? 0) > 0
   }
 
   /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
   requireRevision(id: string, revision: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`(SELECT max(${designations.revision}) FROM ${designations}
         WHERE ${designations.recordId} = ${id}) = ${revision}`,
     )
@@ -117,11 +126,17 @@ export class WhistleblowingDesignationRepository {
     key: string,
     references: readonly D1PreparedStatement[],
   ) {
-    return saveCatalogRevision(this.c, storage, {
-      command: designation.snapshot,
-      key,
-      references,
-    })
+    const command = {
+      id: designation.id,
+      expected_revision: designation.baseRevision,
+      employee_id: designation.employeeId,
+      kinds: designation.kinds,
+      status: designation.status,
+      acknowledged_on: designation.acknowledgedOn,
+      change: designation.change,
+      reason: designation.reason,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 }
 

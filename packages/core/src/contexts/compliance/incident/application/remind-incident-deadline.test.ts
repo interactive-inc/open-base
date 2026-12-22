@@ -1,66 +1,86 @@
-import { expect, test } from "vitest"
-import { remindIncidentDeadline } from "@open-base/core/compliance/incident/application/remind-incident-deadline"
 import {
-  guardOf,
+  type IncidentReminder,
+  IncidentNotificationAdapter,
+} from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
+import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
+import { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
+import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
+import { expect, test } from "vitest"
+import { RemindIncidentDeadline } from "@open-base/core/compliance/incident/application/remind-incident-deadline"
+import {
   stateOf,
   storedReportOf,
-} from "@open-base/core/compliance/incident/application/application.test-support"
-import type { IncidentCommand } from "@open-base/core/compliance/incident/domain/incident-command"
+} from "@open-base/core/compliance/incident/test/application.test-support"
 import {
   dateOf,
   employeeId,
   incidentOf,
   reportOf,
-} from "@open-base/core/compliance/incident/domain/incident.test-support"
+} from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const accountId = "abababab-abab-4bab-8bab-abababababab"
 
 function fake(
-  incident: IncidentCommand | null,
+  incident: IncidentChange | null,
   options: {
     reports?: ReturnType<typeof reportOf>[]
     account?: string | null
     gdpr?: boolean
   } = {},
 ) {
-  const reminded: Array<{ revision: number; effects: readonly D1PreparedStatement[] }> = []
-  const notified: unknown[] = []
+  const reminded: IncidentReminder[] = []
+  let pending: IncidentReminder | undefined
   const context = {
-    incidents: {
-      readState: async () => (incident ? stateOf(incident) : null),
-      remind: async (_id: string, revision: number, effects: readonly D1PreparedStatement[]) => {
-        reminded.push({ revision, effects })
+    now: new Date("2027-04-10"),
+    notificationAdapter: repositoryFake(IncidentNotificationAdapter, {
+      publication: (input) => {
+        pending = input
+        return []
+      },
+    }),
+    incidentsRepository: repositoryFake(IncidentRepository, {
+      remind: async () => {
+        if (!pending) throw new Error("missing notification")
+        reminded.push(pending)
         return null
       },
-    },
-    reports: { listFor: async () => (options.reports ?? []).map(storedReportOf) },
+      readState: async () => (incident ? stateOf(incident) : null),
+    }),
+    reportsRepository: repositoryFake(IncidentReportRepository, {
+      listFor: async () => (options.reports ?? []).map(storedReportOf),
+    }),
   }
-  const preparation = {
+  const dependencies = {
     gdprApplies: options.gdpr ?? false,
     dateOf,
-    recipientOf: async () => (options.account === undefined ? accountId : options.account),
-    notify: (input: unknown) => {
-      notified.push(input)
-      return [guardOf("notification")]
-    },
+    today: "2026-01-01",
+    directoryAdapter: repositoryFake(IncidentDirectoryAdapter, {
+      recipientOf: async () => (options.account === undefined ? accountId : options.account),
+    }),
   }
-  return { context, preparation, reminded, notified }
+  return { context, dependencies, reminded }
 }
 
 const assigned = incidentOf({ assignee_employee_id: employeeId })
 
 test("未了の期限を担当者に知らせ、事故、期限、最後の日で通知を一度だけにする", async () => {
-  const { context, preparation, reminded, notified } = fake(assigned)
+  const { context, dependencies, reminded } = fake(assigned)
   expect(
-    await remindIncidentDeadline(context, assigned.id, { deadline: "final" }, preparation),
+    await new RemindIncidentDeadline(unitContext, { ...context, ...dependencies }).execute({
+      incidentId: assigned.id,
+      deadline: "final",
+    }),
   ).toEqual({
     incident_id: assigned.id,
     deadline: "final",
     due_on: "2027-05-10",
     publication_key: `incident:${assigned.id}:final:2027-05-10`,
   })
-  expect(notified).toEqual([
+  expect(reminded).toEqual([
     {
+      revision: 1,
       incidentId: assigned.id,
       deadline: "final",
       dueOn: "2027-05-10",
@@ -68,51 +88,89 @@ test("未了の期限を担当者に知らせ、事故、期限、最後の日�
       publicationKey: `incident:${assigned.id}:final:2027-05-10`,
     },
   ])
-  expect(reminded).toEqual([{ revision: 1, effects: [guardOf("notification")] }])
 })
 
 test("満たした期限、当てない期限、担当者のいない事故、在籍しない担当者には知らせない", async () => {
   const final = reportOf(assigned.id, { kind: "final_report" })
   const met = fake(assigned, { reports: [final] })
   expect(
-    await remindIncidentDeadline(
-      met.context,
-      assigned.id,
-      { deadline: "preliminary" },
-      met.preparation,
-    ),
+    await new RemindIncidentDeadline(unitContext, {
+      ...met.context,
+      ...met.dependencies,
+    }).execute({
+      incidentId: assigned.id,
+      deadline: "preliminary",
+    }),
   ).toBe("incident_deadline_met")
   const gdpr = fake(assigned)
   expect(
-    await remindIncidentDeadline(gdpr.context, assigned.id, { deadline: "gdpr" }, gdpr.preparation),
+    await new RemindIncidentDeadline(unitContext, {
+      ...gdpr.context,
+      ...gdpr.dependencies,
+    }).execute({
+      incidentId: assigned.id,
+      deadline: "gdpr",
+    }),
   ).toBe("incident_deadline_unavailable")
   const unassigned = incidentOf()
   const none = fake(unassigned)
   expect(
-    await remindIncidentDeadline(
-      none.context,
-      unassigned.id,
-      { deadline: "final" },
-      none.preparation,
-    ),
+    await new RemindIncidentDeadline(unitContext, {
+      ...none.context,
+      ...none.dependencies,
+    }).execute({
+      incidentId: unassigned.id,
+      deadline: "final",
+    }),
   ).toBe("incident_assignee_unset")
   const gone = fake(assigned, { account: null })
   expect(
-    await remindIncidentDeadline(
-      gone.context,
-      assigned.id,
-      { deadline: "final" },
-      gone.preparation,
-    ),
+    await new RemindIncidentDeadline(unitContext, {
+      ...gone.context,
+      ...gone.dependencies,
+    }).execute({
+      incidentId: assigned.id,
+      deadline: "final",
+    }),
   ).toBe("incident_assignee_unavailable")
   expect(gone.reminded).toEqual([])
   const closed = fake({ ...assigned, status: "closed" })
   expect(
-    await remindIncidentDeadline(
-      closed.context,
-      assigned.id,
-      { deadline: "final" },
-      closed.preparation,
-    ),
+    await new RemindIncidentDeadline(unitContext, {
+      ...closed.context,
+      ...closed.dependencies,
+    }).execute({ incidentId: assigned.id, deadline: "final" }),
   ).toBe("incident_closed")
+})
+
+test("通知保存時に事故の版が変わったら、送信済みとして扱わず競合を伝える", async () => {
+  const fixture = fake(assigned)
+  const reminder = new RemindIncidentDeadline(unitContext, {
+    ...fixture.context,
+    ...fixture.dependencies,
+    incidentsRepository: repositoryFake(
+      IncidentRepository,
+      { remind: async () => "catalog_write_conflict" as const },
+      fixture.context.incidentsRepository,
+    ),
+  })
+  expect(await reminder.execute({ incidentId: assigned.id, deadline: "final" })).toBe(
+    "catalog_write_conflict",
+  )
+  expect(fixture.reminded).toEqual([])
+})
+
+test("通知を作れなければ担当者への通知や監査を保存しない", async () => {
+  const fixture = fake(assigned)
+  const notificationAdapter = repositoryFake(IncidentNotificationAdapter, {
+    publication: () => new Error("notification unavailable"),
+  })
+  const reminder = new RemindIncidentDeadline(unitContext, {
+    ...fixture.context,
+    ...fixture.dependencies,
+    notificationAdapter,
+  })
+  const result = await reminder.execute({ incidentId: assigned.id, deadline: "final" })
+  expect(result).toBe("incident_notification_unavailable")
+  expect(fixture.reminded).toEqual([])
 })

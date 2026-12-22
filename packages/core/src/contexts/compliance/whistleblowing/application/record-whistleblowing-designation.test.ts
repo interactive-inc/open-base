@@ -1,0 +1,166 @@
+import { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
+import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import { expect, test } from "vitest"
+import { RecordWhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-designation"
+import { guardOf } from "@open-base/core/compliance/whistleblowing/test/application.test-support"
+import type { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
+import {
+  approvalOf,
+  designationOf,
+  designee,
+  proposer,
+  stateOf,
+  today,
+} from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
+
+function fake(
+  state: {
+    current?: WhistleblowingDesignation | null
+    replay?: { snapshot: WhistleblowingDesignation; revision: number }
+    open?: boolean
+  } = {},
+) {
+  const saved: Array<{
+    designation: WhistleblowingDesignationEntity
+    references: readonly object[]
+  }> = []
+  const designations = {
+    load: async () => ({
+      replay: state.replay ?? null,
+      state: state.current ? stateOf(state.current) : null,
+    }),
+    hasOpenFor: async () => state.open ?? false,
+    requireRevision: (id: string, revision: number) => guardOf(`${id}:${revision}`),
+    save: async (
+      designation: WhistleblowingDesignationEntity,
+      _key: string,
+      references: readonly object[],
+    ) => {
+      saved.push({ designation, references })
+      return { id: designation.id, revision: designation.baseRevision + 1 }
+    },
+  }
+  return {
+    context: {
+      designationsRepository: repositoryFake(WhistleblowingDesignationRepository, designations),
+    },
+    saved,
+  }
+}
+
+const authorized: Array<[number, string, string]> = []
+const dependencies = {
+  today,
+  actorEmployeeId: crypto.randomUUID(),
+  decidedByHuman: true,
+  employeeAdapter: repositoryFake(WhistleblowingEmployeeAdapter, {
+    requireEmployee: async (employeeId) =>
+      employeeId === designee ? [guardOf("employee")] : "employee_not_found",
+  }),
+  authorize: async (number: number, author: string, submittedAt: string) => {
+    authorized.push([number, author, submittedAt])
+    return {
+      approval: approvalOf(
+        whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(designationOf(), 1)!,
+        number,
+      ),
+      guard: guardOf("approval"),
+    }
+  },
+}
+
+test("案は在籍を同じバッチで確かめて残し、同じ従業員の終わっていない指定があれば拒否する", async () => {
+  const { context, saved } = fake()
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, { ...context, ...dependencies }).execute(
+      {
+        ...designationOf(),
+        key: "key",
+      },
+    ),
+  ).toEqual({
+    id: designationOf().id,
+    revision: 1,
+  })
+  expect(saved[0]?.references).toEqual([guardOf("employee")])
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, {
+      ...fake({ open: true }).context,
+      ...dependencies,
+    }).execute({ ...designationOf(), key: "key" }),
+  ).toBe("whistleblowing_designation_open")
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, {
+      ...fake().context,
+      ...dependencies,
+    }).execute({
+      ...designationOf({ employee_id: crypto.randomUUID() }),
+      key: "key",
+    }),
+  ).toBe("employee_not_found")
+})
+
+test("指定は案を書いた人とその時刻で承認を確かめ、承認の照合と版の確認を同じバッチに並べる", async () => {
+  const current = designationOf()
+  const { context, saved } = fake({ current })
+  const designated = designationOf({
+    expected_revision: 1,
+    status: "designated",
+    change: { type: "designated", application_number: 7 },
+  })
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, { ...context, ...dependencies }).execute(
+      {
+        ...designated,
+        key: "key",
+      },
+    ),
+  ).toEqual({
+    id: current.id,
+    revision: 2,
+  })
+  expect(authorized.at(-1)).toEqual([7, proposer, "2027-04-01T00:00:00.000Z"])
+  expect(saved[0]?.references).toEqual([
+    guardOf(`${current.id}:1`),
+    guardOf("approval"),
+    guardOf("employee"),
+  ])
+})
+
+test("人の本人でなければ、読んだ版が古ければ、再送の内容が違えば拒否する", async () => {
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, {
+      ...fake().context,
+      ...dependencies,
+      decidedByHuman: false,
+    }).execute({ ...designationOf(), key: "key" }),
+  ).toBe("whistleblowing_designation_human_required")
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, {
+      ...fake({ current: designationOf() }).context,
+      ...dependencies,
+    }).execute({ ...designationOf(), key: "key" }),
+  ).toBe("catalog_write_conflict")
+  const replayed = fake({ replay: { snapshot: designationOf(), revision: 1 } })
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, {
+      ...replayed.context,
+      ...dependencies,
+    }).execute({
+      ...designationOf(),
+      key: "key",
+    }),
+  ).toEqual({ id: designationOf().id, revision: 1 })
+  expect(
+    await new RecordWhistleblowingDesignation(unitContext, {
+      ...replayed.context,
+      ...dependencies,
+    }).execute({
+      ...designationOf({ reason: "Other" }),
+      key: "key",
+    }),
+  ).toBe("idempotency_key_reused")
+})

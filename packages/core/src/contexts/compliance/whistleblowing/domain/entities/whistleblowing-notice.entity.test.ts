@@ -3,7 +3,7 @@ import { WhistleblowingNoticeEntity } from "@open-base/core/compliance/whistlebl
 import {
   noticeOf,
   today,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing.test-support"
+} from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const human = { today, decidedByHuman: true }
 

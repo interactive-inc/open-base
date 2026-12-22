@@ -1,47 +1,75 @@
 import {
-  whistleblowingReportRevisionSchema,
-  whistleblowingSubmissionSchema,
-  type WhistleblowingReportRevision,
-  type WhistleblowingStatus,
+  WhistleblowingSubmissionValue,
   type WhistleblowingSubmission,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
+} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 
-export type WhistleblowingReportFailure =
-  | "whistleblowing_status_unchanged"
-  | "whistleblowing_human_handler_required"
+type WhistleblowingReportIdentity =
+  | { type: "anonymous" }
+  | { type: "named"; name: string; contact: string }
+type WhistleblowingReportRelationship =
+  | "other"
+  | "employee"
+  | "former_employee"
+  | "officer"
+  | "freelancer"
+  | "former_freelancer"
+  | null
+
+type Props = Readonly<{
+  kind:
+    | "public_interest"
+    | "power_harassment"
+    | "sexual_harassment"
+    | "maternity_harassment"
+    | "customer_harassment"
+    | "other"
+  identity: WhistleblowingReportIdentity
+  relationship: WhistleblowingReportRelationship
+  subject: string
+  body: string
+  personnelActionIds: string[]
+  sensitiveInformationConsent: boolean
+}>
 
 /**
  * 受け付けた通報。中身は受け付けたまま変えない。送った人のアカウント、主体、セッション、IPアドレスは持たない。
  */
 export class WhistleblowingReportEntity {
-  private constructor(readonly submission: Readonly<WhistleblowingSubmission>) {
+  readonly kind
+  readonly identity
+  readonly relationship
+  readonly subject
+  readonly body
+  readonly personnelActionIds
+  readonly sensitiveInformationConsent
+
+  private constructor(props: Props) {
+    this.kind = props.kind
+    this.identity = props.identity
+    this.relationship = props.relationship
+    this.subject = props.subject
+    this.body = props.body
+    this.personnelActionIds = props.personnelActionIds
+    this.sensitiveInformationConsent = props.sensitiveInformationConsent
     Object.freeze(this)
   }
 
+  /** 受け付けた日と翌日は同じ冪等キーの再送を受け付ける。 */
+  static keyExpiresOn(today: string) {
+    const date = new Date(today + "T00:00:00.000Z")
+    date.setUTCDate(date.getUTCDate() + 2)
+    return date.toISOString().slice(0, 10)
+  }
   static receive(input: WhistleblowingSubmission): WhistleblowingReportEntity {
-    return new WhistleblowingReportEntity(
-      Object.freeze(whistleblowingSubmissionSchema.parse(input)),
-    )
-  }
-}
-
-/**
- * 担当者が足す通報の版。受付から調査中か終了へ進め、終了から調査中へ戻せる。同じ状態を続けて記録しない。
- * 版を足せるのは人の本人だけ。
- */
-export class WhistleblowingReportRevisionEntity {
-  private constructor(readonly snapshot: Readonly<WhistleblowingReportRevision>) {
-    Object.freeze(this)
-  }
-
-  static change(
-    current: WhistleblowingStatus,
-    input: WhistleblowingReportRevision,
-    context: Readonly<{ decidedByHuman: boolean }>,
-  ): WhistleblowingReportRevisionEntity | WhistleblowingReportFailure {
-    const next = Object.freeze(whistleblowingReportRevisionSchema.parse(input))
-    if (!context.decidedByHuman) return "whistleblowing_human_handler_required"
-    if (next.status === current) return "whistleblowing_status_unchanged"
-    return new WhistleblowingReportRevisionEntity(next)
+    const next = new WhistleblowingSubmissionValue(input)
+    return new WhistleblowingReportEntity({
+      kind: next.kind,
+      identity: next.identity,
+      relationship: next.relationship,
+      subject: next.subject,
+      body: next.body,
+      personnelActionIds: next.personnel_action_ids,
+      sensitiveInformationConsent: next.sensitive_information_consent,
+    })
   }
 }

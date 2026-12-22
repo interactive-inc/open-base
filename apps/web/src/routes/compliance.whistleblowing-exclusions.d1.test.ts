@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { runScheduledWhistleblowingIntakeNotice } from "@/api/scheduled/run-whistleblowing-intake-notice"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
@@ -398,7 +399,7 @@ test("読み書きの間に外されたときは、同じバッチの文が読�
   const { ok, submit, designee, approverB, db } = fixture
   const report = await submit()
   await twoHandlers(fixture)
-  const adapter = new WhistleblowingExclusionReadAdapter({ db })
+  const adapter = new WhistleblowingExclusionReadAdapter(createContext(db))
   const guard = adapter.requireNotExcluded(report.id, String(designee.employeeId))
   expect(await db.batch([guard])).toHaveLength(1)
   await ok(exclusions, exclusionOf(report.id, designee), { as: approverB, stepUp: true })

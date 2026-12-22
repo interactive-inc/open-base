@@ -1,16 +1,15 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { privacyFailure, preparePrivacyActor } from "@/api/http/prepare-privacy-actor"
-import { privacyActionCommandSchema } from "@open-base/core/compliance/privacy/domain/privacy-command"
-import { recordPrivacyAction } from "@open-base/core/compliance/privacy/application/record-privacy-action"
+import { privacyFailure, PrivacyReferences } from "@/api/http/privacy-references"
+import { privacyActionCommandSchema } from "@open-base/core/compliance/privacy/interface/privacy-action-command"
+import { RecordPrivacyAction } from "@open-base/core/compliance/privacy/application/record-privacy-action"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ privacyRequest: z.uuid().lowercase() })
 const querySchema = z.strictObject({
   offset: z.coerce.number().int().min(0).max(100000).default(0),
@@ -23,12 +22,15 @@ export const GET = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await preparePrivacyActor(c, "privacy:read")
+    const actor = await c.var.requireEmployedActor("privacy:read")
+    const context = withRevisionAccess(c, actor)
     const { privacyRequest } = c.req.valid("param")
     const query = c.req.valid("query")
-    if (!(await new PrivacyRequestRepository(actor).readState(privacyRequest)))
-      throw new HTTPException(404, { message: "privacy_request_not_found" })
-    const data = await new PrivacyActionRepository(actor).list(privacyRequest, query)
+    const privacyRequestRepository = new PrivacyRequestRepository(context)
+    const existing = await privacyRequestRepository.readState(privacyRequest)
+    if (!existing) throw new HTTPException(404, { message: "privacy_request_not_found" })
+    const privacyActionRepository = new PrivacyActionRepository(context)
+    const data = await privacyActionRepository.list(privacyRequest, query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -47,16 +49,18 @@ export const POST = factory.createHandlers(
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.request_id !== c.req.valid("param").privacyRequest)
       throw new HTTPException(400, { message: "privacy_request_mismatch" })
-    const actor = await preparePrivacyActor(c, "privacy:write")
-    const result = await recordPrivacyAction(
-      {
-        requests: new PrivacyRequestRepository(actor),
-        actions: new PrivacyActionRepository(actor),
-      },
-      command,
-      key.data,
-      actor.action,
-    )
+    const actor = await c.var.requireEmployedActor("privacy:write", "privacy:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const references = new PrivacyReferences(c, actor, today)
+    const context = withRevisionAccess(c, actor)
+    const requestsRepository = new PrivacyRequestRepository(context)
+    const actionsRepository = new PrivacyActionRepository(context)
+    const recordPrivacyAction = new RecordPrivacyAction(context, {
+      requestsRepository,
+      actionsRepository,
+      checkCorrection: references.checkCorrection,
+    })
+    const result = await recordPrivacyAction.execute({ ...command, key: key.data })
     if (typeof result === "string") privacyFailure(result)
     return c.json(result)
   },

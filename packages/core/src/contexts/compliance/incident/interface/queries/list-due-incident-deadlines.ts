@@ -1,0 +1,61 @@
+import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
+import { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/reporting/incident-deadlines"
+
+type Props = Readonly<{
+  gdprApplies: boolean
+  dateOf: (instant: string) => string
+  until: string
+  offset: number
+  limit: number
+}>
+
+/**
+ * 対応中の事故のうち、`until` の日までに最後の日が来る未了の期限を持つものを返す。報告の要否の判定にかかわらず
+ * 示す。対応中の事故を `offset` から `limit` 件読み、その中から選ぶ。
+ */
+export class ListDueIncidentDeadlines {
+  private readonly incidentsRepository
+  private readonly reportsRepository
+
+  constructor(c: Context) {
+    this.incidentsRepository = new IncidentRepository(c)
+    this.reportsRepository = new IncidentReportRepository(c)
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const incidents = await this.incidentsRepository.open({
+      offset: props.offset,
+      limit: props.limit,
+    })
+    const reports = await this.reportsRepository.listFor(incidents.map((incident) => incident.id))
+    const data = incidents.flatMap((incident) => {
+      const computed = new IncidentDeadlines({
+        incident,
+        reports: reports.filter((report) => report.incident_id === incident.id),
+        gdprApplies: props.gdprApplies,
+        dateOf: props.dateOf,
+      })
+      const due = computed.open().filter((item) => item.due_on <= props.until)
+      if (due.length === 0) return []
+      return [
+        {
+          id: incident.id,
+          revision: incident.revision,
+          title: incident.title,
+          kind: incident.kind,
+          discovered_at: incident.discovered_at,
+          assignee_employee_id: incident.assignee_employee_id,
+          due,
+          deadlines: computed,
+        },
+      ]
+    })
+    return {
+      data,
+      next_offset: incidents.length === props.limit ? props.offset + props.limit : null,
+    }
+  }
+}

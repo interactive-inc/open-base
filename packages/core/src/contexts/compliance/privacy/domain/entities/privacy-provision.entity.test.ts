@@ -1,10 +1,10 @@
 import { expect, test } from "vitest"
 import { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
-import { provisionOf, today } from "@open-base/core/compliance/privacy/domain/privacy.test-support"
+import { provisionOf, today } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 test("保存の期限は記録の作り方と最後の提供の日から計算する", () => {
   const each = PrivacyProvisionEntity.change(null, provisionOf(), today)
-  expect(each).toMatchObject({ snapshot: { retain_until: "2030-04-01" } })
+  expect(each).toMatchObject({ retainUntil: "2030-04-01" })
   const contract = PrivacyProvisionEntity.change(
     null,
     provisionOf({
@@ -15,13 +15,13 @@ test("保存の期限は記録の作り方と最後の提供の日から計算�
     }),
     today,
   )
-  expect(contract).toMatchObject({ snapshot: { retain_until: "2028-03-31" } })
+  expect(contract).toMatchObject({ retainUntil: "2028-03-31" })
   const bulk = PrivacyProvisionEntity.change(
     null,
     provisionOf({ recording_method: "bulk", first_provided_on: "2027-01-01" }),
     today,
   )
-  expect(bulk).toMatchObject({ snapshot: { retain_until: "2030-04-01" } })
+  expect(bulk).toMatchObject({ retainUntil: "2030-04-01" })
 })
 
 test("記録の作り方と根拠、受領の確認が法の記録事項に合わなければ拒む", () => {
@@ -81,7 +81,7 @@ test("記録の作り方と根拠、受領の確認が法の記録事項に合�
 test("向きは最初の版から変えない", () => {
   const first = PrivacyProvisionEntity.change(null, provisionOf(), today)
   if (typeof first === "string") throw new Error(first)
-  const stored = first.snapshot
+  const stored = recordOf(first)
   expect(
     PrivacyProvisionEntity.change(
       stored,
@@ -101,3 +101,25 @@ test("向きは最初の版から変えない", () => {
     "privacy_provision_revision_conflict",
   )
 })
+
+function recordOf(entity: PrivacyProvisionEntity) {
+  return {
+    id: entity.id,
+    expected_revision: entity.baseRevision,
+    direction: entity.direction,
+    counterparty: entity.counterparty,
+    counterparty_representative: entity.counterpartyRepresentative,
+    country: entity.country,
+    subjects: entity.subjects,
+    data_items: entity.dataItems,
+    legal_basis: entity.legalBasis,
+    recording_method: entity.recordingMethod,
+    contract_reference: entity.contractReference,
+    first_provided_on: entity.firstProvidedOn,
+    last_provided_on: entity.lastProvidedOn,
+    acquisition: entity.acquisition,
+    opt_out_published: entity.optOutPublished,
+    reason: entity.reason,
+    retain_until: entity.retainUntil,
+  }
+}

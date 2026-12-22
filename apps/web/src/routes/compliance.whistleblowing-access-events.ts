@@ -1,12 +1,10 @@
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareWhistleblowingHandler } from "@/api/http/prepare-whistleblowing-actor"
+import { requireWhistleblowingHandler } from "@/api/http/whistleblowing-access"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 
-const factory = createFactory<HonoEnv>()
 const querySchema = z.strictObject({
   report: z.uuid().lowercase().optional(),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
@@ -19,8 +17,9 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const query = c.req.valid("query")
-    const handler = await prepareWhistleblowingHandler(c, "audit_read", query.report ?? null)
-    const data = await new WhistleblowingAccessEventRepository(handler).list(
+    const handler = await requireWhistleblowingHandler(c, "audit_read", query.report ?? null)
+    const whistleblowingAccessEventRepository = new WhistleblowingAccessEventRepository(c)
+    const data = await whistleblowingAccessEventRepository.list(
       { reportId: query.report, offset: query.offset, limit: query.limit },
       handler,
     )

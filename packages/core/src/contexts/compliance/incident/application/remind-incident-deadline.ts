@@ -1,76 +1,82 @@
-import {
-  incidentReminderCommandSchema,
-  type IncidentDeadlineKind,
-  type IncidentReminderCommand,
-} from "@open-base/core/compliance/incident/domain/incident-command"
-import {
-  computeIncidentDeadlines,
-  openIncidentDeadlines,
-  type IncidentDeadlinePreparation,
-} from "@open-base/core/compliance/incident/domain/values/incident-deadlines.value"
+import type { IncidentNotificationAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
+import type { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/reporting/incident-deadlines"
 
-type Context = Readonly<{
-  incidents: Pick<IncidentRepository, "readState" | "remind">
-  reports: Pick<IncidentReportRepository, "listFor">
+type Deps = Readonly<{
+  directoryAdapter: IncidentDirectoryAdapter
+  today: string
+  gdprApplies: boolean
+  dateOf: (instant: string) => string
+  notificationAdapter: IncidentNotificationAdapter
+  now: Date
+  incidentsRepository: IncidentRepository
+  reportsRepository: IncidentReportRepository
 }>
 
-/** 合成側がCompanyの名簿とSystemの通知から用意する。 */
-export type IncidentReminderPreparation = IncidentDeadlinePreparation &
-  Readonly<{
-    /** 担当者のアカウント。今日在籍しアカウントと結び付いた人だけを返し、そうでなければ null。 */
-    recipientOf: (employeeId: string) => Promise<string | null>
-    /** 担当者に知らせる通知の文。同じ事故の同じ期限の同じ日には一度だけ届く。 */
-    notify: (
-      input: Readonly<{
-        incidentId: string
-        deadline: IncidentDeadlineKind
-        dueOn: string
-        accountId: string
-        publicationKey: string
-      }>,
-    ) => readonly D1PreparedStatement[]
-  }>
+type Props = Readonly<{ incidentId: string; deadline: "preliminary" | "final" | "gdpr" }>
 
 /**
  * 担当者に、未了の期限をSystemの通知で知らせる。対応中で担当者のいる事故の、まだ報告や通知を記録していない期限に
  * 限る。通知の公開の鍵を事故、期限、最後の日で決めるので、同じ依頼を何度送っても通知は一度だけになる。読んだ事故の
  * 版が保存の時にも最新であることを同じバッチで確かめる。
  */
-export async function remindIncidentDeadline(
-  c: Context,
-  incidentId: string,
-  input: IncidentReminderCommand,
-  preparation: IncidentReminderPreparation,
-) {
-  const command = incidentReminderCommandSchema.parse(input)
-  const state = await c.incidents.readState(incidentId)
-  if (!state) return "incident_not_found"
-  const { incident } = state
-  if (incident.status === "closed") return "incident_closed"
-  if (incident.assignee_employee_id === null) return "incident_assignee_unset"
-  const reports = await c.reports.listFor([incidentId])
-  const deadlines = computeIncidentDeadlines({ incident, reports, ...preparation })
-  const due = openIncidentDeadlines(deadlines).find((item) => item.deadline === command.deadline)
-  if (!due)
-    return deadlines[command.deadline] ? "incident_deadline_met" : "incident_deadline_unavailable"
-  const accountId = await preparation.recipientOf(incident.assignee_employee_id)
-  if (accountId === null) return "incident_assignee_unavailable"
-  const publicationKey = `incident:${incidentId}:${due.deadline}:${due.due_on}`
-  const effects = preparation.notify({
-    incidentId,
-    deadline: due.deadline,
-    dueOn: due.due_on,
-    accountId,
-    publicationKey,
-  })
-  const conflict = await c.incidents.remind(incidentId, state.revision, effects)
-  if (conflict) return conflict
-  return {
-    incident_id: incidentId,
-    deadline: due.deadline,
-    due_on: due.due_on,
-    publication_key: publicationKey,
+export class RemindIncidentDeadline {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const state = await this.deps.incidentsRepository.readState(props.incidentId)
+    if (!state) return "incident_not_found"
+    const incident = state.incident
+    if (incident.status === "closed") return "incident_closed"
+    if (incident.assignee_employee_id === null) return "incident_assignee_unset"
+    const reports = await this.deps.reportsRepository.listFor([props.incidentId])
+    const deadlines = new IncidentDeadlines({
+      incident,
+      reports,
+      dateOf: this.deps.dateOf,
+      gdprApplies: this.deps.gdprApplies,
+    })
+    const due = deadlines.open().find((item) => item.deadline === props.deadline)
+    if (!due)
+      return deadlines[props.deadline] ? "incident_deadline_met" : "incident_deadline_unavailable"
+    const accountId = await this.deps.directoryAdapter.recipientOf(
+      incident.assignee_employee_id,
+      this.deps.today,
+    )
+    if (accountId instanceof Error) return "employee_directory_unavailable"
+    if (accountId === null) return "incident_assignee_unavailable"
+    const publicationKey = `incident:${props.incidentId}:${due.deadline}:${due.due_on}`
+    const effects = this.deps.notificationAdapter.publication(
+      {
+        revision: state.revision,
+        incidentId: props.incidentId,
+        deadline: due.deadline,
+        dueOn: due.due_on,
+        accountId,
+        publicationKey,
+      },
+      this.deps.now,
+    )
+    if (effects instanceof Error) return "incident_notification_unavailable"
+    const conflict = await this.deps.incidentsRepository.remind(
+      props.incidentId,
+      state.revision,
+      effects,
+    )
+    if (conflict) return conflict
+    return {
+      incident_id: props.incidentId,
+      deadline: due.deadline,
+      due_on: due.due_on,
+      publication_key: publicationKey,
+    }
   }
 }

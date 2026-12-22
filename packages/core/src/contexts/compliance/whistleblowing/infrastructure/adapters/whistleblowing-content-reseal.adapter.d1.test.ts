@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { openWhistleblowingContentReseal } from "@open-base/core/compliance/whistleblowing/interface/operations/open-whistleblowing-content-reseal"
+import { WhistleblowingContentReseal } from "@open-base/core/compliance/whistleblowing/interface/operations/open-whistleblowing-content-reseal"
 import {
   JsonSealer,
   openRecord,
@@ -32,6 +33,7 @@ async function setup() {
     current: JsonSealer.fromEnv(JSON.stringify({ "2": keys["2"] }), NAME),
   }
   const db = await createLocalD1Database()
+  const execution = createContext(db)
   const accountId = crypto.randomUUID()
   await db
     .prepare(
@@ -190,7 +192,7 @@ async function setup() {
     today: DAY,
     decidedByHuman: true,
   }
-  return { db, sealers, rows, stored, actor, run }
+  return { execution, sealers, rows, stored, actor, run }
 }
 
 const resealed = (rows: (sql: string) => Promise<Record<string, unknown>[]>) =>
@@ -200,8 +202,8 @@ const resealed = (rows: (sql: string) => Promise<Record<string, unknown>[]>) =>
   )
 
 test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵を外しても同じ値で開け、数が0になれば呼び直しても何も書かない", async () => {
-  const { db, sealers, rows, stored, actor } = await setup()
-  const reseal = openWhistleblowingContentReseal({ db, contents: sealers.rotated })
+  const { execution, sealers, rows, stored, actor } = await setup()
+  const reseal = new WhistleblowingContentReseal(execution, sealers.rotated)
   expect(await reseal.count(1)).toEqual([
     { table: "whistleblowing_reports", rows: 2 },
     { table: "whistleblowing_reporter_messages", rows: 2 },
@@ -302,7 +304,7 @@ test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵�
 })
 
 test("暗号化し直した値が元の値と違うか、元の鍵が無いか、今の鍵が新しくなければ、何も書かず監査も残さない", async () => {
-  const { db, sealers, rows, stored, actor } = await setup()
+  const { execution, sealers, rows, stored, actor } = await setup()
   const altered: JsonSealerPort = {
     open: (envelope, binding) => sealers.rotated.open(envelope, binding),
     seal: (value, binding) =>
@@ -314,7 +316,7 @@ test("暗号化し直した値が元の値と違うか、元の鍵が無いか�
     [sealers.current, "sealed_json_key_unknown"],
     [sealers.old, "sealed_json_key_not_newer"],
   ] as const) {
-    const result = await openWhistleblowingContentReseal({ db, contents }).reseal(
+    const result = await new WhistleblowingContentReseal(execution, contents).reseal(
       { fromKeyId: 1, limit: 50 },
       actor,
     )

@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -6,7 +8,7 @@ import {
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
-import type { ResealSummary } from "@open-base/core/lib/d1/reseal-sealed-rows"
+import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
 
 /** 監査に残す記録の参照。識別子と版だけで、中身を持たない。 */
 export type WhistleblowingRecordReference = Readonly<{
@@ -108,14 +110,14 @@ export type WhistleblowingAccessEventQuery = Readonly<{
  * 担当者だけで、読んだことも同じ表に残す。
  */
 export class WhistleblowingAccessEventRepository {
-  constructor(private readonly c: Readonly<{ db: D1Database }>) {}
+  constructor(private readonly c: Context) {}
 
   /** 一行を足す文。業務の保存と同じバッチに並べるか、拒否なら単独で実行する。 */
   prepare(event: WhistleblowingAccessEvent): D1PreparedStatement {
     const signed = event.actor !== "reporter"
     const reseal = event.actor === "operator" ? event.reseal : null
     const values = {
-      id: crypto.randomUUID(),
+      id: this.c.var.uuid(),
       actor: event.actor,
       actorAccountId: signed ? event.accountId : null,
       requestId: signed ? event.requestId : null,
@@ -133,7 +135,7 @@ export class WhistleblowingAccessEventRepository {
       ),
     }
     return toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`INSERT INTO ${events} (id, actor, actor_account_id, request_id, occurred_at, occurred_on,
         action, outcome, report_id, records_json, from_key_id, to_key_id, resealed_rows)
         VALUES (${values.id}, ${values.actor}, ${values.actorAccountId}, ${values.requestId},
@@ -156,51 +158,53 @@ export class WhistleblowingAccessEventRepository {
       ))`,
     ]
     if (query.reportId !== undefined) conditions.push(eq(events.reportId, query.reportId))
-    const [result] = await this.c.db.batch<{
-      id: string
-      actor: string
-      actor_account_id: string | null
-      request_id: string | null
-      occurred_at: string | null
-      occurred_on: string
-      action: string
-      outcome: string
-      report_id: string | null
-      records_json: string
-      from_key_id: number | null
-      to_key_id: number | null
-      resealed_rows: number | null
-    }>([
-      toD1Statement(
-        this.c.db,
-        new QueryBuilder()
-          .select({
-            id: events.id,
-            actor: events.actor,
-            actor_account_id: events.actorAccountId,
-            request_id: events.requestId,
-            occurred_at: events.occurredAt,
-            occurred_on: events.occurredOn,
-            action: events.action,
-            outcome: events.outcome,
-            report_id: events.reportId,
-            records_json: events.recordsJson,
-            from_key_id: events.fromKeyId,
-            to_key_id: events.toKeyId,
-            resealed_rows: events.resealedRows,
-          })
-          .from(events)
-          .where(and(...conditions))
-          // 通報者の行は日だけを持つ。足した順を明かさないよう、行の番号ではなく時刻と識別子で並べる。
-          .orderBy(desc(events.occurredOn), sql`${events.occurredAt} DESC NULLS LAST`, events.id)
-          .limit(query.limit)
-          .offset(query.offset),
-      ),
-      ...handler.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<{
+        id: string
+        actor: string
+        actor_account_id: string | null
+        request_id: string | null
+        occurred_at: string | null
+        occurred_on: string
+        action: string
+        outcome: string
+        report_id: string | null
+        records_json: string
+        from_key_id: number | null
+        to_key_id: number | null
+        resealed_rows: number | null
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select({
+              id: events.id,
+              actor: events.actor,
+              actor_account_id: events.actorAccountId,
+              request_id: events.requestId,
+              occurred_at: events.occurredAt,
+              occurred_on: events.occurredOn,
+              action: events.action,
+              outcome: events.outcome,
+              report_id: events.reportId,
+              records_json: events.recordsJson,
+              from_key_id: events.fromKeyId,
+              to_key_id: events.toKeyId,
+              resealed_rows: events.resealedRows,
+            })
+            .from(events)
+            .where(and(...conditions))
+            // 通報者の行は日だけを持つ。足した順を明かさないよう、行の番号ではなく時刻と識別子で並べる。
+            .orderBy(desc(events.occurredOn), sql`${events.occurredAt} DESC NULLS LAST`, events.id)
+            .limit(query.limit)
+            .offset(query.offset),
+        ),
+        ...handler.guards,
+      ])
+    )[0]
     if (!result) throw new Error("whistleblowing_audit_unavailable")
     const rows = result.results
-    await this.c.db.batch([
+    await this.c.env.DB.batch([
       ...handler.guards,
       handler.record(
         "audit_read",
@@ -208,9 +212,9 @@ export class WhistleblowingAccessEventRepository {
         rows.map((row) => ({ type: "access_event" as const, id: row.id, revision: 1 })),
       ),
     ])
-    return rows.map(({ records_json, ...row }) => ({
-      ...row,
-      records: JSON.parse(records_json) as WhistleblowingRecordReference[],
+    return rows.map((source) => ({
+      ...omitKeys(source, ["records_json"]),
+      records: JSON.parse(source.records_json) as WhistleblowingRecordReference[],
     }))
   }
 }

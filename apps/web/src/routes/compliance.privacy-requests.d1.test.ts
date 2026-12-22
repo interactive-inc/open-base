@@ -1,7 +1,8 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/create-attachment-preservation"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 
@@ -39,7 +40,7 @@ async function setup(permissions = everything) {
   const api = await employedApiFixture("/", features, permissions, 0)
   const { fixture, call } = api
   const at = fixture.at
-  const today = resolveCompanyBusinessDate({
+  const today = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.context.env.NOW!,
     timeZone: "Asia/Tokyo",
   }) as string
@@ -754,20 +755,21 @@ test("従業員の添付がすべて保全されていれば、消去の申請�
     )
     .bind(attachmentId, employee.accountId, `att/${attachmentId}`, "a".repeat(64))
     .run()
-  const preserved = await new CreateAttachmentPreservation({
-    repository: new AttachmentPreservationRepository({ env: { DB: db }, assertions: [] }),
-  }).execute(
-    {
-      id: crypto.randomUUID(),
-      attachmentId,
-      sha256: "a".repeat(64),
-      kind: "hold",
-      retainUntil: null,
-      reason: "Kept for a pending dispute",
-      actorAccountId: fixture.people[0]!.accountId,
+  const preserved = await new CreateAttachmentPreservation(createContext(db), {
+    attachmentPreservationRepository: new AttachmentPreservationRepository(createContext(db)),
+    authorization: {
+      assertions: [],
     },
-    new Date(),
-  )
+  }).execute({
+    id: crypto.randomUUID(),
+    attachmentId,
+    sha256: "a".repeat(64),
+    kind: "hold",
+    retainUntil: null,
+    reason: "Kept for a pending dispute",
+    actorAccountId: fixture.people[0]!.accountId,
+    now: new Date(),
+  })
   expect(preserved).not.toBeInstanceOf(Error)
   expect(preserved).not.toBe("conflict")
   await prepareReview(fixture, call, "privacy_erasure")

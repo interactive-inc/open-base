@@ -4,7 +4,7 @@ import {
   discoveredAt,
   now,
   reportOf,
-} from "@open-base/core/compliance/incident/domain/incident.test-support"
+} from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const incidentId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 const context = {

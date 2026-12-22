@@ -1,10 +1,11 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
   whistleblowingEntries as entries,
   whistleblowingReportRevisions as revisions,
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
-import type { WhistleblowingSummaryCounts } from "@open-base/core/compliance/whistleblowing/domain/policies/suppress-whistleblowing-summary.policy"
+import type { WhistleblowingSummaryCounts } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
 import type { WhistleblowingHandlerContext } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -21,24 +22,26 @@ export type WhistleblowingSummaryQuery = Readonly<{
  * 数える。中身、日、識別子は返さない。数えたことは通報の監査に、通報を指さない行として残す。
  */
 export class WhistleblowingSummaryAdapter {
-  constructor(private readonly c: WhistleblowingHandlerContext) {}
+  constructor(private readonly c: Context) {}
 
   async count(
     query: WhistleblowingSummaryQuery,
+    access: Omit<WhistleblowingHandlerContext, "db">,
   ): Promise<Map<number, WhistleblowingSummaryCounts>> {
-    const kinds = JSON.stringify(this.c.kinds)
+    const kinds = JSON.stringify(access.kinds)
     const yearOf = sql`(CAST(strftime('%Y', report.received_on) AS INTEGER)
       - (CAST(strftime('%m', report.received_on) AS INTEGER) < ${query.startMonth}))`
-    const [result] = await this.c.db.batch<{
-      year: number
-      received: number
-      in_progress: number
-      closed: number
-      corrected: number
-    }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT year, count(*) AS received,
+    const result = (
+      await this.c.env.DB.batch<{
+        year: number
+        received: number
+        in_progress: number
+        closed: number
+        corrected: number
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT year, count(*) AS received,
             sum(status != 'closed') AS in_progress, sum(status = 'closed') AS closed,
             sum(corrected) AS corrected
           FROM (
@@ -53,13 +56,14 @@ export class WhistleblowingSummaryAdapter {
                 AS corrected
             FROM ${reports} report
             WHERE json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${kinds}))
-              AND report.id NOT IN (${excludedReportIds(this.c.employeeId)})
+              AND report.id NOT IN (${excludedReportIds(access.employeeId)})
           )
           WHERE year BETWEEN ${query.fromYear} AND ${query.toYear}
           GROUP BY year`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...access.guards,
+      ])
+    )[0]
     const counts = new Map<number, WhistleblowingSummaryCounts>()
     for (const row of result?.results ?? [])
       counts.set(row.year, {
@@ -68,7 +72,7 @@ export class WhistleblowingSummaryAdapter {
         closed: row.closed,
         corrected: row.corrected,
       })
-    await this.c.db.batch([...this.c.guards, this.c.record("summary_read", null, [])])
+    await this.c.env.DB.batch([...access.guards, access.record("summary_read", null, [])])
     return counts
   }
 }

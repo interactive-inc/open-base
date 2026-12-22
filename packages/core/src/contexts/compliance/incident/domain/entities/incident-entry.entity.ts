@@ -1,40 +1,73 @@
+import { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
+import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 import {
-  incidentEntryCommandSchema,
-  type IncidentEntryCommand,
-  type IncidentStatus,
-} from "@open-base/core/compliance/incident/domain/incident-command"
-import {
-  checkIncidentCorrection,
+  CheckIncidentCorrectionService,
   type IncidentCorrection,
   type IncidentCorrectionFailure,
-} from "@open-base/core/compliance/incident/domain/policies/check-incident-correction.policy"
+} from "@open-base/core/compliance/incident/domain/services/check-incident-correction.service"
+
+const checkIncidentCorrectionService = new CheckIncidentCorrectionService()
 
 export type IncidentEntryFailure =
   | "incident_closed"
   | "incident_entry_in_future"
   | IncidentCorrectionFailure
 
-export type IncidentEntryContext = IncidentCorrection<IncidentEntryCommand> &
-  Readonly<{ status: IncidentStatus; now: Date }>
+export type IncidentEntryContext = IncidentCorrection<IncidentEntryChange> &
+  Readonly<{ status: IncidentChange["status"]; now: Date }>
+type IncidentEntryEvidence = { type: "audit_event" | "observability"; id: string }[]
+
+type Props = Readonly<{
+  id: string
+  incidentId: string
+  kind: "investigation" | "containment" | "recovery" | "prevention"
+  occurredAt: string
+  body: string
+  evidence: IncidentEntryEvidence
+  correctsId: string | null
+}>
 
 /**
  * 調査、封じ込め、復旧、再発防止の経過の一件。追記だけで版を足さない。終了した事故には追記せず、行った日時を今より
  * 後にしない。訂正は同じ事故の同じ種類の記録を一度だけ指す新しい記録で、元の記録は残す。
  */
 export class IncidentEntryEntity {
-  private constructor(readonly snapshot: Readonly<IncidentEntryCommand>) {
+  readonly id
+  readonly incidentId
+  readonly kind
+  readonly occurredAt
+  readonly body
+  readonly evidence
+  readonly correctsId
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.incidentId = props.incidentId
+    this.kind = props.kind
+    this.occurredAt = props.occurredAt
+    this.body = props.body
+    this.evidence = props.evidence
+    this.correctsId = props.correctsId
     Object.freeze(this)
   }
 
   static append(
-    input: IncidentEntryCommand,
+    input: IncidentEntryChange,
     context: IncidentEntryContext,
   ): IncidentEntryEntity | IncidentEntryFailure {
-    const next = Object.freeze(incidentEntryCommandSchema.parse(input))
+    const next = new IncidentEntryChange(input)
     if (context.status === "closed") return "incident_closed"
     if (Date.parse(next.occurred_at) > context.now.getTime()) return "incident_entry_in_future"
-    const correction = checkIncidentCorrection(next, context)
+    const correction = checkIncidentCorrectionService.checkIncidentCorrection(next, context)
     if (correction) return correction
-    return new IncidentEntryEntity(next)
+    return new IncidentEntryEntity({
+      id: next.id,
+      incidentId: next.incident_id,
+      kind: next.kind,
+      occurredAt: next.occurred_at,
+      body: next.body,
+      evidence: next.evidence,
+      correctsId: next.corrects_id,
+    })
   }
 }

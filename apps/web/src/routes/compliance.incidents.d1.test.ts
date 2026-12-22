@@ -431,7 +431,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   const next = incident.move({ title: "Misdirected email to a customer" })
   const first = await send(root, next, { key })
   expect(await first.json()).toEqual({ id: incident.id, revision: 2 })
-  const again = await send(root, next, { key })
+  const again = await send(root, { ...next, title: "  Misdirected email to a customer  " }, { key })
   expect(await again.json()).toEqual({ id: incident.id, revision: 2 })
   expect(await failure(root, { ...next, title: "Other" }, { key })).toEqual({
     status: 409,

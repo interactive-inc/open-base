@@ -1,7 +1,7 @@
 import {
-  whistleblowingEntrySchema,
+  WhistleblowingEntryValue,
   type WhistleblowingEntry,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
+} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 
 export type WhistleblowingEntryFailure =
   | "whistleblowing_entry_in_future"
@@ -17,12 +17,34 @@ export type WhistleblowingCorrection = Readonly<{
   alreadyCorrected: boolean
 }>
 
+type Props = Readonly<{
+  id: string
+  reportId: string
+  kind: "investigation" | "corrective_measure" | "reporter_notice"
+  occurredOn: string
+  body: string
+  correctsId: string | null
+}>
+
 /**
  * 担当者の記録の一件。調査の経過、是正の措置、通報者への通知を追記だけで残す。行った日を会社の今日より後にしない。
  * 訂正は同じ通報の同じ種類の記録を一度だけ指す新しい記録で、元の記録は残す。
  */
 export class WhistleblowingEntryEntity {
-  private constructor(readonly snapshot: Readonly<WhistleblowingEntry>) {
+  readonly id
+  readonly reportId
+  readonly kind
+  readonly occurredOn
+  readonly body
+  readonly correctsId
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.reportId = props.reportId
+    this.kind = props.kind
+    this.occurredOn = props.occurredOn
+    this.body = props.body
+    this.correctsId = props.correctsId
     Object.freeze(this)
   }
 
@@ -30,7 +52,7 @@ export class WhistleblowingEntryEntity {
     input: WhistleblowingEntry,
     context: WhistleblowingCorrection & Readonly<{ today: string }>,
   ): WhistleblowingEntryEntity | WhistleblowingEntryFailure {
-    const next = Object.freeze(whistleblowingEntrySchema.parse(input))
+    const next = new WhistleblowingEntryValue(input)
     if (next.occurred_on > context.today) return "whistleblowing_entry_in_future"
     if (next.corrects_id !== null) {
       const corrected = context.corrected
@@ -39,6 +61,13 @@ export class WhistleblowingEntryEntity {
       if (corrected.kind !== next.kind) return "whistleblowing_correction_kind_mismatch"
       if (context.alreadyCorrected) return "whistleblowing_already_corrected"
     }
-    return new WhistleblowingEntryEntity(next)
+    return new WhistleblowingEntryEntity({
+      id: next.id,
+      reportId: next.report_id,
+      kind: next.kind,
+      occurredOn: next.occurred_on,
+      body: next.body,
+      correctsId: next.corrects_id,
+    })
   }
 }

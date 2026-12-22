@@ -1,39 +1,33 @@
+import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql, type SQL } from "drizzle-orm"
 import { incidentRevisions as incidents } from "@open-base/core/database/schema/compliance/incident/incidents"
-import {
-  incidentCommandSchema,
-  type IncidentCommand,
-  type IncidentStatus,
-} from "@open-base/core/compliance/incident/domain/incident-command"
 import type { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: incidents, target: "incident" }
 const parse = (row: { snapshot_json: string }) =>
-  incidentCommandSchema.parse(JSON.parse(row.snapshot_json))
+  IncidentChange.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 一覧の絞り込み。名前や本文では検索しない。 */
 export type IncidentQuery = Readonly<{
   id?: string
-  status?: IncidentStatus
-  kind?: IncidentCommand["kind"]
+  status?: IncidentChange["status"]
+  kind?: IncidentChange["kind"]
   offset: number
   limit: number
 }>
 
 /** 書き込みの前に読む、事故の最新の版。 */
 export type IncidentState = Readonly<{
-  incident: IncidentCommand
+  incident: IncidentChange
   revision: number
   recordedAt: string
 }>
 
-type Row = Omit<IncidentCommand, "expected_revision"> &
+type Row = Omit<IncidentChange, "expected_revision"> &
   Readonly<{ record_id: string; revision: number; recorded_at: string; actor_account_id: string }>
 
 /** 一覧に返す項目。概要、発見者、影響を受けた記録、人数の見込みの根拠は詳細だけで返す。 */
@@ -53,7 +47,7 @@ function summaryOf(row: Row) {
 }
 
 export class IncidentRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 事故の最新の版を一覧し、一覧の項目だけを返す。読んだ識別子と版だけを監査に残す。 */
   async list(query: IncidentQuery) {
@@ -72,12 +66,13 @@ export class IncidentRepository {
   }
 
   private read(query: IncidentQuery, history: boolean) {
-    const { status, kind, ...page } = query
+    const status = query.status
+    const kind = query.kind
+    const page = omitKeys(query, ["status", "kind"])
     const field = (path: string, value: string | undefined) =>
       value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
     const filters: SQL[] = [...field("$.status", status), ...field("$.kind", kind)]
-    return readCatalogRevisions<IncidentCommand>(
-      this.c,
+    return this.c.var.revisions.read<IncidentChange>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -88,7 +83,8 @@ export class IncidentRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay } = await loadCatalogRevision(this.c, incidents, { id, key, compare: "latest" })
+    const replay = (await this.c.var.revisions.load(incidents, { id, key, compare: "latest" }))
+      .replay
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -97,18 +93,20 @@ export class IncidentRepository {
 
   /** 事故の最新の版。記録が無ければ null。 */
   async readState(id: string): Promise<IncidentState | null> {
-    const [rows] = await this.c.db.batch<{
-      revision: number
-      recorded_at: string
-      snapshot_json: string
-    }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT revision, recorded_at, snapshot_json FROM ${incidents}
+    const rows = (
+      await this.c.env.DB.batch<{
+        revision: number
+        recorded_at: string
+        snapshot_json: string
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision, recorded_at, snapshot_json FROM ${incidents}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = rows?.results[0]
     if (!row) return null
     return { incident: parse(row), revision: row.revision, recordedAt: row.recorded_at }
@@ -117,7 +115,7 @@ export class IncidentRepository {
   /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
   requireRevision(id: string, revision: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`(SELECT max(${incidents.revision}) FROM ${incidents} WHERE ${incidents.recordId} = ${id}) = ${revision}`,
     )
   }
@@ -128,11 +126,11 @@ export class IncidentRepository {
    */
   async remind(id: string, revision: number, effects: readonly D1PreparedStatement[]) {
     try {
-      await this.c.db.batch([
-        ...this.c.guards,
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
         this.requireRevision(id, revision),
         ...effects,
-        ...this.c.audit("incident_reminder", id, revision),
+        ...this.c.var.revisions.access.audit("incident_reminder", id, revision),
       ])
       return null
     } catch (error) {
@@ -143,6 +141,21 @@ export class IncidentRepository {
   }
 
   save(incident: IncidentEntity, key: string, references: readonly D1PreparedStatement[] = []) {
-    return saveCatalogRevision(this.c, storage, { command: incident.snapshot, key, references })
+    const command = {
+      id: incident.id,
+      expected_revision: incident.baseRevision,
+      title: incident.title,
+      summary: incident.summary,
+      kind: incident.kind,
+      discovered_at: incident.discoveredAt,
+      discoverer: incident.discoverer,
+      assignee_employee_id: incident.assigneeEmployeeId,
+      affected_records: incident.affectedRecords,
+      affected_people: incident.affectedPeople,
+      categories: incident.categories,
+      status: incident.status,
+      reason: incident.reason,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

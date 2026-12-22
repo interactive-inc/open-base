@@ -1,14 +1,34 @@
 /** 読み違えやすい I、L、O、U を除いた32文字。 */
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+type Props = Readonly<{ normalized: string }>
+
 const BYTES = 20
 const LENGTH = (BYTES * 8) / 5
+
+async function sealingKey(idempotencyKey: string) {
+  const raw = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`whistleblowing-seal:${idempotencyKey}`),
+  )
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"])
+}
+
+function toBase64(bytes: Uint8Array) {
+  return btoa(String.fromCharCode(...bytes))
+}
+
+function fromBase64(value: string) {
+  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0))
+}
 
 /**
  * 通報者が受け付けの後に状態を確かめ、情報を足すための確認の番号。160ビットの乱数を32文字にし、4文字ごとに
  * ハイフンで区切って一度だけ見せる。保存するのはハッシュだけで、番号そのものは残さない。
  */
 export class FollowUpCodeValue {
-  private constructor(readonly normalized: string) {
+  readonly normalized
+  private constructor(props: Props) {
+    this.normalized = props.normalized
     Object.freeze(this)
   }
 
@@ -28,7 +48,7 @@ export class FollowUpCodeValue {
       }
       value &= (1 << bits) - 1
     }
-    return new FollowUpCodeValue(normalized)
+    return new FollowUpCodeValue({ normalized })
   }
 
   /**
@@ -43,7 +63,7 @@ export class FollowUpCodeValue {
       .replace(/O/gu, "0")
     if (normalized.length !== LENGTH) return null
     for (const character of normalized) if (!ALPHABET.includes(character)) return null
-    return new FollowUpCodeValue(normalized)
+    return new FollowUpCodeValue({ normalized })
   }
 
   /** 通報者に見せる形。 */
@@ -53,7 +73,7 @@ export class FollowUpCodeValue {
 
   /** 保存と照合に使うSHA-256の16進数。番号は160ビットの乱数なので、総当たりで元に戻せない。 */
   async digest() {
-    return sha256Hex(this.normalized)
+    return FollowUpCodeValue.sha256Hex(this.normalized)
   }
 
   /**
@@ -75,7 +95,9 @@ export class FollowUpCodeValue {
 
   /** `seal` で暗号化した番号を同じ冪等キーで戻す。鍵が違えば、形が崩れていれば null を返す。 */
   static async unseal(sealed: string, idempotencyKey: string) {
-    const [iv, body] = sealed.split(".")
+    const parts = sealed.split(".")
+    const iv = parts[0]
+    const body = parts[1]
     if (!iv || !body) return null
     try {
       const plain = await crypto.subtle.decrypt(
@@ -88,28 +110,12 @@ export class FollowUpCodeValue {
       return null
     }
   }
-}
 
-async function sealingKey(idempotencyKey: string) {
-  const raw = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`whistleblowing-seal:${idempotencyKey}`),
-  )
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"])
-}
-
-function toBase64(bytes: Uint8Array) {
-  return btoa(String.fromCharCode(...bytes))
-}
-
-function fromBase64(value: string) {
-  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0))
-}
-
-/** 文字列のSHA-256の16進数。冪等キーと本文の照合にも使う。 */
-export async function sha256Hex(value: string) {
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
-  )
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  /** 文字列のSHA-256の16進数。冪等キーと本文の照合にも使う。 */
+  static async sha256Hex(value: string) {
+    const bytes = new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+    )
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  }
 }

@@ -1,12 +1,12 @@
 import { expect, test } from "vitest"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
-import { privacyApprovalPayloadOf } from "@open-base/core/compliance/privacy/domain/privacy-approval"
+import { privacyApprovalRules } from "@open-base/core/compliance/privacy/lib/privacy-approval-rules"
 import {
   nextOf,
   now,
   requestOf,
-} from "@open-base/core/compliance/privacy/domain/privacy.test-support"
+} from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 const context = { now, verified: true, decidedByHuman: true, approval: null }
 
@@ -94,7 +94,7 @@ test("拒否は前の版の案と同じ理由で、その版の承認を付け�
       application_number: 7,
     },
   })
-  const approval = approvalOf(7, privacyApprovalPayloadOf(proposed)!)
+  const approval = approvalOf(7, privacyApprovalRules.privacyApprovalPayloadOf(proposed)!)
   expect(
     PrivacyRequestEntity.change(proposed, refused, { ...context, verified: false, approval }),
   ).toBeInstanceOf(PrivacyRequestEntity)

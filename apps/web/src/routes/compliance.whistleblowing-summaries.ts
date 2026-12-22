@@ -1,19 +1,16 @@
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import {
-  prepareWhistleblowingHandler,
-  prepareWhistleblowingSummary,
-} from "@/api/http/prepare-whistleblowing-actor"
-import {
-  suppressWhistleblowingSummary,
-  whistleblowingSummaryPeriod,
-} from "@open-base/core/compliance/whistleblowing/domain/policies/suppress-whistleblowing-summary.policy"
+  requireWhistleblowingHandler,
+  readWhistleblowingSummarySettings,
+} from "@/api/http/whistleblowing-access"
+import { SuppressWhistleblowingSummaryService } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
 import { WhistleblowingSummaryAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-summary.adapter"
 
-const factory = createFactory<HonoEnv>()
+const suppressWhistleblowingSummaryService = new SuppressWhistleblowingSummaryService()
+
 const year = z.coerce.number().int().min(2000).max(2100)
 const querySchema = z
   .strictObject({ from_year: year, to_year: year })
@@ -27,18 +24,27 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const query = c.req.valid("query")
-    const handler = await prepareWhistleblowingHandler(c, "summary_read")
-    const { minimum, startMonth } = await prepareWhistleblowingSummary(c, handler.today)
-    const counts = await new WhistleblowingSummaryAdapter(handler).count({
-      fromYear: query.from_year,
-      toYear: query.to_year,
-      startMonth,
-    })
+    const handler = await requireWhistleblowingHandler(c, "summary_read")
+    const settings = await readWhistleblowingSummarySettings(c, handler.today)
+    const minimum = settings.minimum
+    const startMonth = settings.startMonth
+    const whistleblowingSummaryAdapter = new WhistleblowingSummaryAdapter(c)
+    const counts = await whistleblowingSummaryAdapter.count(
+      {
+        fromYear: query.from_year,
+        toYear: query.to_year,
+        startMonth,
+      },
+      handler,
+    )
     const periods = []
     for (let value = query.from_year; value <= query.to_year; value += 1)
       periods.push({
-        ...whistleblowingSummaryPeriod(value, startMonth),
-        ...suppressWhistleblowingSummary(counts.get(value) ?? empty, minimum),
+        ...suppressWhistleblowingSummaryService.whistleblowingSummaryPeriod(value, startMonth),
+        ...suppressWhistleblowingSummaryService.suppressWhistleblowingSummary(
+          counts.get(value) ?? empty,
+          minimum,
+        ),
       })
     return c.json({
       fiscal_year_start_month: startMonth,

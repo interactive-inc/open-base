@@ -1,3 +1,6 @@
+import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import {
   whistleblowingEntries as entries,
   whistleblowingExclusionRevisions as exclusions,
@@ -8,10 +11,8 @@ import {
 import {
   countSealedRows,
   resealSealedRows,
-  type ResealSummary,
   type SealedRowsTarget,
 } from "@open-base/core/lib/d1/reseal-sealed-rows"
-import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
 
 /**
  * 封筒を持つ表と、暗号文を結び付けた行。通報は版0、通報者が足した情報は情報の番号、版と記録と除外は行の版に結び付く。
@@ -50,18 +51,19 @@ const TARGETS: ReadonlyArray<SealedRowsTarget> = [
  * 返すのは表の名前と行の数だけ。
  */
 export class WhistleblowingContentResealAdapter {
-  constructor(private readonly c: Readonly<{ db: D1Database }> & WhistleblowingContentContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 鍵の識別子を使う行の数を表ごとに返す。 */
   count(keyId: number) {
-    return countSealedRows(this.c.db, TARGETS, keyId)
+    return countSealedRows(this.c.env.DB, TARGETS, keyId)
   }
 
   /** 元の鍵の識別子を使う行を `limit` 行まで暗号化し直し、同じバッチで監査の一行（`audit`）を足す。 */
   reseal(
     input: Readonly<{ fromKeyId: number; limit: number }>,
     audit: (summary: ResealSummary) => D1PreparedStatement,
+    sealer: JsonSealerPort,
   ) {
-    return resealSealedRows({ db: this.c.db, sealer: this.c.contents }, TARGETS, input, audit)
+    return resealSealedRows({ db: this.c.env.DB, sealer: sealer }, TARGETS, input, audit)
   }
 }

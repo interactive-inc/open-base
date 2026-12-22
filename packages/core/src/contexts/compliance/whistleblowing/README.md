@@ -1,6 +1,6 @@
 # 通報と相談の窓口
 
-公益通報とハラスメントの相談、担当者の状態の版と記録、通報の監査、担当者の指定の版、周知の記録を所有する。担当者の在籍とアカウント、承認、要求の主体は合成側がCompanyとSystemの公開操作で確かめて渡し、他のcontextを直接読まない。通報の中身を他のcontextへ渡す操作は持たない。
+公益通報とハラスメントの相談、担当者の状態の版と記録、通報の監査、担当者の指定の版、周知の記録を所有する。担当者を指定するときは `WhistleblowingEmployeeAdapter` がCompanyの公開操作を使って在籍とアカウントを確かめる。承認と要求の主体は合成側が確かめる。通報の中身を他のcontextへ渡す操作は持たない。
 
 ## 通報者の側
 
@@ -8,15 +8,15 @@
 - `domain/values/follow-up-code.value` が確認の番号を作り、読み、ハッシュにする。番号は冪等キーから作った鍵で暗号化して `whistleblowing_request_keys` に冪等キーの期限まで残し、同じ冪等キーの再送にだけ返す。冪等キーはハッシュだけを持つ。再送を見分ける中身のハッシュには冪等キーを混ぜ、表を読めても中身を推し当てて確かめられないようにする。
 - `whistleblowing_reporter_messages` は通報者が番号で足した情報を、受け付けた日と番号だけで追記する。
 - `infrastructure/adapters/whistleblowing-follow-up-limit.adapter` は誤った番号を時刻だけで数え、配備全体で一つの上限を当てる。
-- 通報者の要求の文脈（`WhistleblowingPublicContext`）はデータベースだけを持つ。
+- 通報者の要求では、リポジトリは実行環境からDBを取得し、暗号化や復号が必要な操作にだけ暗号化の接続点を渡す。
 
 ## 担当者の側
 
-- `domain/policies/resolve-whistleblowing-handler.policy` が担当者かを決める。人の本人で、機械用資格情報でなく、在籍し、受諾して解除していない指定を持つことだけを見て、権限の一覧を受け取らない。
+- `domain/services/resolve-whistleblowing-handler.service` が担当者かを決める。人の本人で、機械用資格情報でなく、在籍し、受諾して解除していない指定を持つことだけを見て、権限の一覧を受け取らない。
 - 担当者の文脈（`WhistleblowingHandlerContext`）は、資格と指定を確かめる文、受け持つ種類、通報の監査の一行を作る関数を持つ。読み取りは監査の一行を残してから返し、書き込みは同じバッチで残す。
 - `whistleblowing_report_revisions` は状態の版、`whistleblowing_entries` は調査の経過、是正の措置、通報者への通知を追記する。訂正は同じ通報の同じ種類の記録を一度だけ指す。
 - `whistleblowing_exclusion_revisions` は通報ごとに担当者を外す記録の版で、`domain/entities/whistleblowing-exclusion.entity` が根拠（本人の申し出かほかの担当者の記録か）と取り消しを決める。本人の申し出と、外された本人による取り消しは拒否する。`infrastructure/adapters/whistleblowing-exclusion-read.adapter` の `excludedReportIds` が外された通報を選び、担当者の一覧、中身、監査、集計、知らせのどれもこれで除く。通報を指す要求では、合成側が外されていないかを読み、同じバッチの文でも確かめる。
-- `domain/policies/suppress-whistleblowing-summary.policy` が年度の区切り、件数を伏せる下限の設定、伏せ方を決め、`infrastructure/adapters/whistleblowing-summary.adapter` が受け付けた年度ごとに今の状態で数える。
+- `domain/services/suppress-whistleblowing-summary.service` が年度の区切り、件数を伏せる下限の設定、伏せ方を決め、`infrastructure/adapters/whistleblowing-summary.adapter` が受け付けた年度ごとに今の状態で数える。
 - `infrastructure/adapters/whistleblowing-intake-notice.adapter` は新しい受付の知らせのために、通報者の受け付けか情報の追加があった日だけを返し、通報の識別子を返さない。知らせを送るのは合成側の定期起動。
 - `whistleblowing_access_events` は担当者の読み書きと拒否、通報者の受け付けと確認、運用する人の暗号化し直しを、識別子と版だけで残す。通報者の行は日だけを持ち、運用する人の行（`operator`、`resealed`）は通報も記録の参照も指さず、元と今の鍵の識別子と行の数だけを持つことをCHECKで確かめる。Systemの監査とは別の表で、読めるのは担当者だけ。
 
@@ -28,7 +28,7 @@
 - 平文で残すのは問い合わせ、制約、triggerが使う項目だけ。通報は種類（受け持つ種類での絞り込み、集計、新しい受付の知らせ）と名乗りの区分（担当者の一覧）。通報の版は状態と終えた事情（状態の変化、集計）。記録は通報、種類、日、訂正する記録（通報者への通知の選び出し、訂正の結び付け、集計）。除外は通報、従業員、根拠、状態（外された通報を除く問い合わせ、取り消しの確かめ）。担当者の指定と周知の記録は通報の中身を含まないので暗号化しない。
 - 鍵が無いか形が崩れていれば、受け付け、情報の追加、版と記録と除外の書き込みを `whistleblowing_content_unavailable` で断り、読み取りは平文を返さずに失敗を返す。版、記録、除外を足す前と、通報者に状態を返す前に、通報の中身を今の鍵で開けることを確かめるので、違う鍵のまま既存の通報に書き足すことも断る。新しい受け付けだけは、形の正しい別の鍵と今の鍵を見分けられない。
 - 書き込みは最大の識別子の鍵を使い、読み取りは一覧にある古い識別子の鍵も使う。古い鍵を外す前に、古い鍵で暗号化した行を下の「鍵を外す手順」で暗号化し直す。
-- 同じ冪等キーの再送の比べ合わせは、保存した封筒を開いて中身で比べる（`saveCatalogRevision` の `same`）。暗号文はnonceで毎回変わるため。
+- 同じ冪等キーの再送の比べ合わせは、保存した封筒を開いて中身で比べる（`RevisionStore.save` の `same`）。暗号文はnonceで毎回変わるため。
 
 ## 鍵を外す手順
 
@@ -44,7 +44,7 @@
 
 ## 指定と周知
 
-- `whistleblowing_designation_revisions` は指定の版。案、取り下げ、承認を受けた指定、本人の受諾、解除の案、解除の案の取り下げ、承認を受けた解除で進み、従業員と受け持つ種類は最初の版から変えない。承認の本文は `domain/whistleblowing-approval` が案を書いた版から作る。
+- `whistleblowing_designation_revisions` は指定の版。案、取り下げ、承認を受けた指定、本人の受諾、解除の案、解除の案の取り下げ、承認を受けた解除で進み、従業員と受け持つ種類は最初の版から変えない。承認の本文は `lib/whistleblowing-approval-rules` が案を書いた版から作る。
 - `whistleblowing_notice_revisions` は周知の記録の版。
 - 指定と周知の読み書きはSystemの監査に残す。
 

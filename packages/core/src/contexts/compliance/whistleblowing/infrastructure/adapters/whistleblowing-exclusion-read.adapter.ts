@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { whistleblowingExclusionRevisions as exclusions } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
@@ -20,12 +21,12 @@ export function excludedReportIds(employeeId: string): SQL {
  * いないことを確かめる文も作る。
  */
 export class WhistleblowingExclusionReadAdapter {
-  constructor(private readonly c: Readonly<{ db: D1Database }>) {}
+  constructor(private readonly c: Context) {}
 
   /** 従業員がその通報から外されているか。 */
   async isExcluded(reportId: string, employeeId: string) {
     const row = await toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT 1 AS excluded WHERE ${reportId} IN (${excludedReportIds(employeeId)})`,
     ).first<{ excluded: number }>()
     return row !== null
@@ -33,6 +34,6 @@ export class WhistleblowingExclusionReadAdapter {
 
   /** 読み書きの時にも、従業員がその通報から外されていないことを確かめる文。外されていればバッチを取り消す。 */
   requireNotExcluded(reportId: string, employeeId: string) {
-    return batchGuard(this.c.db, sql`${reportId} NOT IN (${excludedReportIds(employeeId)})`)
+    return batchGuard(this.c.env.DB, sql`${reportId} NOT IN (${excludedReportIds(employeeId)})`)
   }
 }

@@ -1,29 +1,20 @@
-import {
-  privacyErasureCommandSchema,
-  type PrivacyErasureCommand,
-  type PrivacyErasureOutcome,
-  type PrivacyErasureTarget,
-  type PrivacyRequester,
-} from "@open-base/core/compliance/privacy/domain/privacy-command"
-import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
-import { checkPrivacyAction } from "@open-base/core/compliance/privacy/domain/policies/privacy-action.policy"
-import { isIdentityVerified } from "@open-base/core/compliance/privacy/domain/policies/is-identity-verified.policy"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
+import {
+  type PrivacyErasureOutcome,
+  type PrivacyErasureTarget,
+} from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
+import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import { sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
+import { PrivacyActionService } from "@open-base/core/compliance/privacy/domain/services/privacy-action.service"
+import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 
-type Context = Readonly<{
-  requests: Pick<PrivacyRequestRepository, "readState" | "requireRevision">
-  actions: Pick<PrivacyActionRepository, "load" | "save">
-}>
+const isIdentityVerifiedService = new IsIdentityVerifiedService()
+const privacyActionService = new PrivacyActionService()
 
-export type PrivacyHandOffFailure =
-  | "employee_not_found"
-  | "employee_account_not_found"
-  | "inquiry_not_found"
-  | "shareholder_link_not_found"
-
-/** 合成側が消去を所有する業務の公開操作から用意する。 */
-export type PrivacyErasurePreparation = Readonly<{
+type Deps = Readonly<{
   /**
    * 消去を所有する業務の手続きに渡し、結果を返す。従業員は個人データの消去の申請、問い合わせは問い合わせの消去。
    * 株主名簿の記載は請求者の人物に今結び付いていることを確かめ、名簿に残す義務による消せない理由を返す。同じ記録の
@@ -34,6 +25,26 @@ export type PrivacyErasurePreparation = Readonly<{
     actionId: string,
     requester: PrivacyRequester,
   ) => Promise<PrivacyErasureOutcome | PrivacyHandOffFailure>
+  requestsRepository: PrivacyRequestRepository
+  actionsRepository: PrivacyActionRepository
+}>
+
+export type PrivacyHandOffFailure =
+  | "employee_not_found"
+  | "employee_account_not_found"
+  | "inquiry_not_found"
+  | "shareholder_link_not_found"
+
+type Props = Readonly<{
+  id: string
+  request_id: string
+  target:
+    | { type: "employee"; employee_id: string; template_code: string }
+    | { type: "inquiry"; inquiry_id: string; basis: "retention_expired" | "individual_number" }
+    | { type: "shareholder"; shareholder_id: string }
+    | { type: "other"; owner: string; description: string }
+  blocked: { reason_kind: "other" | "legal_hold" | "statutory_retention"; detail: string } | null
+  key: string
 }>
 
 /**
@@ -41,62 +52,71 @@ export type PrivacyErasurePreparation = Readonly<{
  * 保全や法定の保存の義務で消せないと分かっているときは、引き渡さず理由だけを残す。所有者を文字で持つ記録は引き渡し先が
  * 無いため、消せない理由だけを残せる。従業員の消去は請求者の従業員に、株主名簿の記載は請求者が社外の人物の請求に限る。同じ冪等キーの再送は記録済みの結果を返す。
  */
-export async function handOffPrivacyErasure(
-  c: Context,
-  input: PrivacyErasureCommand,
-  key: string,
-  preparation: PrivacyErasurePreparation,
-) {
-  const command = privacyErasureCommandSchema.parse(input)
-  const { replay, existing } = await c.actions.load(command.id, key)
-  if (replay) {
-    const action = replay.snapshot.action
-    return replay.snapshot.request_id === command.request_id &&
-      action.kind === "erasure" &&
-      JSON.stringify(action.target) === JSON.stringify(command.target)
-      ? { id: command.id, revision: replay.revision, outcome: action.outcome }
-      : "idempotency_key_reused"
+export class HandOffPrivacyErasure {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
   }
-  if (existing) return "privacy_action_exists"
-  const state = await c.requests.readState(command.request_id)
-  if (!state) return "privacy_request_not_found"
-  const context = {
-    kind: state.request.kind,
-    status: state.request.status,
-    verified: isIdentityVerified(state.verification, state.request.agent !== null),
+
+  async execute(props: Props) {
+    const loaded = await this.deps.actionsRepository.load(props.id, props.key)
+    const replay = loaded.replay
+    const existing = loaded.existing
+    if (replay) {
+      const action = replay.snapshot.action
+      return replay.snapshot.request_id === props.request_id &&
+        action.kind === "erasure" &&
+        sameJson(action.target, props.target)
+        ? { id: props.id, revision: replay.revision, outcome: action.outcome }
+        : "idempotency_key_reused"
+    }
+    if (existing) return "privacy_action_exists"
+    const state = await this.deps.requestsRepository.readState(props.request_id)
+    if (!state) return "privacy_request_not_found"
+    const context = {
+      kind: state.request.kind,
+      status: state.request.status,
+      verified: isIdentityVerifiedService.isIdentityVerified(
+        state.verification,
+        state.request.agent !== null,
+      ),
+    }
+    const failure = privacyActionService.checkPrivacyAction(context, { kind: "erasure" })
+    if (failure) return failure
+    const target = props.target
+    const blocked = props.blocked
+    const requester = state.request.requester
+    if (
+      target.type === "employee" &&
+      (requester.type !== "employee" || requester.employee_id !== target.employee_id)
+    )
+      return "privacy_erasure_target_mismatch"
+    if (target.type === "shareholder" && requester.type !== "person")
+      return "privacy_erasure_target_mismatch"
+    let outcome: PrivacyErasureOutcome
+    if (blocked !== null) outcome = { type: "blocked", ...blocked }
+    else if (target.type === "other") return "privacy_erasure_owner_unknown"
+    else {
+      const result = await this.deps.handOff(target, props.id, requester)
+      if (typeof result === "string") return result
+      outcome = result
+    }
+    const action = PrivacyActionEntity.record(
+      {
+        id: props.id,
+        expected_revision: 0,
+        request_id: props.request_id,
+        action: { kind: "erasure", target, outcome },
+      },
+      context,
+    )
+    if (typeof action === "string") return action
+    const saved = await this.deps.actionsRepository.save(action, props.key, [
+      this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
+    ])
+    if (typeof saved === "string") return saved
+    return { ...saved, outcome }
   }
-  const failure = checkPrivacyAction(context, { kind: "erasure" })
-  if (failure) return failure
-  const { target, blocked } = command
-  const requester = state.request.requester
-  if (
-    target.type === "employee" &&
-    (requester.type !== "employee" || requester.employee_id !== target.employee_id)
-  )
-    return "privacy_erasure_target_mismatch"
-  if (target.type === "shareholder" && requester.type !== "person")
-    return "privacy_erasure_target_mismatch"
-  let outcome: PrivacyErasureOutcome
-  if (blocked !== null) outcome = { type: "blocked", ...blocked }
-  else if (target.type === "other") return "privacy_erasure_owner_unknown"
-  else {
-    const result = await preparation.handOff(target, command.id, requester)
-    if (typeof result === "string") return result
-    outcome = result
-  }
-  const action = PrivacyActionEntity.record(
-    {
-      id: command.id,
-      expected_revision: 0,
-      request_id: command.request_id,
-      action: { kind: "erasure", target, outcome },
-    },
-    context,
-  )
-  if (typeof action === "string") return action
-  const saved = await c.actions.save(action, key, [
-    c.requests.requireRevision(command.request_id, state.revision),
-  ])
-  if (typeof saved === "string") return saved
-  return { ...saved, outcome }
 }

@@ -3,14 +3,14 @@ import {
   isEffectiveDesignation,
   WhistleblowingDesignationEntity,
 } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
-import { whistleblowingApprovalPayloadOf } from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-approval"
+import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
 import {
   approvalOf,
   designationOf,
   designee,
   stateOf,
   today,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing.test-support"
+} from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const human = { today, actorEmployeeId: crypto.randomUUID(), decidedByHuman: true, approval: null }
 const proposed = designationOf()
@@ -39,7 +39,7 @@ test("案は人の本人だけが書き、最初の版は案に限る", () => {
 })
 
 test("指定は案を書いた版を本文に持つ申請の承認を求め、本文が違えば拒否する", () => {
-  const payload = whistleblowingApprovalPayloadOf(proposed, 1)!
+  const payload = whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(proposed, 1)!
   const state = stateOf(proposed)
   expect(WhistleblowingDesignationEntity.change(state, designated, human)).toBe(
     "whistleblowing_designation_approval_required",
@@ -120,7 +120,7 @@ test("解除も案と承認で行い、解除の案の間は受諾した担当�
     acknowledged_on: today,
     change: { type: "released", application_number: 7 },
   })
-  const payload = whistleblowingApprovalPayloadOf(releaseProposed, 4)!
+  const payload = whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(releaseProposed, 4)!
   expect(payload.whistleblowing_action).toBe("release")
   expect(
     WhistleblowingDesignationEntity.change(stateOf(releaseProposed), released, {

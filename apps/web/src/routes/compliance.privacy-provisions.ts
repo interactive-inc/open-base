@@ -1,15 +1,14 @@
+import { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { privacyFailure, preparePrivacyActor } from "@/api/http/prepare-privacy-actor"
-import { privacyProvisionCommandSchema } from "@open-base/core/compliance/privacy/domain/privacy-command"
-import { savePrivacyProvision } from "@open-base/core/compliance/privacy/application/save-privacy-provision"
+import { privacyFailure, PrivacyReferences } from "@/api/http/privacy-references"
+import { RecordPrivacyProvision } from "@open-base/core/compliance/privacy/application/record-privacy-provision"
 import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 
-const factory = createFactory<HonoEnv>()
 const uuid = z.uuid().lowercase().optional()
 const querySchema = z
   .strictObject({
@@ -32,9 +31,11 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await preparePrivacyActor(c, "privacy:provision:read")
+    const actor = await c.var.requireEmployedActor("privacy:provision:read")
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new PrivacyProvisionRepository(actor).list(query)
+    const privacyProvisionRepository = new PrivacyProvisionRepository(context)
+    const data = await privacyProvisionRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -45,18 +46,25 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と提供の記録の参照と変更の権限を検査し、相手と本人を各所有者の公開操作とCompanyの名簿で確かめ、記録の作り方と根拠を法の記録事項に照らし、保存の期限を計算して残す
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", privacyProvisionCommandSchema),
+  zValidator("json", PrivacyProvisionValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await preparePrivacyActor(c, "privacy:provision:write")
-    const result = await savePrivacyProvision(
-      { provisions: new PrivacyProvisionRepository(actor) },
-      command,
-      key.data,
-      actor.provision,
+    const actor = await c.var.requireEmployedActor(
+      "privacy:provision:write",
+      "privacy:provision:read",
     )
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const references = new PrivacyReferences(c, actor, today)
+    const context = withRevisionAccess(c, actor)
+    const provisionsRepository = new PrivacyProvisionRepository(context)
+    const recordPrivacyProvision = new RecordPrivacyProvision(context, {
+      provisionsRepository,
+      today,
+      checkReferences: references.checkReferences,
+    })
+    const result = await recordPrivacyProvision.execute({ ...command, key: key.data })
     if (typeof result === "string") privacyFailure(result)
     return c.json(result)
   },

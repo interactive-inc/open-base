@@ -1,17 +1,14 @@
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
-  PRIVACY_NON_COMPLIANCE_STATUSES,
-  privacyRequestCommandSchema,
+  PrivacyRequestValue,
   type PrivacyNonComplianceStatus,
-  type PrivacyRequestCommand,
+  type PrivacyRequestChange,
   type PrivacyRequestStatus,
-} from "@open-base/core/compliance/privacy/domain/privacy-command"
-import {
-  canTransitionPrivacyRequest,
-  isPrivacyRequestFinal,
-  PRIVACY_RESPONDING_STATUSES,
-} from "@open-base/core/compliance/privacy/domain/privacy-transition"
-import { privacyApprovalPayloadOf } from "@open-base/core/compliance/privacy/domain/privacy-approval"
+  type PrivacyRequestKind,
+  type PrivacyRequester,
+} from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import { privacyTransitionRules } from "@open-base/core/compliance/privacy/lib/privacy-transition-rules"
+import { privacyApprovalRules } from "@open-base/core/compliance/privacy/lib/privacy-approval-rules"
 
 export type PrivacyRequestFailure =
   | "privacy_revision_conflict"
@@ -30,12 +27,14 @@ export type PrivacyRequestFailure =
 export function isNonCompliance(
   status: PrivacyRequestStatus,
 ): status is PrivacyNonComplianceStatus {
-  return (PRIVACY_NON_COMPLIANCE_STATUSES as ReadonlyArray<PrivacyRequestStatus>).includes(status)
+  return (
+    PrivacyRequestValue.PRIVACY_NON_COMPLIANCE_STATUSES as ReadonlyArray<PrivacyRequestStatus>
+  ).includes(status)
 }
 
 /** 本人が答えを受け取る終わり方か。取り下げは含まない。 */
 export function isDecision(status: PrivacyRequestStatus) {
-  return status !== "withdrawn" && isPrivacyRequestFinal(status)
+  return status !== "withdrawn" && privacyTransitionRules.isPrivacyRequestFinal(status)
 }
 
 export type PrivacyRequestDecisionContext = Readonly<{
@@ -49,8 +48,8 @@ export type PrivacyRequestDecisionContext = Readonly<{
 }>
 
 /** 版の形の規則。状態と、案と応答の組み合わせ。 */
-function shapeFailure(next: PrivacyRequestCommand): PrivacyRequestFailure | null {
-  const final = isPrivacyRequestFinal(next.status)
+function shapeFailure(next: PrivacyRequestChange): PrivacyRequestFailure | null {
+  const final = privacyTransitionRules.isPrivacyRequestFinal(next.status)
   if (next.proposal !== null && final) return "privacy_proposal_invalid"
   if (!isDecision(next.status)) return next.response === null ? null : "privacy_response_invalid"
   const response = next.response
@@ -63,6 +62,51 @@ function shapeFailure(next: PrivacyRequestCommand): PrivacyRequestFailure | null
     ? null
     : "privacy_response_invalid"
 }
+type PrivacyRequestAgent = {
+  kind: "legal_representative" | "delegated_agent"
+  name: string
+  authority_evidence:
+    | "other"
+    | "family_register"
+    | "guardianship_registration"
+    | "power_of_attorney"
+} | null
+type PrivacyRequestScope = {
+  description: string
+  categories: (
+    | "other"
+    | "contact"
+    | "identity"
+    | "employment"
+    | "inquiry"
+    | "transaction"
+    | "provision_record"
+  )[]
+}
+type PrivacyRequestProposal = {
+  status: "partially_responded" | "refused"
+  non_compliance_reason: string
+} | null
+type PrivacyRequestResponse = {
+  summary: string
+  non_compliance_reason: string | null
+  application_number: number | null
+} | null
+
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  kind: PrivacyRequestKind
+  requester: PrivacyRequester
+  agent: PrivacyRequestAgent
+  scope: PrivacyRequestScope
+  receivedAt: string
+  dueOn: string | null
+  status: PrivacyRequestStatus
+  proposal: PrivacyRequestProposal
+  response: PrivacyRequestResponse
+  reason: string
+}>
 
 /**
  * 個人情報の請求の版。最初の版は受付（received）で、種類、請求者、代理人、受け付けた日時は変えない。状態は
@@ -71,16 +115,41 @@ function shapeFailure(next: PrivacyRequestCommand): PrivacyRequestFailure | null
  * Systemの承認を付けて記録する。
  */
 export class PrivacyRequestEntity {
-  private constructor(readonly snapshot: Readonly<PrivacyRequestCommand>) {
+  readonly id
+  readonly baseRevision
+  readonly kind
+  readonly requester
+  readonly agent
+  readonly scope
+  readonly receivedAt
+  readonly dueOn
+  readonly status
+  readonly proposal
+  readonly response
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.kind = props.kind
+    this.requester = props.requester
+    this.agent = props.agent
+    this.scope = props.scope
+    this.receivedAt = props.receivedAt
+    this.dueOn = props.dueOn
+    this.status = props.status
+    this.proposal = props.proposal
+    this.response = props.response
+    this.reason = props.reason
     Object.freeze(this)
   }
 
   static change(
-    previous: PrivacyRequestCommand | null,
-    input: PrivacyRequestCommand,
+    previous: PrivacyRequestChange | null,
+    input: PrivacyRequestChange,
     context: PrivacyRequestDecisionContext,
   ): PrivacyRequestEntity | PrivacyRequestFailure {
-    const next = Object.freeze(privacyRequestCommandSchema.parse(input))
+    const next = new PrivacyRequestValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "privacy_revision_conflict"
     const shape = shapeFailure(next)
@@ -88,7 +157,20 @@ export class PrivacyRequestEntity {
     if (!previous) {
       if (next.status !== "received") return "privacy_status_invalid"
       if (Date.parse(next.received_at) > context.now.getTime()) return "privacy_received_in_future"
-      return new PrivacyRequestEntity(next)
+      return new PrivacyRequestEntity({
+        id: next.id,
+        baseRevision: next.expected_revision,
+        kind: next.kind,
+        requester: next.requester,
+        agent: next.agent,
+        scope: next.scope,
+        receivedAt: next.received_at,
+        dueOn: next.due_on,
+        status: next.status,
+        proposal: next.proposal,
+        response: next.response,
+        reason: next.reason,
+      })
     }
     if (
       previous.id !== next.id ||
@@ -98,10 +180,13 @@ export class PrivacyRequestEntity {
       JSON.stringify(previous.agent) !== JSON.stringify(next.agent)
     )
       return "privacy_content_fixed"
-    if (!canTransitionPrivacyRequest(previous.status, next.status))
+    if (!privacyTransitionRules.canTransitionPrivacyRequest(previous.status, next.status))
       return "privacy_transition_invalid"
     if (isDecision(next.status) && !context.decidedByHuman) return "privacy_human_decision_required"
-    if (PRIVACY_RESPONDING_STATUSES.includes(next.status) && !context.verified)
+    if (
+      privacyTransitionRules.PRIVACY_RESPONDING_STATUSES.includes(next.status) &&
+      !context.verified
+    )
       return "privacy_identity_unverified"
     if (isNonCompliance(next.status)) {
       const proposal = previous.proposal
@@ -111,13 +196,26 @@ export class PrivacyRequestEntity {
         proposal.non_compliance_reason !== next.response?.non_compliance_reason
       )
         return "privacy_proposal_mismatch"
-      const payload = privacyApprovalPayloadOf(previous)
+      const payload = privacyApprovalRules.privacyApprovalPayloadOf(previous)
       if (
         !payload ||
         !context.approval?.matches(next.response?.application_number ?? undefined, payload)
       )
         return "privacy_approval_invalid"
     }
-    return new PrivacyRequestEntity(next)
+    return new PrivacyRequestEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      kind: next.kind,
+      requester: next.requester,
+      agent: next.agent,
+      scope: next.scope,
+      receivedAt: next.received_at,
+      dueOn: next.due_on,
+      status: next.status,
+      proposal: next.proposal,
+      response: next.response,
+      reason: next.reason,
+    })
   }
 }

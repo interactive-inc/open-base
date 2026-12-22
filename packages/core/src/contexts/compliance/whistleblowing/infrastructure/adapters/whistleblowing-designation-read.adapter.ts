@@ -1,9 +1,10 @@
+import {
+  whistleblowingDesignationRules,
+  type WhistleblowingDesignation,
+} from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
-import {
-  whistleblowingDesignationSchema,
-  type WhistleblowingDesignation,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -19,31 +20,39 @@ const latest = sql`SELECT current.record_id AS record_id, current.revision AS re
  * あることを確かめる文も作る。
  */
 export class WhistleblowingDesignationReadAdapter {
-  constructor(private readonly c: Readonly<{ db: D1Database }>) {}
+  constructor(private readonly c: Context) {}
 
   /** 従業員を指す指定の最新の版。 */
   async latestFor(employeeId: string): Promise<WhistleblowingDesignation[]> {
-    const { results } = await toD1Statement(
-      this.c.db,
-      sql`SELECT * FROM (${latest}) WHERE json_extract(snapshot_json, '$.employee_id') = ${employeeId}
+    const results = (
+      await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT * FROM (${latest}) WHERE json_extract(snapshot_json, '$.employee_id') = ${employeeId}
         ORDER BY record_id`,
-    ).all<{ snapshot_json: string }>()
+      ).all<{ snapshot_json: string }>()
+    ).results
     return results.map((row) =>
-      whistleblowingDesignationSchema.parse(JSON.parse(row.snapshot_json)),
+      whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(
+        JSON.parse(row.snapshot_json),
+      ),
     )
   }
 
   /** 今有効な指定。受諾して解除していない指定だけで、受け持つ種類と従業員を返す。 */
   async effective(): Promise<WhistleblowingDesignation[]> {
-    const { results } = await toD1Statement(
-      this.c.db,
-      sql`SELECT * FROM (${latest})
+    const results = (
+      await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT * FROM (${latest})
         WHERE json_extract(snapshot_json, '$.status') IN ('designated', 'release_proposed')
           AND json_type(snapshot_json, '$.acknowledged_on') = 'text'
         ORDER BY record_id`,
-    ).all<{ snapshot_json: string }>()
+      ).all<{ snapshot_json: string }>()
+    ).results
     return results.map((row) =>
-      whistleblowingDesignationSchema.parse(JSON.parse(row.snapshot_json)),
+      whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(
+        JSON.parse(row.snapshot_json),
+      ),
     )
   }
 
@@ -53,7 +62,7 @@ export class WhistleblowingDesignationReadAdapter {
    */
   requireEffective(designationIds: ReadonlyArray<string>) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`${designationIds.length} > 0 AND (SELECT count(*) FROM (${latest})
         WHERE record_id IN (SELECT value FROM json_each(${JSON.stringify(designationIds)}))
           AND json_extract(snapshot_json, '$.status') IN ('designated', 'release_proposed')

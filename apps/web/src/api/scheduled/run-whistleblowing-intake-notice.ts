@@ -1,10 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import type { Bindings } from "@/bindings"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
-import { prepareSystemNotificationPublicationBatch } from "@/lib/system/operations/prepare-system-notification-publication-batch"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { openCompanyAccountEmployeeLinksRead } from "@open-base/core/company/profile/interface/operations/open-company-account-employee-links-read"
+import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import { WhistleblowingIntakeNoticeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-intake-notice.adapter"
 
@@ -47,17 +48,22 @@ export async function runScheduledWhistleblowingIntakeNotice(
   })
   if (disabled.includes("whistleblowing")) return []
   const now = input.clock()
-  const today = resolveCompanyBusinessDate({
+  const today = new ResolveCompanyBusinessDateService().resolve({
     timeZone: input.env.COMPANY_TIME_ZONE,
     now: now.toISOString(),
   })
   if (today instanceof Error) return today
   const db = input.env.DB
-  const designations = await new WhistleblowingDesignationReadAdapter({ db }).effective()
+  const context = createContext(db)
+  const designations = await new WhistleblowingDesignationReadAdapter(context).effective()
   if (designations.length === 0) return []
   const env = { DB: db, COMPANY_TIME_ZONE: input.env.COMPANY_TIME_ZONE }
-  const employees = await openCompanyEmployeeDirectory({ env, asOf: today }).findForEmployeeIds(
+  const employees = await new OpenCompanyEmployeeDirectory({
+    env,
+    var: context.var,
+  }).findForEmployeeIds(
     designations.map((designation) => restoreWorkforceId("employee", designation.employee_id)),
+    today,
   )
   if (employees instanceof Error) return employees
   const active = new Set(
@@ -65,13 +71,13 @@ export async function runScheduledWhistleblowingIntakeNotice(
       .filter((entry) => entry.employment?.status === "ACTIVE")
       .map((entry) => String(entry.id)),
   )
-  const links = await openCompanyAccountEmployeeLinksRead({ env }).findMany({
+  const links = await new ReadCompanyAccountEmployeeLinks(context).findMany({
     employeeIds: [...active],
     asOf: today,
   })
   if (links instanceof Error) return links
   const accounts = new Map(links.map((link) => [String(link.employeeId), String(link.accountId)]))
-  const intake = new WhistleblowingIntakeNoticeAdapter({ db })
+  const intake = new WhistleblowingIntakeNoticeAdapter(context)
   const published: string[] = []
   let failure: Error | null = null
   for (const designation of designations) {
@@ -84,9 +90,9 @@ export async function runScheduledWhistleblowingIntakeNotice(
       before: today,
     })
     if (dates.length === 0) continue
-    const statements = prepareSystemNotificationPublicationBatch({
-      database: db,
-      publications: dates.map((date) => ({
+    const publicationBatch = new SystemNotificationPublicationBatch(context)
+    const statements = publicationBatch.execute(
+      dates.map((date) => ({
         message: {
           id: crypto.randomUUID(),
           ...WHISTLEBLOWING_INTAKE_NOTICE,
@@ -99,7 +105,7 @@ export async function runScheduledWhistleblowingIntakeNotice(
         },
         deliveries: [{ id: crypto.randomUUID(), recipientAccountId: accountId, deliveredAt: now }],
       })),
-    })
+    )
     if (statements instanceof Error) return statements
     try {
       await db.batch([...statements])

@@ -1,0 +1,115 @@
+import { type WhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
+import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import { type WhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import { type WhistleblowingSubmission } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { WhistleblowingDesignationState } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+
+export const today = "2027-04-10"
+export const designee = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+export const proposer = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+export const reportId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+
+/** 匿名の通報。中身は架空の例。 */
+export function submissionOf(
+  patch: Partial<WhistleblowingSubmission> = {},
+): WhistleblowingSubmission {
+  return {
+    kind: "public_interest",
+    identity: { type: "anonymous" },
+    relationship: "employee",
+    subject: "Invented subject",
+    body: "An invented account of what happened.",
+    personnel_action_ids: [],
+    sensitive_information_consent: false,
+    ...patch,
+  }
+}
+
+export function entryOf(patch: Partial<WhistleblowingEntry> = {}): WhistleblowingEntry {
+  return {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    report_id: reportId,
+    kind: "investigation",
+    occurred_on: today,
+    body: "Interviewed the invented witness.",
+    corrects_id: null,
+    ...patch,
+  }
+}
+
+export function noticeOf(patch: Partial<WhistleblowingNotice> = {}): WhistleblowingNotice {
+  return {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    expected_revision: 0,
+    informed_on: today,
+    method: "posting",
+    audience: "All workers",
+    summary: "Posted the contact point and the handlers.",
+    content: null,
+    status: "recorded",
+    reason: null,
+    ...patch,
+  }
+}
+
+export function designationOf(
+  patch: Partial<WhistleblowingDesignation> = {},
+): WhistleblowingDesignation {
+  return {
+    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    expected_revision: 0,
+    employee_id: designee,
+    kinds: ["public_interest", "power_harassment"],
+    status: "proposed",
+    acknowledged_on: null,
+    change: { type: "proposed" },
+    reason: "Designated as a handler.",
+    ...patch,
+  }
+}
+
+/** 指定の最新の版。案を書いた人と時刻は承認の照合に使う。 */
+export function stateOf(designation: WhistleblowingDesignation): WhistleblowingDesignationState {
+  return {
+    designation,
+    revision: designation.expected_revision + 1,
+    recordedAt: "2027-04-01T00:00:00.000Z",
+    actorAccountId: proposer,
+  }
+}
+
+/** 本文を承認した申請。承認したのは案を書いた人と別の人。 */
+export function approvalOf(body: Record<string, string | number>, number = 7) {
+  const approver = crypto.randomUUID()
+  const approval = ApprovedSubmission.verify({
+    proposal: {
+      number,
+      status: "approved",
+      lastTaskOutcome: "approved",
+      createdByAccountId: proposer,
+      createdAt: new Date("2027-04-02T00:00:00Z"),
+      procedureKey: "whistleblowing_review",
+      procedureRevision: 1,
+      bodyJson: JSON.stringify(body),
+      lastTaskKey: "review",
+      lastTaskRound: 1,
+    } as unknown as SystemProposalView,
+    decisions: [
+      {
+        taskKey: "review",
+        round: 1,
+        action: "approve",
+        actorAccountId: approver,
+        representedAccountId: approver,
+      },
+    ],
+    procedure: "whistleblowing_review@1",
+    author: proposer,
+    submittedAt: "2027-04-01T00:00:00.000Z",
+  })
+  if (!approval) throw new Error("approval fixture invalid")
+  return approval
+}

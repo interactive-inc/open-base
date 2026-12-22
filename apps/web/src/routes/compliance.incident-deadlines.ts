@@ -1,15 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareIncidentActor } from "@/api/http/prepare-incident-actor"
-import { listDueIncidentDeadlines } from "@open-base/core/compliance/incident/application/read-incident-deadlines"
-import { addDays } from "@open-base/core/compliance/incident/domain/values/incident-deadlines.value"
-import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
-import { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
+import { incidentCalendar } from "@/api/http/incident-http"
+import { ListDueIncidentDeadlines } from "@open-base/core/compliance/incident/interface/queries/list-due-incident-deadlines"
+import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/reporting/incident-deadlines"
 
-const factory = createFactory<HonoEnv>()
 const querySchema = z.strictObject({
   within_days: z.coerce.number().int().min(0).max(90).default(3),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
@@ -21,17 +18,19 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareIncidentActor(c, "incident:read")
-    const { within_days, ...page } = c.req.valid("query")
-    return c.json(
-      await listDueIncidentDeadlines(
-        {
-          incidents: new IncidentRepository(actor),
-          reports: new IncidentReportRepository(actor),
-        },
-        { ...page, until: addDays(actor.today, within_days) },
-        actor.deadline,
-      ),
-    )
+    const actor = await c.var.requireEmployedActor("incident:read")
+    const calendar = incidentCalendar(c, actor.now)
+    const context = withRevisionAccess(c, actor)
+    const query = c.req.valid("query")
+    const until = IncidentDeadlines.addDays({ day: calendar.today, days: query.within_days })
+    const listDueIncidentDeadlines = new ListDueIncidentDeadlines(context)
+    const result = await listDueIncidentDeadlines.execute({
+      offset: query.offset,
+      limit: query.limit,
+      gdprApplies: calendar.gdprApplies,
+      dateOf: calendar.dateOf,
+      until,
+    })
+    return c.json(result)
   },
 )

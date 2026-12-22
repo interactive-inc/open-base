@@ -1,26 +1,65 @@
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
+import type { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
+import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { expect, test } from "vitest"
-import { submitWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/submit-whistleblowing-report"
+import { SubmitWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/submit-whistleblowing-report"
 import {
+  testSealer,
   fixedRandom,
   guardOf,
-} from "@open-base/core/compliance/whistleblowing/application/application.test-support"
-import type {
-  WhistleblowingReplay,
-  WhistleblowingReportRepository,
-} from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
+} from "@open-base/core/compliance/whistleblowing/test/application.test-support"
 import { FollowUpCodeValue } from "@open-base/core/compliance/whistleblowing/domain/values/follow-up-code.value"
 import {
   submissionOf,
   today,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing.test-support"
+} from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
-type Submitted = Parameters<WhistleblowingReportRepository["submit"]>[0]
+type WhistleblowingReplay = Readonly<{
+  reportId: string
+  receivedOn: string
+  digest: string
+  target: "submission" | "message"
+  sequence:
+    | number
+    | null /** 受け付けの再送にだけ返す、冪等キーから作った鍵で暗号化した確認の番号。 */
+  sealedCode: string | null
+}>
+
+type Submitted = {
+  id: string
+  report: WhistleblowingReportEntity
+  receivedOn: string
+  codeSha256: string
+  sealedCode: string
+  keySha256: string
+  digest: string
+  expiresOn: string
+  effects: readonly object[]
+}
 
 /** 受け付けた要求を覚える偽物。同じ鍵のハッシュの二度目は衝突として返す。 */
 function fake() {
   const stored = new Map<string, WhistleblowingReplay>()
   const submitted: Submitted[] = []
-  const reports: Pick<WhistleblowingReportRepository, "findReplay" | "submit"> = {
+  const reports: Readonly<{
+    findReplay: (keySha256: string, today: string) => Promise<WhistleblowingReplay | null>
+    submit: (
+      input: {
+        id: string
+        report: WhistleblowingReportEntity
+        receivedOn: string
+        codeSha256: string
+        sealedCode: string
+        keySha256: string
+        digest: string
+        expiresOn: string
+        effects: readonly object[]
+      },
+      sealer: JsonSealerPort,
+    ) => Promise<"whistleblowing_content_unavailable" | "idempotency_conflict" | null>
+  }> = {
     findReplay: async (keySha256) => stored.get(keySha256) ?? null,
     submit: async (input) => {
       if (stored.has(input.keySha256)) return "idempotency_conflict"
@@ -36,21 +75,36 @@ function fake() {
       return null
     },
   }
-  return { context: { reports }, submitted, stored }
+  return {
+    context: {
+      sealer: testSealer,
+      reportsRepository: repositoryFake(WhistleblowingReportRepository, reports),
+    },
+    submitted,
+    stored,
+  }
 }
 
-const preparation = {
+const dependencies = {
   today,
-  expiresOn: "2027-04-11",
+
   newId: () => "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   random: fixedRandom(1),
-  record: (reportId: string) => guardOf(`record:${reportId}`),
+  eventsRepository: repositoryFake(WhistleblowingAccessEventRepository, {
+    prepare: (event) => guardOf(`record:${event.actor === "reporter" ? event.reportId : ""}`),
+  }),
 }
 
 test("受け付けは確認の番号を返し、番号のハッシュと暗号化した番号だけを残す", async () => {
   const { context, submitted } = fake()
   const key = crypto.randomUUID()
-  const receipt = await submitWhistleblowingReport(context, submissionOf(), key, preparation)
+  const receipt = await new SubmitWhistleblowingReport(unitContext, {
+    ...context,
+    ...dependencies,
+  }).execute({
+    ...submissionOf(),
+    key,
+  })
   if (typeof receipt === "string") throw new Error(receipt)
   expect(receipt).toEqual({
     received_on: today,
@@ -59,17 +113,18 @@ test("受け付けは確認の番号を返し、番号のハッシュと暗号�
   })
   const saved = submitted[0]!
   const code = FollowUpCodeValue.parse(receipt.follow_up_code)!
+  expect(saved.expiresOn).toBe("2027-04-12")
   expect(saved.codeSha256).toBe(await code.digest())
   expect(JSON.stringify(saved)).not.toContain(code.normalized)
   expect(JSON.stringify(saved)).not.toContain(key)
   expect(saved.effects).toEqual([guardOf(`record:${saved.id}`)])
-  expect(Object.keys(saved.report.submission).sort()).toEqual([
+  expect(Object.keys(saved.report).sort()).toEqual([
     "body",
     "identity",
     "kind",
-    "personnel_action_ids",
+    "personnelActionIds",
     "relationship",
-    "sensitive_information_consent",
+    "sensitiveInformationConsent",
     "subject",
   ])
 })
@@ -77,32 +132,44 @@ test("受け付けは確認の番号を返し、番号のハッシュと暗号�
 test("応答が届かなかった再送には同じ番号を返し、内容が違えば拒否する", async () => {
   const { context, submitted } = fake()
   const key = crypto.randomUUID()
-  const first = await submitWhistleblowingReport(context, submissionOf(), key, preparation)
-  const again = await submitWhistleblowingReport(context, submissionOf(), key, {
-    ...preparation,
-    random: fixedRandom(2),
+  const first = await new SubmitWhistleblowingReport(unitContext, {
+    ...context,
+    ...dependencies,
+  }).execute({
+    ...submissionOf(),
+    key,
   })
+  const again = await new SubmitWhistleblowingReport(unitContext, {
+    ...context,
+    ...dependencies,
+    random: fixedRandom(2),
+  }).execute({ ...submissionOf(), key })
   if (typeof first === "string" || typeof again === "string") throw new Error("rejected")
   expect(again).toEqual({ ...first, replayed: true })
   expect(submitted).toHaveLength(1)
   expect(
-    await submitWhistleblowingReport(
-      context,
-      submissionOf({ subject: "Different" }),
+    await new SubmitWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+      ...submissionOf({ subject: "Different" }),
       key,
-      preparation,
-    ),
+    }),
   ).toBe("idempotency_key_reused")
 })
 
 test("同じ冪等キーの同時の受け付けは先に残った方の番号を返す", async () => {
   const { context, stored } = fake()
   const key = crypto.randomUUID()
-  const winner = await submitWhistleblowingReport(context, submissionOf(), key, preparation)
+  const winner = await new SubmitWhistleblowingReport(unitContext, {
+    ...context,
+    ...dependencies,
+  }).execute({
+    ...submissionOf(),
+    key,
+  })
   if (typeof winner === "string") throw new Error(winner)
   let first = true
   const racing = {
-    reports: {
+    ...context,
+    reportsRepository: repositoryFake(WhistleblowingReportRepository, {
       findReplay: async (keySha256: string) => {
         if (first) {
           first = false
@@ -110,10 +177,15 @@ test("同じ冪等キーの同時の受け付けは先に残った方の番号�
         }
         return stored.get(keySha256) ?? null
       },
-      submit: context.reports.submit,
-    },
+      submit: context.reportsRepository.submit.bind(context.reportsRepository),
+    }),
   }
-  expect(await submitWhistleblowingReport(racing, submissionOf(), key, preparation)).toEqual({
+  expect(
+    await new SubmitWhistleblowingReport(unitContext, { ...racing, ...dependencies }).execute({
+      ...submissionOf(),
+      key,
+    }),
+  ).toEqual({
     ...winner,
     replayed: true,
   })
@@ -121,23 +193,31 @@ test("同じ冪等キーの同時の受け付けは先に残った方の番号�
 
 test("中身を暗号化できなければ受け付けず、番号を返さない", async () => {
   const context = {
-    reports: {
+    sealer: testSealer,
+    reportsRepository: repositoryFake(WhistleblowingReportRepository, {
       findReplay: async () => null,
       submit: async () => "whistleblowing_content_unavailable" as const,
-    },
+    }),
   }
   expect(
-    await submitWhistleblowingReport(context, submissionOf(), crypto.randomUUID(), preparation),
+    await new SubmitWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+      ...submissionOf(),
+      key: crypto.randomUUID(),
+    }),
   ).toBe("whistleblowing_content_unavailable")
 })
 
 test("中身のハッシュは冪等キーを混ぜ、同じ中身でもキーが違えば別の値になる", async () => {
   const { context, submitted } = fake()
-  await submitWhistleblowingReport(context, submissionOf(), crypto.randomUUID(), preparation)
-  await submitWhistleblowingReport(context, submissionOf(), crypto.randomUUID(), {
-    ...preparation,
-    newId: () => "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  await new SubmitWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+    ...submissionOf(),
+    key: crypto.randomUUID(),
   })
+  await new SubmitWhistleblowingReport(unitContext, {
+    ...context,
+    ...dependencies,
+    newId: () => "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  }).execute({ ...submissionOf(), key: crypto.randomUUID() })
   expect(submitted).toHaveLength(2)
   expect(submitted[0]!.digest).not.toBe(submitted[1]!.digest)
 })

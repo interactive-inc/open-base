@@ -1,15 +1,16 @@
+import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
-import { recordPrivacyAction } from "@open-base/core/compliance/privacy/application/record-privacy-action"
+import { RecordPrivacyAction } from "@open-base/core/compliance/privacy/application/record-privacy-action"
 import {
   actionStoreOf,
   guardOf,
   stateOf,
-} from "@open-base/core/compliance/privacy/application/application.test-support"
+} from "@open-base/core/compliance/privacy/test/application.test-support"
 import {
   nextId,
   personId,
   requestOf,
-} from "@open-base/core/compliance/privacy/domain/privacy.test-support"
+} from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 test("訂正は所有する業務の版を確かめた文を同じバッチに並べ、参照だけを残す", async () => {
   const request = requestOf({ kind: "correction", status: "in_progress" })
@@ -25,14 +26,16 @@ test("訂正は所有する業務の版を確かめた文を同じバッチに�
     },
   }
   expect(
-    await recordPrivacyAction(store, action, "key", {
+    await new RecordPrivacyAction(unitContext, {
+      ...store,
       checkCorrection: async () => [guardOf("person:2")],
-    }),
+    }).execute({ ...action, key: "key" }),
   ).toEqual({ id: action.id, revision: 1 })
   expect(saved[0]?.references).toEqual([guardOf("revision:1"), guardOf("person:2")])
   expect(
-    await recordPrivacyAction(store, { ...action, id: nextId() }, "key", {
+    await new RecordPrivacyAction(unitContext, {
+      ...store,
       checkCorrection: async () => "person_revision_not_found",
-    }),
+    }).execute({ ...action, id: nextId(), key: "key" }),
   ).toBe("person_revision_not_found")
 })

@@ -1,14 +1,25 @@
-import {
-  incidentEntryCommandSchema,
-  type IncidentEntryCommand,
-} from "@open-base/core/compliance/incident/domain/incident-command"
-import { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentEntryRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-entry.repository"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
 
-type Context = Readonly<{
-  incidents: Pick<IncidentRepository, "readState" | "requireRevision">
-  entries: Pick<IncidentEntryRepository, "load" | "readCorrected" | "save">
+type Deps = Readonly<{
+  incidentsRepository: IncidentRepository
+  entriesRepository: IncidentEntryRepository
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: 0
+  incident_id: string
+  kind: "investigation" | "containment" | "recovery" | "prevention"
+  occurred_at: string
+  body: string
+  evidence: { type: "audit_event" | "observability"; id: string }[]
+  corrects_id: string | null
+  key: string
+  now: Date
 }>
 
 /**
@@ -16,32 +27,37 @@ type Context = Readonly<{
  * 終了した事故には追記せず、読んだ事故の版が保存の時にも最新であることを同じバッチで確かめる。訂正は同じ事故の同じ
  * 種類の記録を一度だけ指し、元の記録は残す。
  */
-export async function appendIncidentEntry(
-  c: Context,
-  input: IncidentEntryCommand,
-  key: string,
-  now: Date,
-) {
-  const command = incidentEntryCommandSchema.parse(input)
-  const { replay, existing } = await c.entries.load(command.id, key)
-  if (replay)
-    return JSON.stringify(replay.snapshot) === JSON.stringify(command)
-      ? { id: command.id, revision: replay.revision }
-      : "idempotency_key_reused"
-  if (existing) return "incident_entry_exists"
-  const state = await c.incidents.readState(command.incident_id)
-  if (!state) return "incident_not_found"
-  const correction =
-    command.corrects_id === null
-      ? { corrected: null, alreadyCorrected: false }
-      : await c.entries.readCorrected(command.corrects_id)
-  const entry = IncidentEntryEntity.append(command, {
-    status: state.incident.status,
-    now,
-    ...correction,
-  })
-  if (typeof entry === "string") return entry
-  return c.entries.save(entry, key, [
-    c.incidents.requireRevision(command.incident_id, state.revision),
-  ])
+export class AppendIncidentEntry {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.entriesRepository.load(props.id, props.key)
+    const replay = loaded.replay
+    const existing = loaded.existing
+    if (replay)
+      return sameJson(replay.snapshot, omitKeys(props, ["key", "now"]))
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    if (existing) return "incident_entry_exists"
+    const state = await this.deps.incidentsRepository.readState(props.incident_id)
+    if (!state) return "incident_not_found"
+    const correction =
+      props.corrects_id === null
+        ? { corrected: null, alreadyCorrected: false }
+        : await this.deps.entriesRepository.readCorrected(props.corrects_id)
+    const entry = IncidentEntryEntity.append(omitKeys(props, ["key", "now"]), {
+      status: state.incident.status,
+      now: props.now,
+      ...correction,
+    })
+    if (typeof entry === "string") return entry
+    return this.deps.entriesRepository.save(entry, props.key, [
+      this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
+    ])
+  }
 }

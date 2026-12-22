@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
-import { entryOf, now } from "@open-base/core/compliance/incident/domain/incident.test-support"
+import { entryOf, now } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const incidentId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 const open = { status: "open" as const, now, corrected: null, alreadyCorrected: false }

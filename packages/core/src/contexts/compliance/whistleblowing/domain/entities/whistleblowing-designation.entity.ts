@@ -1,11 +1,11 @@
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
-  whistleblowingDesignationSchema,
+  whistleblowingDesignationRules,
   type WhistleblowingDesignation,
   type WhistleblowingDesignationChange,
   type WhistleblowingDesignationStatus,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
-import { whistleblowingApprovalPayloadOf } from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-approval"
+} from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
 
 export type WhistleblowingDesignationFailure =
   | "whistleblowing_designation_human_required"
@@ -49,6 +49,25 @@ export function isEffectiveDesignation(
     designation.acknowledged_on !== null
   )
 }
+type WhistleblowingDesignationKinds = (
+  | "public_interest"
+  | "power_harassment"
+  | "sexual_harassment"
+  | "maternity_harassment"
+  | "customer_harassment"
+  | "other"
+)[]
+
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  employeeId: string
+  kinds: WhistleblowingDesignationKinds
+  status: "proposed" | "withdrawn" | "designated" | "release_proposed" | "released"
+  acknowledgedOn: string | null
+  change: WhistleblowingDesignationChange
+  reason: string
+}>
 
 /**
  * 担当者の指定の版。案を書き、Systemの申請で案を書いた人とも代理とも異なる人の承認を受けて指定し、指定された本人が
@@ -56,7 +75,24 @@ export function isEffectiveDesignation(
  * 変えない。どの版も人の本人だけが記録する。
  */
 export class WhistleblowingDesignationEntity {
-  private constructor(readonly snapshot: Readonly<WhistleblowingDesignation>) {
+  readonly id
+  readonly baseRevision
+  readonly employeeId
+  readonly kinds
+  readonly status
+  readonly acknowledgedOn
+  readonly change
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.employeeId = props.employeeId
+    this.kinds = props.kinds
+    this.status = props.status
+    this.acknowledgedOn = props.acknowledgedOn
+    this.change = props.change
+    this.reason = props.reason
     Object.freeze(this)
   }
 
@@ -70,7 +106,9 @@ export class WhistleblowingDesignationEntity {
       approval: ApprovedSubmission | null
     }>,
   ): WhistleblowingDesignationEntity | WhistleblowingDesignationFailure {
-    const next = Object.freeze(whistleblowingDesignationSchema.parse(input))
+    const next = Object.freeze(
+      whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(input),
+    )
     if (!context.decidedByHuman) return "whistleblowing_designation_human_required"
     const previous = current?.designation ?? null
     const transition = TRANSITIONS[next.change.type]
@@ -95,11 +133,22 @@ export class WhistleblowingDesignationEntity {
       return "whistleblowing_designation_acknowledger_mismatch"
     if (next.change.type === "designated" || next.change.type === "released") {
       const payload =
-        previous && current ? whistleblowingApprovalPayloadOf(previous, current.revision) : null
+        previous && current
+          ? whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(previous, current.revision)
+          : null
       if (!context.approval || !payload) return "whistleblowing_designation_approval_required"
       if (!context.approval.matches(next.change.application_number, payload))
         return "whistleblowing_designation_approval_mismatch"
     }
-    return new WhistleblowingDesignationEntity(next)
+    return new WhistleblowingDesignationEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      employeeId: next.employee_id,
+      kinds: next.kinds,
+      status: next.status,
+      acknowledgedOn: next.acknowledged_on,
+      change: next.change,
+      reason: next.reason,
+    })
   }
 }

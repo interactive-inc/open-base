@@ -1,15 +1,69 @@
-import {
-  whistleblowingReportRevisionSchema,
-  type WhistleblowingReportRevision,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
-import { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 
-type Context = Readonly<{
-  reports: Pick<
-    WhistleblowingReportRevisionRepository,
-    "load" | "readState" | "requireRevision" | "save"
-  >
+type WhistleblowingRecordReference = Readonly<{
+  type:
+    | "report"
+    | "report_revision"
+    | "entry"
+    | "reporter_message"
+    | "access_event"
+    | "exclusion"
+    | "employee"
+  id: string
+  revision: number
+}>
+type WhistleblowingAccessAction =
+  | "submitted"
+  | "followed_up"
+  | "message_added"
+  | "listed"
+  | "read"
+  | "revised"
+  | "entry_appended"
+  | "audit_read"
+  | "excluded"
+  | "exclusion_lifted"
+  | "exclusions_listed"
+  | "summary_read"
+  | "resealed"
+type WhistleblowingHandlerAction = Exclude<
+  WhistleblowingAccessAction,
+  "submitted" | "followed_up" | "message_added" | "resealed"
+>
+type WhistleblowingHandlerAccess<Effect> = Readonly<{
+  guards: ReadonlyArray<Effect>
+  accountId: string
+  employeeId: string
+  requestId: string
+  now: Date
+  kinds: ReadonlyArray<string>
+  record: (
+    action: WhistleblowingHandlerAction,
+    reportId: string | null,
+    records: ReadonlyArray<WhistleblowingRecordReference>,
+  ) => Effect
+}>
+
+type WhistleblowingReportAccess<Effect> = WhistleblowingHandlerAccess<Effect> &
+  WhistleblowingContentContext
+
+type Deps = Readonly<{
+  access: WhistleblowingReportAccess<WriteEffect>
+  reportsRepository: WhistleblowingReportRevisionRepository
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  status: "investigating" | "closed"
+  outcome: "other" | "corrected" | "no_violation_found" | "not_investigated" | null
+  reason: string
+  key: string
+  context: Readonly<{ decidedByHuman: boolean }>
 }>
 
 /**
@@ -17,24 +71,36 @@ type Context = Readonly<{
  * 無い通報は同じく見つからないとし、読んだ版が保存の時にも最新であることを同じバッチで確かめる。暗号化した理由を
  * 開けないか暗号化できなければ、書かずに `whistleblowing_content_unavailable` を返す。
  */
-export async function changeWhistleblowingReport(
-  c: Context,
-  input: WhistleblowingReportRevision,
-  key: string,
-  context: Readonly<{ decidedByHuman: boolean }>,
-) {
-  const command = whistleblowingReportRevisionSchema.parse(input)
-  const replay = await c.reports.load(command.id, key)
-  if (replay instanceof Error) return "whistleblowing_content_unavailable"
-  if (replay)
-    return JSON.stringify(replay.snapshot) === JSON.stringify(command)
-      ? { id: command.id, revision: replay.revision }
-      : "idempotency_key_reused"
-  const state = await c.reports.readState(command.id)
-  if (state instanceof Error) return "whistleblowing_content_unavailable"
-  if (!state) return "whistleblowing_report_not_found"
-  if (state.revision !== command.expected_revision) return "catalog_write_conflict"
-  const revision = WhistleblowingReportRevisionEntity.change(state.status, command, context)
-  if (typeof revision === "string") return revision
-  return c.reports.save(revision, key, [c.reports.requireRevision(command.id, state.revision)])
+export class ChangeWhistleblowingReport {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const replay = await this.deps.reportsRepository.load(props.id, props.key, this.deps.access)
+    if (replay instanceof Error) return "whistleblowing_content_unavailable"
+    if (replay)
+      return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    const state = await this.deps.reportsRepository.readState(props.id, this.deps.access)
+    if (state instanceof Error) return "whistleblowing_content_unavailable"
+    if (!state) return "whistleblowing_report_not_found"
+    if (state.revision !== props.expected_revision) return "catalog_write_conflict"
+    const revision = WhistleblowingReportRevisionEntity.change(
+      state.status,
+      omitKeys(props, ["key", "context"]),
+      props.context,
+    )
+    if (typeof revision === "string") return revision
+    return this.deps.reportsRepository.save(
+      revision,
+      props.key,
+      [this.deps.reportsRepository.requireRevision(props.id, state.revision)],
+      this.deps.access,
+    )
+  }
 }

@@ -1,9 +1,9 @@
 import {
-  privacyProvisionCommandSchema,
-  type PrivacyProvisionCommand,
+  PrivacyProvisionValue,
+  type PrivacyProvisionChange,
   type StoredPrivacyProvision,
-} from "@open-base/core/compliance/privacy/domain/privacy-command"
-import { provisionRetainUntil } from "@open-base/core/compliance/privacy/domain/values/provision-retention.value"
+} from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import { provisionRetentionRules } from "@open-base/core/compliance/privacy/lib/provision-retention-rules"
 
 export type PrivacyProvisionFailure =
   | "privacy_provision_revision_conflict"
@@ -14,10 +14,7 @@ export type PrivacyProvisionFailure =
   | "privacy_provision_acquisition_invalid"
 
 /** 形の規則。法の記録の作り方と記録事項に合わない組み合わせを拒む。 */
-function shapeFailure(
-  next: PrivacyProvisionCommand,
-  today: string,
-): PrivacyProvisionFailure | null {
+function shapeFailure(next: PrivacyProvisionChange, today: string): PrivacyProvisionFailure | null {
   if (next.first_provided_on > next.last_provided_on) return "privacy_provision_dates_invalid"
   if (next.recording_method === "each" && next.first_provided_on !== next.last_provided_on)
     return "privacy_provision_dates_invalid"
@@ -36,33 +33,117 @@ function shapeFailure(
     return "privacy_provision_acquisition_invalid"
   return null
 }
+type PrivacyProvisionCounterparty =
+  | { type: "organization"; organization_id: string }
+  | { type: "person"; person_id: string }
+  | { type: "text"; name: string; address: string | null }
+type PrivacyProvisionSubjects = (
+  | { type: "person"; person_id: string }
+  | { type: "employee"; employee_id: string }
+  | { type: "text"; description: string }
+)[]
+type PrivacyProvisionAcquisition = {
+  method: "other" | "declaration" | "document"
+  description: string
+} | null
+
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  direction: "provided" | "received"
+  counterparty: PrivacyProvisionCounterparty
+  counterpartyRepresentative: string | null
+  country: string
+  subjects: PrivacyProvisionSubjects
+  dataItems: string[]
+  legalBasis: "other" | "consent" | "opt_out" | "statutory_exception"
+  recordingMethod: "each" | "bulk" | "contract"
+  contractReference: string | null
+  firstProvidedOn: string
+  lastProvidedOn: string
+  acquisition: PrivacyProvisionAcquisition
+  optOutPublished: boolean | null
+  reason: string
+  retainUntil: string
+}>
 
 /**
  * 第三者提供か受領の記録の版。向きは最初の版から変えない。保存の期限は記録の作り方と最後の提供か受領の日から
  * `provisionRetainUntil` で決め、版を足すたびに計算し直す。記録は消さず、期限は保存の義務の終わりを示すだけにする。
  */
 export class PrivacyProvisionEntity {
-  private constructor(readonly snapshot: Readonly<StoredPrivacyProvision>) {
+  readonly id
+  readonly baseRevision
+  readonly direction
+  readonly counterparty
+  readonly counterpartyRepresentative
+  readonly country
+  readonly subjects
+  readonly dataItems
+  readonly legalBasis
+  readonly recordingMethod
+  readonly contractReference
+  readonly firstProvidedOn
+  readonly lastProvidedOn
+  readonly acquisition
+  readonly optOutPublished
+  readonly reason
+  readonly retainUntil
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.direction = props.direction
+    this.counterparty = props.counterparty
+    this.counterpartyRepresentative = props.counterpartyRepresentative
+    this.country = props.country
+    this.subjects = props.subjects
+    this.dataItems = props.dataItems
+    this.legalBasis = props.legalBasis
+    this.recordingMethod = props.recordingMethod
+    this.contractReference = props.contractReference
+    this.firstProvidedOn = props.firstProvidedOn
+    this.lastProvidedOn = props.lastProvidedOn
+    this.acquisition = props.acquisition
+    this.optOutPublished = props.optOutPublished
+    this.reason = props.reason
+    this.retainUntil = props.retainUntil
     Object.freeze(this)
   }
 
   static change(
     previous: StoredPrivacyProvision | null,
-    input: PrivacyProvisionCommand,
+    input: PrivacyProvisionChange,
     today: string,
   ): PrivacyProvisionEntity | PrivacyProvisionFailure {
-    const next = privacyProvisionCommandSchema.parse(input)
+    const next = new PrivacyProvisionValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "privacy_provision_revision_conflict"
     if (previous && (previous.id !== next.id || previous.direction !== next.direction))
       return "privacy_provision_direction_fixed"
     const failure = shapeFailure(next, today)
     if (failure) return failure
-    return new PrivacyProvisionEntity(
-      Object.freeze({
-        ...next,
-        retain_until: provisionRetainUntil(next.recording_method, next.last_provided_on),
-      }),
-    )
+    return new PrivacyProvisionEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      direction: next.direction,
+      counterparty: next.counterparty,
+      counterpartyRepresentative: next.counterparty_representative,
+      country: next.country,
+      subjects: next.subjects,
+      dataItems: next.data_items,
+      legalBasis: next.legal_basis,
+      recordingMethod: next.recording_method,
+      contractReference: next.contract_reference,
+      firstProvidedOn: next.first_provided_on,
+      lastProvidedOn: next.last_provided_on,
+      acquisition: next.acquisition,
+      optOutPublished: next.opt_out_published,
+      reason: next.reason,
+      retainUntil: provisionRetentionRules.provisionRetainUntil(
+        next.recording_method,
+        next.last_provided_on,
+      ),
+    })
   }
 }

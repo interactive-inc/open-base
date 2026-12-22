@@ -4,7 +4,7 @@ import {
   incidentOf,
   nextOf,
   now,
-} from "@open-base/core/compliance/incident/domain/incident.test-support"
+} from "@open-base/core/compliance/incident/test/incident.test-support"
 
 test("最初の版は対応中で、発見した日時を今より後にしない", () => {
   expect(IncidentEntity.change(null, incidentOf(), now)).toBeInstanceOf(IncidentEntity)

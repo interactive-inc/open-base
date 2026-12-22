@@ -1,0 +1,72 @@
+import type { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
+import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
+
+type Deps = Readonly<{
+  directoryAdapter: IncidentDirectoryAdapter
+  now: Date
+  today: string
+  incidentsRepository: IncidentRepository
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  title: string
+  summary: string
+  kind: "other" | "damage" | "loss" | "leak" | "unauthorized_access" | "mis_sending"
+  discovered_at: string
+  discoverer: { type: "principal"; principal_id: string } | { type: "text"; description: string }
+  assignee_employee_id: string | null
+  affected_records: { owner: string; id: string; revision: number }[]
+  affected_people: { estimate: number; basis: string } | null
+  categories: {
+    special_care: boolean
+    financial_damage: boolean
+    unlawful_purpose: boolean
+    over_thousand: boolean
+  }
+  status: "closed" | "open"
+  reason: string
+  key: string
+}>
+
+/**
+ * 事故の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。最初の版で発見者の主体を、
+ * 担当者を替える版で担当者の在籍を確かめる。版の競合は保存の側で後の方を取り消す。
+ */
+export class RecordIncident {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.incidentsRepository.load(props.id, props.key)
+    const replay = loaded.replay
+    const state = loaded.state
+    if (replay)
+      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    const previous = state?.incident ?? null
+    const incident = IncidentEntity.change(previous, omitKeys(props, ["key"]), this.deps.now)
+    if (typeof incident === "string") return incident
+    if (!previous && props.discoverer.type === "principal") {
+      const exists = await this.deps.directoryAdapter.principalExists(props.discoverer.principal_id)
+      if (exists instanceof Error) return "principal_directory_unavailable"
+      if (!exists) return "incident_discoverer_not_found"
+    }
+    const assignee = props.assignee_employee_id
+    if (assignee !== null && assignee !== previous?.assignee_employee_id) {
+      const account = await this.deps.directoryAdapter.recipientOf(assignee, this.deps.today)
+      if (account instanceof Error) return "employee_directory_unavailable"
+      if (account === null) return "incident_assignee_not_found"
+    }
+    return this.deps.incidentsRepository.save(incident, props.key)
+  }
+}

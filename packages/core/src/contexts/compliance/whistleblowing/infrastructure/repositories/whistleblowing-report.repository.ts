@@ -1,3 +1,12 @@
+import { type WhistleblowingStatus } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
+import {
+  WhistleblowingSubmissionValue,
+  type WhistleblowingKind,
+  type WhistleblowingSubmission,
+} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import {
   whistleblowingEntries as entries,
@@ -6,23 +15,10 @@ import {
   whistleblowingRequestKeys as keys,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
-import {
-  whistleblowingSubmissionSchema,
-  type WhistleblowingKind,
-  type WhistleblowingStatus,
-  type WhistleblowingSubmission,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
-import type {
-  WhistleblowingContentContext,
-  WhistleblowingContentSealer,
-} from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
+import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
 import { openWhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
 import { contentUnavailable } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-
-/** 通報者からの要求で使う保存の文脈。主体も要求の識別子も時刻も持たない。 */
-export type WhistleblowingPublicContext = Readonly<{ db: D1Database }> &
-  WhistleblowingContentContext
 
 /** 通報の暗号文を結び付ける行。通報は版を持たないので版は0。 */
 const bindingOf = (id: string) => ({ table: "whistleblowing_reports", id, revision: 0 })
@@ -36,7 +32,8 @@ async function sealSubmission(
   id: string,
   submission: WhistleblowingSubmission,
 ) {
-  const { kind, ...secret } = submission
+  const kind = submission.kind
+  const secret = omitKeys(submission, ["kind"])
   const sealed = await contents.seal(secret, bindingOf(id))
   if (sealed instanceof Error) return sealed
   return JSON.stringify({ kind, identity_type: submission.identity.type, sealed })
@@ -55,7 +52,7 @@ export async function openWhistleblowingSubmission(
   }
   const secret = await contents.open(stored.sealed, bindingOf(id))
   if (secret instanceof Error) return secret
-  const parsed = whistleblowingSubmissionSchema.safeParse({
+  const parsed = WhistleblowingSubmissionValue.schema.safeParse({
     ...(typeof secret === "object" && secret !== null ? secret : {}),
     kind: stored.kind,
   })
@@ -87,12 +84,12 @@ export type WhistleblowingReportHandle = Readonly<{
  * 要求の識別子、時刻を入れない。
  */
 export class WhistleblowingReportRepository {
-  constructor(private readonly c: WhistleblowingPublicContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 冪等キーのハッシュで受け付け済みの要求を探す。期限を過ぎた鍵は無いものとみなす。 */
   async findReplay(keySha256: string, today: string): Promise<WhistleblowingReplay | null> {
     const row = await toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT report_id, target, sequence, digest, sealed_code FROM ${keys}
         WHERE key_sha256 = ${keySha256} AND expires_on >= ${today}`,
     ).first<{
@@ -104,7 +101,7 @@ export class WhistleblowingReportRepository {
     }>()
     if (!row) return null
     const report = await toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT received_on FROM ${reports} WHERE id = ${row.report_id}`,
     ).first<{ received_on: string }>()
     if (!report) return null
@@ -123,29 +120,40 @@ export class WhistleblowingReportRepository {
    * 同時の受け付けは一つだけが残り、もう一つは `idempotency_conflict` を返す。中身を暗号化できなければ書かずに
    * `whistleblowing_content_unavailable` を返す。
    */
-  async submit(input: {
-    id: string
-    report: WhistleblowingReportEntity
-    receivedOn: string
-    codeSha256: string
-    sealedCode: string
-    keySha256: string
-    digest: string
-    expiresOn: string
-    effects: readonly D1PreparedStatement[]
-  }) {
-    const content = await sealSubmission(this.c.contents, input.id, input.report.submission)
+  async submit(
+    input: {
+      id: string
+      report: WhistleblowingReportEntity
+      receivedOn: string
+      codeSha256: string
+      sealedCode: string
+      keySha256: string
+      digest: string
+      expiresOn: string
+      effects: readonly D1PreparedStatement[]
+    },
+    sealer: JsonSealerPort,
+  ) {
+    const content = await sealSubmission(sealer, input.id, {
+      kind: input.report.kind,
+      identity: input.report.identity,
+      relationship: input.report.relationship,
+      subject: input.report.subject,
+      body: input.report.body,
+      personnel_action_ids: input.report.personnelActionIds,
+      sensitive_information_consent: input.report.sensitiveInformationConsent,
+    })
     if (content instanceof Error) return "whistleblowing_content_unavailable" as const
     try {
-      await this.c.db.batch([
+      await this.c.env.DB.batch([
         this.purgeExpiredKeys(input.receivedOn),
         toD1Statement(
-          this.c.db,
+          this.c.env.DB,
           sql`INSERT INTO ${reports} (id, received_on, follow_up_code_sha256, content_json)
             VALUES (${input.id}, ${input.receivedOn}, ${input.codeSha256}, ${content})`,
         ),
         toD1Statement(
-          this.c.db,
+          this.c.env.DB,
           sql`INSERT INTO ${keys} (key_sha256, report_id, target, sequence, digest, sealed_code,
             expires_on)
             VALUES (${input.keySha256}, ${input.id}, 'submission', NULL, ${input.digest},
@@ -166,18 +174,18 @@ export class WhistleblowingReportRepository {
 
   /** 期限を過ぎた冪等キーを消す文。 */
   purgeExpiredKeys(today: string) {
-    return toD1Statement(this.c.db, sql`DELETE FROM ${keys} WHERE expires_on < ${today}`)
+    return toD1Statement(this.c.env.DB, sql`DELETE FROM ${keys} WHERE expires_on < ${today}`)
   }
 
   /** 通報者が状態を確かめたことの監査を残す。 */
   async recordFollowUp(effects: readonly D1PreparedStatement[]) {
-    await this.c.db.batch([...effects])
+    await this.c.env.DB.batch([...effects])
   }
 
   /** 確認の番号のハッシュで通報を探す。 */
   async findByCode(codeSha256: string): Promise<WhistleblowingReportHandle | null> {
     const row = await toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT id, received_on, json_extract(content_json, '$.kind') AS kind FROM ${reports}
         WHERE follow_up_code_sha256 = ${codeSha256}`,
     ).first<{ id: string; received_on: string; kind: WhistleblowingKind }>()
@@ -189,16 +197,16 @@ export class WhistleblowingReportRepository {
    * 担当者の名前、記録した時刻は返さない。通報の中身と通知の本文を今の鍵で開けることを確かめ、開けなければ失敗を返す。
    * 通報の中身は返さない。
    */
-  async reporterView(reportId: string) {
-    const [content, status, notices] = await this.c.db.batch<Record<string, unknown>>([
-      toD1Statement(this.c.db, sql`SELECT content_json FROM ${reports} WHERE id = ${reportId}`),
+  async reporterView(reportId: string, sealer: JsonSealerPort) {
+    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
+      toD1Statement(this.c.env.DB, sql`SELECT content_json FROM ${reports} WHERE id = ${reportId}`),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT json_extract(snapshot_json, '$.status') AS status FROM ${revisions}
           WHERE record_id = ${reportId} ORDER BY revision DESC LIMIT 1`,
       ),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         sql`SELECT notice.record_id AS record_id, notice.snapshot_json AS snapshot_json
           FROM ${entries} notice
           WHERE json_extract(notice.snapshot_json, '$.report_id') = ${reportId}
@@ -210,17 +218,16 @@ export class WhistleblowingReportRepository {
           ORDER BY json_extract(notice.snapshot_json, '$.occurred_on'), notice.record_id`,
       ),
     ])
+    const content = batch2[0]
+    const status = batch2[1]
+    const notices = batch2[2]
     const source = content?.results[0] as { content_json: string } | undefined
     if (!source) return contentUnavailable()
-    const submission = await openWhistleblowingSubmission(
-      this.c.contents,
-      reportId,
-      source.content_json,
-    )
+    const submission = await openWhistleblowingSubmission(sealer, reportId, source.content_json)
     if (submission instanceof Error) return contentUnavailable(submission)
     const opened = await Promise.all(
       ((notices?.results ?? []) as Array<{ record_id: string; snapshot_json: string }>).map((row) =>
-        openWhistleblowingEntry(this.c.contents, row),
+        openWhistleblowingEntry(sealer, row),
       ),
     )
     const failed = opened.find((notice) => notice instanceof Error)

@@ -1,18 +1,19 @@
+import {
+  WhistleblowingExclusionValue,
+  type WhistleblowingExclusion,
+} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import { whistleblowingExclusionRevisions as exclusions } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
-import {
-  whistleblowingExclusionSchema,
-  type WhistleblowingExclusion,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
 import type { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
-import type { WhistleblowingHandlerContext } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
-import { catalogContextOf } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import {
+  revisionAccessOf,
+  type WhistleblowingReportAccess,
+} from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
 import { contentUnavailable } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { openRecord, sealRecord } from "@open-base/core/lib/crypto/json-sealer"
 
@@ -31,28 +32,35 @@ const bindingOf = (id: string, revision: number) => ({
  * だけで残す。外した理由は監査に残さない。
  */
 export class WhistleblowingExclusionRepository {
-  constructor(private readonly c: WhistleblowingHandlerContext & WhistleblowingContentContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 保存した版を開いて読む。開けなければ失敗を返し、平文を返さない。 */
-  private async open(row: Readonly<{ revision: number; snapshot_json: string }>) {
+  private async open(
+    row: Readonly<{ revision: number; snapshot_json: string }>,
+    access: WhistleblowingReportAccess,
+  ) {
     const stored = JSON.parse(row.snapshot_json) as { id?: unknown }
     if (typeof stored.id !== "string") return contentUnavailable()
-    const opened = await openRecord(this.c.contents, stored, bindingOf(stored.id, row.revision))
+    const opened = await openRecord(access.contents, stored, bindingOf(stored.id, row.revision))
     if (opened instanceof Error) return contentUnavailable(opened)
-    const parsed = whistleblowingExclusionSchema.safeParse(opened)
+    const parsed = WhistleblowingExclusionValue.schema.safeParse(opened)
     return parsed.success ? parsed.data : contentUnavailable(parsed.error)
   }
 
   /** 同じ冪等キーで記録した版と、記録の最新の版を一度に読む。開けない版があれば失敗を返す。 */
-  async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(
-      catalogContextOf(this.c, []),
-      exclusions,
-      { id, key, compare: "latest" },
-    )
-    const replayed = replay ? await this.open(replay) : null
+  async load(id: string, key: string, access: WhistleblowingReportAccess) {
+    const loaded = await this.c.var.revisions
+      .forActor(revisionAccessOf(access, []))
+      .load(exclusions, {
+        id,
+        key,
+        compare: "latest",
+      })
+    const replay = loaded.replay
+    const current = loaded.current
+    const replayed = replay ? await this.open(replay, access) : null
     if (replayed instanceof Error) return replayed
-    const latest = current ? await this.open(current) : null
+    const latest = current ? await this.open(current, access) : null
     if (latest instanceof Error) return latest
     return {
       replay: replay && replayed ? { snapshot: replayed, revision: replay.revision } : null,
@@ -61,21 +69,23 @@ export class WhistleblowingExclusionRepository {
   }
 
   /** 同じ通報で同じ従業員を外したまま取り消していない記録があるか。 */
-  async hasOpen(reportId: string, employeeId: string) {
-    const [result] = await this.c.db.batch<{ open: number }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT 1 AS open WHERE ${reportId} IN (${excludedReportIds(employeeId)})`,
-      ),
-      ...this.c.guards,
-    ])
+  async hasOpen(reportId: string, employeeId: string, access: WhistleblowingReportAccess) {
+    const result = (
+      await this.c.env.DB.batch<{ open: number }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT 1 AS open WHERE ${reportId} IN (${excludedReportIds(employeeId)})`,
+        ),
+        ...access.guards,
+      ])
+    )[0]
     return (result?.results.length ?? 0) > 0
   }
 
   /** 読んだ版が保存の時にも最新であることを確かめる文。 */
   requireRevision(id: string, revision: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`coalesce((SELECT max(${exclusions.revision}) FROM ${exclusions}
         WHERE ${exclusions.recordId} = ${id}), 0) = ${revision}`,
     )
@@ -89,35 +99,42 @@ export class WhistleblowingExclusionRepository {
     exclusion: WhistleblowingExclusionEntity,
     key: string,
     references: readonly D1PreparedStatement[],
+    access: WhistleblowingReportAccess,
   ) {
-    const { id, report_id: reportId, employee_id: employeeId, status } = exclusion.snapshot
-    const revision = exclusion.snapshot.expected_revision + 1
+    const id = exclusion.id
+    const reportId = exclusion.reportId
+    const employeeId = exclusion.employeeId
+    const status = exclusion.status
+    const revision = exclusion.baseRevision + 1
     const stored = await sealRecord(
-      this.c.contents,
-      exclusion.snapshot,
+      access.contents,
+      this.toRecord(exclusion),
       PLAIN,
       bindingOf(id, revision),
     )
     if (stored instanceof Error) return "whistleblowing_content_unavailable" as const
-    const expected = JSON.stringify(exclusion.snapshot)
-    return saveCatalogRevision(
-      catalogContextOf(this.c, [
-        this.c.record(status === "excluded" ? "excluded" : "exclusion_lifted", reportId, [
-          { type: "exclusion", id, revision },
-          { type: "employee", id: employeeId, revision: 0 },
+    const expected = JSON.stringify(this.toRecord(exclusion))
+    return this.c.var.revisions
+      .forActor(
+        revisionAccessOf(access, [
+          access.record(status === "excluded" ? "excluded" : "exclusion_lifted", reportId, [
+            { type: "exclusion", id, revision },
+            { type: "employee", id: employeeId, revision: 0 },
+          ]),
         ]),
-      ]),
-      { table: exclusions, target: "whistleblowing_exclusion" },
-      {
-        command: stored as { id: string; expected_revision: number },
-        key,
-        references,
-        same: async (prior) => {
-          const opened = await this.open(prior)
-          return !(opened instanceof Error) && JSON.stringify(opened) === expected
+      )
+      .save(
+        { table: exclusions, target: "whistleblowing_exclusion" },
+        {
+          command: stored as { id: string; expected_revision: number },
+          key,
+          references,
+          same: async (prior) => {
+            const opened = await this.open(prior, access)
+            return !(opened instanceof Error) && JSON.stringify(opened) === expected
+          },
         },
-      },
-    )
+      )
   }
 
   /**
@@ -125,29 +142,31 @@ export class WhistleblowingExclusionRepository {
    * 返す前に、読んだ記録の識別子と版を通報の監査に残し、残せなければ返さない。開けない版があれば、監査に残さず
    * 失敗を返す。
    */
-  async list(reportId: string) {
-    const [result] = await this.c.db.batch<{
-      record_id: string
-      revision: number
-      actor_account_id: string
-      recorded_at: string
-      snapshot_json: string
-    }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT record_id, revision, actor_account_id, recorded_at, snapshot_json FROM ${exclusions}
+  async list(reportId: string, access: WhistleblowingReportAccess) {
+    const result = (
+      await this.c.env.DB.batch<{
+        record_id: string
+        revision: number
+        actor_account_id: string
+        recorded_at: string
+        snapshot_json: string
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT record_id, revision, actor_account_id, recorded_at, snapshot_json FROM ${exclusions}
           WHERE json_extract(snapshot_json, '$.report_id') = ${reportId}
           ORDER BY record_id, revision DESC`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...access.guards,
+      ])
+    )[0]
     const rows = result?.results ?? []
-    const opened = await Promise.all(rows.map((row) => this.open(row)))
+    const opened = await Promise.all(rows.map((row) => this.open(row, access)))
     const failed = opened.find((value) => value instanceof Error)
     if (failed) return failed
-    await this.c.db.batch([
-      ...this.c.guards,
-      this.c.record(
+    await this.c.env.DB.batch([
+      ...access.guards,
+      access.record(
         "exclusions_listed",
         reportId,
         rows.map((row) => ({
@@ -157,11 +176,25 @@ export class WhistleblowingExclusionRepository {
         })),
       ),
     ])
-    return rows.flatMap(({ snapshot_json: _, ...metadata }, index) => {
+    return rows.flatMap((row, index) => {
+      const metadata = omitKeys(row, ["snapshot_json"])
+
       const value = opened[index]
       if (value === undefined || value instanceof Error) return []
-      const { expected_revision: __, ...snapshot }: WhistleblowingExclusion = value
+      const source: WhistleblowingExclusion = value
+      const snapshot = omitKeys(source, ["expected_revision"])
       return [{ ...snapshot, ...metadata }]
     })
+  }
+  private toRecord(entity: WhistleblowingExclusionEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.baseRevision,
+      report_id: entity.reportId,
+      employee_id: entity.employeeId,
+      basis: entity.basis,
+      status: entity.status,
+      reason: entity.reason,
+    }
   }
 }

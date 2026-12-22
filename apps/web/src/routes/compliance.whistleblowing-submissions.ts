@@ -1,31 +1,34 @@
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
+import { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
-import {
-  prepareWhistleblowingReporter,
-  whistleblowingFailure,
-} from "@/api/http/prepare-whistleblowing-actor"
-import { whistleblowingSubmissionSchema } from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
-import { submitWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/submit-whistleblowing-report"
+import { anonymousReporter, whistleblowingFailure } from "@/api/http/whistleblowing-access"
+import { SubmitWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/submit-whistleblowing-report"
 import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization public - 匿名でも記名でも受け付け、送った人のアカウント、主体、セッション、IPアドレスを読まず残さず、確認の番号はハッシュだけを残して応答で返す
 export const POST = factory.createHandlers(
-  zValidator("json", whistleblowingSubmissionSchema),
+  zValidator("json", WhistleblowingSubmissionValue.schema),
   async (c) => {
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const reporter = prepareWhistleblowingReporter(c)
-    const result = await submitWhistleblowingReport(
-      { reports: new WhistleblowingReportRepository(reporter) },
-      c.req.valid("json"),
-      key.data,
-      reporter.intake,
-    )
+    const reporter = anonymousReporter(c)
+    const eventsRepository = new WhistleblowingAccessEventRepository(c)
+    const reportsRepository = new WhistleblowingReportRepository(c)
+    const submitWhistleblowingReport = new SubmitWhistleblowingReport(c, {
+      sealer: reporter.contents,
+      reportsRepository,
+      eventsRepository,
+      today: reporter.today,
+      newId: c.var.uuid,
+      random: (length) => crypto.getRandomValues(new Uint8Array(length)),
+    })
+    const result = await submitWhistleblowingReport.execute({
+      ...c.req.valid("json"),
+      key: key.data,
+    })
     if (typeof result === "string") whistleblowingFailure(result)
     return c.json(result)
   },

@@ -1,14 +1,14 @@
+import { type WhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 import { expect, test } from "vitest"
 import {
   WhistleblowingExclusionEntity,
   type WhistleblowingExclusionContext,
 } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
-import type { WhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
 import {
   designee,
   proposer,
   reportId,
-} from "@open-base/core/compliance/whistleblowing/domain/whistleblowing.test-support"
+} from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const exclusionOf = (patch: Partial<WhistleblowingExclusion> = {}): WhistleblowingExclusion => ({
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
