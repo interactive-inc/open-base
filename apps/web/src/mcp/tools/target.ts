@@ -3,10 +3,10 @@ import { z } from "zod"
 import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import {
-  targetCommandSchema,
-  targetProbabilityCommandSchema,
-  targetSnapshotCommandSchema,
-} from "@open-base/core/commerce/target/domain/target-command"
+  targetInputSchema,
+  targetProbabilityInputSchema,
+  targetSnapshotInputSchema,
+} from "@open-base/core/commerce/target/interface/target-input"
 
 const page = {
   id: z.uuid().optional(),
@@ -34,7 +34,7 @@ export function registerTargetTools(server: McpServer) {
   server.tool(
     "target_save",
     "Register, amend or cancel a sales target only with explicit user intent. Expected revision 0 registers it and the caller becomes its registrant. Only the registrant or the current owner can change it, and scope and period never change after registration. Amounts are whole yen. The organization must exist today, and the employee, the owner and newly named viewers must be active employees. Targets are unpublished management information and per-person targets are personal information, so keep viewers narrow. A linked objective must be an active company objective the caller can see, at its latest revision. Cancelling keeps the content and is final. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: targetCommandSchema },
+    { idempotency_key: z.uuid(), record: targetInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -55,7 +55,7 @@ export function registerTargetTools(server: McpServer) {
   server.tool(
     "target_probability_save",
     "Define or revise the stage probabilities of a period only with explicit user intent. A period has exactly one probability record and its dates never change; an outlook uses the record whose period equals the target's period. Rates are whole percentages from 0 to 100. Earlier snapshots keep the revision they used. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: targetProbabilityCommandSchema },
+    { idempotency_key: z.uuid(), record: targetProbabilityInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -84,7 +84,7 @@ export function registerTargetTools(server: McpServer) {
   server.tool(
     "target_snapshot_save",
     "Take a snapshot of the current outlook of a company-wide target only with explicit user intent, to compare later with the actual. Only the registrant or current owner can take one, naming the target's latest revision. If the target, probability, opportunities or orders change before it is saved, the snapshot is rejected and can be retried. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: targetSnapshotCommandSchema },
+    { idempotency_key: z.uuid(), record: targetSnapshotInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

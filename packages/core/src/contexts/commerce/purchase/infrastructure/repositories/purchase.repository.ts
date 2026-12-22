@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase/purchases"
 import {
@@ -7,25 +9,54 @@ import {
   type PurchaseEntity,
   type PurchaseSnapshot,
 } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: purchaseCatalogRevisions, target: "purchase" }
 const parse = (row: { snapshot_json: string }) =>
   purchaseSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 export class PurchaseRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  static revisionOf(entity: PurchaseEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.expectedRevision,
+      name: entity.name,
+      purpose: entity.purpose,
+      counterparty_id: entity.counterpartyId,
+      counterparty_revision: entity.counterpartyRevision,
+      counterparty_name: entity.counterpartyName,
+      contract: entity.contract,
+      kind: entity.kind,
+      currency: entity.currency,
+      lines: entity.lines,
+      total_minor: entity.totalMinor,
+      scale: entity.scale,
+      notice: entity.notice,
+      receipts: entity.receipts,
+      inspections: entity.inspections,
+      nonconformities: entity.nonconformities,
+      negotiations: entity.negotiations,
+      payment: entity.payment,
+      status: entity.status,
+      change: entity.change,
+      reason: entity.reason,
+      requested_by: entity.requestedBy,
+      approval: entity.approval,
+      rule: entity.rule,
+      payment_limit_on: entity.paymentLimitOn,
+      payment_deadline_on: entity.paymentDeadlineOn,
+      notice_digest: entity.noticeDigest,
+    }
+  }
+
+  constructor(private readonly c: Context) {}
 
   /**
    * `due_by` を指定すると、支払いを記録していない発注のうち、支払期日かその上限がその日までの
    * 最新版だけを返す。依頼中の版には申請の本文にする `approval_payload` を付ける。
    */
   async list(query: CatalogQuery & { due_by?: string }) {
-    const rows = await readCatalogRevisions<PurchaseSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<PurchaseSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -38,14 +69,14 @@ export class PurchaseRepository {
       query,
     )
     return rows.map((row) => {
-      const {
-        record_id: _id,
-        revision,
-        actor_account_id: _actor,
-        recorded_at: _time,
-        request_id: _request,
-        ...snapshot
-      } = row
+      const revision = row.revision
+      const snapshot = omitKeys(row, [
+        "record_id",
+        "revision",
+        "actor_account_id",
+        "recorded_at",
+        "request_id",
+      ])
       const command = purchaseCommandOf(
         purchaseSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 }),
       )
@@ -54,11 +85,13 @@ export class PurchaseRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, purchaseCatalogRevisions, {
+    const loaded = await this.c.var.revisions.load(purchaseCatalogRevisions, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -67,6 +100,10 @@ export class PurchaseRepository {
   }
 
   save(purchase: PurchaseEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: purchase.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: PurchaseRepository.revisionOf(purchase),
+      key,
+      references,
+    })
   }
 }

@@ -1,0 +1,162 @@
+import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering/ordering-input-rules"
+import { z } from "zod"
+
+const text = z.string().trim().min(1).max(200)
+const note = z.string().trim().min(1).max(1000)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+const money = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+const count = z.number().int().nonnegative().max(100_000_000)
+
+/** 支払いの手段。手形は選べない。 */
+const PAYMENT_METHODS = [
+  "bank_transfer",
+  "account_transfer",
+  "cash",
+  "electronic_record_claim",
+  "factoring",
+  "other",
+] as const
+
+const line = z
+  .strictObject({
+    description: text,
+    quantity: z.number().int().positive().max(1_000_000),
+    unit: z.string().trim().min(1).max(50).nullable(),
+    unit_minor: money,
+    amount_minor: money,
+  })
+  .refine(
+    (item) =>
+      Number.isSafeInteger(item.quantity * item.unit_minor) &&
+      item.quantity * item.unit_minor === item.amount_minor,
+    "invalid line amount",
+  )
+
+/** 取適法とフリーランス法の判定に使う規模。取引先の値は申告の日と方法とともに持つ。 */
+const scale = z
+  .strictObject({
+    self_capital_yen: money.nullable(),
+    self_employees: count.nullable(),
+    supplier_capital_yen: money.nullable(),
+    supplier_employees: count.nullable(),
+    supplier_declared_on: date.nullable(),
+    supplier_declaration: z.string().trim().min(1).max(500).nullable(),
+  })
+  .refine(
+    (value) =>
+      (value.supplier_capital_yen === null && value.supplier_employees === null) ||
+      (value.supplier_declared_on !== null && value.supplier_declaration !== null),
+    "supplier declaration required",
+  )
+
+const pending = z.strictObject({
+  item: z.enum(orderingInputRules.NOTICE_ITEMS),
+  reason: note,
+  scheduled_on: date,
+})
+
+/** 発注したときに取引先へ示す明示事項。 */
+const notice = z
+  .strictObject({
+    ordered_on: date,
+    buyer_name: text,
+    delivery_due_on: date.nullable(),
+    delivery_place: text.nullable(),
+    inspects: z.boolean(),
+    inspection_due_on: date.nullable(),
+    payment_due_on: date.nullable(),
+    payment_method: z.enum(PAYMENT_METHODS).nullable(),
+    payment_note: note.nullable(),
+    pending: z.array(pending).max(orderingInputRules.NOTICE_ITEMS.length),
+    delivery: z.enum(["electronic", "paper"]),
+    notified_on: date,
+  })
+  .refine((value) => {
+    const items = value.pending.map((entry) => entry.item)
+    const after = (day: string | null) => day === null || day >= value.ordered_on
+    return (
+      new Set(items).size === items.length &&
+      value.pending.every((entry) => value[entry.item] === null) &&
+      value.pending.every((entry) => entry.scheduled_on >= value.ordered_on) &&
+      (value.inspects ||
+        (value.inspection_due_on === null && !items.includes("inspection_due_on"))) &&
+      after(value.delivery_due_on) &&
+      after(value.payment_due_on) &&
+      value.notified_on >= value.ordered_on &&
+      (value.inspection_due_on === null ||
+        value.delivery_due_on === null ||
+        value.inspection_due_on >= value.delivery_due_on)
+    )
+  }, "inconsistent notice")
+
+const receipt = z.strictObject({
+  received_on: date,
+  note: note.nullable(),
+})
+const inspection = z
+  .strictObject({
+    inspected_on: date,
+    result: z.enum(["accepted", "rejected"]),
+    note: note.nullable(),
+  })
+  .refine((value) => value.result === "accepted" || value.note !== null, "rejection reason")
+const nonconformity = z.strictObject({
+  notified_on: date,
+  description: note,
+})
+const negotiation = z
+  .strictObject({
+    requested_on: date,
+    request: note,
+    responded_on: date.nullable(),
+    response: note.nullable(),
+    outcome: z.enum(["accepted", "partially_accepted", "declined"]).nullable(),
+  })
+  .refine(
+    (value) =>
+      value.responded_on === null
+        ? value.response === null && value.outcome === null
+        : value.response !== null &&
+          value.outcome !== null &&
+          value.responded_on >= value.requested_on,
+    "inconsistent negotiation",
+  )
+const payment = z.strictObject({
+  paid_on: date,
+  amount_minor: money,
+  method: z.enum(PAYMENT_METHODS),
+  note: note.nullable(),
+})
+const change = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("requested") }),
+  z.strictObject({ type: z.literal("revised") }),
+  z.strictObject({
+    type: z.literal("ordered"),
+    application_number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  }),
+  z.strictObject({ type: z.literal("amended"), agreed_on: date }),
+  z.strictObject({ type: z.literal("received") }),
+  z.strictObject({ type: z.literal("inspected") }),
+  z.strictObject({ type: z.literal("nonconformity_notified") }),
+  z.strictObject({ type: z.literal("negotiation_requested") }),
+  z.strictObject({ type: z.literal("negotiation_responded") }),
+  z.strictObject({ type: z.literal("paid") }),
+  z.strictObject({ type: z.literal("corrected") }),
+  z.strictObject({ type: z.literal("cancelled") }),
+])
+
+/** 購買の一つの版。依頼、発注、納品、検収、協議、支払の記録、訂正、取消を `change` で区別する。 */
+export const purchaseFields = Object.freeze({
+  change,
+  inspection,
+  line,
+  money,
+  negotiation,
+  nonconformity,
+  note,
+  notice,
+  payment,
+  receipt,
+  scale,
+  text,
+})

@@ -1,10 +1,17 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
+import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { expect, test } from "vitest"
-import { deleteTarget } from "@open-base/core/commerce/target/application/delete-target"
+import { DeleteTarget } from "@open-base/core/commerce/target/application/delete-target"
 
 const id = crypto.randomUUID()
 const employeeId = crypto.randomUUID()
 const command = { id, expected_revision: 2 }
-const snapshots = {} as D1PreparedStatement
+const snapshots = fakeWriteEffect({ name: "snapshots" })
 
 type Result =
   | { id: string; deleted_revisions: number }
@@ -14,29 +21,28 @@ type Result =
 function fake(result: Result = { id, deleted_revisions: 2 }) {
   const calls: unknown[] = []
   const context = {
-    targets: {
-      delete: async (
-        command: unknown,
-        employee: string,
-        dependents: readonly D1PreparedStatement[],
-      ) => {
+    targetRepository: repositoryFake(TargetRepository, {
+      delete: async (command: unknown, employee: string, dependents: readonly object[]) => {
         calls.push({ command, employee, dependents })
         return result
       },
-    },
-    snapshots: {
+    }),
+    targetSnapshotRepository: repositoryFake(TargetSnapshotRepository, {
       prepareDeleteForTarget: (targetId: string) => {
         calls.push({ snapshotsOf: targetId })
         return snapshots
       },
-    },
+    }),
   }
   return { context, calls }
 }
 
 test("目標を管理する人が、見込みの写しを同じバッチで消しながら目標を消す", async () => {
   const { context, calls } = fake()
-  expect(await deleteTarget(context, command, employeeId)).toEqual({ id, deleted_revisions: 2 })
+  expect(await new DeleteTarget(unitContext, context).execute({ ...command, employeeId })).toEqual({
+    id,
+    deleted_revisions: 2,
+  })
   expect(calls).toEqual([
     { snapshotsOf: id },
     { command, employee: employeeId, dependents: [snapshots] },
@@ -44,10 +50,16 @@ test("目標を管理する人が、見込みの写しを同じバッチで消�
 })
 
 test("他の人の目標は無い目標、古い版は競合として返す", async () => {
-  expect(await deleteTarget(fake("catalog_record_unavailable").context, command, employeeId)).toBe(
-    "target_unavailable",
-  )
-  expect(await deleteTarget(fake("catalog_revision_conflict").context, command, employeeId)).toBe(
-    "target_revision_conflict",
-  )
+  expect(
+    await new DeleteTarget(unitContext, fake("catalog_record_unavailable").context).execute({
+      ...command,
+      employeeId,
+    }),
+  ).toBe("target_unavailable")
+  expect(
+    await new DeleteTarget(unitContext, fake("catalog_revision_conflict").context).execute({
+      ...command,
+      employeeId,
+    }),
+  ).toBe("target_revision_conflict")
 })

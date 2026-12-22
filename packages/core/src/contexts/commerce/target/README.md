@@ -12,23 +12,23 @@
 
 ## 見通しの計算
 
-- `domain/policies/calculate-target-outlook.policy` がデータベースを使わずに計算する。見込みは、成約予定日が期間に入り、確定した受注を持たない商談の金額に段階の確度を掛けて1円未満を切り捨てた額の合計。実績は、期間の日に確定した円の受注の合意した総額の合計。結果に目標と確度の識別子と版、時点、数えた商談と受注の版を残す。
+- `domain/services/calculate-target-outlook.service` がデータベースを使わずに計算する。見込みは、成約予定日が期間に入り、確定した受注を持たない商談の金額に段階の確度を掛けて1円未満を切り捨てた額の合計。実績は、期間の日に確定した円の受注の合意した総額の合計。結果に目標と確度の識別子と版、時点、数えた商談と受注の版を残す。
 - 商談と受注に担当が無いため、会社全体の目標だけを計算する。確度は目標と期間がちょうど一致するものを使う。
-- `domain/policies/compare-target-snapshot.policy` は写しに残した見通しと今の実績を比べる。
+- `domain/services/compare-target-snapshot.service` は写しに残した見通しと今の実績を比べる。
 
 ## 閲覧と管理
 
-- 閲覧の範囲は `domain/policies/target-visibility.policy` と `infrastructure/repositories/lib/target-scope-sql` が同じ条件で表す。登録した人、責任者、担当者の目標の本人、明示した閲覧者。範囲は最新の版で決め、一覧の問い合わせで絞る。
+- 閲覧の範囲は `domain/services/target-visibility.service` と `infrastructure/repositories/lib/target-scope-sql` が同じ条件で表す。登録した人、責任者、担当者の目標の本人、明示した閲覧者。範囲は最新の版で決め、一覧の問い合わせで絞る。
 - 目標の変更と写しは、登録した人と今の責任者だけ。写しの保存には、目標が同じ版のまま管理できること、確度の版が変わらないこと、商談と受注の版が足されていないことを確かめる文を同じバッチに並べる。
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存せず、商談、受注、Company、会社目標への依存は合成側（`apps/web/src/api/http/prepare-target-actor.ts`）が持つ。applicationは `TargetPreparation` と `TargetOutlookPreparation` で受け取る。
+業務context同士は直接依存せず、商談、受注、Company、会社目標への依存は合成側（`apps/web/src/api/http/target-references.ts`）が持つ。applicationは `TargetChecks` と `TargetSalesSource` で受け取る。
 
 - 見込みは `commerce/opportunity` の `interface/queries/read-forecast-opportunities`、実績と受注した商談は `commerce/order` の `interface/queries/read-confirmed-order-totals` で読む。どちらも上限の件数を超えたことと、読んだ後に版が足されたらバッチを取り消す文を返す。受注を確定した時刻は、合成側が会社のタイムゾーンで日付に直す。
 - 対象の組織はCompanyの `open-organization-units` で、担当者、責任者、閲覧者の在籍は `open-company-employee-directory` で今日の状態を読む。
-- 会社目標は `goal/objective` の `interface/queries/require-visible-objective` の文を目標の保存と同じバッチに並べる（`apps/web/src/api/http/prepare-objective-reference.ts`）。目標を消すときは、`interface/queries/require-objective-unreferenced` の文を目標の削除と同じバッチに並べ、営業目標のどの版もその目標を指していなければ通す。
-- 商談を消すときは、`interface/queries/require-opportunity-unreferenced` が、写しのどの版も見込みか実績でその商談を数えていないことを確かめる文を返す。
+- 会社目標は `goal/objective` の `interface/queries/require-visible-objective` の文を目標の保存と同じバッチに並べる（`apps/web/src/api/http/objective-reference.ts`）。目標を消すときは、`interface/queries/require-objective-unreferenced-by-targets` の文を目標の削除と同じバッチに並べ、営業目標のどの版もその目標を指していなければ通す。
+- 商談を消すときは、`interface/queries/require-opportunity-unreferenced-by-target-snapshots` が、写しのどの版も見込みか実績でその商談を数えていないことを確かめる文を返す。
 
 ## 検証
 

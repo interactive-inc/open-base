@@ -1,18 +1,52 @@
-import {
-  activityCommandSchema,
-  type ActivityCommand,
-} from "@open-base/core/commerce/activity/domain/activity-command"
+import type { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
+
+type Props = Readonly<{
+  id: string
+  expectedRevision: number
+  opportunityId: string
+  name: string
+  channel: "other" | "call" | "meeting" | "visit" | "email"
+  occurredAt: string
+  notes: string
+  status: "void" | "recorded"
+  reason: string | undefined
+}>
 
 export class ActivityEntity {
-  private constructor(readonly command: Readonly<ActivityCommand>) {}
-  static change(previous: ActivityCommand | null, input: ActivityCommand) {
-    const next = Object.freeze(activityCommandSchema.parse(input))
+  readonly id
+  readonly expectedRevision
+  readonly opportunityId
+  readonly name
+  readonly channel
+  readonly occurredAt
+  readonly notes
+  readonly status
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.opportunityId = props.opportunityId
+    this.name = props.name
+    this.channel = props.channel
+    this.occurredAt = props.occurredAt
+    this.notes = props.notes
+    this.status = props.status
+    this.reason = props.reason
+    Object.freeze(this)
+  }
+
+  static restore(props: Props) {
+    return new ActivityEntity(props)
+  }
+
+  static change(previous: ActivityEntity | null, next: ActivityChangeValue) {
     if (previous === null) {
-      if (next.expected_revision !== 0 || next.status !== "recorded") return null
+      if (next.expectedRevision !== 0 || next.status !== "recorded") return null
     } else if (
       previous.id !== next.id ||
-      previous.expected_revision + 1 !== next.expected_revision ||
-      previous.opportunity_id !== next.opportunity_id ||
+      previous.expectedRevision + 1 !== next.expectedRevision ||
+      previous.opportunityId !== next.opportunityId ||
       previous.status === "void"
     )
       return null

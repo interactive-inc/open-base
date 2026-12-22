@@ -1,16 +1,25 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
+import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
+import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { expect, test } from "vitest"
-import { takeTargetSnapshot } from "@open-base/core/commerce/target/application/outlook/take-target-snapshot"
+import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/outlook/take-target-snapshot"
 import type {
-  TargetOutlookPreparation,
+  TargetSalesSource,
   TargetSalesFacts,
-} from "@open-base/core/commerce/target/application/outlook/lib/build-target-outlook"
+} from "@open-base/core/commerce/target/lib/build-target-outlook"
 import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import type { TargetProbabilityRecord } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import type {
   TargetSnapshotEntity,
   TargetSnapshotRecord,
 } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
-import { readTargetOutlook } from "@open-base/core/commerce/target/application/outlook/read-target-outlook"
+import { ReadTargetOutlook } from "@open-base/core/commerce/target/interface/queries/read-target-outlook"
 
 const creator = crypto.randomUUID()
 const opportunityId = crypto.randomUUID()
@@ -45,9 +54,9 @@ const command = {
   target_revision: 1,
   reason: "Review",
 }
-const manageable = { name: "manageable" } as unknown as D1PreparedStatement
-const unchanged = { name: "unchanged" } as unknown as D1PreparedStatement
-const sales = { name: "sales" } as unknown as D1PreparedStatement
+const manageable = fakeWriteEffect({ name: "manageable" })
+const unchanged = fakeWriteEffect({ name: "unchanged" })
+const sales = fakeWriteEffect({ name: "sales" })
 
 function fake(state: {
   target?: TargetRecord
@@ -58,35 +67,31 @@ function fake(state: {
 }) {
   const saved: Array<{
     snapshot: TargetSnapshotEntity
-    references: readonly D1PreparedStatement[]
+    references: readonly object[]
   }> = []
   const reads: unknown[] = []
   const context = {
-    targets: {
+    targetRepository: repositoryFake(TargetRepository, {
       latest: async () => ({ revision: 1, record: state.target ?? target }),
       requireManageable: () => manageable,
-    },
-    probabilities: {
+    }),
+    targetProbabilityRepository: repositoryFake(TargetProbabilityRepository, {
       forPeriod: async () =>
         state.probability === null
           ? null
           : { revision: 2, record: state.probability ?? probability },
       requireUnchanged: () => unchanged,
-    },
-    snapshots: {
+    }),
+    targetSnapshotRepository: repositoryFake(TargetSnapshotRepository, {
       replay: async () => state.replay ?? null,
       forTarget: async () => state.snapshots ?? [],
-      save: async (
-        snapshot: TargetSnapshotEntity,
-        _key: string,
-        references: readonly D1PreparedStatement[],
-      ) => {
+      save: async (snapshot: TargetSnapshotEntity, _key: string, references: readonly object[]) => {
         saved.push({ snapshot, references })
-        return { id: snapshot.record.id, revision: 1 }
+        return { id: snapshot.id, revision: 1 }
       },
-    },
+    }),
   }
-  const facts: TargetSalesFacts = {
+  const facts: TargetSalesFacts<WriteEffect> = {
     opportunities: [
       {
         id: opportunityId,
@@ -101,7 +106,7 @@ function fake(state: {
     truncated: state.truncated ?? false,
     guards: [sales],
   }
-  const preparation: TargetOutlookPreparation = {
+  const preparation: TargetSalesSource<WriteEffect> = {
     employeeId: creator,
     asOf: "2027-06-15T01:00:00.000Z",
     asOfDate: "2027-06-15",
@@ -115,13 +120,18 @@ function fake(state: {
 
 test("写しは読んだ目標、確度、商談と受注の版を指し、変わっていないことを同じバッチで確かめる", async () => {
   const { context, preparation, saved, reads } = fake({})
-  expect(await takeTargetSnapshot(context, command, crypto.randomUUID(), preparation)).toEqual({
+  expect(
+    await new TakeTargetSnapshot(unitContext, { ...context, ...preparation }).execute({
+      ...command,
+      key: crypto.randomUUID(),
+    }),
+  ).toEqual({
     id: command.id,
     revision: 1,
   })
   expect(reads).toEqual([{ starts_on: "2027-04-01", ends_on: "2027-09-30" }])
   expect(saved[0]?.references).toEqual([manageable, unchanged, sales])
-  const outlook = saved[0]!.snapshot.record.outlook
+  const outlook = saved[0]!.snapshot.outlook
   expect(outlook.probability.revision).toBe(2)
   expect(outlook.forecast.lines).toEqual([
     {
@@ -141,31 +151,37 @@ test("会社全体でない目標、確度の無い期間、管理できない�
     target: { ...target, scope: { kind: "organization", organization_id: crypto.randomUUID() } },
   })
   expect(
-    await takeTargetSnapshot(
-      organization.context,
-      command,
-      crypto.randomUUID(),
-      organization.preparation,
-    ),
+    await new TakeTargetSnapshot(unitContext, {
+      ...organization.context,
+      ...organization.preparation,
+    }).execute({ ...command, key: crypto.randomUUID() }),
   ).toBe("target_outlook_unattributed")
   const missing = fake({ probability: null })
   expect(
-    await takeTargetSnapshot(missing.context, command, crypto.randomUUID(), missing.preparation),
+    await new TakeTargetSnapshot(unitContext, {
+      ...missing.context,
+      ...missing.preparation,
+    }).execute({
+      ...command,
+      key: crypto.randomUUID(),
+    }),
   ).toBe("target_probability_unavailable")
   const viewer = crypto.randomUUID()
   const shared = fake({ target: { ...target, visibility: { viewer_ids: [viewer] } } })
   expect(
-    await takeTargetSnapshot(shared.context, command, crypto.randomUUID(), {
+    await new TakeTargetSnapshot(unitContext, {
+      ...shared.context,
       ...shared.preparation,
       employeeId: viewer,
-    }),
+    }).execute({ ...command, key: crypto.randomUUID() }),
   ).toBe("target_manager_required")
   const hidden = fake({})
   expect(
-    await takeTargetSnapshot(hidden.context, command, crypto.randomUUID(), {
+    await new TakeTargetSnapshot(unitContext, {
+      ...hidden.context,
       ...hidden.preparation,
       employeeId: crypto.randomUUID(),
-    }),
+    }).execute({ ...command, key: crypto.randomUUID() }),
   ).toBe("target_unavailable")
   expect([organization, missing, shared, hidden].flatMap((item) => item.reads)).toEqual([])
 })
@@ -173,35 +189,64 @@ test("会社全体でない目標、確度の無い期間、管理できない�
 test("上限を超える商談か受注は見通しを出さず、再送は指示が同じときだけ保存済みの写しを返す", async () => {
   const large = fake({ truncated: true })
   expect(
-    await takeTargetSnapshot(large.context, command, crypto.randomUUID(), large.preparation),
+    await new TakeTargetSnapshot(unitContext, {
+      ...large.context,
+      ...large.preparation,
+    }).execute({
+      ...command,
+      key: crypto.randomUUID(),
+    }),
   ).toBe("target_outlook_too_large")
   const first = fake({})
-  await takeTargetSnapshot(first.context, command, crypto.randomUUID(), first.preparation)
-  const stored = first.saved[0]!.snapshot.record
+  await new TakeTargetSnapshot(unitContext, {
+    ...first.context,
+    ...first.preparation,
+  }).execute({
+    ...command,
+    key: crypto.randomUUID(),
+  })
+  const stored = TargetSnapshotRepository.revisionOf(first.saved[0]!.snapshot)
   const replay = fake({ replay: stored })
   expect(
-    await takeTargetSnapshot(replay.context, command, crypto.randomUUID(), replay.preparation),
+    await new TakeTargetSnapshot(unitContext, {
+      ...replay.context,
+      ...replay.preparation,
+    }).execute({
+      ...command,
+      key: crypto.randomUUID(),
+    }),
   ).toEqual({
     id: command.id,
     revision: 1,
   })
   expect(
-    await takeTargetSnapshot(
-      replay.context,
-      { ...command, reason: "Other" },
-      crypto.randomUUID(),
-      replay.preparation,
-    ),
+    await new TakeTargetSnapshot(unitContext, {
+      ...replay.context,
+      ...replay.preparation,
+    }).execute({
+      ...command,
+      reason: "Other",
+      key: crypto.randomUUID(),
+    }),
   ).toBe("idempotency_key_reused")
   expect(replay.reads).toEqual([])
 })
 
 test("見通しを読むと、取った写しを今の実績と比べて返す", async () => {
   const first = fake({})
-  await takeTargetSnapshot(first.context, command, crypto.randomUUID(), first.preparation)
-  const stored = first.saved[0]!.snapshot.record
+  await new TakeTargetSnapshot(unitContext, {
+    ...first.context,
+    ...first.preparation,
+  }).execute({
+    ...command,
+    key: crypto.randomUUID(),
+  })
+  const stored = TargetSnapshotRepository.revisionOf(first.saved[0]!.snapshot)
   const { context, preparation } = fake({ snapshots: [stored] })
-  const result = await readTargetOutlook(context, target.id, preparation)
+  const result = await new ReadTargetOutlook(unitContext, context).execute({
+    ...preparation,
+    targetId: target.id,
+  })
   if (typeof result === "string") throw new Error(result)
   expect(result.outlook.projected_yen).toBe(140000)
   expect(result.comparisons).toEqual([

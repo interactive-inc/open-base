@@ -1,9 +1,15 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { expect, test } from "vitest"
-import { deleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
+import { DeleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
 
 const id = crypto.randomUUID()
 const command = { id, expected_revision: 3 }
-const unreferenced = {} as D1PreparedStatement
+const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 const preparation = { unreferenced: () => [unreferenced] }
 
 type Result =
@@ -18,7 +24,7 @@ function fake(result: Result = { id, deleted_revisions: 3 }) {
   return {
     calls,
     repository: {
-      delete: async (command: unknown, references: readonly D1PreparedStatement[]) => {
+      delete: async (command: unknown, references: readonly object[]) => {
         calls.push({ command, references })
         return result
       },
@@ -28,7 +34,12 @@ function fake(result: Result = { id, deleted_revisions: 3 }) {
 
 test("失注の商談も、活動・見積・受注・見込みの写しの参照を同じバッチで確かめて消す", async () => {
   const { repository, calls } = fake()
-  expect(await deleteOpportunity(repository, command, preparation)).toEqual({
+  expect(
+    await new DeleteOpportunity(unitContext, {
+      opportunityRepository: repositoryFake(OpportunityRepository, repository),
+      ...preparation,
+    }).execute(command),
+  ).toEqual({
     id,
     deleted_revisions: 3,
   })
@@ -36,7 +47,11 @@ test("失注の商談も、活動・見積・受注・見込みの写しの参�
 })
 
 test("無い商談、古い版、参照が残る商談を符号で分ける", async () => {
-  const run = (result: Result) => deleteOpportunity(fake(result).repository, command, preparation)
+  const run = (result: Result) =>
+    new DeleteOpportunity(unitContext, {
+      opportunityRepository: repositoryFake(OpportunityRepository, fake(result).repository),
+      ...preparation,
+    }).execute(command)
   expect(await run("catalog_record_unavailable")).toBe("opportunity_not_found")
   expect(await run("catalog_revision_conflict")).toBe("opportunity_revision_conflict")
   expect(await run("reference_unavailable")).toBe("opportunity_referenced")

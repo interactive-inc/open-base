@@ -1,12 +1,13 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
-import { recordInventoryMovement } from "@open-base/core/commerce/inventory/application/record-inventory-movement"
-import { readInventoryOnHand } from "@open-base/core/commerce/inventory/application/read-inventory-on-hand"
-import { readInventoryValuation } from "@open-base/core/commerce/inventory/application/read-inventory-valuation"
-import { saveInventoryItem } from "@open-base/core/commerce/inventory/application/save-inventory-item"
-import { saveInventoryLocation } from "@open-base/core/commerce/inventory/application/save-inventory-location"
-import { saveInventoryStocktake } from "@open-base/core/commerce/inventory/application/save-inventory-stocktake"
-import { deleteInventoryItem } from "@open-base/core/commerce/inventory/application/delete-inventory-item"
-import { deleteInventoryLocation } from "@open-base/core/commerce/inventory/application/delete-inventory-location"
+import { RecordInventoryMovement } from "@open-base/core/commerce/inventory/application/record-inventory-movement"
+import { ReadInventoryOnHand } from "@open-base/core/commerce/inventory/interface/queries/read-inventory-on-hand"
+import { ReadInventoryValuation } from "@open-base/core/commerce/inventory/interface/queries/read-inventory-valuation"
+import { RecordInventoryItem } from "@open-base/core/commerce/inventory/application/record-inventory-item"
+import { RecordInventoryLocation } from "@open-base/core/commerce/inventory/application/record-inventory-location"
+import { RecordInventoryStocktake } from "@open-base/core/commerce/inventory/application/record-inventory-stocktake"
+import { DeleteInventoryItem } from "@open-base/core/commerce/inventory/application/delete-inventory-item"
+import { DeleteInventoryLocation } from "@open-base/core/commerce/inventory/application/delete-inventory-location"
 import {
   issueOf,
   itemOf,
@@ -16,9 +17,9 @@ import {
   stocktakeOf,
   today,
   transferOf,
-} from "@open-base/core/commerce/inventory/domain/inventory.test-support"
+} from "@open-base/core/commerce/inventory/test/inventory.test-support"
 import { setupInventory } from "@open-base/core/commerce/inventory/test/inventory-d1.test-support"
-import { requireOfferingUnreferenced } from "@open-base/core/commerce/inventory/interface/queries/require-offering-unreferenced"
+import { RequireOfferingUnreferencedByInventory } from "@open-base/core/commerce/inventory/interface/queries/require-offering-unreferenced-by-inventory"
 
 const key = () => crypto.randomUUID()
 const preparation = { today }
@@ -29,9 +30,33 @@ async function prepared() {
   const item = itemOf()
   const main = locationOf()
   const shop = locationOf({ name: "Shop shelf" })
-  expect(await saveInventoryItem(setup, item, key())).toEqual({ id: item.id, revision: 1 })
-  expect(await saveInventoryLocation(setup, main, key())).toEqual({ id: main.id, revision: 1 })
-  expect(await saveInventoryLocation(setup, shop, key())).toEqual({ id: shop.id, revision: 1 })
+  expect(
+    await new RecordInventoryItem(createContext(setup.db), setup).execute({
+      ...item,
+      key: key(),
+    }),
+  ).toEqual({
+    id: item.id,
+    revision: 1,
+  })
+  expect(
+    await new RecordInventoryLocation(createContext(setup.db), setup).execute({
+      ...main,
+      key: key(),
+    }),
+  ).toEqual({
+    id: main.id,
+    revision: 1,
+  })
+  expect(
+    await new RecordInventoryLocation(createContext(setup.db), setup).execute({
+      ...shop,
+      key: key(),
+    }),
+  ).toEqual({
+    id: shop.id,
+    revision: 1,
+  })
   return { ...setup, item, main, shop }
 }
 
@@ -64,22 +89,44 @@ test("入出庫を増減の行に分け、ある日の在庫を置き場ごと�
     { item_id: item.id, quantity: 10, unit_cost_yen: 100 },
   ])
   const receiptKey = key()
-  expect(await recordInventoryMovement(c, receipt, receiptKey, preparation)).toEqual({
-    id: receipt.id,
-    revision: 1,
-  })
-  expect(await recordInventoryMovement(c, receipt, receiptKey, preparation)).toEqual({
+  expect(
+    await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+      ...receipt,
+      key: receiptKey,
+    }),
+  ).toEqual({
     id: receipt.id,
     revision: 1,
   })
   expect(
-    await recordInventoryMovement(c, { ...receipt, reason: "Changed" }, receiptKey, preparation),
+    await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+      ...receipt,
+      key: receiptKey,
+    }),
+  ).toEqual({
+    id: receipt.id,
+    revision: 1,
+  })
+  expect(
+    await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+      ...receipt,
+      reason: "Changed",
+      key: receiptKey,
+    }),
   ).toBe("idempotency_key_reused")
-  expect(await recordInventoryMovement(c, receipt, key(), preparation)).toBe(
-    "inventory_movement_exists",
-  )
+  expect(
+    await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+      ...receipt,
+      key: key(),
+    }),
+  ).toBe("inventory_movement_exists")
   const transfer = transferOf(main.id, shop.id, "2027-01-12", [{ item_id: item.id, quantity: 4 }])
-  expect(await recordInventoryMovement(c, transfer, key(), preparation)).toEqual({
+  expect(
+    await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+      ...transfer,
+      key: key(),
+    }),
+  ).toEqual({
     id: transfer.id,
     revision: 1,
   })
@@ -93,11 +140,16 @@ test("入出庫を増減の行に分け、ある日の在庫を置き場ごと�
     { location_id: main.id, quantity: -4 },
     { location_id: shop.id, quantity: 4 },
   ])
-  expect(await readInventoryOnHand(c, { as_of: "2027-01-11" })).toEqual({
+  expect(
+    await new ReadInventoryOnHand(createContext(db), c).execute({ as_of: "2027-01-11" }),
+  ).toEqual({
     as_of: "2027-01-11",
     balances: [{ item_id: item.id, location_id: main.id, quantity: 10 }],
   })
-  const later = await readInventoryOnHand(c, { as_of: "2027-01-31", location_id: shop.id })
+  const later = await new ReadInventoryOnHand(createContext(db), c).execute({
+    as_of: "2027-01-31",
+    location_id: shop.id,
+  })
   expect(later.balances).toEqual([{ item_id: item.id, location_id: shop.id, quantity: 4 }])
   expect(disclosed.at(-1)).toEqual({
     target: "inventory_item",
@@ -108,17 +160,21 @@ test("入出庫を増減の行に分け、ある日の在庫を置き場ごと�
 test("負の在庫になる入出庫は、ドメインを通さずに書いてもtriggerが拒む", async () => {
   const { db, accountId, item, main, ...c } = await prepared()
   const receipt = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
-  await recordInventoryMovement(c, receipt, key(), preparation)
-  await recordInventoryMovement(
-    c,
-    issueOf(main.id, "2027-01-20", [{ item_id: item.id, quantity: 5 }]),
-    key(),
-    preparation,
-  )
+  await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+    ...receipt,
+    key: key(),
+  })
+  await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+    ...issueOf(main.id, "2027-01-20", [{ item_id: item.id, quantity: 5 }]),
+    key: key(),
+  })
   const backdated = issueOf(main.id, "2027-01-15", [{ item_id: item.id, quantity: 1 }])
-  expect(await recordInventoryMovement(c, backdated, key(), preparation)).toBe(
-    "inventory_on_hand_negative",
-  )
+  expect(
+    await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+      ...backdated,
+      key: key(),
+    }),
+  ).toBe("inventory_on_hand_negative")
   await expect(insertRaw(db, "inventory_movements", accountId, backdated)).rejects.toThrow(
     /inventory_on_hand_negative/,
   )
@@ -137,7 +193,10 @@ test("負の在庫になる入出庫は、ドメインを通さずに書いて�
 test("増減の行は入出庫のtriggerのほかから書けず、入出庫と増減の行は更新も削除もできない", async () => {
   const { db, item, main, ...c } = await prepared()
   const receipt = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
-  await recordInventoryMovement(c, receipt, key(), preparation)
+  await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+    ...receipt,
+    key: key(),
+  })
   await expect(
     db
       .prepare(
@@ -173,11 +232,13 @@ test("単位の違い、知らない品目、閉鎖した置き場、取扱終�
     ),
   ).rejects.toThrow(/inventory_item_not_effective/)
   expect(
-    await saveInventoryLocation(
-      c,
-      { ...shop, expected_revision: 1, status: "closed", effective_on: "2027-02-01" },
-      key(),
-    ),
+    await new RecordInventoryLocation(createContext(db), c).execute({
+      ...shop,
+      expected_revision: 1,
+      status: "closed",
+      effective_on: "2027-02-01",
+      key: key(),
+    }),
   ).toEqual({ id: shop.id, revision: 2 })
   await expect(
     insertRaw(
@@ -188,11 +249,13 @@ test("単位の違い、知らない品目、閉鎖した置き場、取扱終�
     ),
   ).rejects.toThrow(/inventory_location_not_active/)
   expect(
-    await saveInventoryItem(
-      c,
-      { ...item, expected_revision: 1, status: "discontinued", effective_on: "2027-03-01" },
-      key(),
-    ),
+    await new RecordInventoryItem(createContext(db), c).execute({
+      ...item,
+      expected_revision: 1,
+      status: "discontinued",
+      effective_on: "2027-03-01",
+      key: key(),
+    }),
   ).toEqual({ id: item.id, revision: 2 })
   await expect(
     insertRaw(
@@ -206,19 +269,19 @@ test("単位の違い、知らない品目、閉鎖した置き場、取扱終�
 
 test("在庫が残る置き場の閉鎖と、単位を変える品目の版をtriggerが拒む", async () => {
   const { db, accountId, item, main, ...c } = await prepared()
-  await recordInventoryMovement(
-    c,
-    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 1 }]),
-    key(),
-    preparation,
-  )
+  await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+    ...receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 1 }]),
+    key: key(),
+  })
   const close = {
     ...main,
     expected_revision: 1,
     status: "closed" as const,
     effective_on: "2027-02-01",
   }
-  expect(await saveInventoryLocation(c, close, key())).toBe("inventory_location_not_empty")
+  expect(
+    await new RecordInventoryLocation(createContext(db), c).execute({ ...close, key: key() }),
+  ).toBe("inventory_location_not_empty")
   await expect(insertRaw(db, "inventory_location_revisions", accountId, close)).rejects.toThrow(
     /inventory_location_not_empty/,
   )
@@ -234,14 +297,17 @@ test("在庫が残る置き場の閉鎖と、単位を変える品目の版をtr
 
 test("棚卸を確定すると差異の調整を足し、数えた日までの増減を締め、訂正は新しい調整を足す", async () => {
   const { db, accountId, item, main, shop, ...c } = await prepared()
-  await recordInventoryMovement(
-    c,
-    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 10 }]),
-    key(),
-    preparation,
-  )
+  await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+    ...receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 10 }]),
+    key: key(),
+  })
   const draft = stocktakeOf(main.id, "2027-01-31", [{ item_id: item.id, counted_quantity: 7 }])
-  expect(await saveInventoryStocktake(c, draft, key(), preparation)).toEqual({
+  expect(
+    await new RecordInventoryStocktake(createContext(db), { ...c, ...preparation }).execute({
+      ...draft,
+      key: key(),
+    }),
+  ).toEqual({
     id: draft.id,
     revision: 1,
   })
@@ -252,16 +318,28 @@ test("棚卸を確定すると差異の調整を足し、数えた日までの�
     status: "fixed" as const,
     adjustment_id: firstAdjustment,
   }
-  expect(await saveInventoryStocktake(c, fixed, key(), preparation)).toEqual({
+  expect(
+    await new RecordInventoryStocktake(createContext(db), { ...c, ...preparation }).execute({
+      ...fixed,
+      key: key(),
+    }),
+  ).toEqual({
     id: draft.id,
     revision: 2,
   })
-  expect(await readInventoryOnHand(c, { as_of: "2027-01-31", location_id: main.id })).toMatchObject(
-    {
-      balances: [{ quantity: 7 }],
-    },
-  )
-  const adjustment = await c.movements.list({ id: firstAdjustment, offset: 0, limit: 10 })
+  expect(
+    await new ReadInventoryOnHand(createContext(db), c).execute({
+      as_of: "2027-01-31",
+      location_id: main.id,
+    }),
+  ).toMatchObject({
+    balances: [{ quantity: 7 }],
+  })
+  const adjustment = await c.inventoryMovementRepository.list({
+    id: firstAdjustment,
+    offset: 0,
+    limit: 10,
+  })
   expect(adjustment).toMatchObject([
     {
       kind: "adjustment",
@@ -272,9 +350,12 @@ test("棚卸を確定すると差異の調整を足し、数えた日までの�
   ])
 
   const late = receiptOf(main.id, "2027-01-31", [{ item_id: item.id, quantity: 1 }])
-  expect(await recordInventoryMovement(c, late, key(), preparation)).toBe(
-    "inventory_period_counted",
-  )
+  expect(
+    await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+      ...late,
+      key: key(),
+    }),
+  ).toBe("inventory_period_counted")
   await expect(insertRaw(db, "inventory_movements", accountId, late)).rejects.toThrow(
     /inventory_period_counted/,
   )
@@ -287,12 +368,10 @@ test("棚卸を確定すると差異の調整を足し、数えた日までの�
     ),
   ).rejects.toThrow(/inventory_period_counted|inventory_on_hand_negative/)
   expect(
-    await recordInventoryMovement(
-      c,
-      receiptOf(main.id, "2027-02-01", [{ item_id: item.id, quantity: 1 }]),
-      key(),
-      preparation,
-    ),
+    await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+      ...receiptOf(main.id, "2027-02-01", [{ item_id: item.id, quantity: 1 }]),
+      key: key(),
+    }),
   ).toMatchObject({ revision: 1 })
 
   const correction = {
@@ -302,22 +381,31 @@ test("棚卸を確定すると差異の調整を足し、数えた日までの�
     lines: [{ item_id: item.id, counted_quantity: 8, unit: "piece" }],
     reason: "Recount",
   }
-  expect(await saveInventoryStocktake(c, correction, key(), preparation)).toEqual({
+  expect(
+    await new RecordInventoryStocktake(createContext(db), { ...c, ...preparation }).execute({
+      ...correction,
+      key: key(),
+    }),
+  ).toEqual({
     id: draft.id,
     revision: 3,
   })
-  expect(await readInventoryOnHand(c, { as_of: "2027-02-01", location_id: main.id })).toMatchObject(
-    {
-      balances: [{ quantity: 9 }],
-    },
-  )
   expect(
-    await saveInventoryStocktake(
-      c,
-      { ...correction, expected_revision: 3, status: "counting", adjustment_id: null },
-      key(),
-      preparation,
-    ),
+    await new ReadInventoryOnHand(createContext(db), c).execute({
+      as_of: "2027-02-01",
+      location_id: main.id,
+    }),
+  ).toMatchObject({
+    balances: [{ quantity: 9 }],
+  })
+  expect(
+    await new RecordInventoryStocktake(createContext(db), { ...c, ...preparation }).execute({
+      ...correction,
+      expected_revision: 3,
+      status: "counting",
+      adjustment_id: null,
+      key: key(),
+    }),
   ).toBe("inventory_stocktake_fixed")
   await expect(
     db.prepare("UPDATE inventory_stocktake_revisions SET recorded_at = ''").run(),
@@ -326,14 +414,15 @@ test("棚卸を確定すると差異の調整を足し、数えた日までの�
 
 test("数えた数と帳簿の数が合わない確定の版と、手で足した棚卸の差異の調整をtriggerが拒む", async () => {
   const { db, accountId, item, main, ...c } = await prepared()
-  await recordInventoryMovement(
-    c,
-    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 10 }]),
-    key(),
-    preparation,
-  )
+  await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+    ...receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 10 }]),
+    key: key(),
+  })
   const draft = stocktakeOf(main.id, "2027-01-31", [{ item_id: item.id, counted_quantity: 7 }])
-  await saveInventoryStocktake(c, draft, key(), preparation)
+  await new RecordInventoryStocktake(createContext(db), { ...c, ...preparation }).execute({
+    ...draft,
+    key: key(),
+  })
   await expect(
     insertRaw(db, "inventory_stocktake_revisions", accountId, {
       ...draft,
@@ -368,19 +457,19 @@ test("数えた数と帳簿の数が合わない確定の版と、手で足し�
 
 test("読んだ後に同じ組の増減が足されたら、確かめた入出庫を保存しない", async () => {
   const { db, accountId, item, main, ...c } = await prepared()
-  await recordInventoryMovement(
-    c,
-    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }]),
-    key(),
-    preparation,
-  )
-  const entries = await c.entries.readEntries({ item_id: item.id })
+  await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+    ...receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }]),
+    key: key(),
+  })
+  const entries = await c.inventoryEntryAdapter.readEntries({ item_id: item.id })
   const concurrent = receiptOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }])
   await insertRaw(db, "inventory_movements", accountId, concurrent)
-  const guard = c.entries.requireCount({ item_id: item.id }, entries.length)
+  const guard = c.inventoryEntryAdapter.requireCount({ item_id: item.id }, entries.length)
   await expect(db.batch([guard])).rejects.toThrow()
   expect(
-    await db.batch([c.entries.requireCount({ item_id: item.id }, entries.length + 1)]),
+    await db.batch([
+      c.inventoryEntryAdapter.requireCount({ item_id: item.id }, entries.length + 1),
+    ]),
   ).toHaveLength(1)
 })
 
@@ -389,20 +478,18 @@ test("品目の版が決める方法で、記録した単価から移動平均�
   const { item, main } = setup
   const first = setup.at(new Date("2027-04-10T00:00:01.000Z"))
   const second = setup.at(new Date("2027-04-10T00:00:02.000Z"))
-  await recordInventoryMovement(
-    first,
-    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 10, unit_cost_yen: 100 }]),
-    key(),
-    preparation,
-  )
-  await recordInventoryMovement(
-    second,
-    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 10, unit_cost_yen: 130 }]),
-    key(),
-    preparation,
+  await new RecordInventoryMovement(createContext(setup.db), { ...first, ...preparation }).execute({
+    ...receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 10, unit_cost_yen: 100 }]),
+    key: key(),
+  })
+  await new RecordInventoryMovement(createContext(setup.db), { ...second, ...preparation }).execute(
+    {
+      ...receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 10, unit_cost_yen: 130 }]),
+      key: key(),
+    },
   )
   expect(
-    await readInventoryValuation(setup, {
+    await new ReadInventoryValuation(createContext(setup.db), setup).execute({
       item_id: item.id,
       as_of: "2027-01-31",
       period_starts_on: null,
@@ -418,9 +505,13 @@ test("品目の版が決める方法で、記録した単価から移動平均�
 
 test("品目のどれかの版が指す商品・サービスは、削除と同じバッチの検査が取り消す", async () => {
   const { db, item } = await prepared()
-  await expect(db.batch([requireOfferingUnreferenced(db, item.offering.id)])).rejects.toThrow()
+  await expect(
+    db.batch([
+      new RequireOfferingUnreferencedByInventory(createContext(db)).execute(item.offering.id),
+    ]),
+  ).rejects.toThrow()
   const [passed] = await db.batch<{ ok: number }>([
-    requireOfferingUnreferenced(db, crypto.randomUUID()),
+    new RequireOfferingUnreferencedByInventory(createContext(db)).execute(crypto.randomUUID()),
   ])
   expect(passed?.results[0]?.ok).toBe(1)
 })
@@ -428,46 +519,88 @@ test("品目のどれかの版が指す商品・サービスは、削除と同�
 test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指さない間だけ読んだ版で消せる", async () => {
   const { db, item, main, shop, ...c } = await prepared()
   const { reason: _, ...unexplained } = { ...main, expected_revision: 1, name: "Renamed" }
-  expect(await saveInventoryLocation(c, unexplained, key())).toEqual({ id: main.id, revision: 2 })
+  expect(
+    await new RecordInventoryLocation(createContext(db), c).execute({
+      ...unexplained,
+      key: key(),
+    }),
+  ).toEqual({
+    id: main.id,
+    revision: 2,
+  })
   const spare = itemOf()
   const { reason: __, ...silent } = spare
-  expect(await saveInventoryItem(c, silent, key())).toEqual({ id: spare.id, revision: 1 })
+  expect(
+    await new RecordInventoryItem(createContext(db), c).execute({ ...silent, key: key() }),
+  ).toEqual({
+    id: spare.id,
+    revision: 1,
+  })
   const receipt = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
-  await recordInventoryMovement(c, receipt, key(), preparation)
-  expect(await deleteInventoryLocation(c, { id: main.id, expected_revision: 2 })).toBe(
-    "inventory_location_referenced",
-  )
-  expect(await deleteInventoryItem(c, { id: item.id, expected_revision: 1 })).toBe(
-    "inventory_item_referenced",
-  )
+  await new RecordInventoryMovement(createContext(db), { ...c, ...preparation }).execute({
+    ...receipt,
+    key: key(),
+  })
+  expect(
+    await new DeleteInventoryLocation(createContext(db), c).execute({
+      id: main.id,
+      expected_revision: 2,
+    }),
+  ).toBe("inventory_location_referenced")
+  expect(
+    await new DeleteInventoryItem(createContext(db), c).execute({
+      id: item.id,
+      expected_revision: 1,
+    }),
+  ).toBe("inventory_item_referenced")
   await expect(
     db.prepare("DELETE FROM inventory_location_revisions WHERE record_id = ?").bind(main.id).run(),
   ).rejects.toThrow(/inventory_location_referenced/)
   // 棚卸が指す置き場も消さない。
-  const counted = await saveInventoryStocktake(
-    c,
-    stocktakeOf(shop.id, "2027-01-31", [{ item_id: item.id, counted_quantity: 0 }]),
-    key(),
-    preparation,
-  )
+  const counted = await new RecordInventoryStocktake(createContext(db), {
+    ...c,
+    ...preparation,
+  }).execute({
+    ...stocktakeOf(shop.id, "2027-01-31", [{ item_id: item.id, counted_quantity: 0 }]),
+    key: key(),
+  })
   expect(counted).toMatchObject({ revision: 1 })
-  expect(await deleteInventoryLocation(c, { id: shop.id, expected_revision: 1 })).toBe(
-    "inventory_location_referenced",
-  )
+  expect(
+    await new DeleteInventoryLocation(createContext(db), c).execute({
+      id: shop.id,
+      expected_revision: 1,
+    }),
+  ).toBe("inventory_location_referenced")
   // 何も指さない品目と置き場は消せる。
-  expect(await deleteInventoryItem(c, { id: spare.id, expected_revision: 2 })).toBe(
-    "inventory_item_revision_conflict",
-  )
-  expect(await deleteInventoryItem(c, { id: spare.id, expected_revision: 1 })).toEqual({
+  expect(
+    await new DeleteInventoryItem(createContext(db), c).execute({
+      id: spare.id,
+      expected_revision: 2,
+    }),
+  ).toBe("inventory_item_revision_conflict")
+  expect(
+    await new DeleteInventoryItem(createContext(db), c).execute({
+      id: spare.id,
+      expected_revision: 1,
+    }),
+  ).toEqual({
     id: spare.id,
     deleted_revisions: 1,
   })
-  expect(await deleteInventoryItem(c, { id: spare.id, expected_revision: 1 })).toBe(
-    "inventory_item_unavailable",
-  )
+  expect(
+    await new DeleteInventoryItem(createContext(db), c).execute({
+      id: spare.id,
+      expected_revision: 1,
+    }),
+  ).toBe("inventory_item_unavailable")
   const unused = locationOf({ name: "Unused" })
-  await saveInventoryLocation(c, unused, key())
-  expect(await deleteInventoryLocation(c, { id: unused.id, expected_revision: 1 })).toEqual({
+  await new RecordInventoryLocation(createContext(db), c).execute({ ...unused, key: key() })
+  expect(
+    await new DeleteInventoryLocation(createContext(db), c).execute({
+      id: unused.id,
+      expected_revision: 1,
+    }),
+  ).toEqual({
     id: unused.id,
     deleted_revisions: 1,
   })

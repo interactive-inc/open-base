@@ -1,21 +1,71 @@
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import {
-  quotationCommandSchema,
   type QuotationCommand,
-} from "@open-base/core/commerce/quotation/domain/quotation-command"
+  QuotationChangeValue,
+} from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
 
 function terms(quote: QuotationCommand) {
-  const {
-    id: _id,
-    expected_revision: _revision,
-    status: _status,
-    reason: _reason,
-    ...snapshot
-  } = quote
+  const snapshot = omitKeys(quote, ["id", "expected_revision", "status", "reason"])
   return JSON.stringify(snapshot)
 }
 
+type Props = Readonly<{
+  id: string
+  expectedRevision: number
+  name: string
+  opportunityId: string
+  customerId: string
+  customerRevision: number
+  customerName: string
+  currency: string
+  validThrough: string
+  lines: {
+    offering_id: string
+    offering_revision: number
+    offering_name: string
+    quantity: number
+    unit_minor: number
+    discount_minor: number
+  }[]
+  totalMinor: number
+  terms: string
+  status: "draft" | "withdrawn" | "submitted"
+  reason: string
+}>
+
 export class QuotationEntity {
-  private constructor(readonly command: QuotationCommand) {}
+  readonly id
+  readonly expectedRevision
+  readonly name
+  readonly opportunityId
+  readonly customerId
+  readonly customerRevision
+  readonly customerName
+  readonly currency
+  readonly validThrough
+  readonly lines
+  readonly totalMinor
+  readonly terms
+  readonly status
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.name = props.name
+    this.opportunityId = props.opportunityId
+    this.customerId = props.customerId
+    this.customerRevision = props.customerRevision
+    this.customerName = props.customerName
+    this.currency = props.currency
+    this.validThrough = props.validThrough
+    this.lines = props.lines
+    this.totalMinor = props.totalMinor
+    this.terms = props.terms
+    this.status = props.status
+    this.reason = props.reason
+    Object.freeze(this)
+  }
   static approvalPayload(quote: QuotationCommand) {
     if (quote.status !== "submitted") return null
     return {
@@ -27,7 +77,7 @@ export class QuotationEntity {
     }
   }
   static change(previous: QuotationCommand | null, input: QuotationCommand) {
-    const next = quotationCommandSchema.parse(input)
+    const next = new QuotationChangeValue(input)
     if (!previous) {
       if (next.expected_revision !== 0 || next.status !== "draft") return null
     } else {
@@ -44,6 +94,21 @@ export class QuotationEntity {
     }
     const payload = QuotationEntity.approvalPayload(next)
     if (payload && JSON.stringify(payload).length > 10000) return null
-    return new QuotationEntity(next)
+    return new QuotationEntity({
+      id: next.id,
+      expectedRevision: next.expected_revision,
+      name: next.name,
+      opportunityId: next.opportunity_id,
+      customerId: next.customer_id,
+      customerRevision: next.customer_revision,
+      customerName: next.customer_name,
+      currency: next.currency,
+      validThrough: next.valid_through,
+      lines: next.lines,
+      totalMinor: next.total_minor,
+      terms: next.terms,
+      status: next.status,
+      reason: next.reason,
+    })
   }
 }

@@ -1,31 +1,22 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareTargetActor } from "@/api/http/prepare-target-actor"
-import { readTargetOutlook } from "@open-base/core/commerce/target/application/outlook/read-target-outlook"
-import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
-import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
-import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
+import { TargetReferences } from "@/api/http/target-references"
+import { ReadTargetOutlook } from "@open-base/core/commerce/target/interface/queries/read-target-outlook"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ target: z.uuid().lowercase() })
 
 // @authorization permission - 在籍、営業目標の参照権限、商談と受注の参照権限を検査し、閲覧の範囲に入る会社全体の目標に限り、今の見通しと写しとの比較を返し、読んだ目標、確度、商談、受注、写しの版を監査に残す
 export const GET = factory.createHandlers(verifyBearer, zValidator("param", params), async (c) => {
-  const actor = await prepareTargetActor(c, "target:read")
+  const actor = await c.var.requireEmployedActor("target:read")
+  const references = new TargetReferences(c, actor)
+  const context = withRevisionAccess(c, actor)
   const { target: id } = c.req.valid("param")
-  const result = await readTargetOutlook(
-    {
-      targets: new TargetRepository(actor),
-      probabilities: new TargetProbabilityRepository(actor),
-      snapshots: new TargetSnapshotRepository(actor),
-    },
-    id,
-    actor.outlook,
-  )
+  const readTargetOutlook = new ReadTargetOutlook(context)
+  const result = await readTargetOutlook.execute({ targetId: id, ...references.outlook })
   if (typeof result === "string")
     throw new HTTPException(result === "target_unavailable" ? 404 : 409, { message: result })
   const { outlook, comparisons } = result

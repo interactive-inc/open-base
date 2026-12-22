@@ -1,30 +1,43 @@
+import {
+  InventoryItemChangeValue,
+  type InventoryItemCommand,
+} from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import { inventoryItemRevisions as items } from "@open-base/core/database/schema/commerce/inventory/inventory"
-import {
-  inventoryItemCommandSchema,
-  type InventoryItemCommand,
-} from "@open-base/core/commerce/inventory/domain/inventory-command"
 import type { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 import {
-  groupVersions,
   type StoredInventoryItem,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+  inventoryLedgerRules,
+} from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 const storage = { table: items, target: "inventory_item" }
 const parse = (row: { snapshot_json: string }) =>
-  inventoryItemCommandSchema.parse(JSON.parse(row.snapshot_json))
+  InventoryItemChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
 
 export class InventoryItemRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  static revisionOf(entity: InventoryItemEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.expectedRevision,
+      offering: entity.offering,
+      name: entity.name,
+      code: entity.code,
+      unit: entity.unit,
+      negative_on_hand: entity.negativeOnHand,
+      valuation_method: entity.valuationMethod,
+      status: entity.status,
+      effective_on: entity.effectiveOn,
+      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
+    }
+  }
+
+  constructor(private readonly c: Context) {}
 
   /** 品目の最新の版か、一つの品目のすべての版を返す。名前と符号で探し、商品の識別子で絞れる。読んだ識別子と版を監査に残す。 */
   list(
@@ -37,9 +50,9 @@ export class InventoryItemRepository {
       limit: number
     }>,
   ) {
-    const { offering_id, ...page } = query
-    return readCatalogRevisions<InventoryItemCommand>(
-      this.c,
+    const offering_id = query.offering_id
+    const page = omitKeys(query, ["offering_id"])
+    return this.c.var.revisions.read<InventoryItemCommand>(
       {
         ...storage,
         predicate: (search) =>
@@ -59,31 +72,34 @@ export class InventoryItemRepository {
    */
   async readVersions(ids: readonly string[]): Promise<Map<string, StoredInventoryItem[]>> {
     if (ids.length === 0) return new Map()
-    const silent = { ...this.c, disclose: async () => {} }
+    const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const scope = sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`
     const rows: StoredInventoryItem[] = []
     for (let offset = 0; ; offset += PAGE) {
-      const page = await readCatalogRevisions<InventoryItemCommand>(
-        silent,
-        { ...storage, predicate: () => sql`0`, scope },
-        { offset, limit: PAGE, history: true },
-      )
+      const page = await this.c.var.revisions
+        .forActor(silent)
+        .read<InventoryItemCommand>(
+          { ...storage, predicate: () => sql`0`, scope },
+          { offset, limit: PAGE, history: true },
+        )
       rows.push(...page)
-      if (page.length < PAGE) return groupVersions(rows)
+      if (page.length < PAGE) return inventoryLedgerRules.groupVersions(rows)
     }
   }
 
   /** 返す品目の識別子と版を監査に残す。 */
   disclose(records: ReadonlyArray<{ id: string; revision: number }>) {
-    return this.c.disclose(storage.target, records)
+    return this.c.var.revisions.access.disclose(storage.target, records)
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, items, {
+    const loaded = await this.c.var.revisions.load(items, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -91,14 +107,18 @@ export class InventoryItemRepository {
   }
 
   save(item: InventoryItemEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: item.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: InventoryItemRepository.revisionOf(item),
+      key,
+      references,
+    })
   }
 
   /**
    * 品目を全ての版ごと消し、消したことを同じバッチで監査に残す。入出庫の増減の行か棚卸が指す品目は、triggerが削除を
    * 拒否する。
    */
-  delete(command: CatalogDeletionCommand) {
-    return deleteCatalogRecord(this.c, storage, command)
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, command)
   }
 }

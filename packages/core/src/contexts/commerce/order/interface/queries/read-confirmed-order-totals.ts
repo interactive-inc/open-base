@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { orderCatalogRevisions as orders } from "@open-base/core/database/schema/commerce/order/orders"
@@ -23,19 +24,22 @@ const confirmed = sql`first.revision = 1 AND json_extract(first.snapshot_json, '
  * 件まで返す。`orderedOpportunityIds` は、指定の商談のうち確定して取り消していない受注を持つもの。`truncated` は
  * 上限を超えたこと。返す文は、読んだ後に受注の版が一つでも足されたら同じバッチ全体を取り消す。
  */
-export async function readConfirmedOrderTotals(
-  db: D1Database,
-  input: Readonly<{
-    from: string
-    before: string
-    opportunityIds: readonly string[]
-    limit: number
-  }>,
-) {
-  const [rows, ordered, count] = await db.batch<Record<string, unknown>>([
-    toD1Statement(
-      db,
-      sql`SELECT first.record_id AS id,
+export class ReadConfirmedOrderTotals {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+  async execute(
+    input: Readonly<{
+      from: string
+      before: string
+      opportunityIds: readonly string[]
+      limit: number
+    }>,
+  ) {
+    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT first.record_id AS id,
         json_extract(first.snapshot_json, '$.agreement.opportunity_id') AS opportunity_id,
         json_extract(first.snapshot_json, '$.agreement.currency') AS currency,
         json_extract(first.snapshot_json, '$.agreement.total_minor') AS total_minor,
@@ -43,25 +47,29 @@ export async function readConfirmedOrderTotals(
       FROM ${orders} first
       WHERE ${confirmed} AND first.recorded_at >= ${input.from} AND first.recorded_at < ${input.before}
       ORDER BY first.record_id LIMIT ${input.limit + 1}`,
-    ),
-    toD1Statement(
-      db,
-      sql`SELECT DISTINCT json_extract(first.snapshot_json, '$.agreement.opportunity_id') AS opportunity_id
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT DISTINCT json_extract(first.snapshot_json, '$.agreement.opportunity_id') AS opportunity_id
       FROM ${orders} first
       WHERE ${confirmed} AND json_extract(first.snapshot_json, '$.agreement.opportunity_id') IN (
         SELECT value FROM json_each(${JSON.stringify(input.opportunityIds)})
       )`,
-    ),
-    toD1Statement(db, sql`SELECT count(*) AS revisions FROM ${orders}`),
-  ])
-  const revisions = z.number().int().nonnegative().parse(count?.results[0]?.revisions)
-  const found = (rows?.results ?? []).map((row) => rowSchema.parse(row))
-  return {
-    orders: found.slice(0, input.limit),
-    truncated: found.length > input.limit,
-    orderedOpportunityIds: new Set(
-      (ordered?.results ?? []).map((row) => z.string().parse(row.opportunity_id)),
-    ),
-    guard: batchGuard(db, sql`(SELECT count(*) FROM ${orders}) = ${revisions}`),
+      ),
+      toD1Statement(this.c.env.DB, sql`SELECT count(*) AS revisions FROM ${orders}`),
+    ])
+    const rows = batch2[0]
+    const ordered = batch2[1]
+    const count = batch2[2]
+    const revisions = z.number().int().nonnegative().parse(count?.results[0]?.revisions)
+    const found = (rows?.results ?? []).map((row) => rowSchema.parse(row))
+    return {
+      orders: found.slice(0, input.limit),
+      truncated: found.length > input.limit,
+      orderedOpportunityIds: new Set(
+        (ordered?.results ?? []).map((row) => z.string().parse(row.opportunity_id)),
+      ),
+      guard: batchGuard(this.c.env.DB, sql`(SELECT count(*) FROM ${orders}) = ${revisions}`),
+    }
   }
 }

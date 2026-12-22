@@ -5,17 +5,20 @@ import {
   itemOf,
   locationOf,
   receiptOf,
-} from "@open-base/core/commerce/inventory/domain/inventory.test-support"
-import { entriesOf } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
+} from "@open-base/core/commerce/inventory/test/inventory.test-support"
+import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
 test("在庫が残る置き場と、閉鎖する日から後に増減のある置き場は閉鎖できない", () => {
   const item = itemOf()
   const main = locationOf()
-  const receipt = entriesOf(
+  const receipt = inventoryLedgerRules.entriesOf(
     receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 3 }]),
     "a",
   )
-  const issue = entriesOf(issueOf(main.id, "2027-01-20", [{ item_id: item.id, quantity: 3 }]), "b")
+  const issue = inventoryLedgerRules.entriesOf(
+    issueOf(main.id, "2027-01-20", [{ item_id: item.id, quantity: 3 }]),
+    "b",
+  )
   const close = (effectiveOn: string) => ({
     ...main,
     expected_revision: 1,

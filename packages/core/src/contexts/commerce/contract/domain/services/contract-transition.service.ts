@@ -1,0 +1,113 @@
+import type { ContractCommand } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+import { contractDateRules } from "@open-base/core/commerce/contract/lib/contract-date-rules"
+
+type Field = keyof ContractCommand
+
+export class ContractTransitionService {
+  private static readonly RECORD_FIELDS = new Set<string>([
+    "expected_revision",
+    "change",
+    "reason",
+    "documents",
+    "status",
+    "termination",
+    "deadline_on",
+  ])
+  private static readonly COUNTERPARTY_VERSION: readonly Field[] = [
+    "counterparty_revision",
+    "counterparty_name",
+  ]
+  private static readonly AMENDABLE: readonly Field[] = [
+    ...ContractTransitionService.COUNTERPARTY_VERSION,
+    "name",
+    "reference",
+    "kind",
+    "consumer",
+    "formation",
+    "ends_on",
+    "renewal",
+    "termination_notice_days",
+    "pricing",
+    "pricing_note",
+    "obligations",
+    "terms",
+  ]
+  private static readonly CORRECTABLE: readonly Field[] = [
+    ...ContractTransitionService.AMENDABLE,
+    "counterparty_role",
+    "concluded_on",
+    "starts_on",
+  ]
+
+  /** 版の記録の項目と、変えてよい項目を除いて、契約の内容が同じかを比べる。 */
+  sameTerms(a: ContractCommand, b: ContractCommand, allowed: readonly Field[] = []) {
+    const omitted = new Set<string>([...ContractTransitionService.RECORD_FIELDS, ...allowed])
+    const terms = (value: ContractCommand) =>
+      JSON.stringify(Object.entries(value).filter((entry) => !omitted.has(entry[0])))
+    return terms(a) === terms(b)
+  }
+
+  private renews(previous: ContractCommand, next: ContractCommand) {
+    return (
+      previous.status === "active" &&
+      previous.renewal.type !== "none" &&
+      previous.ends_on !== null &&
+      next.starts_on === contractDateRules.shiftDate(previous.ends_on, 1) &&
+      this.sameTerms(previous, next, [
+        ...ContractTransitionService.COUNTERPARTY_VERSION,
+        "starts_on",
+        "ends_on",
+      ])
+    )
+  }
+
+  private terminates(previous: ContractCommand, next: ContractCommand) {
+    const on = next.termination?.terminated_on
+    return (
+      previous.status === "active" &&
+      on !== undefined &&
+      on >= previous.starts_on &&
+      (previous.ends_on === null || on <= previous.ends_on) &&
+      this.sameTerms(previous, next)
+    )
+  }
+
+  /** 直前の版から次の版へ移れるか。締結は最初の版だけで、取消した契約には版を足せない。 */
+  allowsTransition(previous: ContractCommand, next: ContractCommand) {
+    const termination = JSON.stringify(previous.termination) === JSON.stringify(next.termination)
+    switch (next.change.type) {
+      case "concluded":
+        return false
+      case "amended":
+        return (
+          previous.status === "active" &&
+          next.change.effective_on >= previous.starts_on &&
+          this.sameTerms(previous, next, ContractTransitionService.AMENDABLE) &&
+          !this.sameTerms(previous, next)
+        )
+      case "renewed":
+        return this.renews(previous, next)
+      case "corrected":
+        return (
+          previous.status === next.status &&
+          this.sameTerms(previous, next, ContractTransitionService.CORRECTABLE) &&
+          (!this.sameTerms(previous, next) || !termination)
+        )
+      case "terminated":
+        return this.terminates(previous, next)
+      case "voided":
+        return termination && this.sameTerms(previous, next)
+    }
+  }
+
+  /** 取引先の台帳に照合する範囲。新しく合意する版は有効な取引先、取引先の版を直す訂正は版だけを照合する。 */
+  counterpartyCheck(previous: ContractCommand | null, next: ContractCommand) {
+    const type = next.change.type
+    if (type === "concluded" || type === "amended" || type === "renewed") return "active" as const
+    return type === "corrected" &&
+      previous !== null &&
+      ContractTransitionService.COUNTERPARTY_VERSION.some((key) => previous[key] !== next[key])
+      ? ("version" as const)
+      : ("none" as const)
+  }
+}

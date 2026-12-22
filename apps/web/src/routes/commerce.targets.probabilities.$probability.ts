@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareTargetActor } from "@/api/http/prepare-target-actor"
-import { deleteTargetProbability } from "@open-base/core/commerce/target/application/delete-target-probability"
+import { DeleteTargetProbability } from "@open-base/core/commerce/target/application/delete-target-probability"
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ probability: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,8 +18,14 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareTargetActor(c, "target:write")
-    const result = await deleteTargetProbability(new TargetProbabilityRepository(actor), {
+    const actor = await c.var.requireEmployedActor("target:write", "target:read")
+    c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, actor)
+    const targetProbabilityRepository = new TargetProbabilityRepository(context)
+    const deleteTargetProbability = new DeleteTargetProbability(context, {
+      targetProbabilityRepository,
+    })
+    const result = await deleteTargetProbability.execute({
       id: c.req.valid("param").probability,
       ...c.req.valid("query"),
     })

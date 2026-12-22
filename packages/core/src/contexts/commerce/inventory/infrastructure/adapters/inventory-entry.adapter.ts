@@ -1,13 +1,14 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, asc, eq, lte, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   inventoryEntries as entries,
   inventoryItemRevisions as items,
 } from "@open-base/core/database/schema/commerce/inventory/inventory"
-import type { InventoryEntry } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
+import type { InventoryEntry } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 
 /** 読む増減の範囲。品目と置き場の組の一覧、品目、置き場のどれかで絞る。 */
 export type InventoryEntryFilter = Readonly<{
@@ -50,7 +51,7 @@ const columns = {
  * 書かない。
  */
 export class InventoryEntryAdapter {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 範囲の増減をすべて、有効日と記録した順に読む。入出庫、棚卸、品目と置き場の版を確かめ、評価を求めるための読み取りで、
@@ -61,25 +62,27 @@ export class InventoryEntryAdapter {
     if (condition === undefined || filter.pairs?.length === 0) return []
     const rows: InventoryEntry[] = []
     for (let offset = 0; ; offset += PAGE) {
-      const [result] = await this.c.db.batch<InventoryEntry>([
-        toD1Statement(
-          this.c.db,
-          new QueryBuilder()
-            .select(columns)
-            .from(entries)
-            .where(condition)
-            .orderBy(
-              asc(entries.effectiveOn),
-              asc(entries.recordedAt),
-              asc(entries.movementId),
-              asc(entries.lineIndex),
-              asc(entries.locationId),
-            )
-            .limit(PAGE)
-            .offset(offset),
-        ),
-        ...this.c.guards,
-      ])
+      const result = (
+        await this.c.env.DB.batch<InventoryEntry>([
+          toD1Statement(
+            this.c.env.DB,
+            new QueryBuilder()
+              .select(columns)
+              .from(entries)
+              .where(condition)
+              .orderBy(
+                asc(entries.effectiveOn),
+                asc(entries.recordedAt),
+                asc(entries.movementId),
+                asc(entries.lineIndex),
+                asc(entries.locationId),
+              )
+              .limit(PAGE)
+              .offset(offset),
+          ),
+          ...this.c.var.revisions.access.guards,
+        ])
+      )[0]
       const page = result?.results ?? []
       rows.push(...page)
       if (page.length < PAGE) return rows
@@ -90,7 +93,7 @@ export class InventoryEntryAdapter {
   requireCount(filter: InventoryEntryFilter, count: number) {
     const condition = conditionOf(filter) ?? sql`0`
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`(SELECT count(*) FROM ${entries} WHERE ${condition}) = ${count}`,
     )
   }
@@ -101,41 +104,43 @@ export class InventoryEntryAdapter {
    */
   async readOnHand(query: Readonly<{ as_of: string; item_id?: string; location_id?: string }>) {
     const latestRevision = sql<number>`(SELECT max(${items.revision}) FROM ${items} WHERE ${items.recordId} = ${entries.itemId})`
-    const [result] = await this.c.db.batch<{
-      item_id: string
-      location_id: string
-      quantity: number
-      item_revision: number
-    }>([
-      toD1Statement(
-        this.c.db,
-        new QueryBuilder()
-          .select({
-            item_id: entries.itemId,
-            location_id: entries.locationId,
-            quantity: sql<number>`sum(${entries.quantity})`.as("quantity"),
-            item_revision: latestRevision.as("item_revision"),
-          })
-          .from(entries)
-          .where(
-            and(
-              lte(entries.effectiveOn, query.as_of),
-              conditionOf({ item_id: query.item_id, location_id: query.location_id }),
-            ),
-          )
-          .groupBy(entries.itemId, entries.locationId)
-          .having(sql`sum(${entries.quantity}) != 0`)
-          .orderBy(asc(entries.itemId), asc(entries.locationId)),
-      ),
-      ...this.c.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<{
+        item_id: string
+        location_id: string
+        quantity: number
+        item_revision: number
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select({
+              item_id: entries.itemId,
+              location_id: entries.locationId,
+              quantity: sql<number>`sum(${entries.quantity})`.as("quantity"),
+              item_revision: latestRevision.as("item_revision"),
+            })
+            .from(entries)
+            .where(
+              and(
+                lte(entries.effectiveOn, query.as_of),
+                conditionOf({ item_id: query.item_id, location_id: query.location_id }),
+              ),
+            )
+            .groupBy(entries.itemId, entries.locationId)
+            .having(sql`sum(${entries.quantity}) != 0`)
+            .orderBy(asc(entries.itemId), asc(entries.locationId)),
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("inventory_read_unavailable")
     const rows = result.results
     const disclosed = new Map(rows.map((row) => [row.item_id, row.item_revision]))
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       "inventory_item",
-      [...disclosed].map(([id, revision]) => ({ id, revision })),
+      [...disclosed].map((entry) => ({ id: entry[0], revision: entry[1] })),
     )
-    return rows.map(({ item_revision: _, ...row }) => row)
+    return rows.map((source) => omitKeys(source, ["item_revision"]))
   }
 }

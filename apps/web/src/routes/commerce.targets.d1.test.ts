@@ -1,10 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { readForecastOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/read-forecast-opportunities"
-import { readConfirmedOrderTotals } from "@open-base/core/commerce/order/interface/queries/read-confirmed-order-totals"
+import { ReadForecastOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/read-forecast-opportunities"
+import { ReadConfirmedOrderTotals } from "@open-base/core/commerce/order/interface/queries/read-confirmed-order-totals"
 
 const targets = "commerce/targets"
 const probabilities = "commerce/targets/probabilities"
@@ -546,8 +547,7 @@ test("商談と受注の公開操作の文は、読んだ後に版が足され�
     reason: "Register",
   }
   expect((await call("commerce/opportunities", deal)).status).toBe(200)
-  const forecast = await readForecastOpportunities(
-    db,
+  const forecast = await new ReadForecastOpportunities(createContext(db)).execute(
     { from: period.starts_on, to: period.ends_on },
     1,
   )
@@ -557,7 +557,7 @@ test("商談と受注の公開操作の文は、読んだ後に版が足され�
     ],
     truncated: false,
   })
-  const orders = await readConfirmedOrderTotals(db, {
+  const orders = await new ReadConfirmedOrderTotals(createContext(db)).execute({
     from: "2000-01-01T00:00:00.000Z",
     before: "2100-01-01T00:00:00.000Z",
     opportunityIds: [deal.id],
@@ -574,8 +574,12 @@ test("商談と受注の公開操作の文は、読んだ後に版が足され�
   const second = { ...deal, id: crypto.randomUUID() }
   expect((await call("commerce/opportunities", second)).status).toBe(200)
   expect(
-    (await readForecastOpportunities(db, { from: period.starts_on, to: period.ends_on }, 1))
-      .truncated,
+    (
+      await new ReadForecastOpportunities(createContext(db)).execute(
+        { from: period.starts_on, to: period.ends_on },
+        1,
+      )
+    ).truncated,
   ).toBe(true)
 })
 

@@ -6,15 +6,15 @@ import {
   locationOf,
   nextId,
   receiptOf,
-} from "@open-base/core/commerce/inventory/domain/inventory.test-support"
-import { entriesOf } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
+} from "@open-base/core/commerce/inventory/test/inventory.test-support"
+import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
 test("負の在庫の扱いは既定で拒み、商品の識別子と単位は最初の版から変えない", () => {
   const item = itemOf()
   const { negative_on_hand: _, ...input } = item
   const created = InventoryItemEntity.change(null, input, { entries: [] })
   if (typeof created === "string") throw new Error(created)
-  expect(created.snapshot.negative_on_hand).toBe("reject")
+  expect(created.negativeOnHand).toBe("reject")
   const next = { ...item, expected_revision: 1, effective_on: "2027-02-01" }
   expect(InventoryItemEntity.change(item, { ...next, unit: "gram" }, { entries: [] })).toBe(
     "inventory_item_identity_fixed",
@@ -41,11 +41,11 @@ test("負の在庫の扱いは既定で拒み、商品の識別子と単位は�
 test("負の在庫が記録されている品目は拒む扱いに戻せず、入庫のある日から後は取扱終了にできない", () => {
   const main = locationOf()
   const item = itemOf({ negative_on_hand: "allow" })
-  const negative = entriesOf(
+  const negative = inventoryLedgerRules.entriesOf(
     issueOf(main.id, "2027-01-05", [{ item_id: item.id, quantity: 2 }]),
     "a",
   )
-  const refill = entriesOf(
+  const refill = inventoryLedgerRules.entriesOf(
     receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 2 }]),
     "b",
   )
@@ -61,7 +61,7 @@ test("負の在庫が記録されている品目は拒む扱いに戻せず、�
   expect(InventoryItemEntity.change(item, next, { entries: [...negative, ...refill] })).toBe(
     "inventory_on_hand_negative",
   )
-  const received = entriesOf(
+  const received = inventoryLedgerRules.entriesOf(
     receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 2 }]),
     "c",
   )

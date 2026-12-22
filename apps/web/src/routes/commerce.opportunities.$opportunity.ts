@@ -1,14 +1,13 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareCommerceActor } from "@/api/http/prepare-commerce-actor"
-import { deleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
+import { CommerceReferences } from "@/api/http/commerce-references"
+import { DeleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ opportunity: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,12 +19,18 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareCommerceActor(c, "opportunity:write")
-    const result = await deleteOpportunity(
-      new OpportunityRepository(actor),
-      { id: c.req.valid("param").opportunity, ...c.req.valid("query") },
-      actor.opportunityDeletion,
-    )
+    const actor = await c.var.requireEmployedActor("opportunity:write", "opportunity:read")
+    const references = new CommerceReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const opportunityRepository = new OpportunityRepository(context)
+    const deleteOpportunity = new DeleteOpportunity(context, {
+      opportunityRepository,
+      ...references.opportunityDeletion,
+    })
+    const result = await deleteOpportunity.execute({
+      id: c.req.valid("param").opportunity,
+      ...c.req.valid("query"),
+    })
     if (typeof result === "string")
       throw new HTTPException(/_(not_found|unavailable)$/.test(result) ? 404 : 409, {
         message: result,

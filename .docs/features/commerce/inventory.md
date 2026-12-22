@@ -42,7 +42,7 @@ reviewed: 2026-12-20
 - 置き場と日ごとに棚卸の数を記録し、確定すると帳簿の数との差を棚卸の差異の調整として残す。確定の後の誤りは訂正の版で直す。
 - ある日の終わりの在庫の数を、品目と置き場ごとに出す。
 - 品目の版で選んだ方法で、移動平均法か総平均法の評価を出す。
-- 置き場と品目は、理由を省いて直せ、入出庫と棚卸が指さない間は全ての版ごと消せる（`deleteInventoryLocation`、`deleteInventoryItem`）。読んだ最新の版を前提にし、消したことは同じバッチで監査イベント（`inventory_location.record.deleted`、`inventory_item.record.deleted`）に残す。
+- 置き場と品目は、理由を省いて直せ、入出庫と棚卸が指さない間は全ての版ごと消せる（`DeleteInventoryLocation`、`DeleteInventoryItem`）。読んだ最新の版を前提にし、消したことは同じバッチで監査イベント（`inventory_location.record.deleted`、`inventory_item.record.deleted`）に残す。
 
 ## まだ持たないこと
 

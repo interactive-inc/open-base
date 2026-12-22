@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareCommerceActor } from "@/api/http/prepare-commerce-actor"
-import { deleteActivity } from "@open-base/core/commerce/activity/application/delete-activity"
+import { DeleteActivity } from "@open-base/core/commerce/activity/application/delete-activity"
 import { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ activity: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,8 +18,17 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareCommerceActor(c, "activity:write")
-    const result = await deleteActivity(new ActivityRepository(actor), {
+    const actor = await c.var.requireEmployedActor(
+      "activity:write",
+      "activity:read",
+      "opportunity:read",
+    )
+    const context = withRevisionAccess(c, actor)
+    const activityRepository = new ActivityRepository(context)
+    const deleteActivity = new DeleteActivity(context, {
+      activityRepository,
+    })
+    const result = await deleteActivity.execute({
       id: c.req.valid("param").activity,
       ...c.req.valid("query"),
     })

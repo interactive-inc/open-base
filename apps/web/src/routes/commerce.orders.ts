@@ -1,24 +1,28 @@
+import { ReadSystemApprovalEvidence } from "@open-base/core/system/workflow/interface/operations/read-system-approval-evidence"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareCommerceActor } from "@/api/http/prepare-commerce-actor"
-import { orderCommandSchema } from "@open-base/core/commerce/order/domain/order-command"
-import { saveOrder } from "@open-base/core/commerce/order/application/save-order"
+import { CommerceReferences } from "@/api/http/commerce-references"
+import { orderInputSchema } from "@open-base/core/commerce/order/interface/order-input"
+import { RecordOrder } from "@open-base/core/commerce/order/application/record-order"
 import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 在籍と受注台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const actor = await prepareCommerceActor(c, "order:read")
-    const repository = new OrderRepository(actor)
+    const actor = await c.var.requireEmployedActor(
+      "order:read",
+      "quotation:read",
+      "opportunity:read",
+    )
+    const context = withRevisionAccess(c, actor)
+    const repository = new OrderRepository(context)
     const query = c.req.valid("query")
     const data = await repository.list(query)
     return c.json({
@@ -31,14 +35,35 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と受注台帳の変更権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", orderCommandSchema),
+  zValidator("json", orderInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareCommerceActor(c, "order:write")
-    const repository = new OrderRepository(actor)
-    const result = await saveOrder(repository, command, key.data, actor.requireApproval)
+    const actor = await c.var.requireEmployedActor(
+      "order:write",
+      "order:read",
+      "quotation:read",
+      "opportunity:read",
+    )
+    const references = new CommerceReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const repository = new OrderRepository(context)
+    const approvalEvidence = new ReadSystemApprovalEvidence(context)
+    const recordOrder = new RecordOrder(context, {
+      orderRepository: repository,
+      approvalEvidence,
+      readQuotation: references.readQuotation,
+      requireUnallocated: references.requireUnallocated,
+    })
+    const result = await recordOrder.execute({
+      ...command,
+      key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.SALES_QUOTATION_PROCEDURE,
+      at: actor.now,
+    })
+    if (result === "order_approval_unavailable") throw new HTTPException(503, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

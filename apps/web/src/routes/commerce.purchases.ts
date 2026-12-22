@@ -1,16 +1,16 @@
+import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { requestControls } from "@/lib/http/request-controls"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { preparePurchaseActor } from "@/api/http/prepare-purchase-actor"
+import { PurchaseReferences } from "@/api/http/purchase-references"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { purchaseCommandSchema } from "@open-base/core/commerce/purchase/domain/purchase-command"
-import { savePurchase } from "@open-base/core/commerce/purchase/application/save-purchase"
+import { purchaseInputSchema } from "@open-base/core/commerce/purchase/interface/purchase-input"
+import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
 import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 在籍と購買台帳の参照権限を検査する
 export const GET = factory.createHandlers(
@@ -22,8 +22,9 @@ export const GET = factory.createHandlers(
       .refine((query) => !query.history || query.due_by === undefined),
   ),
   async (c) => {
-    const actor = await preparePurchaseActor(c, "purchase:read")
-    const repository = new PurchaseRepository(actor)
+    const actor = await c.var.requireEmployedActor("purchase:read")
+    const context = withRevisionAccess(c, actor)
+    const repository = new PurchaseRepository(context)
     const query = c.req.valid("query")
     const data = await repository.list(query)
     return c.json({
@@ -36,14 +37,31 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認、取引先と契約は同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", purchaseCommandSchema),
+  zValidator("json", purchaseInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await preparePurchaseActor(c, "purchase:write")
-    const repository = new PurchaseRepository(actor)
-    const result = await savePurchase(repository, command, key.data, actor)
+    const actor = await c.var.requireEmployedActor("purchase:write", "purchase:read")
+    const references = new PurchaseReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const repository = new PurchaseRepository(context)
+    const approval = new VerifyApprovedSubmission(context)
+    const recordPurchase = new RecordPurchase(context, {
+      purchaseRepository: repository,
+      accountId: actor.accountId,
+      at: actor.now,
+      procedure: c.env.PURCHASE_REQUEST_PROCEDURE,
+      approval,
+      references: references.requireSupplierAndContract,
+      onApproved: () => requestControls.mark(c, "approval"),
+    })
+    const result = await recordPurchase.execute({
+      ...command,
+      key: key.data,
+    })
+    if (result === "purchase_approval_unavailable")
+      throw new HTTPException(503, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

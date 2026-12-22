@@ -1,22 +1,20 @@
+import {
+  InventoryStocktakeChangeValue,
+  type InventoryStocktakeCommand,
+} from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import { inventoryStocktakeRevisions as stocktakes } from "@open-base/core/database/schema/commerce/inventory/inventory"
-import {
-  inventoryStocktakeCommandSchema,
-  type InventoryStocktakeCommand,
-} from "@open-base/core/commerce/inventory/domain/inventory-command"
 import type { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"
 import {
-  groupVersions,
   type StoredInventoryStocktake,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+  inventoryLedgerRules,
+} from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
 const storage = { table: stocktakes, target: "inventory_stocktake" }
 const parse = (row: { snapshot_json: string }) =>
-  inventoryStocktakeCommandSchema.parse(JSON.parse(row.snapshot_json))
+  InventoryStocktakeChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
@@ -25,7 +23,20 @@ const atLocations = (ids: readonly string[]) =>
   sql`json_extract(current.snapshot_json, '$.location_id') IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`
 
 export class InventoryStocktakeRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  static revisionOf(entity: InventoryStocktakeEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.expectedRevision,
+      location_id: entity.locationId,
+      counted_on: entity.countedOn,
+      status: entity.status,
+      lines: entity.lines,
+      adjustment_id: entity.adjustmentId,
+      reason: entity.reason,
+    }
+  }
+
+  constructor(private readonly c: Context) {}
 
   /** 棚卸の最新の版か、一つの棚卸のすべての版を返す。置き場で絞れる。読んだ識別子と版を監査に残す。 */
   list(
@@ -37,9 +48,9 @@ export class InventoryStocktakeRepository {
       limit: number
     }>,
   ) {
-    const { location_id, ...page } = query
-    return readCatalogRevisions<InventoryStocktakeCommand>(
-      this.c,
+    const location_id = query.location_id
+    const page = omitKeys(query, ["location_id"])
+    return this.c.var.revisions.read<InventoryStocktakeCommand>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -57,25 +68,28 @@ export class InventoryStocktakeRepository {
     locationIds: readonly string[],
   ): Promise<Map<string, StoredInventoryStocktake[]>> {
     if (locationIds.length === 0) return new Map()
-    const silent = { ...this.c, disclose: async () => {} }
+    const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const rows: StoredInventoryStocktake[] = []
     for (let offset = 0; ; offset += PAGE) {
-      const page = await readCatalogRevisions<InventoryStocktakeCommand>(
-        silent,
-        { ...storage, predicate: () => sql`0`, scope: atLocations(locationIds) },
-        { offset, limit: PAGE, history: true },
-      )
+      const page = await this.c.var.revisions
+        .forActor(silent)
+        .read<InventoryStocktakeCommand>(
+          { ...storage, predicate: () => sql`0`, scope: atLocations(locationIds) },
+          { offset, limit: PAGE, history: true },
+        )
       rows.push(...page)
-      if (page.length < PAGE) return groupVersions(rows)
+      if (page.length < PAGE) return inventoryLedgerRules.groupVersions(rows)
     }
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, stocktakes, {
+    const loaded = await this.c.var.revisions.load(stocktakes, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -91,6 +105,10 @@ export class InventoryStocktakeRepository {
     key: string,
     references: readonly D1PreparedStatement[],
   ) {
-    return saveCatalogRevision(this.c, storage, { command: stocktake.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: InventoryStocktakeRepository.revisionOf(stocktake),
+      key,
+      references,
+    })
   }
 }

@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { opportunityCatalogRevisions as opportunities } from "@open-base/core/database/schema/commerce/opportunity/opportunities"
@@ -20,15 +21,15 @@ export type ForecastOpportunity = z.infer<typeof rowSchema>
  * 識別子の順に `limit` 件まで返す。`truncated` は上限を超えたこと。返す文は、読んだ後に商談の版が一つでも足されたら
  * 同じバッチ全体を取り消す。
  */
-export async function readForecastOpportunities(
-  db: D1Database,
-  range: Readonly<{ from: string; to: string }>,
-  limit: number,
-) {
-  const [rows, count] = await db.batch<Record<string, unknown>>([
-    toD1Statement(
-      db,
-      sql`SELECT current.record_id AS id, current.revision AS revision,
+export class ReadForecastOpportunities {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+  async execute(range: Readonly<{ from: string; to: string }>, limit: number) {
+    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT current.record_id AS id, current.revision AS revision,
         json_extract(current.snapshot_json, '$.stage') AS stage,
         json_extract(current.snapshot_json, '$.expected_close_on') AS expected_close_on,
         json_extract(current.snapshot_json, '$.amount_yen') AS amount_yen
@@ -40,14 +41,17 @@ export async function readForecastOpportunities(
         AND json_extract(current.snapshot_json, '$.expected_close_on') >= ${range.from}
         AND json_extract(current.snapshot_json, '$.expected_close_on') <= ${range.to}
       ORDER BY current.record_id LIMIT ${limit + 1}`,
-    ),
-    toD1Statement(db, sql`SELECT count(*) AS revisions FROM ${opportunities}`),
-  ])
-  const revisions = z.number().int().nonnegative().parse(count?.results[0]?.revisions)
-  const found = (rows?.results ?? []).map((row) => rowSchema.parse(row))
-  return {
-    opportunities: found.slice(0, limit),
-    truncated: found.length > limit,
-    guard: batchGuard(db, sql`(SELECT count(*) FROM ${opportunities}) = ${revisions}`),
+      ),
+      toD1Statement(this.c.env.DB, sql`SELECT count(*) AS revisions FROM ${opportunities}`),
+    ])
+    const rows = batch2[0]
+    const count = batch2[1]
+    const revisions = z.number().int().nonnegative().parse(count?.results[0]?.revisions)
+    const found = (rows?.results ?? []).map((row) => rowSchema.parse(row))
+    return {
+      opportunities: found.slice(0, limit),
+      truncated: found.length > limit,
+      guard: batchGuard(this.c.env.DB, sql`(SELECT count(*) FROM ${opportunities}) = ${revisions}`),
+    }
   }
 }

@@ -1,5 +1,6 @@
+import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionAccess } from "@open-base/core/lib/d1/catalog-storage"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
@@ -24,8 +25,7 @@ export async function setupInventory() {
     records: ReadonlyArray<{ id: string; revision: number }>
   }> = []
   const at = (now: Date) => {
-    const c: CatalogStorageContext = {
-      db,
+    const c: RevisionAccess = {
       guards: [],
       accountId,
       requestId: crypto.randomUUID(),
@@ -35,12 +35,14 @@ export async function setupInventory() {
       },
       audit: () => [],
     }
+    const context = withRevisionAccess(createContext(db), c)
     return {
-      items: new InventoryItemRepository(c),
-      locations: new InventoryLocationRepository(c),
-      movements: new InventoryMovementRepository(c),
-      stocktakes: new InventoryStocktakeRepository(c),
-      entries: new InventoryEntryAdapter(c),
+      context,
+      inventoryItemRepository: new InventoryItemRepository(context),
+      inventoryLocationRepository: new InventoryLocationRepository(context),
+      inventoryMovementRepository: new InventoryMovementRepository(context),
+      inventoryStocktakeRepository: new InventoryStocktakeRepository(context),
+      inventoryEntryAdapter: new InventoryEntryAdapter(context),
     }
   }
   return { db, accountId, disclosed, at, ...at(new Date("2027-04-10T00:00:00.000Z")) }

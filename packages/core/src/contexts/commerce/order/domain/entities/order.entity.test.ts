@@ -1,7 +1,8 @@
+import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import { expect, test } from "vitest"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
-import type { ApprovalEvidence } from "@open-base/core/commerce/order/domain/approval"
-import type { OrderCommand } from "@open-base/core/commerce/order/domain/order-command"
+import type { ApprovalEvidence } from "@open-base/core/commerce/order/domain/services/approval.service"
+import { type OrderCommand } from "@open-base/core/commerce/order/domain/values/order-change.value"
 
 const command: OrderCommand = {
   id: crypto.randomUUID(),
@@ -98,7 +99,7 @@ test("申請者、時点、版、申請番号、金額の不一致を拒否す�
 })
 test("取消でも合意内容を保持し、同じ受注を再確定できない", () => {
   const order = OrderEntity.change(null, command, evidence)
-  expect(order?.snapshot.agreement).toEqual(agreement)
+  expect(order?.agreement).toEqual(agreement)
   if (!order) throw new Error("missing order")
   const cancel = {
     ...command,
@@ -107,10 +108,14 @@ test("取消でも合意内容を保持し、同じ受注を再確定できな�
     reason: "cancel",
   } as const
   expect(
-    OrderEntity.change(order.snapshot, { ...cancel, confirmation_reference: "changed" }, null),
+    OrderEntity.change(
+      OrderRepository.revisionOf(order),
+      { ...cancel, confirmation_reference: "changed" },
+      null,
+    ),
   ).toBeNull()
-  const cancelled = OrderEntity.change(order.snapshot, cancel, null)
-  expect(cancelled?.snapshot.agreement).toEqual(agreement)
+  const cancelled = OrderEntity.change(OrderRepository.revisionOf(order), cancel, null)
+  expect(cancelled?.agreement).toEqual(agreement)
   if (!cancelled) throw new Error("missing cancellation")
-  expect(OrderEntity.change(cancelled.snapshot, command, evidence)).toBeNull()
+  expect(OrderEntity.change(OrderRepository.revisionOf(cancelled), command, evidence)).toBeNull()
 })

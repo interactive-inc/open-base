@@ -1,3 +1,4 @@
+import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { expect, test } from "vitest"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
@@ -7,9 +8,9 @@ import {
   type PurchaseSnapshot,
 } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import {
-  purchaseCommandSchema,
   type PurchaseCommand,
-} from "@open-base/core/commerce/purchase/domain/purchase-command"
+  PurchaseChangeValue,
+} from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 import {
   approvalFor,
   approver,
@@ -17,7 +18,7 @@ import {
   ordered,
   requested,
   requester,
-} from "@open-base/core/commerce/purchase/domain/purchase-command.test-support"
+} from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
 
 const digest = "d".repeat(64)
 
@@ -41,7 +42,7 @@ function apply(
 ) {
   const result = change(previous, command, approval, previous ? approver : requester)
   if (typeof result === "string") throw new Error(result)
-  return result.snapshot
+  return PurchaseRepository.revisionOf(result)
 }
 
 function next(previous: PurchaseSnapshot, patch: Partial<PurchaseCommand>): PurchaseCommand {
@@ -62,7 +63,11 @@ function orderedSnapshot() {
 test("依頼は最初の版だけで、依頼した人を残して取引先と契約の照合を求める", () => {
   const entity = change(null, requested)
   if (typeof entity === "string") throw new Error(entity)
-  expect(entity.snapshot).toMatchObject({ requested_by: requester, approval: null, rule: null })
+  expect(PurchaseRepository.revisionOf(entity)).toMatchObject({
+    requested_by: requester,
+    approval: null,
+    rule: null,
+  })
   expect(entity.checksReferences).toBe(true)
   expect(change(null, { ...requested, expected_revision: 1 })).toBe("purchase_revision_conflict")
   expect(change(null, { ...ordered(), expected_revision: 0 })).toBe("invalid_purchase_transition")
@@ -125,13 +130,13 @@ test("明示事項は値か未定の理由と予定の日が要り、手形は�
   }
   expect(typeof change(request, pending, approval)).toBe("object")
   expect(
-    purchaseCommandSchema.safeParse({
+    PurchaseChangeValue.schema.safeParse({
       ...ordered(),
       notice: { ...notice, payment_method: "promissory_note" },
     }).success,
   ).toBe(false)
   expect(
-    purchaseCommandSchema.safeParse({
+    PurchaseChangeValue.schema.safeParse({
       ...pending,
       notice: { ...pending.notice, delivery_place: "Office" },
     }).success,
@@ -229,7 +234,7 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
   )
   const rejected = { inspected_on: "2026-06-12", result: "rejected" as const, note: "Broken" }
   expect(
-    purchaseCommandSchema.safeParse(
+    PurchaseChangeValue.schema.safeParse(
       next(received, {
         change: { type: "inspected" },
         status: "redo",
@@ -297,7 +302,7 @@ test("価格の協議は申し出と応答を順に記録し、支払いの事�
     next(order, { change: { type: "negotiation_requested" }, negotiations: [open] }),
   )
   expect(
-    purchaseCommandSchema.safeParse(
+    PurchaseChangeValue.schema.safeParse(
       next(asked, { change: { type: "negotiation_requested" }, negotiations: [open, open] }),
     ).success,
   ).toBe(false)

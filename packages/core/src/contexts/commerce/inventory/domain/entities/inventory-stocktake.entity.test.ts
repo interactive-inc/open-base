@@ -1,3 +1,4 @@
+import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import { expect, test } from "vitest"
 import { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"
 import {
@@ -8,7 +9,7 @@ import {
   nextId,
   receiptOf,
   stocktakeOf,
-} from "@open-base/core/commerce/inventory/domain/inventory.test-support"
+} from "@open-base/core/commerce/inventory/test/inventory.test-support"
 
 function counted() {
   const item = itemOf()
@@ -49,7 +50,7 @@ test("数えている途中の版は調整を作らず、確定の版は帳簿�
   const fixedRevision = fix(draft)
   const fixed = InventoryStocktakeEntity.change(draft, fixedRevision, withDraft)
   if (typeof fixed === "string") throw new Error(fixed)
-  expect(fixed.adjustment?.snapshot).toMatchObject({
+  expect(InventoryMovementRepository.revisionOf(fixed.adjustment!)).toMatchObject({
     id: fixedRevision.adjustment_id,
     kind: "adjustment",
     cause: "count_difference",
@@ -89,7 +90,7 @@ test("確定の後の訂正は確定の版で、そのときの帳簿の数と�
     items: [item, other],
     locations: [main],
     stocktakes: [draft, first],
-    movements: [receipt, firstAdjustment.adjustment.snapshot],
+    movements: [receipt, InventoryMovementRepository.revisionOf(firstAdjustment.adjustment)],
   })
   const correction = {
     ...first,
@@ -100,7 +101,7 @@ test("確定の後の訂正は確定の版で、そのときの帳簿の数と�
   }
   const corrected = InventoryStocktakeEntity.change(first, correction, ledger)
   if (typeof corrected === "string") throw new Error(corrected)
-  expect(corrected.adjustment?.snapshot).toMatchObject({
+  expect(InventoryMovementRepository.revisionOf(corrected.adjustment!)).toMatchObject({
     stocktake: { id: draft.id, revision: 3 },
     lines: [{ item_id: item.id, quantity: 1 }],
   })

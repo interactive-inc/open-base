@@ -1,22 +1,33 @@
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order/orders"
-import { type OrderCommand } from "@open-base/core/commerce/order/domain/order-command"
+import { type OrderCommand } from "@open-base/core/commerce/order/domain/values/order-change.value"
 import {
   orderSnapshotSchema,
   type OrderSnapshot,
   type OrderEntity,
 } from "@open-base/core/commerce/order/domain/entities/order.entity"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: orderCatalogRevisions, target: "order" }
 export class OrderRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  static revisionOf(entity: OrderEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.expectedRevision,
+      quotation_id: entity.quotationId,
+      quotation_revision: entity.quotationRevision,
+      application_number: entity.applicationNumber,
+      confirmation_reference: entity.confirmationReference,
+      status: entity.status,
+      reason: entity.reason,
+      agreement: entity.agreement,
+    }
+  }
+
+  constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
-    return readCatalogRevisions<OrderSnapshot>(
-      this.c,
+    return this.c.var.revisions.read<OrderSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -26,11 +37,13 @@ export class OrderRepository {
     )
   }
   async load(command: OrderCommand, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, orderCatalogRevisions, {
+    const loaded = await this.c.var.revisions.load(orderCatalogRevisions, {
       id: command.id,
       key,
       compare: "first",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     const parse = (row: { snapshot_json: string }) =>
       orderSnapshotSchema.parse(JSON.parse(row.snapshot_json))
     return {
@@ -40,6 +53,10 @@ export class OrderRepository {
   }
   save(order: OrderEntity, key: string, references: readonly D1PreparedStatement[]) {
     if (!references.length) throw new Error("missing_order_guards")
-    return saveCatalogRevision(this.c, storage, { command: order.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: OrderRepository.revisionOf(order),
+      key,
+      references,
+    })
   }
 }

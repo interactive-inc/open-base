@@ -1,25 +1,89 @@
-import {
-  inventoryMovementCommandSchema,
-  type InventoryMovementCommand,
-} from "@open-base/core/commerce/inventory/domain/inventory-command"
-import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
-import { entriesOf } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
-import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
-import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
-import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
+import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
+import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
+import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
+import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
-type Context = Readonly<{
-  movements: Pick<InventoryMovementRepository, "load" | "save">
-  items: Pick<InventoryItemRepository, "readVersions">
-  locations: Pick<InventoryLocationRepository, "readVersions">
-  stocktakes: Pick<InventoryStocktakeRepository, "readAtLocations">
-  entries: Pick<InventoryEntryAdapter, "readEntries" | "requireCount">
+type Deps = Readonly<{
+  references?: readonly WriteEffect[]
+
+  inventoryMovementRepository: InventoryMovementRepository
+  inventoryItemRepository: InventoryItemRepository
+  inventoryLocationRepository: InventoryLocationRepository
+  inventoryStocktakeRepository: InventoryStocktakeRepository
+  inventoryEntryAdapter: InventoryEntryAdapter
+
+  /** 合成側が用意する、会社の今日。 */
+  today: string
 }>
 
-/** 合成側が用意する、会社の今日。 */
-export type InventoryMovementPreparation = Readonly<{ today: string }>
+type Props = Readonly<
+  (
+    | {
+        kind: "receipt"
+        location_id: string
+        purchase_id: string | null
+        lines: { item_id: string; quantity: number; unit: string; unit_cost_yen: number | null }[]
+        id: string
+        expected_revision: 0
+        effective_on: string
+        reason: string
+        evidence: (
+          | { type: "attachment"; attachment_id: string; sha256: string }
+          | { type: "document"; description: string }
+        )[]
+      }
+    | {
+        kind: "issue"
+        location_id: string
+        order_id: string | null
+        lines: { item_id: string; quantity: number; unit: string }[]
+        id: string
+        expected_revision: 0
+        effective_on: string
+        reason: string
+        evidence: (
+          | { type: "attachment"; attachment_id: string; sha256: string }
+          | { type: "document"; description: string }
+        )[]
+      }
+    | {
+        kind: "transfer"
+        from_location_id: string
+        to_location_id: string
+        lines: { item_id: string; quantity: number; unit: string }[]
+        id: string
+        expected_revision: 0
+        effective_on: string
+        reason: string
+        evidence: (
+          | { type: "attachment"; attachment_id: string; sha256: string }
+          | { type: "document"; description: string }
+        )[]
+      }
+    | {
+        kind: "adjustment"
+        location_id: string
+        cause: "other" | "count_difference" | "damage" | "loss" | "found"
+        stocktake: { id: string; revision: number } | null
+        lines: { item_id: string; quantity: number; unit: string }[]
+        id: string
+        expected_revision: 0
+        effective_on: string
+        reason: string
+        evidence: (
+          | { type: "attachment"; attachment_id: string; sha256: string }
+          | { type: "document"; description: string }
+        )[]
+      }
+  ) & {
+    key: string
+  }
+>
 
 /**
  * 入出庫を一件記録する。同じ冪等キーの再送は記録済みの入出庫を返し、内容が違えば拒否する。同じ識別子の入出庫は足さない。
@@ -27,46 +91,54 @@ export type InventoryMovementPreparation = Readonly<{ today: string }>
  * いないことを同じバッチで確かめる。入庫が指す購買、出庫が指す受注は、合成側が各所有者の公開操作で確かめ、その文を
  * `references` に渡す。負の在庫と締めた期間への記録はtriggerも拒む。
  */
-export async function recordInventoryMovement(
-  c: Context,
-  input: InventoryMovementCommand,
-  key: string,
-  preparation: InventoryMovementPreparation,
-  references: readonly D1PreparedStatement[] = [],
-) {
-  const command = inventoryMovementCommandSchema.parse(input)
-  const { replay, existing } = await c.movements.load(command.id, key)
-  if (replay)
-    return JSON.stringify(replay.snapshot) === JSON.stringify(command)
-      ? { id: command.id, revision: replay.revision }
-      : "idempotency_key_reused"
-  if (existing) return "inventory_movement_exists"
-  const projected = entriesOf(command, "")
-  const pairs = [
-    ...new Map(
-      projected.map((entry) => [
-        `${entry.item_id}:${entry.location_id}`,
-        { item_id: entry.item_id, location_id: entry.location_id },
-      ]),
-    ).values(),
-  ]
-  const locationIds = [...new Set(projected.map((entry) => entry.location_id))]
-  const [items, locations, stocktakes, entries] = await Promise.all([
-    c.items.readVersions(projected.map((entry) => entry.item_id)),
-    c.locations.readVersions(locationIds),
-    c.stocktakes.readAtLocations(locationIds),
-    c.entries.readEntries({ pairs }),
-  ])
-  const movement = InventoryMovementEntity.record(command, {
-    ...preparation,
-    items,
-    locations,
-    stocktakes,
-    entries,
-  })
-  if (typeof movement === "string") return movement
-  return c.movements.save(movement, key, [
-    ...references,
-    c.entries.requireCount({ pairs }, entries.length),
-  ])
+export class RecordInventoryMovement {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.inventoryMovementRepository.load(props.id, props.key)
+    const replay = loaded.replay
+    const existing = loaded.existing
+    if (replay)
+      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    if (existing) return "inventory_movement_exists"
+    const projected = inventoryLedgerRules.entriesOf(props, "")
+    const pairs = [
+      ...new Map(
+        projected.map((entry) => [
+          `${entry.item_id}:${entry.location_id}`,
+          { item_id: entry.item_id, location_id: entry.location_id },
+        ]),
+      ).values(),
+    ]
+    const locationIds = [...new Set(projected.map((entry) => entry.location_id))]
+    const results = await Promise.all([
+      this.deps.inventoryItemRepository.readVersions(projected.map((entry) => entry.item_id)),
+      this.deps.inventoryLocationRepository.readVersions(locationIds),
+      this.deps.inventoryStocktakeRepository.readAtLocations(locationIds),
+      this.deps.inventoryEntryAdapter.readEntries({ pairs }),
+    ])
+    const items = results[0]
+    const locations = results[1]
+    const stocktakes = results[2]
+    const entries = results[3]
+    const movement = InventoryMovementEntity.record(omitKeys(props, ["key"]), {
+      today: this.deps.today,
+      items,
+      locations,
+      stocktakes,
+      entries,
+    })
+    if (typeof movement === "string") return movement
+    return this.deps.inventoryMovementRepository.save(movement, props.key, [
+      ...(this.deps.references ?? []),
+      this.deps.inventoryEntryAdapter.requireCount({ pairs }, entries.length),
+    ])
+  }
 }

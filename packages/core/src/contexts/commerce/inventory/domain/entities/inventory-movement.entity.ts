@@ -1,18 +1,14 @@
 import {
-  inventoryMovementCommandSchema,
+  InventoryMovementChangeValue,
   type InventoryMovementCommand,
-} from "@open-base/core/commerce/inventory/domain/inventory-command"
+} from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import {
-  balanceKey,
-  countedBy,
-  entriesOf,
-  firstNegativeBalance,
-  versionOn,
   type InventoryEntry,
   type StoredInventoryItem,
   type StoredInventoryLocation,
   type StoredInventoryStocktake,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
+  inventoryLedgerRules,
+} from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
 export type InventoryMovementFailure =
   | "inventory_movement_in_future"
@@ -36,6 +32,44 @@ export type InventoryMovementContext = Readonly<{
   entries: readonly InventoryEntry[]
 }>
 
+type Props = Readonly<{
+  id: string
+  expectedRevision: 0
+  effectiveOn: string
+  reason: string
+  evidence: (
+    | { type: "attachment"; attachment_id: string; sha256: string }
+    | { type: "document"; description: string }
+  )[]
+  movement:
+    | {
+        kind: "receipt"
+        locationId: string
+        purchaseId: string | null
+        lines: { item_id: string; quantity: number; unit: string; unit_cost_yen: number | null }[]
+      }
+    | {
+        kind: "issue"
+        locationId: string
+        orderId: string | null
+        lines: { item_id: string; quantity: number; unit: string }[]
+      }
+    | {
+        kind: "transfer"
+        fromLocationId: string
+        toLocationId: string
+        lines: { item_id: string; quantity: number; unit: string }[]
+      }
+    | {
+        kind: "adjustment"
+        locationId: string
+        cause: "other" | "count_difference" | "damage" | "loss" | "found"
+        stocktake: { id: string; revision: number } | null
+        lines: { item_id: string; quantity: number; unit: string }[]
+      }
+  entries: readonly InventoryEntry[]
+}>
+
 /**
  * 入出庫の記録。有効日は今日より後にしない。品目はその日に版があり、単位は品目の単位と同じで、入庫は取扱中の品目に
  * 限る。置き場はその日に使用中に限る。確定した棚卸が数えた日までの増減は締めていて足せない。負の在庫を拒む品目では、
@@ -43,10 +77,22 @@ export type InventoryMovementContext = Readonly<{
  * 確かめる。
  */
 export class InventoryMovementEntity {
-  private constructor(
-    readonly snapshot: Readonly<InventoryMovementCommand>,
-    readonly entries: readonly InventoryEntry[],
-  ) {
+  readonly id
+  readonly expectedRevision
+  readonly effectiveOn
+  readonly reason
+  readonly evidence
+  readonly movement
+  readonly entries
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.effectiveOn = props.effectiveOn
+    this.reason = props.reason
+    this.evidence = props.evidence
+    this.movement = props.movement
+    this.entries = props.entries
     Object.freeze(this)
   }
 
@@ -55,8 +101,8 @@ export class InventoryMovementEntity {
     input: InventoryMovementCommand,
     context: InventoryMovementContext,
   ): InventoryMovementEntity | InventoryMovementFailure {
-    const next = Object.freeze(inventoryMovementCommandSchema.parse(input))
-    if (next.kind === "adjustment" && next.stocktake !== null)
+    const next = new InventoryMovementChangeValue(input)
+    if (next.movement.kind === "adjustment" && next.movement.stocktake !== null)
       return "inventory_stocktake_adjustment_reserved"
     return InventoryMovementEntity.check(next, context)
   }
@@ -66,39 +112,83 @@ export class InventoryMovementEntity {
     input: InventoryMovementCommand,
     context: InventoryMovementContext,
   ): InventoryMovementEntity | InventoryMovementFailure {
-    return InventoryMovementEntity.check(
-      Object.freeze(inventoryMovementCommandSchema.parse(input)),
-      context,
-    )
+    return InventoryMovementEntity.check(new InventoryMovementChangeValue(input), context)
   }
 
   private static check(
-    next: Readonly<InventoryMovementCommand>,
+    change: InventoryMovementChangeValue,
     context: InventoryMovementContext,
   ): InventoryMovementEntity | InventoryMovementFailure {
-    if (next.effective_on > context.today) return "inventory_movement_in_future"
-    const entries = entriesOf(next, "")
+    const next = change.movement
+    if (change.effective_on > context.today) return "inventory_movement_in_future"
+    const entries = inventoryLedgerRules.entriesOf(next, "")
     for (const entry of entries) {
       const items = context.items.get(entry.item_id)
       if (!items?.length) return "inventory_item_not_found"
-      const item = versionOn(items, entry.effective_on)
+      const item = inventoryLedgerRules.versionOn(items, entry.effective_on)
       if (!item) return "inventory_item_not_effective"
       if (items[0]?.unit !== entry.unit) return "inventory_unit_mismatch"
       if (entry.kind === "receipt" && item.status !== "active") return "inventory_item_discontinued"
       const locations = context.locations.get(entry.location_id)
       if (!locations?.length) return "inventory_location_not_found"
-      if (versionOn(locations, entry.effective_on)?.status !== "active")
+      if (inventoryLedgerRules.versionOn(locations, entry.effective_on)?.status !== "active")
         return "inventory_location_not_active"
-      if (countedBy(context.stocktakes, entry.location_id, entry.effective_on, entry.stocktake_id))
+      if (
+        inventoryLedgerRules.countedBy(
+          context.stocktakes,
+          entry.location_id,
+          entry.effective_on,
+          entry.stocktake_id,
+        )
+      )
         return "inventory_period_counted"
     }
     const rejecting = new Set(
       entries
         .filter((entry) => context.items.get(entry.item_id)?.at(-1)?.negative_on_hand === "reject")
-        .map((entry) => balanceKey(entry.item_id, entry.location_id)),
+        .map((entry) => inventoryLedgerRules.balanceKey(entry.item_id, entry.location_id)),
     )
-    if (firstNegativeBalance([...context.entries, ...entries], rejecting) !== null)
+    if (
+      inventoryLedgerRules.firstNegativeBalance([...context.entries, ...entries], rejecting) !==
+      null
+    )
       return "inventory_on_hand_negative"
-    return new InventoryMovementEntity(next, entries)
+    return new InventoryMovementEntity({
+      id: change.id,
+      expectedRevision: change.expected_revision,
+      effectiveOn: change.effective_on,
+      reason: change.reason,
+      evidence: change.evidence,
+      movement:
+        next.kind === "receipt"
+          ? {
+              kind: next.kind,
+              locationId: next.location_id,
+              purchaseId: next.purchase_id,
+              lines: next.lines,
+            }
+          : next.kind === "issue"
+            ? {
+                kind: next.kind,
+                locationId: next.location_id,
+                orderId: next.order_id,
+                lines: next.lines,
+              }
+            : next.kind === "transfer"
+              ? {
+                  kind: next.kind,
+                  fromLocationId: next.from_location_id,
+                  toLocationId: next.to_location_id,
+                  lines: next.lines,
+                }
+              : {
+                  kind: next.kind,
+                  locationId: next.location_id,
+                  cause: next.cause,
+                  stocktake: next.stocktake,
+                  lines: next.lines,
+                },
+      entries,
+    })
   }
 }

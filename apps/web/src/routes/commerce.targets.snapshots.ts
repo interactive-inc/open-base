@@ -1,18 +1,16 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareTargetActor } from "@/api/http/prepare-target-actor"
+import { TargetReferences } from "@/api/http/target-references"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { targetSnapshotCommandSchema } from "@open-base/core/commerce/target/domain/target-command"
-import { takeTargetSnapshot } from "@open-base/core/commerce/target/application/outlook/take-target-snapshot"
+import { targetSnapshotInputSchema } from "@open-base/core/commerce/target/interface/target-input"
+import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/outlook/take-target-snapshot"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
-
-const factory = createFactory<HonoEnv>()
 
 const querySchema = catalogQuerySchema.safeExtend({ target_id: z.uuid().lowercase().optional() })
 
@@ -21,9 +19,12 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareTargetActor(c, "target:read")
+    const actor = await c.var.requireEmployedActor("target:read")
+    c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new TargetSnapshotRepository(actor).list(query, actor.employeeId)
+    const targetSnapshotRepository = new TargetSnapshotRepository(context)
+    const data = await targetSnapshotRepository.list(query, actor.employeeId)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -34,22 +35,24 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍、営業目標の変更権限、商談と受注の参照権限を検査し、目標を管理できる人に限り、読んだ目標、確度、商談、受注の版が保存まで変わらないことを同じバッチで確かめて写しを一度だけ記録する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", targetSnapshotCommandSchema),
+  zValidator("json", targetSnapshotInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareTargetActor(c, "target:write")
-    const result = await takeTargetSnapshot(
-      {
-        targets: new TargetRepository(actor),
-        probabilities: new TargetProbabilityRepository(actor),
-        snapshots: new TargetSnapshotRepository(actor),
-      },
-      command,
-      key.data,
-      actor.outlook,
-    )
+    const actor = await c.var.requireEmployedActor("target:write", "target:read")
+    const references = new TargetReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const targetRepository = new TargetRepository(context)
+    const targetProbabilityRepository = new TargetProbabilityRepository(context)
+    const targetSnapshotRepository = new TargetSnapshotRepository(context)
+    const takeTargetSnapshot = new TakeTargetSnapshot(context, {
+      targetRepository,
+      targetProbabilityRepository,
+      targetSnapshotRepository,
+      ...references.outlook,
+    })
+    const result = await takeTargetSnapshot.execute({ ...command, key: key.data })
     if (typeof result === "string")
       throw new HTTPException(result === "target_unavailable" ? 404 : 409, { message: result })
     return c.json(result)

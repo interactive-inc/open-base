@@ -1,7 +1,8 @@
+import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import { expect, test } from "vitest"
 import { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
 import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import type { TargetOutlook } from "@open-base/core/commerce/target/domain/target-outlook"
+import type { TargetOutlook } from "@open-base/core/commerce/target/lib/target-outlook-rules"
 
 const creator = crypto.randomUUID()
 const record: TargetRecord = {
@@ -51,7 +52,11 @@ test("写しは有効な目標を管理できる人が最新の版を指定し�
   const target = { revision: 1, record }
   const taken = TargetSnapshotEntity.take(command, { employeeId: creator, target, outlook })
   if (typeof taken === "string") throw new Error(taken)
-  expect(taken.record).toMatchObject({ expected_revision: 0, taken_by: creator, outlook })
+  expect(TargetSnapshotRepository.revisionOf(taken)).toMatchObject({
+    expected_revision: 0,
+    taken_by: creator,
+    outlook,
+  })
   expect(
     TargetSnapshotEntity.take(command, { employeeId: crypto.randomUUID(), target, outlook }),
   ).toBe("target_manager_required")

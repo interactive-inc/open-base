@@ -1,0 +1,176 @@
+import type { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
+import {
+  PurchaseEntity,
+  purchaseCommandOf,
+  purchaseNoticeDocument,
+} from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
+
+type Deps = Readonly<{
+  accountId: string
+  at: Date
+  procedure: string | undefined
+  approval: VerifyApprovedSubmission
+  onApproved: () => void
+  references: (purchase: PurchaseEntity) => readonly WriteEffect[]
+  purchaseRepository: PurchaseRepository
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  name: string
+  purpose: string
+  counterparty_id: string
+  counterparty_revision: number
+  counterparty_name: string
+  contract: { id: string; revision: number } | null
+  kind:
+    | "goods"
+    | "manufacturing"
+    | "repair"
+    | "transport"
+    | "program"
+    | "processing"
+    | "information"
+    | "service"
+  currency: string
+  lines: {
+    description: string
+    quantity: number
+    unit: string | null
+    unit_minor: number
+    amount_minor: number
+  }[]
+  total_minor: number
+  scale: {
+    self_capital_yen: number | null
+    self_employees: number | null
+    supplier_capital_yen: number | null
+    supplier_employees: number | null
+    supplier_declared_on: string | null
+    supplier_declaration: string | null
+  }
+  notice: {
+    ordered_on: string
+    buyer_name: string
+    delivery_due_on: string | null
+    delivery_place: string | null
+    inspects: boolean
+    inspection_due_on: string | null
+    payment_due_on: string | null
+    payment_method:
+      | "bank_transfer"
+      | "account_transfer"
+      | "cash"
+      | "electronic_record_claim"
+      | "factoring"
+      | "other"
+      | null
+    payment_note: string | null
+    pending: {
+      item:
+        | "delivery_due_on"
+        | "delivery_place"
+        | "inspection_due_on"
+        | "payment_due_on"
+        | "payment_method"
+      reason: string
+      scheduled_on: string
+    }[]
+    delivery: "electronic" | "paper"
+    notified_on: string
+  } | null
+  receipts: { received_on: string; note: string | null }[]
+  inspections: { inspected_on: string; result: "accepted" | "rejected"; note: string | null }[]
+  nonconformities: { notified_on: string; description: string }[]
+  negotiations: {
+    requested_on: string
+    request: string
+    responded_on: string | null
+    response: string | null
+    outcome: "accepted" | "partially_accepted" | "declined" | null
+  }[]
+  payment: {
+    paid_on: string
+    amount_minor: number
+    method:
+      | "bank_transfer"
+      | "account_transfer"
+      | "cash"
+      | "electronic_record_claim"
+      | "factoring"
+      | "other"
+    note: string | null
+  } | null
+  status: "accepted" | "requested" | "ordered" | "received" | "redo" | "cancelled"
+  change:
+    | { type: "requested" }
+    | { type: "revised" }
+    | { type: "ordered"; application_number: number }
+    | { type: "amended"; agreed_on: string }
+    | { type: "received" }
+    | { type: "inspected" }
+    | { type: "nonconformity_notified" }
+    | { type: "negotiation_requested" }
+    | { type: "negotiation_responded" }
+    | { type: "paid" }
+    | { type: "corrected" }
+    | { type: "cancelled" }
+  reason: string
+  key: string
+}>
+
+/**
+ * 購買の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
+ * 発注の版は、直前の依頼の版に結び付いた承認を合成側で確かめ、同じバッチで照合する。
+ */
+export class RecordPurchase {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.purchaseRepository.load(props.id, props.key)
+    const replay = loaded.replay
+    const latest = loaded.latest
+    const recordedAt = loaded.recordedAt
+    if (replay)
+      return sameJson(purchaseCommandOf(replay.snapshot), omitKeys(props, ["key"]))
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
+      return "purchase_revision_conflict"
+    let authorization = null
+    if (props.change.type === "ordered" && latest && recordedAt) {
+      authorization = await this.deps.approval.execute({
+        number: props.change.application_number,
+        author: latest.requested_by,
+        submittedAt: recordedAt,
+        accountId: this.deps.accountId,
+        procedure: this.deps.procedure,
+        at: this.deps.at,
+      })
+      if (authorization === "approval_unavailable") return "purchase_approval_unavailable"
+      if (authorization === "approval_invalid") return "purchase_approval_invalid"
+      this.deps.onApproved()
+    }
+    const document = purchaseNoticeDocument(props)
+    const purchase = PurchaseEntity.change(latest, omitKeys(props, ["key"]), {
+      accountId: this.deps.accountId,
+      approval: authorization?.approval ?? null,
+      noticeDigest: document === null ? null : await toSha256Hex(document),
+    })
+    if (typeof purchase === "string") return purchase
+    return this.deps.purchaseRepository.save(purchase, props.key, [
+      ...(authorization ? [authorization.guard] : []),
+      ...(purchase.checksReferences ? this.deps.references(purchase) : []),
+    ])
+  }
+}

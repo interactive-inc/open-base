@@ -1,9 +1,10 @@
+import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { expect, test } from "vitest"
 import {
   TargetEntity,
   type TargetRecord,
 } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import type { TargetCommand } from "@open-base/core/commerce/target/domain/target-command"
+import { type TargetCommand } from "@open-base/core/commerce/target/domain/values/target-change.value"
 
 const creator = crypto.randomUUID()
 const owner = crypto.randomUUID()
@@ -26,14 +27,17 @@ const register: TargetCommand = {
 function registered(): TargetRecord {
   const entity = TargetEntity.change(null, register, { employeeId: creator })
   if (typeof entity === "string") throw new Error(entity)
-  return entity.record
+  return TargetRepository.revisionOf(entity)
 }
 
 test("登録した人を残し、担当者と責任者を確かめる", () => {
   const entity = TargetEntity.change(null, register, { employeeId: creator })
   expect(entity).toBeInstanceOf(TargetEntity)
   if (typeof entity === "string") return
-  expect(entity.record).toMatchObject({ created_by: creator, status: "active" })
+  expect(TargetRepository.revisionOf(entity)).toMatchObject({
+    created_by: creator,
+    status: "active",
+  })
   expect(entity.checksScope).toBe(true)
   expect(entity.checksOwner).toBe(true)
   expect(entity.checksObjective).toBe(false)
@@ -64,7 +68,10 @@ test("変更は登録した人か責任者だけが行い、対象の範囲と�
   }
   const byOwner = TargetEntity.change(previous, amend, { employeeId: owner })
   if (typeof byOwner === "string") throw new Error(byOwner)
-  expect(byOwner.record).toMatchObject({ created_by: creator, amount_yen: 35000000 })
+  expect(TargetRepository.revisionOf(byOwner)).toMatchObject({
+    created_by: creator,
+    amount_yen: 35000000,
+  })
   expect(byOwner.checksScope).toBe(false)
   expect(byOwner.checksOwner).toBe(false)
   expect(byOwner.addedViewers).toEqual([viewer])
@@ -96,11 +103,11 @@ test("取消は内容を変えず、取り消した目標には版を足さな�
   )
   const cancelled = TargetEntity.change(previous, cancel, { employeeId: creator })
   if (typeof cancelled === "string") throw new Error(cancelled)
-  expect(cancelled.record.status).toBe("cancelled")
+  expect(cancelled.status).toBe("cancelled")
   expect(cancelled.checksOwner).toBe(false)
   expect(
     TargetEntity.change(
-      cancelled.record,
+      TargetRepository.revisionOf(cancelled),
       { ...register, expected_revision: 2, action: "amend", reason: "Again" },
       { employeeId: creator },
     ),

@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareTargetActor } from "@/api/http/prepare-target-actor"
-import { deleteTargetSnapshot } from "@open-base/core/commerce/target/application/delete-target-snapshot"
+import { DeleteTargetSnapshot } from "@open-base/core/commerce/target/application/delete-target-snapshot"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ snapshot: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,12 +18,18 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareTargetActor(c, "target:write")
-    const result = await deleteTargetSnapshot(
-      new TargetSnapshotRepository(actor),
-      { id: c.req.valid("param").snapshot, ...c.req.valid("query") },
-      actor.employeeId,
-    )
+    const actor = await c.var.requireEmployedActor("target:write", "target:read")
+    c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, actor)
+    const targetSnapshotRepository = new TargetSnapshotRepository(context)
+    const deleteTargetSnapshot = new DeleteTargetSnapshot(context, {
+      targetSnapshotRepository,
+    })
+    const result = await deleteTargetSnapshot.execute({
+      id: c.req.valid("param").snapshot,
+      ...c.req.valid("query"),
+      employeeId: actor.employeeId,
+    })
     if (typeof result === "string")
       throw new HTTPException(/_(not_found|unavailable)$/.test(result) ? 404 : 409, {
         message: result,

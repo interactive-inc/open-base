@@ -1,5 +1,5 @@
+import type { InventoryMovementCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import { expect, test } from "vitest"
-import type { InventoryMovementCommand } from "@open-base/core/commerce/inventory/domain/inventory-command"
 import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import {
   adjustmentOf,
@@ -11,7 +11,7 @@ import {
   stocktakeOf,
   transferOf,
   nextId,
-} from "@open-base/core/commerce/inventory/domain/inventory.test-support"
+} from "@open-base/core/commerce/inventory/test/inventory.test-support"
 
 function stocked() {
   const item = itemOf()

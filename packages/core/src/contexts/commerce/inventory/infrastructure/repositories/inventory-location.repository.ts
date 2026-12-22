@@ -1,30 +1,38 @@
+import {
+  InventoryLocationChangeValue,
+  type InventoryLocationCommand,
+} from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { inventoryLocationRevisions as locations } from "@open-base/core/database/schema/commerce/inventory/inventory"
-import {
-  inventoryLocationCommandSchema,
-  type InventoryLocationCommand,
-} from "@open-base/core/commerce/inventory/domain/inventory-command"
 import type { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
 import {
-  groupVersions,
   type StoredInventoryLocation,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+  inventoryLedgerRules,
+} from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 const storage = { table: locations, target: "inventory_location" }
 const parse = (row: { snapshot_json: string }) =>
-  inventoryLocationCommandSchema.parse(JSON.parse(row.snapshot_json))
+  InventoryLocationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
 
 export class InventoryLocationRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  static revisionOf(entity: InventoryLocationEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.expectedRevision,
+      name: entity.name,
+      code: entity.code,
+      status: entity.status,
+      effective_on: entity.effectiveOn,
+      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
+    }
+  }
+
+  constructor(private readonly c: Context) {}
 
   /** 置き場の最新の版か、一つの置き場のすべての版を返す。名前と符号で探せる。読んだ識別子と版を監査に残す。 */
   list(
@@ -36,8 +44,7 @@ export class InventoryLocationRepository {
       limit: number
     }>,
   ) {
-    return readCatalogRevisions<InventoryLocationCommand>(
-      this.c,
+    return this.c.var.revisions.read<InventoryLocationCommand>(
       {
         ...storage,
         predicate: (search) =>
@@ -53,26 +60,29 @@ export class InventoryLocationRepository {
    */
   async readVersions(ids: readonly string[]): Promise<Map<string, StoredInventoryLocation[]>> {
     if (ids.length === 0) return new Map()
-    const silent = { ...this.c, disclose: async () => {} }
+    const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const scope = sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`
     const rows: StoredInventoryLocation[] = []
     for (let offset = 0; ; offset += PAGE) {
-      const page = await readCatalogRevisions<InventoryLocationCommand>(
-        silent,
-        { ...storage, predicate: () => sql`0`, scope },
-        { offset, limit: PAGE, history: true },
-      )
+      const page = await this.c.var.revisions
+        .forActor(silent)
+        .read<InventoryLocationCommand>(
+          { ...storage, predicate: () => sql`0`, scope },
+          { offset, limit: PAGE, history: true },
+        )
       rows.push(...page)
-      if (page.length < PAGE) return groupVersions(rows)
+      if (page.length < PAGE) return inventoryLedgerRules.groupVersions(rows)
     }
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, locations, {
+    const loaded = await this.c.var.revisions.load(locations, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -80,14 +90,18 @@ export class InventoryLocationRepository {
   }
 
   save(location: InventoryLocationEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: location.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: InventoryLocationRepository.revisionOf(location),
+      key,
+      references,
+    })
   }
 
   /**
    * 置き場を全ての版ごと消し、消したことを同じバッチで監査に残す。入出庫の増減の行か棚卸が指す置き場は、triggerが削除を
    * 拒否する。
    */
-  delete(command: CatalogDeletionCommand) {
-    return deleteCatalogRecord(this.c, storage, command)
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, command)
   }
 }

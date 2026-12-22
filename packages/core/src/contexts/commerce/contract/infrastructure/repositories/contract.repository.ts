@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract/contracts"
 import {
@@ -5,22 +6,49 @@ import {
   type ContractEntity,
   type ContractSnapshot,
 } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: contractCatalogRevisions, target: "contract" }
 const parse = (row: { snapshot_json: string }) =>
   contractSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 export class ContractRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  static revisionOf(entity: ContractEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.expectedRevision,
+      name: entity.name,
+      reference: entity.reference,
+      counterparty_id: entity.counterpartyId,
+      counterparty_revision: entity.counterpartyRevision,
+      counterparty_name: entity.counterpartyName,
+      counterparty_role: entity.counterpartyRole,
+      kind: entity.kind,
+      consumer: entity.consumer,
+      formation: entity.formation,
+      concluded_on: entity.concludedOn,
+      starts_on: entity.startsOn,
+      ends_on: entity.endsOn,
+      renewal: entity.renewal,
+      termination_notice_days: entity.terminationNoticeDays,
+      pricing: entity.pricing,
+      pricing_note: entity.pricingNote,
+      obligations: entity.obligations,
+      terms: entity.terms,
+      documents: entity.documents,
+      status: entity.status,
+      termination: entity.termination,
+      change: entity.change,
+      reason: entity.reason,
+      deadline_on: entity.deadlineOn,
+    }
+  }
+
+  constructor(private readonly c: Context) {}
 
   /** `due_by` を指定すると、その日までに更新か終了の判断が要る有効な契約の最新版だけを返す。 */
   list(query: CatalogQuery & { due_by?: string }) {
-    return readCatalogRevisions<ContractSnapshot>(
-      this.c,
+    return this.c.var.revisions.read<ContractSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -35,11 +63,13 @@ export class ContractRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, contractCatalogRevisions, {
+    const loaded = await this.c.var.revisions.load(contractCatalogRevisions, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -47,6 +77,10 @@ export class ContractRepository {
   }
 
   save(contract: ContractEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: contract.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: ContractRepository.revisionOf(contract),
+      key,
+      references,
+    })
   }
 }

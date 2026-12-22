@@ -1,13 +1,17 @@
-import {
-  catalogDeletionCommandSchema,
-  type CatalogDeletionCommand,
-} from "@open-base/core/lib/validation/catalog-deletion.schema"
-import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
+import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-type Context = Readonly<{
-  targets: Pick<TargetRepository, "delete">
-  snapshots: Pick<TargetSnapshotRepository, "prepareDeleteForTarget">
+type Deps = Readonly<{
+  targetRepository: TargetRepository
+  targetSnapshotRepository: TargetSnapshotRepository
+}>
+
+type Props = Readonly<{
+  readonly id: string
+  readonly expected_revision: number
+  employeeId: string
 }>
 
 /**
@@ -16,12 +20,24 @@ type Context = Readonly<{
  * 今の責任者で、他の人の目標は無い目標として扱う。読んだ最新の版を前提にし、消したことは監査に残す。再送は無い目標と
  * して返す。
  */
-export async function deleteTarget(c: Context, input: CatalogDeletionCommand, employeeId: string) {
-  const command = catalogDeletionCommandSchema.parse(input)
-  const result = await c.targets.delete(command, employeeId, [
-    c.snapshots.prepareDeleteForTarget(command.id),
-  ])
-  if (result === "catalog_record_unavailable") return "target_unavailable"
-  if (typeof result === "string") return "target_revision_conflict"
-  return result
+export class DeleteTarget {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
+    const result = await this.deps.targetRepository.delete(command, props.employeeId, [
+      this.deps.targetSnapshotRepository.prepareDeleteForTarget(command.id),
+    ])
+    if (result === "catalog_record_unavailable") return "target_unavailable"
+    if (typeof result === "string") return "target_revision_conflict"
+    return result
+  }
 }

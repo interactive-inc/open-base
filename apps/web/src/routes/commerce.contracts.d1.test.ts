@@ -1,4 +1,4 @@
-import { drizzle } from "drizzle-orm/d1"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
@@ -10,7 +10,7 @@ async function setup() {
     "contract:read",
     "contract:write",
   ])
-  const attachments = new AttachmentAdapter({ var: { database: drizzle(api.db) } })
+  const attachments = new AttachmentAdapter(createContext(api.db))
   const upload = async (name: string, owner = api.person.accountId) => {
     const id = crypto.randomUUID()
     const reserved = await attachments.reserve({
