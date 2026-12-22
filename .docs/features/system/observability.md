@@ -17,6 +17,7 @@ permissions: []
 settings:
   - OPERATION_LOGS
   - OPERATION_METRICS
+  - ERROR_REPORTER
 laws:
   - AI推進法
   - GDPR
@@ -44,9 +45,19 @@ reviewed: 2026-12-19
 4. 内部 API の `request_id` で業務監査と `app_search_query` を照合する。検索の主な SELECT の読み取り行数が増えていれば、D1 の Insights で同時間帯の実行回数と負荷を確認し、匿名の再現データで実行計画を調べる。行数が安定している場合は Traces の `mcp.tool` と子処理の時間を比べる。
 5. 定期処理は `scheduled_operation` の schedule ごとに失敗と欠測を確認する。監査転送と外部保管先の照合はそれぞれ 5 分周期。連続 2 回の欠測、照合不一致、集計失敗を通知条件の候補にする。通知先と監視間隔は配備先で設定する。
 
+## 障害の原因を調べる
+
+5xx で終わる API の失敗は、`OPERATION_LOGS` の設定によらず `api_error` か `app_error` として実行ログに必ず残る。応答の本文の `request_id` は `X-Request-ID` と監査の要求の番号と同じなので、利用者から番号を聞けば記録を引ける。
+
+- `kind` は想定した失敗（`expected`）か想定外の例外（`unhandled`）。`route`、`method`、`status` で入口が分かる。
+- `errors` は例外と、その原因（`cause`）を外側から順に並べる。名前、識別子（`code`）、破られた制約の種類と列、検証に反した項目の場所と理由の種類、呼び出しの行を持つ。例外の本文、入力値、SQL の値、URL の実際の値は残さない。
+- 4xx は利用者に理由の識別子を返す通常の断りなので、障害として記録しない。
+
+`ERROR_REPORTER` に Service Binding の Worker を構成すると、同じ JSON を `POST` で渡す。障害の収集サービスへの変換と認証は受け手の Worker が持つ。渡せないときは `error_report_failed` を警告し、応答は変えない。保存済みの記録が検証に反した場合も、入力が途中の検査をすり抜けた場合も、区別せず `unhandled` として 500 で返す。
+
 ## 収集と費用
 
-`apps/web/wrangler.local.json` の observability、upload_source_maps、analytics_engine_datasets、logpush と vars の `OPERATION_LOGS=1` を配備先ごとに検討する。ローカル用の認証設定、DB、ホストは流用しない。ログとトレースの採取率は検証用に 1。運用時は件数と費用を測り、例えばトレースを 0.05 から始める。Issues とソースマップで未処理例外の場所を調べる。自動の起動ログは無効にし、クエリ文字列のマスキングを指定している。トレースの URL パス、SQL、例外、依存ライブラリの出力は配備前に疑似データで点検する。
+`apps/web/wrangler.local.json` の observability、upload_source_maps、analytics_engine_datasets、logpush と vars の `OPERATION_LOGS=1` を配備先ごとに検討する。ローカル用の認証設定、DB、ホストは流用しない。ログとトレースの採取率は検証用に 1。運用時は件数と費用を測り、例えばトレースを 0.05 から始める。API の例外は応答に変換するので Issues には出ない。API は前の節の記録で、定期処理などの未処理例外は Issues で調べる。場所の復元にはソースマップを使う。自動の起動ログは無効にし、クエリ文字列のマスキングを指定している。トレースの URL パス、SQL、例外、依存ライブラリの出力は配備前に疑似データで点検する。
 
 集計は `OPERATION_METRICS` のバインディングで有効になる。環境別にデータセットを分ける。index1 は api、mcp、query、cron、ingress の区分。blob1〜3 は操作、経路、結果。double1〜4 は時間（ミリ秒）、HTTP ステータス、読み取り行数、書き込み行数。該当しない数値は 0。ingress は入口拒否だけを数える。次の SQL は直近 1 時間を操作別に集計する。サンプリング補正後の推計値を監査件数に使わない。
 

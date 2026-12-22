@@ -20,6 +20,8 @@ export type Bindings = {
   OPERATION_METRICS?: AnalyticsEngineDataset
   OPERATION_LOGS?: string
   APP_OPERATION_LOGS?: string
+  // 5xxの例外を障害の収集先へ渡す Worker。未設定なら実行ログだけに残す。本文と入力値は渡さない。
+  ERROR_REPORTER?: { fetch(request: Request): Promise<Response> }
   APP_AUDIT_NOTIFY?: { fetch(request: Request): Promise<Response> }
   APP_AUDIT_ARCHIVE?: { fetch(request: Request): Promise<Response> }
   APP_AUDIT_PUBLIC_KEY?: string
