@@ -1,11 +1,10 @@
 /** /company/my-profile */
-import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/domain/definitions/is-canonical-employee-text.definition"
+import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
 import { UpdateEmployeePhone } from "@open-base/core/company/workforce/application/employees/update-employee-phone"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { EmployeeProfileRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee-profile.repository"
 import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
 import {
   CompanyAuthenticationRequiredError,
@@ -17,27 +16,26 @@ import {
   CompanyDatabaseUnavailableError,
 } from "@/lib/company/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization owner - 本人の人物表示と編集対象の版だけを読む
-export const GET = factory.createHandlers(async (context) => {
+export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
   if (actor === undefined) throw new CompanyAuthenticationRequiredError()
   if (actor.employeeId === null || !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID))
     throw new CompanyReadForbiddenError()
   if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
-  const effectiveOn = resolveCompanyBusinessDate({
+  const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
+  const effectiveOn = context.var.companyBusinessDate.resolve({
     now: (context.var.companyClock?.() ?? new Date()).toISOString(),
     timeZone: context.env.COMPANY_TIME_ZONE,
   })
   if (effectiveOn instanceof Error) throw new CompanyReadUnavailableError(effectiveOn)
-  const profile = await new EmployeeProfileSnapshotAdapter(context.env.DB).find({
+  const employeeProfileSnapshotAdapter = new EmployeeProfileSnapshotAdapter(c)
+  const profile = await employeeProfileSnapshotAdapter.find({
     employeeId: actor.employeeId,
     effectiveOn,
   })
@@ -51,17 +49,18 @@ export const GET = factory.createHandlers(async (context) => {
       },
       200,
     )
-  const employee = await new EmployeeRepository({
+  const employeeRepository = new EmployeeRepository({
     env: { DB: context.env.DB },
-    var: { database: context.var.database, auditContext: context.var.auditContext },
-  }).find({ id: actor.employeeId, asOf: effectiveOn })
+    var: context.var,
+  })
+  const employee = await employeeRepository.find({ id: actor.employeeId, asOf: effectiveOn })
   if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
   if (employee === null) throw new CompanyEmployeeNotFoundError()
   return context.json({ name: employee.officialName, phone: employee.phone, profile: null }, 200)
 })
 
 // @authorization owner - 本人のCompany連絡先だけを更新する
-export const PUT = factory.createHandlers(
+export const PUT = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
@@ -108,14 +107,16 @@ export const PUT = factory.createHandlers(
     const actor = context.var.companyActor
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
-    const result = await new UpdateEmployeePhone({
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
+    const employeeProfileRepository = new EmployeeProfileRepository(c)
+    const companyRevisionRepository = new OpenCompanyRevisions(c)
+    const updateEmployeePhone = new UpdateEmployeePhone(c, {
       actor,
-      repository: new EmployeeProfileRepository({
-        append: openCompanyRevisions({ database: context.env.DB }),
-        env: { DB: context.env.DB, COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE },
-      }),
+      employeeProfileRepository,
+      companyRevisionRepository,
       now: context.var.companyClock?.() ?? new Date(),
-    }).execute({
+    })
+    const result = await updateEmployeePhone.execute({
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })

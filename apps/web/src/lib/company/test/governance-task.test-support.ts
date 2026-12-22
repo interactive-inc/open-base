@@ -1,15 +1,14 @@
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { type Context, createContext } from "@open-base/core/lib/database/execution-context"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 公開Companyへの入社登録と責務規程を、両製品の実migrationへ作成する。 */
 export async function createGovernanceTaskTestContext(databaseOverride?: D1Database) {
@@ -33,12 +32,12 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
     JOIN company_account_employee_links link ON link.employee_id = employee.id ORDER BY employee.official_name`)
       .all<{ id: string; account_id: string }>()
   ).results.map((row) => ({
-    employeeId: restoreWorkforceId("employee", row.id),
+    employeeId: restoreOpaqueWorkforceId("employee", row.id),
     accountId: zAccountId.parse(row.account_id),
   }))
   const creator = people[0]
   if (creator === undefined) throw new Error("creator fixture is missing")
-  const date = resolveCompanyBusinessDate({
+  const date = new ResolveCompanyBusinessDateService().resolve({
     now: imported.clock.at.toISOString(),
     timeZone: "Asia/Tokyo",
   })
@@ -46,7 +45,7 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
   const base = {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision: 1,
-    effectiveFrom: restoreCalendarDate(date),
+    effectiveFrom: CalendarDateValue.restore(date),
     effectiveTo: null,
   }
   const resources: ResourceRevisionInput[] = [
@@ -154,10 +153,10 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
       scope: { scope_type: "amount", currency_code: "JPY", amount_field: "amount" },
     },
   }
-  const context: CompanyContext = {
+  const context = {
     env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo", NOW: imported.clock.at.toISOString() },
     var: {
-      database: drizzle(database),
+      ...createContext(database, () => imported.clock.at).var,
       auditContext: {
         requestId: "governance-test",
         clientName: "api",
@@ -165,6 +164,6 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
         externalRequestId: null,
       },
     },
-  }
+  } satisfies Context
   return { database, creator, people, resources, write, step, context, at: imported.clock.at }
 }

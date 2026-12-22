@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
@@ -7,7 +8,7 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { GET } from "@/routes/company.changes"
 import { GET as peopleGET } from "@/routes/company.people"
 import { GET as employeesGET } from "@/routes/company.employees"
@@ -17,7 +18,7 @@ import { CompanyChangeValue } from "@open-base/core/company/revision/domain/valu
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeFeedRepository } from "@open-base/core/company/revision/infrastructure/repositories/core/company-change-feed.repository"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const pageSchema = z.object({
   data: z.array(
@@ -176,7 +177,7 @@ test("原資料参照は正式revisionに残り、変更取得と再送判定に
   if (correction instanceof Error) throw correction
   expect(await repository.write(correction)).toMatchObject({ kind: "applied", replayed: false })
   expect(await repository.write(correction)).toMatchObject({ kind: "applied", replayed: true })
-  const page = await new CompanyChangeFeedRepository(f.database).list({
+  const page = await new CompanyChangeFeedRepository(createContext(f.database)).list({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     afterRevision: 0,
     afterType: null,
@@ -317,7 +318,7 @@ test("実際の人事発令と公開履歴の全改訂を再構築し、旧台�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "feed:retired",
   )
@@ -339,7 +340,11 @@ test("実際の人事発令と公開履歴の全改訂を再構築し、旧台�
   for (const iteration of Array.from({ length: 100 }, (_, index) => index)) {
     const response = await app.request(
       `/changes?${query.toString()}`,
-      { headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID } },
+      {
+        headers: {
+          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        },
+      },
       f.context.env,
     )
     expect(response.status).toBe(200)
@@ -414,7 +419,9 @@ test("独立consumerは変更feedで発見したIDだけから同じ会社版の
     .get("/employees", ...employeesGET)
     .get("/employments", ...employmentsGET)
     .get("/organization-snapshots", ...organizationSnapshotsGET)
-  const headers = { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID }
+  const headers = {
+    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+  }
   const env = f.context.env
   const fetchPage = async (query: URLSearchParams) => {
     const response = await app.request(`/changes?${query.toString()}`, { headers }, env)
@@ -453,7 +460,7 @@ test("独立consumerは変更feedで発見したIDだけから同じ会社版の
         {
           kind: "retired",
           employeeCode: "EMPLOYEE-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         "feed:retired-during-reconstruction",
       )

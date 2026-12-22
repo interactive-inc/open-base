@@ -21,11 +21,8 @@ export const GET = factory.createHandlers(
         filters: query.filters,
       })
       const response = toPublicAuditPage(page)
-      await new AuditTrail(c).appendSearchSucceeded(
-        query.filters,
-        query.limit,
-        response.data.length,
-      )
+      const auditTrail = new AuditTrail(c)
+      await auditTrail.appendSearchSucceeded(query.filters, query.limit, response.data.length)
       return c.json(response, 200)
     } catch (error) {
       throwAuditRouteError(error)

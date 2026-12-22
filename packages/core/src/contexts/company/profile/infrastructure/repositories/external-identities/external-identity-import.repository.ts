@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyAccountProfiles,
@@ -6,38 +7,38 @@ import {
 } from "@open-base/core/database/schema/company/profile/profiles"
 import { sql } from "drizzle-orm"
 import { journalChanges } from "@open-base/core/database/statements/company/revision/journal-changes"
-import { openPrincipalDirectory } from "@open-base/core/system/identity/interface/operations/open-principal-directory"
-import { openAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
-import { openSystemProvisionedIdentity } from "@open-base/core/system/identity/interface/operations/open-system-provisioned-identity"
-import { openSystemIdentityByEmail } from "@open-base/core/system/identity/interface/operations/open-system-identity-by-email"
-import { openRoleDirectory } from "@open-base/core/system/authorization/interface/operations/open-role-directory"
-import { openSystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/open-system-account-provisioning"
-import { openMachineAuthorization } from "@open-base/core/system/authorization/interface/operations/open-machine-authorization"
-import { openSystemActorAccountCoverage } from "@open-base/core/system/authorization/interface/operations/open-system-actor-account-coverage"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { openSystemIdentityAttachment } from "@open-base/core/system/attachment/interface/operations/open-system-identity-attachment"
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
-import { openCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { CompanyAccountEmployeeLinksReadAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
+import { OpenPrincipalDirectory } from "@open-base/core/system/identity/interface/operations/open-principal-directory"
+import { OpenAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
+import { SystemProvisionedIdentities } from "@open-base/core/system/identity/interface/queries/system-provisioned-identities"
+import { ReadSystemIdentityByEmail } from "@open-base/core/system/identity/interface/queries/read-system-identity-by-email"
+import { OpenRoleDirectory } from "@open-base/core/system/authorization/interface/operations/open-role-directory"
+import { OpenSystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/open-system-account-provisioning"
+import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
+import { CheckActorAccountCoverage } from "@open-base/core/system/authorization/interface/queries/check-actor-account-coverage"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { BuildIdentityAttachment } from "@open-base/core/system/attachment/interface/operations/build-identity-attachment"
+import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/interface/queries/authorize-identity-attachment"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import { OpenCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import type {
   ExternalIdentityImportEntity,
   ExternalIdentityImportItem,
 } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { type SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/ports/machine-actor"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import { drizzle } from "drizzle-orm/d1"
+import type { IdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
 const summarySchema = z
@@ -61,7 +62,6 @@ export type ExternalIdentityImportResult =
       organizationRevision: number
       replayed: boolean
     }>
-type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 type PreparedItem = Readonly<{
   kind: "prepared"
   outcome: "created" | "updated" | "skipped"
@@ -70,7 +70,7 @@ type PreparedItem = Readonly<{
   before: ReadonlyArray<D1PreparedStatement>
   after: ReadonlyArray<D1PreparedStatement>
 }>
-type ItemContext = Readonly<{
+type ItemInput = Readonly<{
   input: ExternalIdentityImportItem
   command: ExternalIdentityImportEntity
   actor: SystemMachineOperationActor
@@ -91,12 +91,12 @@ export class ExternalIdentityImportRepository {
     now: Date,
   ): Promise<ExternalIdentityImportResult> {
     try {
-      const effectiveOn = resolveCompanyBusinessDate({
+      const effectiveOn = new ResolveCompanyBusinessDateService().resolve({
         now: now.toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
       if (effectiveOn instanceof Error) return { kind: "unavailable", cause: effectiveOn }
-      const authorization = await openMachineAuthorization(this.c).prepare({
+      const authorization = await new AuthorizeMachineOperation(this.c).prepare({
         actor,
         resource: { type: "system:identity_provider", id: "oidc" },
         permissions: ["account:manage", "employee:write", "iam:write"],
@@ -106,23 +106,23 @@ export class ExternalIdentityImportRepository {
       if (authorization === "forbidden") return { kind: "forbidden" }
       const fingerprint = await command.fingerprint(actor.accountId)
       if (fingerprint instanceof Error) return { kind: "unavailable", cause: fingerprint }
-      const replay = await this.replay(command.props.commandId, fingerprint)
+      const replay = await this.replay(command.commandId, fingerprint)
       if (replay !== null) return replay
       // 同じ命令の同時送信は、最初の照会の後に他方が確定して版や対象が変わることがある。
       // 競合として返す前に受領を照会し直し、確定済みなら保存済みの結果を返す。
-      if ((await this.revision()) !== command.props.expectedRevision)
+      if ((await this.revision()) !== command.expectedRevision)
         return (
-          (await this.replay(command.props.commandId, fingerprint)) ?? {
+          (await this.replay(command.commandId, fingerprint)) ?? {
             kind: "conflict",
             reason: "organization_revision",
           }
         )
       const prepared: PreparedItem[] = []
-      for (const input of command.props.identities) {
+      for (const input of command.identities) {
         const item = await this.prepareItem({ input, command, actor, now, effectiveOn })
         if (item.kind !== "prepared")
           return item.kind === "conflict"
-            ? ((await this.replay(command.props.commandId, fingerprint)) ?? item)
+            ? ((await this.replay(command.commandId, fingerprint)) ?? item)
             : item
         prepared.push(item)
       }
@@ -131,7 +131,7 @@ export class ExternalIdentityImportRepository {
       )
       if (command.validateNewAccountEmails(newAccountEmails) instanceof Error)
         return (
-          (await this.replay(command.props.commandId, fingerprint)) ?? {
+          (await this.replay(command.commandId, fingerprint)) ?? {
             kind: "conflict",
             reason: "explicit_account_link_required",
           }
@@ -146,20 +146,17 @@ export class ExternalIdentityImportRepository {
       const database = this.c.env.DB
       if (resources.length > 0) {
         const change = CompanyChangeValue.create({
-          commandId: `external-identity:${command.props.commandId}`,
-          expectedRevision: command.props.expectedRevision,
+          commandId: `external-identity:${command.commandId}`,
+          expectedRevision: command.expectedRevision,
           actorAccountId: actor.accountId,
-          reason: command.props.reason,
+          reason: command.reason,
           recordedAt: now.getTime(),
           resources,
         })
         if (change instanceof Error) return { kind: "invalid", reason: "resources" }
-        const journal = await openCompanyResourceJournal({
-          database: drizzle(database),
-          d1: database,
-        }).prepare(change)
+        const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
         if (journal instanceof Error) return { kind: "unavailable", cause: journal }
-        const projection = await openCompanyWorkforceResourceProjection(database).prepare(
+        const projection = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
           change,
           journal.fingerprint,
         )
@@ -180,7 +177,7 @@ export class ExternalIdentityImportRepository {
             journalChanges.advanceImportRevision({
               organizationId,
               updatedAt: now.getTime(),
-              expectedRevision: command.props.expectedRevision,
+              expectedRevision: command.expectedRevision,
             }),
           ),
         )
@@ -197,7 +194,7 @@ export class ExternalIdentityImportRepository {
           sql`INSERT INTO ${companyExternalIdentityImports}
         (organization_id, command_id, fingerprint, organization_revision, result_json, recorded_at,
           actor_account_id, machine_credential_id, reason, expected_revision)
-        VALUES (${organizationId}, ${command.props.commandId}, ${fingerprint}, ${command.props.expectedRevision + 1}, ${JSON.stringify(summary)}, ${now.getTime()}, ${actor.accountId}, ${actor.credentialId}, ${command.props.reason}, ${command.props.expectedRevision})`,
+        VALUES (${organizationId}, ${command.commandId}, ${fingerprint}, ${command.expectedRevision + 1}, ${JSON.stringify(summary)}, ${now.getTime()}, ${actor.accountId}, ${actor.credentialId}, ${command.reason}, ${command.expectedRevision})`,
         ),
       )
       try {
@@ -205,16 +202,16 @@ export class ExternalIdentityImportRepository {
         if (written.length !== statements.length || written.some((part) => !part.success))
           return { kind: "unavailable", cause: new Error("external import batch failed") }
       } catch (cause) {
-        const concurrentReplay = await this.replay(command.props.commandId, fingerprint)
+        const concurrentReplay = await this.replay(command.commandId, fingerprint)
         if (concurrentReplay !== null) return concurrentReplay
-        if ((await this.revision()) !== command.props.expectedRevision)
+        if ((await this.revision()) !== command.expectedRevision)
           return { kind: "conflict", reason: "organization_revision" }
         return { kind: "unavailable", cause }
       }
       return {
         kind: "applied",
         summary,
-        organizationRevision: command.props.expectedRevision + 1,
+        organizationRevision: command.expectedRevision + 1,
         replayed: false,
       }
     } catch (cause) {
@@ -222,9 +219,9 @@ export class ExternalIdentityImportRepository {
     }
   }
 
-  private async prepareItem(context: ItemContext): Promise<PreparedItem | Failure> {
+  private async prepareItem(context: ItemInput): Promise<PreparedItem | Failure> {
     const input = context.input
-    const identityAdapter = openSystemProvisionedIdentity(this.c)
+    const identityAdapter = new SystemProvisionedIdentities(this.c)
     const current = await identityAdapter.find("oidc", input.subject)
     if (current instanceof Error) return { kind: "unavailable", cause: current }
     if (
@@ -272,23 +269,24 @@ export class ExternalIdentityImportRepository {
 
     const accountId = current?.accountId ?? input.accountId
     if (accountId === null) return { kind: "invalid", reason: "account" }
-    const account = await openAccountDirectory({ database: this.c.env.DB }).find(accountId)
+    const account = await new OpenAccountDirectory(this.c).find(accountId)
     if (account instanceof Error) return { kind: "unavailable", cause: account }
     if (account === null || account.status !== "active")
       return { kind: "conflict", reason: "account_inactive" }
-    const principal = await openPrincipalDirectory(this.c).find({ accountId })
+    const principal = await new OpenPrincipalDirectory(this.c).find({ accountId })
     if (principal instanceof Error) return { kind: "unavailable", cause: principal }
     if (principal !== null && principal.kind !== "human") return { kind: "forbidden" }
     // 足したログイン方法で対象の権限を得られるので、実行者が覆えない権限を持つAccountには足させない。
     // 新しいAccountへ付けるroleを実行者の権限内に限る規則と対称にし、保存のbatchでも確かめ直す。
-    const coverage = openSystemActorAccountCoverage({ database: this.c.env.DB })
+    const coverage = new CheckActorAccountCoverage(this.c)
     if (current === null) {
       const covered = await coverage.check(context.actor.accountId, accountId)
       if (covered instanceof Error) return { kind: "unavailable", cause: covered }
       if (!covered) return { kind: "forbidden" }
     }
-    const links = await new CompanyAccountEmployeeLinksReadAdapter({
-      env: { ...this.c.env, NOW: context.now.toISOString() },
+    const links = await new ReadCompanyAccountEmployeeLinks({
+      ...this.c,
+      var: { ...this.c.var, now: () => context.now },
     }).findMany({ accountIds: [accountId] })
     if (links instanceof Error) return { kind: "unavailable", cause: links }
     const currentLink = links[0]
@@ -300,13 +298,13 @@ export class ExternalIdentityImportRepository {
       WHERE resource_type = 'employee' AND employee_id = ${currentLink.employeeId} AND organization_id = ${organizationId}`,
     ).first<{ employee_id: string }>()
     if (link === null) return { kind: "conflict", reason: "unbound_workforce" }
-    const repository = openCompanyResources({ database: this.c.env.DB })
+    const repository = new ReadCompanyResources(this.c)
     const employees = await repository.findMany({
       organizationId,
       types: ["employee"],
       ids: [link.employee_id],
       effectiveOn: context.effectiveOn,
-      organizationRevision: context.command.props.expectedRevision,
+      organizationRevision: context.command.expectedRevision,
     })
     if (!employees.ok) return { kind: "unavailable", cause: employees.cause }
     const personId = employees.resources[0]?.readText("personId")
@@ -317,7 +315,7 @@ export class ExternalIdentityImportRepository {
       types: ["person"],
       ids: [personId],
       effectiveOn: context.effectiveOn,
-      organizationRevision: context.command.props.expectedRevision,
+      organizationRevision: context.command.expectedRevision,
     })
     if (!people.ok) return { kind: "unavailable", cause: people.cause }
     const person = people.resources[0]
@@ -328,9 +326,9 @@ export class ExternalIdentityImportRepository {
       WHERE organization_id = ${organizationId} AND resource_type = 'person' AND resource_id = ${person.id}`,
     ).first<number>("revision")
     if (latestRevision === null) return { kind: "conflict", reason: "person_period" }
-    const attachmentAdapter = openSystemIdentityAttachment(this.c)
     if (current === null) {
-      const canAttach = await attachmentAdapter.canAttach({
+      const authority = new AuthorizeIdentityAttachment(this.c)
+      const canAttach = await authority.canAttach({
         actorAccountId: context.actor.accountId,
         accountId,
         now: context.now,
@@ -344,7 +342,7 @@ export class ExternalIdentityImportRepository {
     ]
     const attachment =
       current === null
-        ? attachmentAdapter.prepare({
+        ? new BuildIdentityAttachment(this.c).statements({
             actorAccountId: context.actor.accountId,
             accountId,
             provider: "oidc",
@@ -398,30 +396,30 @@ export class ExternalIdentityImportRepository {
   }
 
   private async prepareNew(
-    context: ItemContext,
+    context: ItemInput,
     sourceDigest: string,
   ): Promise<PreparedItem | Failure> {
     const input = context.input
     if (input.newEmployee === null || input.initialRoleId === null)
       return { kind: "invalid", reason: "employment_and_role_required" }
-    const existingEmail = await openSystemIdentityByEmail(this.c).execute(input.email)
+    const existingEmail = await new ReadSystemIdentityByEmail(this.c).execute(input.email)
     if (existingEmail instanceof Error) return { kind: "unavailable", cause: existingEmail }
     if (existingEmail !== null)
       return { kind: "conflict", reason: "explicit_account_link_required" }
-    const roles = await openRoleDirectory(this.c).findMany()
+    const roles = await new OpenRoleDirectory(this.c).findMany()
     if (roles instanceof Error) return { kind: "unavailable", cause: roles }
     const role = roles.find(
       (candidate) => candidate.id === input.initialRoleId && candidate.resourceType === null,
     )
     if (role === undefined) return { kind: "invalid", reason: "initial_role" }
-    const canGrant = await openSystemAccountProvisioning(this.c).canGrantInitialRole(
+    const canGrant = await new OpenSystemAccountProvisioning(this.c).canGrantInitialRole(
       context.actor.accountId,
       role,
       context.now,
     )
     if (canGrant instanceof Error) return { kind: "unavailable", cause: canGrant }
     if (!canGrant) return { kind: "forbidden" }
-    const account = openSystemAccountProvisioning(this.c).prepare({
+    const account = new OpenSystemAccountProvisioning(this.c).prepare({
       actorAccountId: context.actor.accountId,
       provider: "oidc",
       subject: input.subject,
@@ -431,10 +429,10 @@ export class ExternalIdentityImportRepository {
       now: context.now,
     })
     if (account instanceof Error) return { kind: "unavailable", cause: account }
-    const employeeId = crypto.randomUUID()
-    const employmentId = crypto.randomUUID()
-    const personId = deterministicCompanyId("person", employeeId)
-    const effectiveFrom = restoreCalendarDate(input.newEmployee.hireDate)
+    const employeeId = this.c.var.uuid()
+    const employmentId = this.c.var.uuid()
+    const personId = companyId.generateCompanyId("person", employeeId)
+    const effectiveFrom = CalendarDateValue.restore(input.newEmployee.hireDate)
     const resources: ResourceRevisionInput[] = [
       {
         organizationId,
@@ -473,7 +471,7 @@ export class ExternalIdentityImportRepository {
       {
         organizationId,
         type: "account-employee-link",
-        id: deterministicCompanyId("account-link", employeeId),
+        id: companyId.generateCompanyId("account-link", employeeId),
         revision: 1,
         state: "active",
         effectiveFrom: context.effectiveOn < effectiveFrom ? effectiveFrom : context.effectiveOn,
@@ -531,11 +529,11 @@ export class ExternalIdentityImportRepository {
   }
 
   private audit(
-    context: ItemContext,
+    context: ItemInput,
     identityId: IdentityId,
     previousEmail: string | null,
   ): ReadonlyArray<D1PreparedStatement> | Error {
-    const event = createAuditEvent({
+    const event = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: context.actor.accountId,
       action: "company.external_identity.imported",
       targetType: "system:identity",
@@ -546,14 +544,14 @@ export class ExternalIdentityImportRepository {
       beforeJson: JSON.stringify({ email: previousEmail }),
       afterJson: JSON.stringify({ email: context.input.email, name: context.input.name }),
       metadataJson: JSON.stringify({
-        command_id: context.command.props.commandId,
+        command_id: context.command.commandId,
         source_revision: context.input.sourceRevision,
         machine_credential_id: context.actor.credentialId,
-        reason: context.command.props.reason,
+        reason: context.command.reason,
       }),
       occurredAt: context.now,
     })
-    return event instanceof Error ? event : openAuditWriter(this.c).prepareAppend(event)
+    return event instanceof Error ? event : new OpenAuditWriter(this.c).prepareAppend(event)
   }
 
   private async revision(): Promise<number | null> {

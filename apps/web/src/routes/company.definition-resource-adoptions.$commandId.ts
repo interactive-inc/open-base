@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { CompanyNotFoundError } from "@open-base/core/company/kernel/domain/errors"
-import { DefinitionResourceAdoptionReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/definitions/definition-resource-adoption-read.adapter"
+import { DefinitionResourceAdoptionReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/company-definitions/definition-resource-adoption-read.adapter"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -11,13 +11,10 @@ import {
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization service - Company管理者が旧台帳撤去後も定義の移行証跡を参照する
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ commandId: z.string().regex(/^\S{1,200}$/) }), (validation) => {
     if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
   }),
@@ -30,9 +27,13 @@ export const GET = factory.createHandlers(
     )
       throw new CompanyAccessDeniedError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
-    const record = await new DefinitionResourceAdoptionReadAdapter({
-      env: { DB: context.env.DB },
-    }).find(context.req.valid("param").commandId)
+    const definitionResourceAdoptionReadAdapter = new DefinitionResourceAdoptionReadAdapter({
+      env: { ...context.env, DB: context.env.DB },
+      var: context.var,
+    })
+    const record = await definitionResourceAdoptionReadAdapter.find(
+      context.req.valid("param").commandId,
+    )
     if (record instanceof Error) throw new CompanyReadUnavailableError(record)
     if (record === null)
       throw toHttpException(

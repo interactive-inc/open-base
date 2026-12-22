@@ -1,3 +1,4 @@
+import { setCompanyExecution } from "@/lib/company/test/company-execution.test-support"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
@@ -5,13 +6,13 @@ import {
   CompanyActorValue,
   type CompanyCapability,
 } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/iam/company-permission-key"
 import { POST as ORGANIZATION_POST } from "@/routes/company.organization-changes"
 import { POST as ACCOUNT_LINK_POST } from "@/routes/company.account-employee-links"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const linkedAccountId = "f3b9abc8-e975-4769-98eb-ffca70786ee5"
 const organizationManagerPermissions: CompanyPermissionKey[] = [
@@ -48,6 +49,7 @@ async function fixture() {
   }
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
+    setCompanyExecution(context, database)
     context.set(
       "companyActor",
       CompanyActorValue.restore({

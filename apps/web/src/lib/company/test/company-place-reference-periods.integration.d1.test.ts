@@ -1,6 +1,6 @@
 import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
 
 test.each(["legalEntity", "site", "unit"] as const)(
@@ -13,7 +13,9 @@ test.each(["legalEntity", "site", "unit"] as const)(
     const before = await f.saved()
     expect(
       await f.write({
-        resources: [{ ...f[kind], revision: 2, effectiveTo: restoreCalendarDate("2030-07-01") }],
+        resources: [
+          { ...f[kind], revision: 2, effectiveTo: CalendarDateValue.restore("2030-07-01") },
+        ],
         expectedRevision: 1,
       }),
     ).toMatchObject({ kind: "invalid" })
@@ -28,7 +30,7 @@ test.each(["legalEntity", "site", "unit"] as const)(
     const before = await f.saved()
     const resources = f.resources.map((resource) =>
       resource === f[kind]
-        ? { ...resource, effectiveFrom: restoreCalendarDate("2030-07-01") }
+        ? { ...resource, effectiveFrom: CalendarDateValue.restore("2030-07-01") }
         : resource,
     )
     expect(await f.write({ resources, expectedRevision: 0 })).toMatchObject({ kind: "invalid" })
@@ -104,14 +106,14 @@ test("法人の連続した版を参照でき、途中にある期間の空白�
     const f = await createCompanyPlaceTestContext()
     expect(
       await f.write({
-        resources: [{ ...f.legalEntity, effectiveTo: restoreCalendarDate("2030-07-01") }],
+        resources: [{ ...f.legalEntity, effectiveTo: CalendarDateValue.restore("2030-07-01") }],
         expectedRevision: 0,
       }),
     ).toMatchObject({ kind: "applied" })
     expect(
       await f.write({
         resources: [
-          { ...f.legalEntity, revision: 2, effectiveFrom: restoreCalendarDate(startsOn) },
+          { ...f.legalEntity, revision: 2, effectiveFrom: CalendarDateValue.restore(startsOn) },
         ],
         expectedRevision: 1,
       }),
@@ -125,7 +127,7 @@ test("法人の連続した版を参照でき、途中にある期間の空白�
 
 test("組織の連続した期間を勤務場所が参照し、訂正で空白を作れない", async () => {
   const f = await createCompanyPlaceTestContext()
-  const boundary = restoreCalendarDate("2030-07-01")
+  const boundary = CalendarDateValue.restore("2030-07-01")
   expect(
     await f.write({
       resources: [
@@ -146,7 +148,7 @@ test("組織の連続した期間を勤務場所が参照し、訂正で空白�
           ...f.unit,
           id: "0190005f-0000-7000-8000-0e0100000003",
           revision: 2,
-          effectiveFrom: restoreCalendarDate("2030-08-01"),
+          effectiveFrom: CalendarDateValue.restore("2030-08-01"),
         },
       ],
       expectedRevision: 1,
@@ -163,7 +165,7 @@ test("参照元と参照先を同じcommandで短縮・延長でき、再送で�
   const shortened = f.resources.map((resource) => ({
     ...resource,
     revision: 2,
-    effectiveTo: restoreCalendarDate("2030-07-01"),
+    effectiveTo: CalendarDateValue.restore("2030-07-01"),
   }))
   expect(await f.write({ resources: shortened, expectedRevision: 1 })).toMatchObject({
     kind: "applied",
@@ -192,7 +194,7 @@ test("参照元と参照先を同じcommandで短縮・延長でき、再送で�
 
 test("将来取消の後も過去の参照を保全し、閉鎖済み拠点の勤務場所を訂正できる", async () => {
   const f = await createCompanyPlaceTestContext()
-  const boundary = restoreCalendarDate("2030-07-01")
+  const boundary = CalendarDateValue.restore("2030-07-01")
   expect(await f.write({ resources: f.resources, expectedRevision: 0 })).toMatchObject({
     kind: "applied",
   })
@@ -210,7 +212,7 @@ test("将来取消の後も過去の参照を保全し、閉鎖済み拠点の�
   const before = await f.saved()
   expect(
     await f.write({
-      resources: [{ ...f.site, revision: 3, effectiveTo: restoreCalendarDate("2030-06-01") }],
+      resources: [{ ...f.site, revision: 3, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
       expectedRevision: 2,
     }),
   ).toMatchObject({ kind: "invalid" })
@@ -232,7 +234,7 @@ test("将来取消の後も過去の参照を保全し、閉鎖済み拠点の�
     const result = await f.repository.findMany({
       organizationId: f.common.organizationId,
       types: ["legal-entity", "site", "workplace"],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!result.ok) throw result.cause
     expect(result.resources).toHaveLength(date === "2030-06-30" ? 3 : 0)
@@ -241,7 +243,7 @@ test("将来取消の後も過去の参照を保全し、閉鎖済み拠点の�
 
 test("拠点の運営法人の変更は旧法人と新法人の各期間で検査する", async () => {
   const f = await createCompanyPlaceTestContext()
-  const boundary = restoreCalendarDate("2030-07-01")
+  const boundary = CalendarDateValue.restore("2030-07-01")
   expect(await f.write({ resources: f.resources, expectedRevision: 0 })).toMatchObject({
     kind: "applied",
   })
@@ -262,7 +264,7 @@ test("拠点の運営法人の変更は旧法人と新法人の各期間で検�
   expect(
     await f.write({
       resources: [
-        { ...f.legalEntity, revision: 3, effectiveTo: restoreCalendarDate("2030-06-01") },
+        { ...f.legalEntity, revision: 3, effectiveTo: CalendarDateValue.restore("2030-06-01") },
       ],
       expectedRevision: 2,
     }),

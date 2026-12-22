@@ -1,5 +1,5 @@
-import { zApplicationWorkflow } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { zApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import {
   loadSystemProcedure,
   parseSystemProcedureInputSchema,
@@ -92,7 +92,7 @@ export const PUT = factory.createHandlers(
       )
     }
     await validateApplicationWorkflowReferences(c, workflow)
-    const policy = createCompanyProcedureDecisionPolicy({
+    const policy = CompanyProcedureDecisionValue.create({
       approverRoles: currentPolicy.approverRoles,
       workflow,
       workflowRevision: body.expected_revision + 1,

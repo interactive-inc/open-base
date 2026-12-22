@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { zEmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id-validation.definition"
+import { zEmployeeId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
 
 // @authorization service - session を application service に渡して判定する
 export const POST = factory.createHandlers(

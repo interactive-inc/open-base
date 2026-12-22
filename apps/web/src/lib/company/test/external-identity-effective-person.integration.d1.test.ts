@@ -3,9 +3,9 @@ import { expect, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test.each([false, true])(
   "将来の人物改訂と過去会社版を保持して現在情報を同期する: 監査失敗=%s",
@@ -19,7 +19,7 @@ test.each([false, true])(
     })
     if (!people.ok || people.resources[0] === undefined) throw new Error("missing person")
     const person = people.resources[0]
-    const today = resolveCompanyBusinessDate({
+    const today = new ResolveCompanyBusinessDateService().resolve({
       now: c.clock.at.toISOString(),
       timeZone: "Asia/Tokyo",
     })
@@ -38,7 +38,7 @@ test.each([false, true])(
           {
             ...person.toProps(),
             revision: person.revision + future.revision,
-            effectiveFrom: restoreCalendarDate(future.date),
+            effectiveFrom: CalendarDateValue.restore(future.date),
             attributes: { ...person.attributes, officialName: future.name },
           },
         ],
@@ -52,7 +52,7 @@ test.each([false, true])(
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: ["person"],
         ids: [person.id],
-        effectiveOn: restoreCalendarDate(date),
+        effectiveOn: CalendarDateValue.restore(date),
         organizationRevision,
       })
       if (!result.ok) throw result.cause

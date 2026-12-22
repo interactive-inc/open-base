@@ -1,8 +1,27 @@
-import { ResolveActiveSystemAccountIdAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/resolve-active-system-account-id.adapter"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OpenAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
+import {
+  type AccountId,
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 
-export function resolveActiveSystemAccountId(
-  context: ConstructorParameters<typeof ResolveActiveSystemAccountIdAdapter>[0],
-  ...input: Parameters<ResolveActiveSystemAccountIdAdapter["resolveActiveSystemAccountId"]>
-): ReturnType<ResolveActiveSystemAccountIdAdapter["resolveActiveSystemAccountId"]> {
-  return new ResolveActiveSystemAccountIdAdapter(context).resolveActiveSystemAccountId(...input)
+/** Company の操作主体が active な canonical System Account かを確認する。 */
+export class ResolveActiveSystemAccountId {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  async execute(accountIdInput: string): Promise<AccountId | Error> {
+    const accountId = zAccountId.safeParse(accountIdInput)
+    if (!accountId.success) return new Error("canonical System Account ID is invalid")
+
+    const account = await new OpenAccountDirectory(this.c).find(accountId.data)
+    if (account instanceof Error) {
+      return new Error("failed to resolve canonical System Account", { cause: account })
+    }
+
+    return account?.status === "active"
+      ? accountId.data
+      : new Error("canonical System Account is not active")
+  }
 }

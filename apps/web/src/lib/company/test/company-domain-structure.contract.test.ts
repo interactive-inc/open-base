@@ -4,9 +4,7 @@ import { describe, expect, test } from "vitest"
 const bucketSuffixes: Readonly<Record<string, RegExp>> = {
   entities: /\.entity(?:\.test)?\.ts$/,
   values: /\.value(?:\.test)?\.ts$/,
-  catalogs: /\.catalog(?:\.test)?\.ts$/,
-  definitions: /\.definition(?:\.test)?\.ts$/,
-  policies: /\.policy(?:\.test)?\.ts$/,
+  services: /\.service(?:\.test)?\.ts$/,
 }
 
 const bucketNames = Object.keys(bucketSuffixes)

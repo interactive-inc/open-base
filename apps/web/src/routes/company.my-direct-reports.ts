@@ -6,14 +6,11 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { createFactory } from "hono/factory"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { companyFactory } from "@/lib/company/request-environment/factory"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization owner - 本人が現在管理する直属のCompany従業員だけを返す
-export const GET = factory.createHandlers(async (context) => {
+export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
   if (actor === undefined) throw new CompanyAuthenticationRequiredError()
   if (
@@ -32,11 +29,12 @@ export const GET = factory.createHandlers(async (context) => {
         ? {}
         : { NOW: context.var.companyClock().toISOString() }),
     },
-    var: { database: context.var.database, auditContext: context.var.auditContext },
+    var: context.var,
   }
-  const organization = await new ReadCanonicalOrganizationStateAdapter(
+  const readCanonicalOrganizationStateAdapter = new ReadCanonicalOrganizationStateAdapter(
     companyContext,
-  ).readCanonicalOrganizationState()
+  )
+  const organization = await readCanonicalOrganizationStateAdapter.readCanonicalOrganizationState()
   if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
 
   const reportIds = new Set(
@@ -44,7 +42,10 @@ export const GET = factory.createHandlers(async (context) => {
       .filter((relation) => relation.managerEmployeeId === actor.employeeId)
       .map((relation) => relation.employeeId),
   )
-  const employees = await new ReadCompanySnapshotEmployeesAdapter(companyContext).read({
+  const readCompanySnapshotEmployeesAdapter = new ReadCompanySnapshotEmployeesAdapter(
+    companyContext,
+  )
+  const employees = await readCompanySnapshotEmployeesAdapter.read({
     employeeIds: organization.employees
       .filter((employee) => employee.status === "ACTIVE" && reportIds.has(employee.employeeId))
       .map((employee) => employee.employeeId),

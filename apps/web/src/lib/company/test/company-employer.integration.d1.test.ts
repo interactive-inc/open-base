@@ -4,8 +4,8 @@ import { CompanyChangeValue } from "@open-base/core/company/revision/domain/valu
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { expect, test } from "vitest"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("雇用主の未記録を保持し、同じ会社版の法人と雇用を原子的に接続する", async () => {
   const f = await createCompanyEmployerTestContext()
@@ -72,7 +72,7 @@ test("退職後に法人を終了でき、退職の確定履歴から雇用主�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "employer:retire",
   )
@@ -146,7 +146,7 @@ test("退職訂正の期間が閉鎖済み法人を越える場合は全体を�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "employer:retire",
   )
@@ -165,13 +165,13 @@ test("退職訂正の期間が閉鎖済み法人を越える場合は全体を�
   const before = await f.persisted()
   const correction = {
     kind: "corrected" as const,
-    eventOn: restoreCalendarDate("2030-06-01"),
+    eventOn: CalendarDateValue.restore("2030-06-01"),
     correctsActionId: retired.action.id,
     reason: "Correct retirement",
     replacementAction: {
       kind: "retired" as const,
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-07-31"),
+      retirementOn: CalendarDateValue.restore("2030-07-31"),
     },
   }
   expect(await f.personnel(correction, "employer:correct")).toMatchObject({
@@ -199,7 +199,7 @@ test("退職訂正の期間が閉鎖済み法人を越える場合は全体を�
     {
       kind: "rehire",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-09-01"),
+      eventOn: CalendarDateValue.restore("2030-09-01"),
       employmentType: "FULL_TIME",
     },
     "employer:rehire",
@@ -251,12 +251,12 @@ test("休職と復職で雇用主と後続の将来変更を失わない", async
     {
       kind: "leave_started" as const,
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-07-01"),
+      eventOn: CalendarDateValue.restore("2030-07-01"),
     },
     {
       kind: "returned" as const,
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-08-01"),
+      eventOn: CalendarDateValue.restore("2030-08-01"),
     },
   ]) {
     const applied = await f.personnel(input, `employer:${input.kind}`)
@@ -291,7 +291,7 @@ test("別会社の法人、閲覧だけの権限、古い会社版を雇用主�
         ...f.legalEntity,
         id: "legal:foreign",
         organizationId: "01900060-0000-7000-8000-12268fccf2cc",
-        effectiveFrom: restoreCalendarDate(f.legalEntity.effectiveFrom),
+        effectiveFrom: CalendarDateValue.restore(f.legalEntity.effectiveFrom),
       },
     ],
   })

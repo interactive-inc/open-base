@@ -9,7 +9,7 @@ import * as employeeAwards from "@/routes/company.grade-award-archives.by-employ
 import * as definitions from "@/routes/company.definition-resource-adoptions.$commandId"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const administrator = CompanyActorValue.restore({
   accountId: "1227c813-1159-4405-9f5b-5e54df944b9a",
@@ -67,13 +67,13 @@ async function fixture() {
     .prepare(`INSERT INTO company_grade_award_archives VALUES
     ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'archive:one', '9e174baf-3240-4253-9cba-16bc3e431cca', ?1, 'c4b2bc70-8c0d-4dfe-8c44-cb303e75669d', 'Archive reason',
       '2030-01-01', 8, ?2, ?3, 100)`)
-    .bind("a".repeat(64), awardSource.props.digest, awardSource.props.sourceJson)
+    .bind("a".repeat(64), awardSource.digest, awardSource.sourceJson)
     .run()
   await database
     .prepare(`INSERT INTO company_definition_resource_adoptions VALUES
     ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'definition:one', 'grade', 'grade:one', 1, 'c4b2bc70-8c0d-4dfe-8c44-cb303e75669d', 'Adoption reason',
       9, '2030-01-01', ?1, ?2, 100)`)
-    .bind(definitionSource.props.digest, definitionSource.props.sourceJson)
+    .bind(definitionSource.digest, definitionSource.sourceJson)
     .run()
   const state: { actor: CompanyActorValue | undefined } = { actor: administrator }
   const app = new Hono<CompanyHttpEnvironment>()

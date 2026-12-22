@@ -5,10 +5,10 @@ import { describe, expect, test } from "vitest"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import type { CompanyResourceQuery } from "@open-base/core/company/revision/interface/ports/company-resources"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 const ORGANIZATION_ID = "01900000-0000-7000-8000-0000000000aa"
-const AUTUMN = restoreCalendarDate("2026-09-01")
+const AUTUMN = CalendarDateValue.restore("2026-09-01")
 
 /** 組織と改訂表と、その索引（作り直しを含む）だけを使う。参照整合の trigger を持たないので、版を直接置ける。 */
 const schema = splitSqlStatements(readSchemaSql("company.sql"))
@@ -145,7 +145,7 @@ describe("属性で絞る Company resource の照会", () => {
       await findIds(setup.repository, {
         ...link,
         accountLinkAccountIds: [uuid(9001)],
-        effectiveOn: restoreCalendarDate("2026-03-01"),
+        effectiveOn: CalendarDateValue.restore("2026-03-01"),
       }),
     ).toEqual(["link:moved@1"])
     expect(

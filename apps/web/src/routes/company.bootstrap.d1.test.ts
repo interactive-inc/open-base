@@ -1,4 +1,9 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
+import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
+import { type Context, createContext } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { POST as definitionsPOST } from "@/routes/company.definitions"
 import { CompanyResponsibilityJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-journal.adapter"
@@ -6,9 +11,9 @@ import { POST as organizationChangesPOST } from "@/routes/company.organization-c
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-resource-projection.adapter"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
-import { PersonnelActionCompletionPreparationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion-preparation.adapter"
-import { fingerprintPersonnelAction } from "@open-base/core/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion.adapter"
+import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
@@ -27,14 +32,12 @@ import { describe, expect, vi, test } from "vitest"
 import { hc } from "hono/client"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { drizzle } from "drizzle-orm/d1"
-import { DirectPersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
-import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { ApplyDirectPersonnelAction } from "@open-base/core/company/personnel/application/employee-lifecycle/apply-direct-personnel-action"
+import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 組織単位の作成要求の ID。 */
 const UNIT_REQUEST_ID = "6f0d3c2a-1b4e-4a7d-9c8e-5d2f1a0b3c41"
@@ -88,7 +91,10 @@ async function fixture() {
   const authorization: {
     organizationIds: string[]
     capabilities: ("company:admin" | "company:read")[]
-  } = { organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID], capabilities: ["company:admin"] }
+  } = {
+    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    capabilities: ["company:admin"],
+  }
   const environment = {
     DB: database,
     BOOTSTRAP_TOKEN: "company-bootstrap-test-token",
@@ -97,7 +103,7 @@ async function fixture() {
     AUDIT_HMAC_SECRET: "company-bootstrap-test-audit",
     COMPANY_TIME_ZONE: "Asia/Tokyo",
   }
-  const observedOn = resolveCompanyBusinessDate({
+  const observedOn = new ResolveCompanyBusinessDateService().resolve({
     now: clock.now.toISOString(),
     timeZone: environment.COMPANY_TIME_ZONE,
   })
@@ -112,7 +118,12 @@ async function fixture() {
       })
     })
     .use("*", async (context, next) => {
-      context.set("now", () => clock.now)
+      const execution = createContext(context.env.DB, () => clock.now)
+      context.set("now", execution.var.now)
+      context.set("database", execution.var.database)
+      context.set("wallTime", execution.var.wallTime)
+      context.set("uuid", execution.var.uuid)
+      context.set("revisions", execution.var.revisions)
       await next()
     })
     .post("/system/bootstrap", ...systemBootstrapPOST)
@@ -128,8 +139,8 @@ async function fixture() {
           capabilities: authorization.capabilities,
         }),
       )
+      context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
       context.set("companyClock", () => clock.now)
-      context.set("database", drizzle(database))
       context.set("auditContext", {
         requestId: "bootstrap-test",
         clientName: "api",
@@ -213,11 +224,11 @@ describe("Company bootstrap through System authentication", () => {
     const response = await f.post()
     expect(Number(response.status)).toBe(201)
     const created = responseSchema.parse(await response.json())
-    const employeeId = restoreWorkforceId("employee", created.employee_id)
-    const context: CompanyContext = {
+    const employeeId = restoreOpaqueWorkforceId("employee", created.employee_id)
+    const context: Context = {
       env: { ...f.environment, NOW: f.clock.now.toISOString() },
       var: {
-        database: drizzle(f.database),
+        ...createContext(f.database, () => f.clock.now).var,
         auditContext: {
           requestId: "bootstrap-lifecycle",
           clientName: "api",
@@ -226,7 +237,7 @@ describe("Company bootstrap through System authentication", () => {
         },
       },
     }
-    const revisions = await new EmployeeLifecycleAdapter(context).loadRevisions(employeeId)
+    const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
     if (revisions instanceof Error) throw revisions
     const code = await f.database
       .prepare(
@@ -244,18 +255,43 @@ describe("Company bootstrap through System authentication", () => {
       idempotencyKey: "bootstrap:end-assignment",
       expectedEmployeeRevision: revisions.employeeRevision,
       expectedOrganizationRevision: revisions.organizationRevision,
-      input: {
-        kind: "assignment_ended",
-        employeeCode: declaration.code,
-        eventOn: restoreCalendarDate(f.observedOn),
-        departmentCode: code,
-        assignmentType: "primary",
-      },
-    } satisfies Parameters<DirectPersonnelActionAdapter["apply"]>[0]
-    expect(await new DirectPersonnelActionAdapter(context).apply(command)).toMatchObject({
+      kind: "assignment_ended",
+      employeeCode: declaration.code,
+      eventOn: CalendarDateValue.restore(f.observedOn),
+      departmentCode: code,
+      assignmentType: "primary",
+    } satisfies Parameters<ApplyDirectPersonnelAction["execute"]>[0]
+    const authorize = async () => {
+      const tokenVersion = await f.database
+        .prepare("SELECT token_version FROM system_accounts WHERE id = ?1")
+        .bind(created.account_id)
+        .first<number>("token_version")
+      if (tokenVersion === null) throw new Error("missing bootstrap account")
+      const authorization = await new AuthorizeHumanOperation(createContext(f.database)).execute({
+        accountId: created.account_id,
+        tokenVersion,
+        sessionFamilyId: null,
+        permissions: ["employee:write"],
+        now: f.clock.now,
+      })
+      if (authorization instanceof Error) throw authorization
+      if (authorization === "forbidden")
+        throw new Error("bootstrap account cannot issue personnel action")
+      return createDirectPersonnelAction(context, authorization.assertions)
+    }
+    const stale = await authorize()
+    const before = await f.state()
+    await f.database
+      .prepare("UPDATE system_accounts SET token_version = token_version + 1 WHERE id = ?1")
+      .bind(created.account_id)
+      .run()
+    expect(await stale.execute(command)).toBeInstanceOf(CompanyForbiddenError)
+    expect(await f.state()).toEqual(before)
+    const authorized = await authorize()
+    expect(await authorized.execute(command)).toMatchObject({
       replayed: false,
     })
-    expect(await new DirectPersonnelActionAdapter(context).apply(command)).toMatchObject({
+    expect(await authorized.execute(command)).toMatchObject({
       replayed: true,
     })
     expect(
@@ -318,13 +354,20 @@ describe("Company bootstrap through System authentication", () => {
       organization_unit_id: original?.organization_unit_id,
     })
     const profile = await f.client.company.profile.$get(
-      { header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID }, query: {} },
+      {
+        header: {
+          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        },
+        query: {},
+      },
       { headers: f.headers },
     )
     expect(Number(profile.status)).toBe(200)
     const beforeConfirmation = await f.client.company.profile.$get(
       {
-        header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+        header: {
+          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        },
         query: { effective_on: declaration.hire_date },
       },
       { headers: f.headers },
@@ -347,7 +390,9 @@ describe("Company bootstrap through System authentication", () => {
     })
     const snapshot = await f.client.company["organization-snapshots"].$get(
       {
-        header: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+        header: {
+          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        },
         query: { as_of: f.observedOn },
       },
       { headers: f.headers },
@@ -565,7 +610,7 @@ describe("Company bootstrap through System authentication", () => {
 
   test.each(["organization", "profile"])("確認直後の%s変更も同じbatchで検出する", async (kind) => {
     const f = await fixture()
-    const adapter = new OrganizationResourceAdoptionSnapshotAdapter(f.database)
+    const adapter = new OrganizationResourceAdoptionSnapshotAdapter(createContext(f.database))
     const prepare = adapter.prepareGuard.bind(adapter)
     const interception = vi
       .spyOn(OrganizationResourceAdoptionSnapshotAdapter.prototype, "prepareGuard")
@@ -602,11 +647,11 @@ async function responsibilityLifecycleFixture() {
   const response = await f.post({ ...declaration, initial_responsibilities: ["PEOPLE_OPERATIONS"] })
   expect(Number(response.status)).toBe(201)
   const created = responseSchema.parse(await response.json())
-  const employeeId = restoreWorkforceId("employee", created.employee_id)
-  const context: CompanyContext = {
+  const employeeId = restoreOpaqueWorkforceId("employee", created.employee_id)
+  const context: Context = {
     env: { ...f.environment, NOW: f.clock.now.toISOString() },
     var: {
-      database: drizzle(f.database),
+      ...createContext(f.database, () => f.clock.now).var,
       auditContext: {
         requestId: "responsibility-lifecycle",
         clientName: "api",
@@ -621,13 +666,10 @@ async function responsibilityLifecycleFixture() {
     )
     .first<string>("code")
   if (code === null) throw new Error("root code missing")
-  const apply = async (
-    input: Parameters<DirectPersonnelActionAdapter["apply"]>[0]["input"],
-    key: string,
-  ) => {
-    const revisions = await new EmployeeLifecycleAdapter(context).loadRevisions(employeeId)
+  const apply = async (input: PersonnelActionInput, key: string) => {
+    const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
     if (revisions instanceof Error) throw revisions
-    return new DirectPersonnelActionAdapter(context).apply({
+    return createDirectPersonnelAction(context, []).execute({
       session: {
         accountId: zAccountId.parse(created.account_id),
         employeeId,
@@ -637,7 +679,7 @@ async function responsibilityLifecycleFixture() {
       idempotencyKey: key,
       expectedEmployeeRevision: revisions.employeeRevision,
       expectedOrganizationRevision: revisions.organizationRevision,
-      input,
+      ...input,
     })
   }
   const responsibilities = async () =>
@@ -658,9 +700,9 @@ async function responsibilityLifecycleFixture() {
       .bind(employeeId, responsibilityType)
       .first<string>("resource_id")
     if (id === null) throw new Error("public responsibility missing")
-    const history = await openCompanyResources({
-      database: f.database,
-    }).findEmploymentDependentHistory(
+    const history = await new ReadCompanyResources(
+      createContext(f.database),
+    ).findEmploymentDependentHistory(
       COMPANY_DEFAULT_ORGANIZATION_ID,
       (await f.state())?.revision ?? 0,
     )
@@ -710,7 +752,7 @@ async function responsibilityLifecycleFixture() {
     const snapshot = await repository.findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["responsibility-assignment"],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!snapshot.ok) throw snapshot.cause
     return snapshot.resources
@@ -743,7 +785,7 @@ test("人事担当の退職と訂正で責務の種類と終了日を保持す�
       {
         kind: "retired",
         employeeCode: declaration.code,
-        retirementOn: restoreCalendarDate(f.observedOn),
+        retirementOn: CalendarDateValue.restore(f.observedOn),
       },
       "responsibility:retire",
     ),
@@ -755,7 +797,7 @@ test("人事担当の退職と訂正で責務の種類と終了日を保持す�
     {
       kind: "retired",
       employeeCode: declaration.code,
-      retirementOn: restoreCalendarDate(f.observedOn),
+      retirementOn: CalendarDateValue.restore(f.observedOn),
     },
     "responsibility:retire",
   )
@@ -770,13 +812,13 @@ test("人事担当の退職と訂正で責務の種類と終了日を保持す�
   const corrected = await f.apply(
     {
       kind: "corrected",
-      eventOn: restoreCalendarDate(f.observedOn),
+      eventOn: CalendarDateValue.restore(f.observedOn),
       correctsActionId: retired.action.id,
       reason: "Confirm retirement date",
       replacementAction: {
         kind: "retired",
         employeeCode: declaration.code,
-        retirementOn: restoreCalendarDate(replacementOn),
+        retirementOn: CalendarDateValue.restore(replacementOn),
       },
     },
     "responsibility:correct",
@@ -802,7 +844,7 @@ test("部署責任者の終了は同じ部署の人事担当を終了しない",
         kind: "department_responsibility_ended",
         employeeCode: declaration.code,
         departmentCode: f.code,
-        eventOn: restoreCalendarDate(f.observedOn),
+        eventOn: CalendarDateValue.restore(f.observedOn),
       },
       "responsibility:missing-manager",
     ),
@@ -814,7 +856,7 @@ test("退職では在籍終了後の責任者予約も取消し、別種の責�
   const f = await responsibilityLifecycleFixture()
   const future = new Date(`${f.observedOn}T00:00:00Z`)
   future.setUTCDate(future.getUTCDate() + 1)
-  const futureOn = restoreCalendarDate(future.toISOString().slice(0, 10))
+  const futureOn = CalendarDateValue.restore(future.toISOString().slice(0, 10))
   expect(
     await f.apply(
       {
@@ -830,7 +872,7 @@ test("退職では在籍終了後の責任者予約も取消し、別種の責�
     {
       kind: "retired",
       employeeCode: declaration.code,
-      retirementOn: restoreCalendarDate(f.observedOn),
+      retirementOn: CalendarDateValue.restore(f.observedOn),
     },
     "responsibility:retire-future",
   )
@@ -844,7 +886,7 @@ test("退職では在籍終了後の責任者予約も取消し、別種の責�
     await f.apply(
       {
         kind: "corrected",
-        eventOn: restoreCalendarDate(f.observedOn),
+        eventOn: CalendarDateValue.restore(f.observedOn),
         correctsActionId: retired.action.id,
         reason: "Restore a confirmed appointment",
         replacementAction: {
@@ -876,7 +918,7 @@ test("部署責任者を終了しても先に任用された別種の責務を�
   const f = await responsibilityLifecycleFixture()
   const date = new Date(`${f.observedOn}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + 1)
-  const startsOn = restoreCalendarDate(date.toISOString().slice(0, 10))
+  const startsOn = CalendarDateValue.restore(date.toISOString().slice(0, 10))
   expect(
     await f.apply(
       {
@@ -889,7 +931,7 @@ test("部署責任者を終了しても先に任用された別種の責務を�
     ),
   ).toMatchObject({ replayed: false })
   date.setUTCDate(date.getUTCDate() + 1)
-  const endsOn = restoreCalendarDate(date.toISOString().slice(0, 10))
+  const endsOn = CalendarDateValue.restore(date.toISOString().slice(0, 10))
   expect(
     await f.apply(
       {
@@ -909,14 +951,14 @@ test("部署責任者を終了しても先に任用された別種の責務を�
 
 test("申請の実行準備も人事担当の責務を正しい種類で終了する", async () => {
   const f = await responsibilityLifecycleFixture()
-  const revisions = await new EmployeeLifecycleAdapter(f.context).loadRevisions(f.employeeId)
+  const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(f.employeeId)
   if (revisions instanceof Error) throw revisions
   const input = {
     kind: "retired",
     employeeCode: declaration.code,
-    retirementOn: restoreCalendarDate(f.observedOn),
-  } satisfies Parameters<DirectPersonnelActionAdapter["apply"]>[0]["input"]
-  const prepared = await new PersonnelActionCompletionPreparationAdapter(f.context).prepare({
+    retirementOn: CalendarDateValue.restore(f.observedOn),
+  } satisfies PersonnelActionInput
+  const prepared = await new PersonnelActionCompletionAdapter(f.context).prepare({
     session: {
       accountId: zAccountId.parse(f.accountId),
       employeeId: f.employeeId,
@@ -928,7 +970,10 @@ test("申請の実行準備も人事担当の責務を正しい種類で終了�
     requestedByEmployeeId: f.employeeId,
     expectedEmployeeRevision: revisions.employeeRevision,
     expectedOrganizationRevision: revisions.organizationRevision,
-    expectedPayloadFingerprint: await fingerprintPersonnelAction(f.employeeId, input),
+    expectedPayloadFingerprint: await new FingerprintPersonnelActionService().fingerprint(
+      f.employeeId,
+      input,
+    ),
   })
   expect(prepared).not.toBeInstanceOf(Error)
   if (prepared instanceof Error) throw prepared
@@ -947,20 +992,25 @@ test("初期化した責務を公開資格として解決し、確認前の資�
     .bind(resource.id)
     .first<string>("organization_unit_id")
   if (binding === null) throw new Error("organization missing")
-  const resolved = await new CompanyGovernanceAuthorityResolutionAdapter({
-    repository: f.repository,
-    readActiveAccountIds: async (ids) => new Set(ids.filter((id) => id === f.accountId)),
-  }).resolve({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-    asOf: restoreCalendarDate(f.observedOn),
-    subjectEmployeeId: null,
-    criteria: [
-      {
-        responsibilityCode: "PEOPLE_OPERATIONS",
-        scope: { scopeType: "organization-unit", scopeId: binding },
-      },
-    ],
-  })
+  const resolved = await new CompanyGovernanceAuthorityResolutionAdapter(
+    createContext(f.database),
+  ).resolve(
+    {
+      repository: f.repository,
+      readActiveAccountIds: async (ids) => new Set(ids.filter((id) => id === f.accountId)),
+    },
+    {
+      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      asOf: CalendarDateValue.restore(f.observedOn),
+      subjectEmployeeId: null,
+      criteria: [
+        {
+          responsibilityCode: "PEOPLE_OPERATIONS",
+          scope: { scopeType: "organization-unit", scopeId: binding },
+        },
+      ],
+    },
+  )
   expect(resolved).toMatchObject({
     kind: "resolved",
     resolution: { candidates: [{ employeeId: f.employeeId, accountId: f.accountId }] },
@@ -995,7 +1045,7 @@ test("公開責務の終了と再送が同じ期間台帳へ反映され、以�
     {
       kind: "department_responsibility_started",
       employeeCode: declaration.code,
-      eventOn: restoreCalendarDate(f.observedOn),
+      eventOn: CalendarDateValue.restore(f.observedOn),
       departmentCode: f.code,
     },
     "responsibility:public-manager",
@@ -1009,7 +1059,7 @@ test("公開責務の終了と再送が同じ期間台帳へ反映され、以�
       {
         kind: "department_responsibility_ended",
         employeeCode: declaration.code,
-        eventOn: restoreCalendarDate(endsOn),
+        eventOn: CalendarDateValue.restore(endsOn),
         departmentCode: f.code,
       },
       "responsibility:manager-ended",
@@ -1020,11 +1070,11 @@ test("公開責務の終了と再送が同じ期間台帳へ反映され、以�
 
 test("退職・訂正で公開責務と期間台帳を一緒に変更し、再入社だけでは復活させない", async () => {
   const f = await responsibilityLifecycleFixture()
-  const retirementOn = restoreCalendarDate(f.observedOn)
-  const correctedOn = restoreCalendarDate(
+  const retirementOn = CalendarDateValue.restore(f.observedOn)
+  const correctedOn = CalendarDateValue.restore(
     new Date(Date.parse(`${f.observedOn}T00:00:00Z`) + 86400000).toISOString().slice(0, 10),
   )
-  const after = restoreCalendarDate(
+  const after = CalendarDateValue.restore(
     new Date(Date.parse(`${f.observedOn}T00:00:00Z`) + 2 * 86400000).toISOString().slice(0, 10),
   )
   const retired = await f.apply(
@@ -1148,7 +1198,7 @@ test("責務の公開保存失敗では初期化を全取消し、同じ依頼�
 test("将来の責務予約に空白を残し、人事発令の終了で予約を失わない", async () => {
   const f = await responsibilityLifecycleFixture()
   const date = (days: number) =>
-    restoreCalendarDate(
+    CalendarDateValue.restore(
       new Date(Date.parse(`${f.observedOn}T00:00:00Z`) + days * 86400000)
         .toISOString()
         .slice(0, 10),
@@ -1211,7 +1261,7 @@ test("将来の責務予約に空白を残し、人事発令の終了で予約�
 test("人事発令の後で公開責務を編集した場合、過去発令の訂正で上書きしない", async () => {
   const f = await responsibilityLifecycleFixture()
   const date = (days: number) =>
-    restoreCalendarDate(
+    CalendarDateValue.restore(
       new Date(Date.parse(`${f.observedOn}T00:00:00Z`) + days * 86400000)
         .toISOString()
         .slice(0, 10),
@@ -1272,7 +1322,7 @@ test("人事発令の後で公開責務を編集した場合、過去発令の�
 test("期間台帳だけを変える人事発令を拒否し、復旧後に同じ依頼を保存できる", async () => {
   const f = await responsibilityLifecycleFixture()
   const before = await f.state()
-  const journal = new CompanyResponsibilityJournalAdapter(f.database)
+  const journal = new CompanyResponsibilityJournalAdapter(createContext(f.database))
   const prepare = journal.prepare.bind(journal)
   const interception = vi
     .spyOn(CompanyResponsibilityJournalAdapter.prototype, "prepare")
@@ -1284,7 +1334,7 @@ test("期間台帳だけを変える人事発令を拒否し、復旧後に同�
   const input = {
     kind: "retired" as const,
     employeeCode: declaration.code,
-    retirementOn: restoreCalendarDate(f.observedOn),
+    retirementOn: CalendarDateValue.restore(f.observedOn),
   }
   try {
     expect(await f.apply(input, "responsibility:private-half-write")).toBeInstanceOf(Error)
@@ -1302,7 +1352,7 @@ test.each(["responsibility", "authority-scope"] as const)(
   async (type) => {
     const f = await responsibilityLifecycleFixture()
     const source = await f.publicResource()
-    const end = restoreCalendarDate(
+    const end = CalendarDateValue.restore(
       new Date(Date.parse(`${f.observedOn}T00:00:00Z`) + 86400000).toISOString().slice(0, 10),
     )
     expect(
@@ -1318,7 +1368,7 @@ test.each(["responsibility", "authority-scope"] as const)(
     const definitions = await f.repository.findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: [type],
-      effectiveOn: restoreCalendarDate(f.observedOn),
+      effectiveOn: CalendarDateValue.restore(f.observedOn),
     })
     if (!definitions.ok) throw definitions.cause
     const id =

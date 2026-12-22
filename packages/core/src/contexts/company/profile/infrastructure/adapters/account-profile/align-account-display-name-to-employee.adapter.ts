@@ -1,9 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { accountEmployeeLinks } from "@open-base/core/database/schema/company/profile/account-employee-links"
 import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { and, eq, inArray } from "drizzle-orm"
-import type { DrizzleD1Database } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** Companyの既定organization。 */
 const DEFAULT_ORGANIZATION_ID = COMPANY_DEFAULT_ORGANIZATION_ID
@@ -13,9 +13,6 @@ type Props = Readonly<{
   officialName: string
   now: Date
 }>
-
-type AlignAccountDisplayNameToEmployeeAdapterContext = Pick<DrizzleD1Database, "select" | "update">
-type Context = AlignAccountDisplayNameToEmployeeAdapterContext
 
 /**
  * 従業員氏名を書く batch へ載せる、紐付きアカウントの表示名を同じ値へ揃えるステートメント。
@@ -44,7 +41,7 @@ export class AlignAccountDisplayNameToEmployeeAdapter {
    * （職員詳細 PUT・従業員名簿 PUT・アカウント発行）の zod / NameValue が済ませている前提とする。
    */
   buildAlignment(props: Props) {
-    return this.c
+    return this.c.var.database
       .update(companyAccountProfiles)
       .set({ displayName: props.officialName, updatedAt: props.now.getTime() })
       .where(
@@ -52,7 +49,7 @@ export class AlignAccountDisplayNameToEmployeeAdapter {
           eq(companyAccountProfiles.organizationId, DEFAULT_ORGANIZATION_ID),
           inArray(
             companyAccountProfiles.accountId,
-            this.c
+            this.c.var.database
               .select({ accountId: accountEmployeeLinks.accountId })
               .from(accountEmployeeLinks)
               .where(eq(accountEmployeeLinks.employeeId, props.employeeId)),

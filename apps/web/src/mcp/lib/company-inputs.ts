@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { companyResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { evidenceReference, numericText } from "@/mcp/lib/tool-inputs"
 
 const identifier = z.string().regex(/^\S{1,255}$/)

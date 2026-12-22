@@ -1,10 +1,9 @@
 import { CompanyChangeFeedRepository } from "@open-base/core/company/revision/infrastructure/repositories/core/company-change-feed.repository"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyChangeCursorValue } from "@open-base/core/company/revision/domain/values/company-change-cursor.value"
-import { companyResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { redactCompanyResourceReasons } from "@/lib/company/readers/redact-company-resource-reasons"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -13,14 +12,12 @@ import {
   CompanyQueryInvalidError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const factory = createFactory<CompanyHttpEnvironment>()
-
 // @authorization service - 資源ごとの閲覧資格で変更理由・証跡を絞って取得する
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({ "x-company-organization-id": z.string().regex(/^\S{1,255}$/) }),
@@ -61,15 +58,19 @@ export const GET = factory.createHandlers(
     if (visibleTypes.length === 0) throw new CompanyAccessDeniedError()
     const cursor = CompanyChangeCursorValue.restore(query.cursor, organizationId)
     if (cursor instanceof Error) throw new CompanyQueryInvalidError(cursor)
-    if (cursor.props.type !== null && !visibleTypes.includes(cursor.props.type))
+    if (cursor.type !== null && !visibleTypes.includes(cursor.type))
       throw new CompanyQueryInvalidError(new Error("Cursor resource type is not visible"))
-    const page = await new CompanyChangeFeedRepository(context.env.DB).list({
+    const companyChangeFeedRepository = new CompanyChangeFeedRepository({
+      env: { ...context.env, DB: context.env.DB },
+      var: context.var,
+    })
+    const page = await companyChangeFeedRepository.list({
       organizationId,
       visibleTypes,
-      afterRevision: cursor.props.revision,
-      afterType: cursor.props.type,
-      afterId: cursor.props.id,
-      afterResourceRevision: cursor.props.resourceRevision,
+      afterRevision: cursor.revision,
+      afterType: cursor.type,
+      afterId: cursor.id,
+      afterResourceRevision: cursor.resourceRevision,
       throughRevision: query.through_revision ?? null,
       limit: query.limit,
     })

@@ -1,22 +1,22 @@
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
-import { drizzle } from "drizzle-orm/d1"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 const common = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
   revision: 1,
   state: "active" as const,
-  effectiveFrom: restoreCalendarDate("2030-01-01"),
+  effectiveFrom: CalendarDateValue.restore("2030-01-01"),
   effectiveTo: null,
 }
 const responsibility: ResourceRevisionInput = {
@@ -294,7 +294,7 @@ test.each([responsibility, body])(
     const before = await f.saved()
     expect(
       await f.write(
-        [{ ...definition, revision: 2, effectiveTo: restoreCalendarDate("2030-07-01") }],
+        [{ ...definition, revision: 2, effectiveTo: CalendarDateValue.restore("2030-07-01") }],
         1,
       ),
     ).toMatchObject({ kind: "invalid" })
@@ -312,7 +312,13 @@ test.each([...references])(
     const before = await f.saved()
     expect(
       await f.write(
-        [{ ...reference.target, revision: 2, effectiveTo: restoreCalendarDate("2030-07-01") }],
+        [
+          {
+            ...reference.target,
+            revision: 2,
+            effectiveTo: CalendarDateValue.restore("2030-07-01"),
+          },
+        ],
         1,
       ),
     ).toMatchObject({ kind: "invalid" })
@@ -322,7 +328,7 @@ test.each([...references])(
       await fresh.write(
         [
           ...reference.prerequisites,
-          { ...reference.target, effectiveFrom: restoreCalendarDate("2030-07-01") },
+          { ...reference.target, effectiveFrom: CalendarDateValue.restore("2030-07-01") },
           reference.dependent,
         ],
         0,
@@ -335,14 +341,14 @@ test.each([...references])(
 test("将来取消した任用の過去も保全し、定義と任用は同じcommandで終了できる", async () => {
   const f = await fixture()
   expect(await f.write([responsibility, body, assignment], 0)).toMatchObject({ kind: "applied" })
-  const endsOn = restoreCalendarDate("2030-07-01")
+  const endsOn = CalendarDateValue.restore("2030-07-01")
   expect(
     await f.write([{ ...assignment, revision: 2, state: "void", effectiveFrom: endsOn }], 1),
   ).toMatchObject({ kind: "applied" })
   const before = await f.saved()
   expect(
     await f.write(
-      [{ ...responsibility, revision: 2, effectiveTo: restoreCalendarDate("2030-06-01") }],
+      [{ ...responsibility, revision: 2, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
       2,
     ),
   ).toMatchObject({ kind: "invalid" })
@@ -363,7 +369,7 @@ test("将来取消した任用の過去も保全し、定義と任用は同じco
     const read = await f.repository.findMany({
       organizationId: common.organizationId,
       types: ["responsibility", "collective-body", "responsibility-assignment"],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!read.ok) throw read.cause
     expect(read.resources).toHaveLength(date === "2030-06-30" ? 3 : 0)
@@ -372,7 +378,7 @@ test("将来取消した任用の過去も保全し、定義と任用は同じco
 
 test("連続する定義の版をまたぐ任用を許可し、訂正で開く空白と別組織の定義を拒否する", async () => {
   const f = await fixture()
-  const boundary = restoreCalendarDate("2030-07-01")
+  const boundary = CalendarDateValue.restore("2030-07-01")
   expect(await f.write([{ ...responsibility, effectiveTo: boundary }, body], 0)).toMatchObject({
     kind: "applied",
   })
@@ -383,7 +389,7 @@ test("連続する定義の版をまたぐ任用を許可し、訂正で開く�
   const before = await f.saved()
   expect(
     await f.write(
-      [{ ...responsibility, revision: 3, effectiveTo: restoreCalendarDate("2030-06-01") }],
+      [{ ...responsibility, revision: 3, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
       3,
     ),
   ).toMatchObject({ kind: "invalid" })
@@ -415,7 +421,7 @@ test("任用と定義の同時短縮は入力順に依存せず、保存済み�
   const ended = [responsibility, body, assignment].map((resource) => ({
     ...resource,
     revision: 2,
-    effectiveTo: restoreCalendarDate("2030-07-01"),
+    effectiveTo: CalendarDateValue.restore("2030-07-01"),
   }))
   expect(await f.write(ended, 1)).toMatchObject({ kind: "applied" })
   const saved = await f.saved()
@@ -432,7 +438,7 @@ test("既存の期間不整合ではmigrationが停止し、制約と履歴を�
   const f = await fixture(schema.slice(0, start))
   const database = f.database
   const resources = [
-    { ...responsibility, effectiveTo: restoreCalendarDate("2030-07-01") },
+    { ...responsibility, effectiveTo: CalendarDateValue.restore("2030-07-01") },
     body,
     assignment,
   ]
@@ -447,10 +453,7 @@ test("既存の期間不整合ではmigrationが停止し、制約と履歴を�
     recordedAt: Date.parse("2030-06-01T00:00:00Z"),
   })
   if (legacy instanceof Error) throw legacy
-  const journal = await openCompanyResourceJournal({
-    database: drizzle(database),
-    d1: database,
-  }).prepare(legacy)
+  const journal = await new OpenCompanyResourceJournal(createContext(database)).prepare(legacy)
   if (journal instanceof Error) throw journal
   await database.batch([...journal.statements, journal.commit])
   const history = (

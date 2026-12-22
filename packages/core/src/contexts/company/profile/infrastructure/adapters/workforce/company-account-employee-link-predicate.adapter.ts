@@ -1,8 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL, type SQLWrapper } from "drizzle-orm"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
-type Context = Readonly<{ asOf: CalendarDate } | { now: Date; timeZone: string | undefined }>
+type MatchDate = Readonly<{ asOf: CalendarDate } | { now: Date; timeZone: string | undefined }>
 
 /** Account対応を公開履歴の指定時点から解決する。 */
 export class CompanyAccountEmployeeLinkPredicateAdapter {
@@ -10,13 +11,16 @@ export class CompanyAccountEmployeeLinkPredicateAdapter {
     Object.freeze(this)
   }
 
-  matches(columns: Readonly<{ accountId: SQLWrapper; employeeId: SQLWrapper }>): SQL {
+  matches(
+    date: MatchDate,
+    columns: Readonly<{ accountId: SQLWrapper; employeeId: SQLWrapper }>,
+  ): SQL {
     const asOf =
-      "asOf" in this.c
-        ? this.c.asOf
-        : resolveCompanyBusinessDate({
-            now: this.c.now.toISOString(),
-            timeZone: this.c.timeZone,
+      "asOf" in date
+        ? date.asOf
+        : new ResolveCompanyBusinessDateService().resolve({
+            now: date.now.toISOString(),
+            timeZone: date.timeZone,
           })
     if (asOf instanceof Error) throw asOf
     return sql`EXISTS (SELECT 1 FROM company_account_employee_resource_bindings effective_link

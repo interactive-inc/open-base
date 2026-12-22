@@ -17,13 +17,14 @@ export const GET = factory.createHandlers(
     const { eventId } = c.req.valid("param")
     try {
       const detail = await createCompanyAuditEventAdapter(c).findByEventId(eventId)
+      const auditTrail = new AuditTrail(c)
       if (detail === null) {
-        await new AuditTrail(c).appendReadSucceeded(eventId, 0)
+        await auditTrail.appendReadSucceeded(eventId, 0)
         throw auditEventNotFound()
       }
 
       const response = toPublicAuditDetail(detail)
-      await new AuditTrail(c).appendReadSucceeded(eventId, 1)
+      await auditTrail.appendReadSucceeded(eventId, 1)
       return c.json(response, 200)
     } catch (error) {
       throwAuditRouteError(error)

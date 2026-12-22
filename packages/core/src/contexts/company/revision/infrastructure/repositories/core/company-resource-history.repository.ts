@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
@@ -10,9 +11,9 @@ import {
   type CompanyJsonObject,
 } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeRecordEntity } from "@open-base/core/company/revision/domain/entities/company-change-record.entity"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 
 type Query = Readonly<{
   organizationId: string
@@ -25,21 +26,19 @@ type Query = Readonly<{
 
 const resourceRowSchema = z.object({ attributes_json: z.string() })
 
-type Context = D1Database
-
 /** 一資源の全revisionを、指定した会社版を超えない位置で順に取得する。 */
 export class CompanyResourceHistoryRepository {
   constructor(private readonly c: Context) {}
 
   async list(query: Query) {
     try {
-      const pages = await this.c.batch([
+      const pages = await this.c.env.DB.batch([
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT revision FROM ${companyOrganizations} WHERE id = ${query.organizationId}`,
         ),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT organization_revision, resource_type, resource_id, revision,
             command_id, actor_account_id, reason, evidence_references_json, corrects_revision,
             state, effective_from, effective_to, recorded_at, attributes_json
@@ -59,7 +58,7 @@ export class CompanyResourceHistoryRepository {
       if (throughRevision > currentRevision) return new CompanySnapshotRevisionError()
 
       const records: Array<{
-        change: CompanyChangeRecordEntity["props"]
+        change: CompanyChangeRecordEntity
         resource: ReturnType<ResourceRevisionValue["toProps"]>
       }> = []
       for (const row of z.array(z.unknown()).parse(pages[1]?.results)) {
@@ -71,19 +70,17 @@ export class CompanyResourceHistoryRepository {
           return new Error("Invalid Company resource attributes")
         const resource = ResourceRevisionValue.create({
           organizationId: query.organizationId,
-          type: change.props.resource_type,
-          id: change.props.resource_id,
-          revision: change.props.revision,
-          state: change.props.state,
-          effectiveFrom: restoreCalendarDate(change.props.effective_from),
+          type: change.resource_type,
+          id: change.resource_id,
+          revision: change.revision,
+          state: change.state,
+          effectiveFrom: CalendarDateValue.restore(change.effective_from),
           effectiveTo:
-            change.props.effective_to === null
-              ? null
-              : restoreCalendarDate(change.props.effective_to),
+            change.effective_to === null ? null : CalendarDateValue.restore(change.effective_to),
           attributes: attributes as CompanyJsonObject,
         })
         if (resource instanceof Error) return resource
-        records.push({ change: change.props, resource: resource.toProps() })
+        records.push({ change: change, resource: resource.toProps() })
       }
       const hasMore = records.length > query.limit
       const data = records.slice(0, query.limit)

@@ -6,7 +6,7 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET } from "@/routes/company.employments"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 元の雇用を変えず、公開APIから雇用主を確認するための会社を作る。 */
 export async function createCompanyEmployerTestContext(databaseOverride?: D1Database) {
@@ -77,7 +77,11 @@ export async function createCompanyEmployerTestContext(databaseOverride?: D1Data
     if (revision !== undefined) query.set("organization_revision", String(revision))
     const response = await app.request(
       `/employments?${query.toString()}`,
-      { headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID } },
+      {
+        headers: {
+          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        },
+      },
       f.context.env,
     )
     expect(response.status).toBe(200)

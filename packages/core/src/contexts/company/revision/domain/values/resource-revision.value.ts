@@ -1,11 +1,11 @@
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
-  companyResourceTypes,
   type CompanyResourceType,
-} from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
-import { isCanonicalCompanyResourceAttributes } from "@open-base/core/company/revision/domain/definitions/is-canonical-company-resource-attributes.definition"
+  companyResourceTypes,
+} from "@open-base/core/company/revision/lib/company-resource-type"
+import { isCanonicalCompanyResourceAttributes } from "@open-base/core/company/revision/lib/company-resource-attributes"
 
 export type CompanyResourceState = "active" | "void"
 export type CompanyJson =
@@ -27,8 +27,66 @@ export type ResourceRevisionInput = Readonly<{
   effectiveTo: CalendarDate | null
   attributes: CompanyJsonObject
 }>
+type Props = ResourceRevisionInput
 
 export class ResourceRevisionValue {
+  static isIdentifier(value: string): boolean {
+    return (
+      typeof value === "string" &&
+      value.length >= 1 &&
+      value.length <= 255 &&
+      value.trim() === value &&
+      !/\s/.test(value)
+    )
+  }
+
+  private static isCompanyJson(value: unknown, depth = 0): value is CompanyJson {
+    if (depth > 20) return false
+    if (value === null || typeof value === "boolean" || typeof value === "string") return true
+    if (typeof value === "number") return Number.isFinite(value)
+    if (Array.isArray(value)) {
+      return (
+        value.length <= 1_000 &&
+        value.every((item) => ResourceRevisionValue.isCompanyJson(item, depth + 1))
+      )
+    }
+    if (typeof value !== "object") return false
+
+    const entries = Object.entries(value)
+    return (
+      entries.length <= 1_000 &&
+      entries.every(
+        (entry) =>
+          entry[0].length >= 1 &&
+          entry[0].length <= 255 &&
+          ResourceRevisionValue.isCompanyJson(entry[1], depth + 1),
+      )
+    )
+  }
+
+  private static freezeCompanyJson(this: void, value: CompanyJson): CompanyJson {
+    if (ResourceRevisionValue.isCompanyJsonArray(value))
+      return Object.freeze(value.map(ResourceRevisionValue.freezeCompanyJson))
+    if (value !== null && typeof value === "object")
+      return ResourceRevisionValue.freezeCompanyJsonObject(value)
+    return value
+  }
+
+  private static isCompanyJsonArray(value: CompanyJson): value is ReadonlyArray<CompanyJson> {
+    return Array.isArray(value)
+  }
+
+  private static freezeCompanyJsonObject(value: CompanyJsonObject): CompanyJsonObject {
+    return Object.freeze(
+      Object.fromEntries(
+        Object.entries(value).map((entry) => [
+          entry[0],
+          ResourceRevisionValue.freezeCompanyJson(entry[1]),
+        ]),
+      ),
+    )
+  }
+
   readonly organizationId: string
   readonly type: CompanyResourceType
   readonly id: string
@@ -38,7 +96,7 @@ export class ResourceRevisionValue {
   readonly effectiveTo: CalendarDate | null
   readonly attributes: CompanyJsonObject
 
-  private constructor(props: ResourceRevisionInput) {
+  private constructor(props: Props) {
     this.organizationId = props.organizationId
     this.type = props.type
     this.id = props.id
@@ -46,7 +104,7 @@ export class ResourceRevisionValue {
     this.state = props.state
     this.effectiveFrom = props.effectiveFrom
     this.effectiveTo = props.effectiveTo
-    this.attributes = freezeCompanyJsonObject(props.attributes)
+    this.attributes = ResourceRevisionValue.freezeCompanyJsonObject(props.attributes)
     Object.freeze(this)
   }
 
@@ -58,7 +116,10 @@ export class ResourceRevisionValue {
       (props.state !== "active" && props.state !== "void")
     )
       return new CompanyResourceValidationError("invalid_resource")
-    if (!isCompanyIdentifier(props.organizationId) || !isCompanyIdentifier(props.id)) {
+    if (
+      !ResourceRevisionValue.isIdentifier(props.organizationId) ||
+      !ResourceRevisionValue.isIdentifier(props.id)
+    ) {
       return new CompanyResourceValidationError("invalid_identifier")
     }
     if (
@@ -70,9 +131,9 @@ export class ResourceRevisionValue {
       return new CompanyResourceValidationError("invalid_revision")
     }
     if (
-      !isCalendarDate(props.effectiveFrom) ||
+      !CalendarDateValue.isValid(props.effectiveFrom) ||
       (props.effectiveTo !== null &&
-        (!isCalendarDate(props.effectiveTo) || props.effectiveTo <= props.effectiveFrom))
+        (!CalendarDateValue.isValid(props.effectiveTo) || props.effectiveTo <= props.effectiveFrom))
     ) {
       return new CompanyResourceValidationError("invalid_period")
     }
@@ -80,7 +141,7 @@ export class ResourceRevisionValue {
       !props.attributes ||
       Array.isArray(props.attributes) ||
       typeof props.attributes !== "object" ||
-      !isCompanyJson(props.attributes)
+      !ResourceRevisionValue.isCompanyJson(props.attributes)
     ) {
       return new CompanyResourceValidationError("invalid_attributes")
     }
@@ -93,10 +154,6 @@ export class ResourceRevisionValue {
 
   static isType(value: string): value is CompanyResourceType {
     return companyResourceTypes.some((type) => type === value)
-  }
-
-  static isIdentifier(value: string): boolean {
-    return isCompanyIdentifier(value)
   }
 
   toProps(): ResourceRevisionInput {
@@ -143,48 +200,4 @@ export class ResourceRevisionValue {
       ? value
       : undefined
   }
-}
-
-function isCompanyIdentifier(value: string): boolean {
-  return (
-    typeof value === "string" &&
-    value.length >= 1 &&
-    value.length <= 255 &&
-    value.trim() === value &&
-    !/\s/.test(value)
-  )
-}
-
-function isCompanyJson(value: unknown, depth = 0): value is CompanyJson {
-  if (depth > 20) return false
-  if (value === null || typeof value === "boolean" || typeof value === "string") return true
-  if (typeof value === "number") return Number.isFinite(value)
-  if (Array.isArray(value)) {
-    return value.length <= 1_000 && value.every((item) => isCompanyJson(item, depth + 1))
-  }
-  if (typeof value !== "object") return false
-
-  const entries = Object.entries(value)
-  return (
-    entries.length <= 1_000 &&
-    entries.every(
-      ([key, item]) => key.length >= 1 && key.length <= 255 && isCompanyJson(item, depth + 1),
-    )
-  )
-}
-
-function freezeCompanyJson(value: CompanyJson): CompanyJson {
-  if (isCompanyJsonArray(value)) return Object.freeze(value.map(freezeCompanyJson))
-  if (value !== null && typeof value === "object") return freezeCompanyJsonObject(value)
-  return value
-}
-
-function isCompanyJsonArray(value: CompanyJson): value is ReadonlyArray<CompanyJson> {
-  return Array.isArray(value)
-}
-
-function freezeCompanyJsonObject(value: CompanyJsonObject): CompanyJsonObject {
-  return Object.freeze(
-    Object.fromEntries(Object.entries(value).map(([key, item]) => [key, freezeCompanyJson(item)])),
-  )
 }

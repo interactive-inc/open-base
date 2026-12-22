@@ -1,10 +1,7 @@
-import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
-import type {
-  EmployeeId,
-  SystemAccountId,
-} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { AccountEmployeeLink } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import type { EmployeeId, SystemAccountId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { AccountEmployeeLinkResolutionError } from "@open-base/core/company/profile/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 export type AccountEmployeeLinkQuery =
   | Readonly<{ kind: "by_account"; accountId: SystemAccountId; asOf?: CalendarDate }>

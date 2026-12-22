@@ -1,10 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { compareCompanyResourcePersistence } from "@open-base/core/company/revision/domain/definitions/compare-company-resource-persistence.definition"
+import { CompareCompanyResourcePersistenceService } from "@open-base/core/company/revision/domain/services/compare-company-resource-persistence.service"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { and, eq, sql } from "drizzle-orm"
-import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type { BatchItem } from "drizzle-orm/batch"
 import {
   companyOrganizations,
@@ -15,10 +15,6 @@ import {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/ports/journal"
 
-type Context = Readonly<{
-  database: Pick<DrizzleD1Database, "insert" | "update">
-  d1?: D1Database
-}>
 export type CompanyResourceJournalStatement = BatchItem<"sqlite"> & {
   toSQL(): { sql: string; params: unknown[] }
 }
@@ -34,7 +30,7 @@ export class CompanyResourceJournalAdapter {
     atomicPayload?: unknown,
   ): Promise<PreparedCompanyResourceJournal | Error> {
     if (!CompanyChangeValue.isValid(change)) return new Error("Invalid company change")
-    const d1 = this.c.d1
+    const d1 = this.c.env.DB
     if (d1 === undefined) return new Error("D1 statement preparation is unavailable")
     const journal = await this.build(change, atomicPayload)
     if (journal instanceof Error) return journal
@@ -47,7 +43,7 @@ export class CompanyResourceJournalAdapter {
   }
 
   private async build(change: CompanyChangeValue, atomicPayload?: unknown) {
-    const database = this.c.database
+    const database = this.c.var.database
     const organizationId = change.resources[0]?.organizationId
     if (organizationId === undefined) return new Error("empty Company command")
     const commandPayload = {
@@ -104,12 +100,13 @@ export class CompanyResourceJournalAdapter {
       versions.push(resource)
       groups.set(key, versions)
     }
+    const ordering = new CompareCompanyResourcePersistenceService()
     const ordered = [...groups.values()]
       .toSorted((left, right) => {
         const firstLeft = left[0]
         const firstRight = right[0]
         if (firstLeft === undefined || firstRight === undefined) return 0
-        return compareCompanyResourcePersistence(firstLeft, firstRight)
+        return ordering.compare(firstLeft, firstRight)
       })
       .flatMap((versions) => versions.toSorted((left, right) => left.revision - right.revision))
     const corrections = new Map(

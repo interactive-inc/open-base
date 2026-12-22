@@ -28,7 +28,8 @@ export const POST = factory.createHandlers(
       // 容量超過はCompanyの監査台帳（export）とAPI rootのCSV整形（toAuditCsv）の両方から届く。
       if (error instanceof PayloadTooLargeError || error instanceof CompanyPayloadTooLargeError) {
         try {
-          await new AuditTrail(c).appendExportTooLarge(range.filters)
+          const auditTrail = new AuditTrail(c)
+          await auditTrail.appendExportTooLarge(range.filters)
         } catch (auditError) {
           throwAuditRouteError(auditError)
         }
@@ -37,7 +38,8 @@ export const POST = factory.createHandlers(
     }
 
     try {
-      await new AuditTrail(c).appendExportSucceeded(range.filters, rows.length)
+      const auditTrail = new AuditTrail(c)
+      await auditTrail.appendExportSucceeded(range.filters, rows.length)
     } catch (error) {
       throwAuditRouteError(error)
     }

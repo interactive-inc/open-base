@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
@@ -8,11 +9,9 @@ import { z } from "zod"
 import { CompanyChangeRecordEntity } from "@open-base/core/company/revision/domain/entities/company-change-record.entity"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import {
-  companyResourceTypes,
   type CompanyResourceType,
-} from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
-
-type Context = D1Database
+  companyResourceTypes,
+} from "@open-base/core/company/revision/lib/company-resource-type"
 
 type Props = Readonly<{
   organizationId: string
@@ -31,13 +30,13 @@ export class CompanyChangeFeedRepository {
 
   async list(props: Props) {
     try {
-      const pages = await this.c.batch([
+      const pages = await this.c.env.DB.batch([
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT revision FROM ${companyOrganizations} WHERE id = ${props.organizationId}`,
         ),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT organization_revision, resource_type, resource_id, revision,
             command_id, actor_account_id, reason, evidence_references_json, corrects_revision, state,
             effective_from, effective_to, recorded_at
@@ -60,11 +59,11 @@ export class CompanyChangeFeedRepository {
       const throughRevision = props.throughRevision ?? currentRevision
       if (throughRevision > currentRevision || props.afterRevision > throughRevision)
         return new CompanySnapshotRevisionError()
-      const changes: CompanyChangeRecordEntity["props"][] = []
+      const changes: CompanyChangeRecordEntity[] = []
       for (const row of z.array(z.unknown()).parse(pages[1]?.results)) {
         const change = CompanyChangeRecordEntity.restore(row)
         if (change instanceof Error) return change
-        changes.push(change.props)
+        changes.push(change)
       }
       const hasMore = changes.length > props.limit
       const visible = changes.slice(0, props.limit)

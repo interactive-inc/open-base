@@ -1,7 +1,7 @@
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -9,7 +9,7 @@ import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET } from "@/routes/company.resource-history.$type.$resource"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 
@@ -21,7 +21,7 @@ test("資源履歴は取消と訂正元・原資料を含み、会社版を固�
     type: "person" as const,
     id: "person:history",
     state: "active" as const,
-    effectiveFrom: restoreCalendarDate("2026-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2026-01-01"),
     effectiveTo: null,
     attributes: { officialName: "Original" },
   }
@@ -79,7 +79,9 @@ test("資源履歴は取消と訂正元・原資料を含み、会社版を固�
   })
   app.get("/resource-history/:type/:resource", ...GET)
   const url = "/resource-history/person/person:history"
-  const headers = { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID }
+  const headers = {
+    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+  }
   const first = await app.request(`${url}?limit=1`, { headers }, { DB: database })
   expect(first.status).toBe(200)
   access.employeeRead = false

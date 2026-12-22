@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
@@ -6,7 +7,7 @@ import { OrganizationResourceAdoptionRepository } from "@open-base/core/company/
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { zApplicationWorkflowStep } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { zApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 
 describe("公開Companyから業務Taskへの接続", () => {
   test.each(["missing", "future", "agent", "locked"])(
@@ -99,15 +100,15 @@ describe("公開Companyから業務Taskへの接続", () => {
           )
           .first<string>("organization_unit_id")
         if (rootId === null) throw new Error("company root fixture missing")
-        const snapshot = await new OrganizationResourceAdoptionSnapshotAdapter(c.database).find(
-          rootId,
-        )
+        const snapshot = await new OrganizationResourceAdoptionSnapshotAdapter(
+          createContext(c.database),
+        ).find(rootId)
         if (snapshot === null || snapshot instanceof Error) throw new Error("root snapshot missing")
         const adoption = OrganizationResourceAdoptionEntity.create({
           commandId: "governance-root-adoption",
           organizationUnitId: rootId,
-          expectedRevision: snapshot.props.value.organizationRevision ?? 0,
-          snapshotDigest: snapshot.props.digest,
+          expectedRevision: snapshot.value.organizationRevision ?? 0,
+          snapshotDigest: snapshot.digest,
           observedOn: assignment.effectiveFrom,
           reason: "Confirmed company root history",
           initializationConfirmation: {
@@ -126,6 +127,7 @@ describe("公開Companyから業務Taskへの接続", () => {
         })
         if (adoption instanceof Error) throw adoption
         const adopted = await new OrganizationResourceAdoptionRepository({
+          ...createContext(c.database),
           env: c.context.env,
         }).adopt(adoption)
         if (adopted instanceof Error) throw adopted
@@ -324,8 +326,10 @@ describe("公開Companyから業務Taskへの接続", () => {
       }).success,
     ).toBe(false)
     expect(
-      zApplicationWorkflowStep.safeParse({ ...c.step, approvers: [{ type: "management_chain" }] })
-        .success,
+      zApplicationWorkflowStep.safeParse({
+        ...c.step,
+        approvers: [{ type: "management_chain" }],
+      }).success,
     ).toBe(false)
   })
 })

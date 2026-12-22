@@ -1,7 +1,7 @@
 import { test, expect } from "vitest"
 import { CompanyRevisionEntity } from "@open-base/core/company/revision/domain/entities/company-revision.entity"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 const person = {
   organizationId: "org",
@@ -9,7 +9,7 @@ const person = {
   id: "person",
   revision: 3,
   state: "active",
-  effectiveFrom: restoreCalendarDate("2030-01-01"),
+  effectiveFrom: CalendarDateValue.restore("2030-01-01"),
   effectiveTo: null,
   attributes: { officialName: "Example" },
 } as const

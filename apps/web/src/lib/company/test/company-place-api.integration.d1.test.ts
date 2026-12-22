@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
 import { createCompanyPlaceHttpTestClient } from "@/lib/company/test/company-place-http.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test.each(["legalEntity", "site", "unit"] as const)(
   "公開APIは %s の単独短縮を422とし、関連記録の同時短縮を確定する",
@@ -17,7 +17,7 @@ test.each(["legalEntity", "site", "unit"] as const)(
     })
     expect({ status: created.status, body: await created.json() }).toMatchObject({ status: 201 })
     const before = await f.saved()
-    const target = { ...f[kind], revision: 2, effectiveTo: restoreCalendarDate("2030-07-01") }
+    const target = { ...f[kind], revision: 2, effectiveTo: CalendarDateValue.restore("2030-07-01") }
     const path =
       kind === "legalEntity"
         ? "/company/profile"

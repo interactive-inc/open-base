@@ -1,6 +1,6 @@
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 export type CompanyResourceQuery = Readonly<{

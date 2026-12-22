@@ -1,17 +1,18 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { createProcedureCandidatesTestContext } from "@/lib/company/test/procedure-candidates.test-support"
 import { UnresolvableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
 import type {
   ApplicationWorkflowStep,
   WorkflowApproverSelector,
-} from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+} from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { RevalidateRecordPreservationExecutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-record-preservation-execution.adapter"
-import { PrepareCompanyRecordProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-company-record-procedure-task.adapter"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { ResolveCompanyRecordTask } from "@open-base/core/company/organization/interface/queries/resolve-company-record-task"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
@@ -21,7 +22,7 @@ import {
 } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test.each(["approver", "service"])(
   "record preservation revalidates Company approval independently of executor: %s",
@@ -68,7 +69,7 @@ test.each(["approver", "service"])(
         scope: null,
       },
     }
-    const policy = createCompanyProcedureDecisionPolicy({
+    const policy = CompanyProcedureDecisionValue.create({
       approverRoles: [],
       workflow: { version: 1, steps: [step] },
     })
@@ -80,7 +81,7 @@ test.each(["approver", "service"])(
       category: "system",
       description: null,
       inputSchema: { fields: [] },
-      decisionPolicy: policy,
+      decisionPolicy: { ...policy },
       completionOperationKey: "system.record.preserve",
       createdByAccountId: c.creator.accountId,
       createdAt: c.at,
@@ -126,18 +127,18 @@ test.each(["approver", "service"])(
       },
     })
     if (proposal instanceof Error) throw proposal
-    const body = JSON.parse(proposal.props.canonical.toString())
-    const taskAdapter = new PrepareCompanyRecordProcedureTaskAdapter(c.context)
+    const body = JSON.parse(proposal.canonical.toString())
+    const taskAdapter = new ResolveCompanyRecordTask(c.context)
     const taskInput = {
       procedureKey: definition.key,
       proposal,
       applicantAccountId: c.creator.accountId,
       at: c.at,
     }
-    expect(await taskAdapter.prepare(taskInput)).toBeInstanceOf(Error)
-    const published = await new SystemProcedureRepository(c.context).publish(definition, 0)
+    expect(await taskAdapter.execute(taskInput)).toBeInstanceOf(Error)
+    const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
     if (published !== true) throw published
-    expect(await taskAdapter.prepare({ ...taskInput, at: new Date(NaN) })).toBeInstanceOf(Error)
+    expect(await taskAdapter.execute({ ...taskInput, at: new Date(NaN) })).toBeInstanceOf(Error)
     const unrelated = ProcedureDefinitionEntity.create({
       key: "unrelated-procedure",
       revision: 1,
@@ -145,19 +146,23 @@ test.each(["approver", "service"])(
       category: "system",
       description: null,
       inputSchema: { fields: [] },
-      decisionPolicy: policy,
+      decisionPolicy: { ...policy },
       completionOperationKey: null,
       createdByAccountId: c.creator.accountId,
       createdAt: c.at,
     })
     if (unrelated instanceof Error) throw unrelated
-    const unrelatedPublished = await new SystemProcedureRepository(c.context).publish(unrelated, 0)
+    const unrelatedPublished = await new SystemProcedureRepository(c.context).publish(
+      {},
+      unrelated,
+      0,
+    )
     if (unrelatedPublished !== true) throw unrelatedPublished
-    expect(await taskAdapter.prepare({ ...taskInput, procedureKey: unrelated.key })).toBeInstanceOf(
+    expect(await taskAdapter.execute({ ...taskInput, procedureKey: unrelated.key })).toBeInstanceOf(
       Error,
     )
     expect(
-      await taskAdapter.prepare({
+      await taskAdapter.execute({
         ...taskInput,
         applicantAccountId: zAccountId.parse(testAccountId("unlinked-applicant")),
       }),
@@ -170,9 +175,9 @@ test.each(["approver", "service"])(
       }),
     }
     expect(
-      await new PrepareCompanyRecordProcedureTaskAdapter(hiddenDatabaseContext).prepare(taskInput),
+      await new ResolveCompanyRecordTask(hiddenDatabaseContext).execute(taskInput),
     ).not.toBeInstanceOf(Error)
-    const preparedTask = await taskAdapter.prepare(taskInput)
+    const preparedTask = await taskAdapter.execute(taskInput)
     if (preparedTask instanceof Error) throw preparedTask
     expect(preparedTask.applicant.id).toBe(c.creator.employeeId)
     const resolved = preparedTask.resolved
@@ -190,7 +195,7 @@ test.each(["approver", "service"])(
     expect(resolved.task.candidates.map((candidate) => candidate.accountId)).toEqual([
       reviewer.accountId,
     ])
-    const writer = new SystemD1WorkflowAdapter({
+    const writer = new SystemD1WorkflowAdapter(hiddenDatabaseContext).withGuards({
       ...c.context,
       startGuards: resolved.guards,
     })
@@ -206,9 +211,11 @@ test.each(["approver", "service"])(
       firstTask: resolved.task,
       subject: { context: "system", kind: "record-preservation", id: body.recordId, version: "1" },
     }
-    const started = await new StartSystemProcedure({ writer }).run(startCommand)
+    const started = await new StartSystemProcedure(hiddenDatabaseContext, { writer }).execute(
+      startCommand,
+    )
     if (started instanceof Error) throw started
-    const query = new SystemD1ProposalAdapter({
+    const query = new SystemD1ProposalAdapter(hiddenDatabaseContext).withVisibility({
       ...c.context,
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
@@ -242,10 +249,13 @@ test.each(["approver", "service"])(
     expect(await query.findBySeriesVersion({ ...lookup, version: 2 })).toBeNull()
     expect(await query.findBySeriesVersion({ ...lookup, version: 0 })).toBeInstanceOf(Error)
     expect(
-      await new SystemD1ProposalAdapter({
-        ...c.context,
-        visibleCompletionOperationKeys: [null],
-      }).findBySeriesVersion(lookup),
+      await new SystemD1ProposalAdapter(hiddenDatabaseContext).findBySeriesVersion(
+        {
+          ...c.context,
+          visibleCompletionOperationKeys: [null],
+        },
+        lookup,
+      ),
     ).toBeNull()
     const validator = new RevalidateRecordPreservationExecutionAdapter(c.context)
     const input = {
@@ -257,7 +267,7 @@ test.each(["approver", "service"])(
       executedAt: c.at,
     }
     expect(await validator.prepare(input)).toBeInstanceOf(Error)
-    const approved = await new ApproveSystemTask(writer).execute({
+    const approved = await new ApproveSystemTask(hiddenDatabaseContext, { writer }).execute({
       caseId: started.workflowCase.id,
       taskKey: step.key,
       round: 1,
@@ -287,7 +297,7 @@ test.each(["approver", "service"])(
       Error,
     )
     expect(await validator.prepare(input)).toBeInstanceOf(Error)
-    expect(await taskAdapter.prepare(taskInput)).toBeInstanceOf(Error)
+    expect(await taskAdapter.execute(taskInput)).toBeInstanceOf(Error)
     const countSql = `SELECT
       (SELECT count(*) FROM system_proposals) AS proposals,
       (SELECT count(*) FROM system_cases) AS cases,
@@ -296,7 +306,7 @@ test.each(["approver", "service"])(
       .prepare(countSql)
       .first<Readonly<Record<string, number>>>()
     expect(
-      await new StartSystemProcedure({ writer }).run({
+      await new StartSystemProcedure(hiddenDatabaseContext, { writer }).execute({
         ...startCommand,
         seriesId: crypto.randomUUID(),
       }),
@@ -359,7 +369,7 @@ test.each([
       rejection_behavior: "reject",
       allow_delegation: true,
     }
-    const policy = createCompanyProcedureDecisionPolicy({
+    const policy = CompanyProcedureDecisionValue.create({
       approverRoles: [],
       workflow: { version: 1, steps: [step] },
     })
@@ -371,13 +381,13 @@ test.each([
       category: "system",
       description: null,
       inputSchema: { fields: [] },
-      decisionPolicy: policy,
+      decisionPolicy: { ...policy },
       completionOperationKey: "system.record.preserve",
       createdByAccountId: c.creator.accountId,
       createdAt: c.at,
     })
     if (definition instanceof Error) throw definition
-    const published = await new SystemProcedureRepository(c.context).publish(definition, 0)
+    const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
     if (published !== true) throw published
     const executorAccountId = c.creator.accountId
     const proposal = await RecordPreservationProposalValue.restore({
@@ -421,7 +431,7 @@ test.each([
     })
     if (proposal instanceof Error) throw proposal
 
-    const prepared = await new PrepareCompanyRecordProcedureTaskAdapter(c.context).prepare({
+    const prepared = await new ResolveCompanyRecordTask(c.context).execute({
       procedureKey: definition.key,
       proposal,
       applicantAccountId: c.creator.accountId,
@@ -436,16 +446,16 @@ test.each([
     expect(prepared.resolved.task.candidates.map((candidate) => candidate.accountId)).toEqual([
       c.reviewer.accountId,
     ])
-    const writer = new SystemD1WorkflowAdapter({
+    const writer = new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
       ...c.context,
       startGuards: prepared.resolved.guards,
     })
-    const started = await new StartSystemProcedure({ writer }).run({
+    const started = await new StartSystemProcedure(createContext(c.database), { writer }).execute({
       seriesId: crypto.randomUUID(),
       version: 1,
       procedureKey: definition.key,
       procedureRevision: 1,
-      body: JSON.parse(proposal.props.canonical.toString()),
+      body: JSON.parse(proposal.canonical.toString()),
       createdByAccountId: c.creator.accountId,
       supersedesProposalId: null,
       createdAt: c.at,
@@ -453,13 +463,13 @@ test.each([
       subject: {
         context: "system",
         kind: "record-preservation",
-        id: JSON.parse(proposal.props.canonical.toString()).recordId,
+        id: JSON.parse(proposal.canonical.toString()).recordId,
         version: "1",
       },
     })
     if (started instanceof Error) throw started
     const approve = (accountId: typeof c.creator.accountId) =>
-      new ApproveSystemTask(writer).execute({
+      new ApproveSystemTask(createContext(c.database), { writer }).execute({
         caseId: started.workflowCase.id,
         taskKey: step.key,
         round: 1,

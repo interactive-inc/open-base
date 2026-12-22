@@ -1,7 +1,7 @@
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
@@ -27,7 +27,7 @@ const schema = z
             initialRoleId: iamRoleIdSchema.nullable(),
             newEmployee: z
               .object({
-                hireDate: z.string().refine((value): boolean => isCalendarDate(value)),
+                hireDate: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),
                 employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
               })
               .strict()
@@ -47,9 +47,25 @@ const schema = z
 export type ExternalIdentityImportInput = z.input<typeof schema>
 export type ExternalIdentityImportItem = z.output<typeof schema>["identities"][number]
 
+type Props = Readonly<{
+  commandId: string
+  expectedRevision: number
+  reason: string
+  identities: readonly ExternalIdentityImportItem[]
+}>
+
 /** 外部の版を持つidentity同期。新しい雇用の開始日・区分は入力された事実だけを使う。 */
 export class ExternalIdentityImportEntity {
-  private constructor(readonly props: z.output<typeof schema>) {
+  readonly commandId
+  readonly expectedRevision
+  readonly reason
+  readonly identities
+
+  private constructor(props: Props) {
+    this.commandId = props.commandId
+    this.expectedRevision = props.expectedRevision
+    this.reason = props.reason
+    this.identities = props.identities
     Object.freeze(this)
   }
 
@@ -85,7 +101,10 @@ export class ExternalIdentityImportEntity {
     const canonical = CanonicalSystemJsonValue.create({
       provider: "oidc",
       actorAccountId,
-      ...this.props,
+      commandId: this.commandId,
+      expectedRevision: this.expectedRevision,
+      reason: this.reason,
+      identities: this.identities,
     })
     if (canonical instanceof Error) return canonical
     const digest = await ProposalDigestValue.create(canonical)

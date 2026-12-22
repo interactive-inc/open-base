@@ -3,7 +3,7 @@ import {
   type ResourceRevisionInput,
 } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { EvidenceReference } from "@open-base/core/company/revision/domain/definitions/evidence-reference.definition"
+import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
 
 export type CompanyResourceCorrection = Readonly<{
   type: ResourceRevisionInput["type"]
@@ -22,6 +22,8 @@ export type CompanyChangeInput = Readonly<{
   corrections?: ReadonlyArray<CompanyResourceCorrection>
   resources: ReadonlyArray<ResourceRevisionInput>
 }>
+type Props = Omit<CompanyChangeInput, "resources"> &
+  Readonly<{ resources: ReadonlyArray<ResourceRevisionValue> }>
 
 export class CompanyChangeValue {
   readonly #organizationId: string
@@ -34,10 +36,7 @@ export class CompanyChangeValue {
   readonly corrections: ReadonlyArray<CompanyResourceCorrection>
   readonly resources: ReadonlyArray<ResourceRevisionValue>
 
-  private constructor(
-    props: Omit<CompanyChangeInput, "resources"> &
-      Readonly<{ resources: ReadonlyArray<ResourceRevisionValue> }>,
-  ) {
+  private constructor(props: Props) {
     this.#organizationId = props.resources[0]!.organizationId
     this.commandId = props.commandId
     this.expectedRevision = props.expectedRevision
@@ -91,8 +90,8 @@ export class CompanyChangeValue {
     historyBatch: boolean,
   ): CompanyChangeValue | CompanyResourceValidationError {
     if (
-      !isCompanyIdentifier(props.commandId) ||
-      !isCompanyIdentifier(props.actorAccountId) ||
+      !ResourceRevisionValue.isIdentifier(props.commandId) ||
+      !ResourceRevisionValue.isIdentifier(props.actorAccountId) ||
       !Number.isSafeInteger(props.expectedRevision) ||
       props.expectedRevision < 0 ||
       !Number.isSafeInteger(props.recordedAt) ||
@@ -164,14 +163,4 @@ export class CompanyChangeValue {
 
     return new CompanyChangeValue({ ...props, resources })
   }
-}
-
-function isCompanyIdentifier(value: string): boolean {
-  return (
-    typeof value === "string" &&
-    value.length >= 1 &&
-    value.length <= 255 &&
-    value.trim() === value &&
-    !/\s/.test(value)
-  )
 }

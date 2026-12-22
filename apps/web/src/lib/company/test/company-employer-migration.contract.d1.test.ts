@@ -1,11 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { drizzle } from "drizzle-orm/d1"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
@@ -94,16 +94,15 @@ test("Applicationを迂回した法人短縮もDBの最終確定で拒否し、�
       {
         ...f.legalEntity,
         revision: 2,
-        effectiveFrom: restoreCalendarDate(f.legalEntity.effectiveFrom),
-        effectiveTo: restoreCalendarDate("2030-07-01"),
+        effectiveFrom: CalendarDateValue.restore(f.legalEntity.effectiveFrom),
+        effectiveTo: CalendarDateValue.restore("2030-07-01"),
       },
     ],
   })
   if (change instanceof Error) throw change
-  const prepared = await new CompanyResourceJournalAdapter({
-    database: drizzle(f.database),
-    d1: f.database,
-  }).prepare(change)
+  const prepared = await new CompanyResourceJournalAdapter(createContext(f.database)).prepare(
+    change,
+  )
   if (prepared instanceof Error) throw prepared
   const applied = await f.database
     .batch([...prepared.statements, prepared.commit])

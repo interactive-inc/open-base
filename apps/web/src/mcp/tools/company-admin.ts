@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
 import { idempotencyKey, intentNote, pathId } from "@/mcp/lib/tool-inputs"
-import { organizationProfileVersionSchema } from "@open-base/core/company/organization/domain/definitions/organization-profile-version.definition"
+import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
 
 /** 会社の基本情報、接続の完了、移行・保全の記録、人事発令の読み取りを扱う。 */
 export function registerCompanyAdminTools(server: McpServer) {

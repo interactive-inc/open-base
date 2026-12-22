@@ -1,14 +1,15 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
-import { PrepareCompanyProcedureDecisionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-company-procedure-decision.adapter"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import {
   CompanyForbiddenError,
   CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-procedure-delegation.adapter"
-import { PrepareCompanyRecordDecisionReplayAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-company-record-decision-replay.adapter"
+import { AuthorizeCompanyRecordReplay } from "@open-base/core/company/organization/interface/queries/authorize-company-record-replay"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
@@ -52,7 +53,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     : await createDelegation(first, firstStartsLater ? 500 : 1000)
   const secondDelegation = await createDelegation(second, firstStartsLater ? 1000 : 500)
   const finalStep = { ...c.step, key: "zz-final-review", name: "Final review" }
-  const policy = createCompanyProcedureDecisionPolicy({
+  const policy = CompanyProcedureDecisionValue.create({
     approverRoles: [],
     workflow: { version: 1, steps: [c.step, finalStep] },
   })
@@ -64,13 +65,13 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     category: "review",
     description: null,
     inputSchema: { fields: [] },
-    decisionPolicy: policy,
+    decisionPolicy: { ...policy },
     completionOperationKey: null,
     createdByAccountId: c.creator.accountId,
     createdAt: c.at,
   })
   if (definition instanceof Error) throw definition
-  const published = await new SystemProcedureRepository(c.context).publish(definition, 0)
+  const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
   if (published !== true) throw published
   const task = await new ResolveCompanyGovernanceTaskAdapter(c.context).resolve({
     step: c.step,
@@ -82,9 +83,12 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     resolvedAt: c.at,
   })
   if (task instanceof Error) throw task
-  const started = await new StartSystemProcedure({
-    writer: new SystemD1WorkflowAdapter({ ...c.context, startGuards: task.guards }),
-  }).run({
+  const started = await new StartSystemProcedure(createContext(c.database), {
+    writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      ...c.context,
+      startGuards: task.guards,
+    }),
+  }).execute({
     seriesId: crypto.randomUUID(),
     version: 1,
     procedureKey: definition.key,
@@ -96,7 +100,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     firstTask: task.task,
   })
   if (started instanceof Error) throw started
-  const query = new SystemD1ProposalAdapter(c.context)
+  const query = new SystemD1ProposalAdapter(c.context).withVisibility({})
   const read = async () => {
     const proposal = await query.findByNumber(started.number)
     if (proposal instanceof Error || proposal === null) throw proposal
@@ -104,7 +108,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
   }
   const prepare = async (person: typeof first) => {
     const proposal = await read()
-    return new PrepareCompanyProcedureDecisionAdapter(c.context).prepare({
+    return new AuthorizeCompanyProcedureDecision(c.context).execute({
       proposal,
       decisionTarget: {
         proposalVersion: proposal.version,
@@ -124,13 +128,13 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
   const approve = async (person: typeof first) => {
     const prepared = await prepare(person)
     if (prepared instanceof CompanyOperationError) throw prepared
-    const saved = await new ApproveSystemTask(
-      new SystemD1WorkflowAdapter({
+    const saved = await new ApproveSystemTask(createContext(c.database), {
+      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
       }),
-    ).execute({ ...prepared, comment: null, decidedAt: c.at })
+    }).execute({ ...prepared, comment: null, decidedAt: c.at })
     if (saved instanceof Error) throw saved
     return saved
   }
@@ -188,13 +192,13 @@ test("代理人は未判断の委任元が残っていても同じ段階へ二�
   // 委任は未判断の委任元から選ばれるが、代理人自身の票は段階ごとに一つしか保存されない。
   expect(prepared.representedAccountId).toBe(c.second.accountId)
   expect(
-    await new ApproveSystemTask(
-      new SystemD1WorkflowAdapter({
+    await new ApproveSystemTask(createContext(c.database), {
+      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
       }),
-    ).execute({ ...prepared, comment: null, decidedAt: c.at }),
+    }).execute({ ...prepared, comment: null, decidedAt: c.at }),
   ).toBeInstanceOf(Error)
   const votes = await c.query.listAttestations(c.started.workflowCase.id)
   if (votes instanceof Error) throw votes
@@ -209,12 +213,12 @@ test("保存済み代理判断は委任元の後続本人判断後も元の委�
   if (votes instanceof Error) throw votes
   const original = votes.find((vote) => vote.actorAccountId === c.delegate.accountId)
   if (original === undefined) throw new Error("delegated decision missing")
-  const replay = new PrepareCompanyRecordDecisionReplayAdapter(c.context)
-  const before = await replay.prepare({ proposal: await c.read(), attestation: original, at: c.at })
+  const replay = new AuthorizeCompanyRecordReplay(c.context)
+  const before = await replay.execute({ proposal: await c.read(), attestation: original, at: c.at })
   expect(before).not.toBeInstanceOf(Error)
   // 同じ段階の二重判断は禁止されるため、委任元の本人判断は後続段階で保存する。
   await c.approve(c.second)
-  const after = await replay.prepare({ proposal: await c.read(), attestation: original, at: c.at })
+  const after = await replay.execute({ proposal: await c.read(), attestation: original, at: c.at })
   expect(after).not.toBeInstanceOf(Error)
   expect(
     await c.query.findDelegation({

@@ -1,17 +1,15 @@
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/external-identities/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
 import { authenticateSystemMachineAccessToken } from "@/lib/system/middlewares/authenticate-system-machine-access-token"
-import { createFactory } from "hono/factory"
-import type { SystemHonoEnv } from "@/lib/system/request-environment/system-factory"
+import { externalIdentityFactory } from "@/lib/company/request-environment/factory"
 import { CompanyExternalIdentityImportError } from "@/lib/company/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const factory = createFactory<SystemHonoEnv & { Bindings: { COMPANY_TIME_ZONE?: string } }>()
 const responseSchema = z
   .object({
     created: z.number().int().nonnegative(),
@@ -23,7 +21,7 @@ const responseSchema = z
   .strict()
 
 // @authorization machine - Systemの機械tokenとprovider scopeを検査してCompanyの正本へ取り込む
-export const POST = factory.createHandlers(
+export const POST = externalIdentityFactory.createHandlers(
   authenticateSystemMachineAccessToken,
   zValidator(
     "json",
@@ -48,7 +46,9 @@ export const POST = factory.createHandlers(
                 initial_role_id: iamRoleIdSchema.nullable().default(null),
                 new_employee: z
                   .object({
-                    hire_date: z.string().refine((value): boolean => isCalendarDate(value)),
+                    hire_date: z
+                      .string()
+                      .refine((value): boolean => CalendarDateValue.isValid(value)),
                     employment_type: z.enum(["FULL_TIME", "PART_TIME"]),
                   })
                   .strict()
@@ -67,8 +67,9 @@ export const POST = factory.createHandlers(
     if (claims?.machineCredentialId === undefined)
       throw new CompanyExternalIdentityImportError("forbidden")
     const body = c.req.valid("json")
-    const result = await new ApplyExternalIdentities({
-      repository: new ExternalIdentityImportRepository(c),
+    const externalIdentityImportRepository = new ExternalIdentityImportRepository(c)
+    const applyExternalIdentities = new ApplyExternalIdentities(c, {
+      externalIdentityImportRepository,
       actor: {
         accountId: claims.sub,
         tokenVersion: claims.ver,
@@ -76,7 +77,8 @@ export const POST = factory.createHandlers(
         issuedAtMs: claims.issuedAtMs,
       },
       now: c.var.now,
-    }).execute({
+    })
+    const result = await applyExternalIdentities.execute({
       commandId: body.command_id,
       expectedRevision: body.expected_revision,
       reason: body.reason,

@@ -34,7 +34,8 @@ export const POST = factory.createHandlers(
       throw new UnauthorizedError()
     }
 
-    const result = await new PublishEmployeeNotification(c).run({
+    const publishEmployeeNotification = new PublishEmployeeNotification(c)
+    const result = await publishEmployeeNotification.run({
       session: session,
       recipientEmployeeCode: body.recipient_employee_code,
       kind: body.kind,

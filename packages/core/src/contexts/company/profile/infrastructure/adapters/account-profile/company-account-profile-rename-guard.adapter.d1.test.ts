@@ -1,5 +1,5 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { describe, expect, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
 import { CompanyAccountProfileRenameGuardAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 
@@ -14,7 +14,7 @@ describe("Companyの表示名所有者ガード", () => {
       CREATE TABLE writes (value TEXT);
     `,
     })
-    const query = new CompanyAccountProfileRenameGuardAdapter(drizzle(database))
+    const query = new CompanyAccountProfileRenameGuardAdapter(createContext(database))
       .build("account-1")
       .toSQL()
     const failure = await database
@@ -33,7 +33,7 @@ describe("Companyの表示名所有者ガード", () => {
         .results,
     ).toEqual([{ resource_id: "link-1", account_id: "account-1", employee_id: "employee-1" }])
     expect(
-      await new CompanyAccountProfileRenameGuardAdapter(drizzle(database))
+      await new CompanyAccountProfileRenameGuardAdapter(createContext(database))
         .build("unlinked-account")
         .get(),
     ).toEqual({ ok: 1 })

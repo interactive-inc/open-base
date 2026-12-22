@@ -9,15 +9,12 @@ import {
   CompanyDatabaseUnavailableError,
   CompanyHeadersInvalidError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
 
-const factory = createFactory<CompanyHttpEnvironment>()
-
 // @authorization service - 既定Companyの管理者が確認済み初期事実を保存する
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
@@ -51,18 +48,19 @@ export const POST = factory.createHandlers(
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     const database = context.env.DB
     if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: database }, var: context.var }
     const clock = context.var.companyClock
     if (clock === undefined)
       throw new CompanyBootstrapUnavailableError(new Error("Company clock is unavailable"))
     const body = context.req.valid("json")
-    const result = await new InitializeCompany({
+    const companyBootstrapRepository = new CompanyBootstrapRepository(c)
+    const initializeCompany = new InitializeCompany(c, {
       actor,
-      repository: new CompanyBootstrapRepository({
-        env: { DB: database, COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE },
-      }),
+      companyBootstrapRepository,
       now: clock(),
       timeZone: context.env.COMPANY_TIME_ZONE,
-    }).execute({
+    })
+    const result = await initializeCompany.execute({
       commandId: context.req.valid("header")["idempotency-key"],
       employeeName: body.name,
       employeeCode: body.code,

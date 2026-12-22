@@ -4,7 +4,7 @@ import {
   systemProcedureRepository,
 } from "@/api/http/application-templates/lib/system-procedure-route"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { verifyBearer } from "@/api/http/verify-bearer"
@@ -74,7 +74,7 @@ export const POST = factory.createHandlers(
         new UnprocessableError("unknown approver role", "unknown_approver_role"),
       )
     }
-    const policy = createCompanyProcedureDecisionPolicy({ approverRoles, workflow: null })
+    const policy = CompanyProcedureDecisionValue.create({ approverRoles, workflow: null })
     if (policy instanceof Error) throw new InternalError("failed to create procedure policy")
     const created = await publishSystemProcedure(c, {
       code: body.code,

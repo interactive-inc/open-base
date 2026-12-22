@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
@@ -7,12 +8,12 @@ import { ApplyExternalIdentities } from "@open-base/core/company/profile/applica
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
 import type { ExternalIdentityImportInput } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { POST } from "@/routes/system.machine-sessions"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { alignHistoricalOrganizationIdentity } from "@/lib/company/test/align-historical-organization-identity.test-support"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
@@ -124,8 +125,9 @@ export async function createExternalIdentityImportTestContext(
   if (revision === null) throw new Error("missing organization")
   const actor = { accountId, tokenVersion: 0, credentialId, issuedAtMs: now.getTime() }
   const clock = { at: now }
-  const application = new ApplyExternalIdentities({
-    repository: new ExternalIdentityImportRepository({
+  const application = new ApplyExternalIdentities(createContext(database), {
+    externalIdentityImportRepository: new ExternalIdentityImportRepository({
+      ...createContext(database),
       env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
     }),
     actor,

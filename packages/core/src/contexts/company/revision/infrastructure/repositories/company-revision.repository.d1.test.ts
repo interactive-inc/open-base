@@ -1,23 +1,23 @@
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
-import { drizzle } from "drizzle-orm/d1"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { validateCompanyOrganizationChange } from "@open-base/core/company/organization/domain/policies/company-organization.policy"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { testLiteralId } from "@system/test/system-test-id.test-support"
 
 const firstRootPeriodId = testLiteralId("period:root:first")
 const nextRootPeriodId = testLiteralId("period:root:next")
 
 const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
-const effectiveFrom = restoreCalendarDate("2026-01-01")
+const effectiveFrom = CalendarDateValue.restore("2026-01-01")
 
 const person: ResourceRevisionInput = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -122,10 +122,9 @@ test.each(["organization-reference", "employment-authority"] as const)(
             },
           }
     // 失われた旧制約の下で残った不正な履歴を直接作る。現行の業務経路には通さない。
-    const journal = await openCompanyResourceJournal({
-      database: drizzle(database),
-      d1: database,
-    }).prepare(command([invalid], 1))
+    const journal = await new OpenCompanyResourceJournal(createContext(database)).prepare(
+      command([invalid], 1),
+    )
     if (journal instanceof Error) throw journal
     await database.batch([...journal.statements, journal.commit])
     const before = (
@@ -181,12 +180,12 @@ test.each(["organizational-office", "authority-scope"] as const)(
     const unit = {
       ...organizationUnit,
       id: firstRootPeriodId,
-      effectiveTo: restoreCalendarDate("2026-07-01"),
+      effectiveTo: CalendarDateValue.restore("2026-07-01"),
     }
     const continuation = {
       ...organizationUnit,
       id: nextRootPeriodId,
-      effectiveFrom: restoreCalendarDate("2026-07-01"),
+      effectiveFrom: CalendarDateValue.restore("2026-07-01"),
     }
     const position: ResourceRevisionInput = {
       ...person,
@@ -217,14 +216,14 @@ test.each(["organizational-office", "authority-scope"] as const)(
             },
           }
     const valid = command([unit, continuation, position, target])
-    expect(validateCompanyOrganizationChange([], valid, [])).toBeNull()
+    expect(new CompanyOrganizationService().validate([], valid, [])).toBeNull()
     const gap = command([
-      { ...unit, effectiveTo: restoreCalendarDate("2026-06-30") },
+      { ...unit, effectiveTo: CalendarDateValue.restore("2026-06-30") },
       continuation,
       position,
       target,
     ])
-    expect(validateCompanyOrganizationChange([], gap, [])).toBeInstanceOf(Error)
+    expect(new CompanyOrganizationService().validate([], gap, [])).toBeInstanceOf(Error)
     expect(await repository.write(gap)).toMatchObject({ kind: "invalid" })
     expect((await counts(database))?.heads).toBe(0)
     expect(await repository.write(valid)).toMatchObject({ kind: "applied" })

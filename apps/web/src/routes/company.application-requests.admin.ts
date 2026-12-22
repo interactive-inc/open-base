@@ -12,7 +12,7 @@ import {
   toBoundedInt,
 } from "@/lib/http/to-bounded-int"
 import { z } from "zod"
-import { zEmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id-validation.definition"
+import { zEmployeeId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
 import { systemProposalQuery } from "@/api/http/application-requests/lib/system-application-operation"
 import {
   toApplicationCurrentStep,

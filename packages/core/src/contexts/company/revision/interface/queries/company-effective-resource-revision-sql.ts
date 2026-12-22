@@ -8,19 +8,17 @@
  * `organizationRevision` に会社版を表す SQL 式を渡すと、その会社版までに保存された版と訂正だけで判定する。
  * 渡さない場合は現在までのすべてを使う。候補を会社版で絞るのは利用側の役割とする。
  */
-export function companyEffectiveResourceRevisionSql(
-  alias: string,
-  organizationRevision: string | null = null,
-): string {
-  const through = (other: string) =>
-    organizationRevision === null
-      ? ""
-      : `AND ${other}.organization_revision <= ${organizationRevision}`
-  const sameResource = (other: string) =>
-    `${other}.organization_id = ${alias}.organization_id
+export class CompanyEffectiveResourceRevisionSql {
+  execute(alias: string, organizationRevision: string | null = null): string {
+    const through = (other: string) =>
+      organizationRevision === null
+        ? ""
+        : `AND ${other}.organization_revision <= ${organizationRevision}`
+    const sameResource = (other: string) =>
+      `${other}.organization_id = ${alias}.organization_id
         AND ${other}.resource_type = ${alias}.resource_type
         AND ${other}.resource_id = ${alias}.resource_id`
-  return `NOT (${alias}.state = 'void' AND ${alias}.corrects_revision IS NOT NULL)
+    return `NOT (${alias}.state = 'void' AND ${alias}.corrects_revision IS NOT NULL)
     AND NOT EXISTS (
       SELECT 1 FROM company_resource_revisions AS ${alias}_same_date
       WHERE ${sameResource(`${alias}_same_date`)}
@@ -32,4 +30,5 @@ export function companyEffectiveResourceRevisionSql(
       WHERE ${sameResource(`${alias}_correction`)}
         AND ${alias}_correction.corrects_revision = ${alias}.revision ${through(`${alias}_correction`)}
     )`
+  }
 }

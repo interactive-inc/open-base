@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { companyResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 
 const schema = z
   .strictObject({
@@ -14,10 +14,21 @@ const schema = z
       (value.type === null) === (value.id === null) &&
       (value.type === null) === (value.resourceRevision === null),
   )
+type Props = Readonly<z.infer<typeof schema>>
 
 /** 会社全体の読了位置と、同じ会社版を取得している途中の位置を区別する。 */
 export class CompanyChangeCursorValue {
-  private constructor(readonly props: Readonly<z.infer<typeof schema>>) {
+  readonly organizationId
+  readonly revision
+  readonly type
+  readonly id
+  readonly resourceRevision
+  private constructor(props: Props) {
+    this.organizationId = props.organizationId
+    this.revision = props.revision
+    this.type = props.type
+    this.id = props.id
+    this.resourceRevision = props.resourceRevision
     Object.freeze(this)
   }
 

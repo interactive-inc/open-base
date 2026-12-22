@@ -1,11 +1,12 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { sql } from "drizzle-orm"
 import { CompanyAccountEmployeeLinkPredicateAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/company-account-employee-link-predicate.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 describe("Company Account対応のSQL条件", () => {
   test("旧対応を使わず、公開履歴の取消と同日訂正を反映する", async () => {
@@ -34,15 +35,16 @@ describe("Company Account対応のSQL条件", () => {
       accountId: string,
       employeeId = "b4b9edaa-1e08-46d5-b0bc-1798cc369fd1",
     ) => {
-      const predicate = new CompanyAccountEmployeeLinkPredicateAdapter({
-        asOf: restoreCalendarDate(date),
-      })
+      const predicate = new CompanyAccountEmployeeLinkPredicateAdapter(createContext(database))
       const rows = await drizzle(database)
         .select({
-          matched: predicate.matches({
-            accountId: sql`${accountId}`,
-            employeeId: sql`${employeeId}`,
-          }),
+          matched: predicate.matches(
+            { asOf: CalendarDateValue.restore(date) },
+            {
+              accountId: sql`${accountId}`,
+              employeeId: sql`${employeeId}`,
+            },
+          ),
         })
         .from(sql`(SELECT 1)`)
       return rows[0]?.matched

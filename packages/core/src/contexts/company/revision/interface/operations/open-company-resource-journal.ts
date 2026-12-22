@@ -1,12 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
 
-export type CompanyResourceJournalPort = Pick<CompanyResourceJournalAdapter, "prepare">
+export type CompanyResourceJournalPort = Readonly<{
+  prepare: CompanyResourceJournalAdapter["prepare"]
+}>
 
-export function openCompanyResourceJournal(
-  ...args: ConstructorParameters<typeof CompanyResourceJournalAdapter>
-): CompanyResourceJournalPort {
-  const target = new CompanyResourceJournalAdapter(...args)
-  return Object.freeze({
-    prepare: target.prepare.bind(target),
-  })
-}
+export const OpenCompanyResourceJournal: new (c: Context) => CompanyResourceJournalPort =
+  CompanyResourceJournalAdapter

@@ -1,10 +1,11 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { getTableName, sql, type SQL } from "drizzle-orm"
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { companyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 
-type Context = Readonly<{ asOf: CalendarDate } | { now: Date; timeZone: string | undefined }>
+type ProjectionDate = Readonly<{ asOf: CalendarDate } | { now: Date; timeZone: string | undefined }>
 
 /**
  * Account表示にも有効日の人物履歴を適用し、接続済みの履歴欠落を古い表示名で補わない。
@@ -16,6 +17,7 @@ export class CompanyAccountDisplayNameProjectionAdapter {
   }
 
   project(
+    date: ProjectionDate,
     columns: Readonly<{
       organizationId: SQLiteColumn
       accountId: SQLiteColumn
@@ -23,11 +25,11 @@ export class CompanyAccountDisplayNameProjectionAdapter {
     }>,
   ): SQL<string | null> {
     const asOf =
-      "asOf" in this.c
-        ? this.c.asOf
-        : resolveCompanyBusinessDate({
-            now: this.c.now.toISOString(),
-            timeZone: this.c.timeZone,
+      "asOf" in date
+        ? date.asOf
+        : new ResolveCompanyBusinessDateService().resolve({
+            now: date.now.toISOString(),
+            timeZone: date.timeZone,
           })
     if (asOf instanceof Error) throw asOf
     const organizationId = sql`${sql.identifier(getTableName(columns.organizationId.table))}.${sql.identifier(columns.organizationId.name)}`
@@ -65,7 +67,7 @@ export class CompanyAccountDisplayNameProjectionAdapter {
             AND current_display_employee.resource_type = 'employee'
             AND current_display_employee.resource_id = display_employee.resource_id
             AND current_display_employee.effective_from <= ${asOf}
-            AND ${sql.raw(companyEffectiveResourceRevisionSql("current_display_employee"))}
+            AND ${sql.raw(new CompanyEffectiveResourceRevisionSql().execute("current_display_employee"))}
           ORDER BY effective_from DESC, revision DESC LIMIT 1)
       JOIN company_resource_revisions display_person
         ON display_person.organization_id = display_employee.organization_id
@@ -77,7 +79,7 @@ export class CompanyAccountDisplayNameProjectionAdapter {
             AND current_display_person.resource_type = 'person'
             AND current_display_person.resource_id = display_person.resource_id
             AND current_display_person.effective_from <= ${asOf}
-            AND ${sql.raw(companyEffectiveResourceRevisionSql("current_display_person"))}
+            AND ${sql.raw(new CompanyEffectiveResourceRevisionSql().execute("current_display_person"))}
           ORDER BY effective_from DESC, revision DESC LIMIT 1)
       WHERE display_link.account_id = ${accountId}
         AND display_link.organization_id = ${organizationId}

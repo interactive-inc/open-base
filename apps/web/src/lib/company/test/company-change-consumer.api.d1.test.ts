@@ -5,7 +5,7 @@ import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
@@ -17,7 +17,7 @@ import { GET as employments } from "@/routes/company.employments"
 import { GET as profile } from "@/routes/company.profile"
 import { GET as organizationSnapshots } from "@/routes/company.organization-snapshots"
 import { GET as definitions } from "@/routes/company.definitions"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const resourceSchema = z.object({
   id: z.string(),
@@ -114,7 +114,9 @@ async function fixture() {
       const response = await app.request(
         path,
         {
-          headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+          headers: {
+            "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          },
         },
         { DB: database, COMPANY_TIME_ZONE: "UTC" },
       )
@@ -128,7 +130,7 @@ function resources(revision: number): ResourceRevisionInput[] {
   const base = {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision,
-    effectiveFrom: restoreCalendarDate("2030-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-01-01"),
     effectiveTo: null,
   }
   return [
@@ -151,7 +153,7 @@ function resources(revision: number): ResourceRevisionInput[] {
       state: "active",
       type: "employment",
       id: "cdc317d0-f2a5-47e3-bbaa-4718f418c374",
-      effectiveTo: revision === 1 ? null : restoreCalendarDate("2030-10-01"),
+      effectiveTo: revision === 1 ? null : CalendarDateValue.restore("2030-10-01"),
       attributes: {
         employeeId: "d47aa389-c802-4a4a-bf7c-c359b764474b",
         status: "ACTIVE",
@@ -188,7 +190,7 @@ function resources(revision: number): ResourceRevisionInput[] {
       state: "active",
       type: "assignment",
       id: "9b4f2d0a-5e6c-4b8d-9f0a-1b2c3d4e5f60",
-      effectiveTo: revision === 1 ? null : restoreCalendarDate("2030-10-01"),
+      effectiveTo: revision === 1 ? null : CalendarDateValue.restore("2030-10-01"),
       attributes: {
         employeeId: "d47aa389-c802-4a4a-bf7c-c359b764474b",
         employmentId: "cdc317d0-f2a5-47e3-bbaa-4718f418c374",
@@ -221,7 +223,7 @@ function resources(revision: number): ResourceRevisionInput[] {
       state: "active",
       type: "responsibility-assignment",
       id: "0c5a3e1b-6f7d-4c9e-8a1b-2c3d4e5f6071",
-      effectiveTo: revision === 1 ? null : restoreCalendarDate("2030-10-01"),
+      effectiveTo: revision === 1 ? null : CalendarDateValue.restore("2030-10-01"),
       attributes: {
         responsibilityId: "responsibility:approve",
         holderType: "employee",
@@ -321,7 +323,7 @@ test("独立した利用者が変更APIと公開台帳だけで属性・期間�
     {
       ...resources(2)[0]!,
       revision: 3,
-      effectiveFrom: restoreCalendarDate("2030-07-01"),
+      effectiveFrom: CalendarDateValue.restore("2030-07-01"),
       attributes: { officialName: "Future name" },
     },
   ])
@@ -359,7 +361,7 @@ test("変更を受信した日と発効日を分け、将来発効・遡及訂�
     {
       ...resources(2)[0]!,
       revision: 3,
-      effectiveFrom: restoreCalendarDate("2030-07-01"),
+      effectiveFrom: CalendarDateValue.restore("2030-07-01"),
       attributes: { officialName: "Future name" },
     },
   ])

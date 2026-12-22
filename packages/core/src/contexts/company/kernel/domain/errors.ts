@@ -1,4 +1,4 @@
-import { type WorkforceIdKind } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { type WorkforceIdKind } from "@open-base/core/company/kernel/lib/workforce-id"
 import { DomainError } from "@open-base/core/lib/errors"
 
 export type CompanyResourceValidationCode =

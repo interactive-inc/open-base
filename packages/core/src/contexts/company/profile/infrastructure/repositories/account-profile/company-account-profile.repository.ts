@@ -1,10 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
 import { sql } from "drizzle-orm"
 import { CompanyAccountProfileEntity } from "@open-base/core/company/profile/domain/entities/company-account-profile.entity"
 import { CompanyAccountNameManagedByEmployeeError } from "@open-base/core/company/profile/domain/errors"
 import { CompanyAccountProfileRenameGuardAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
-import { drizzle } from "drizzle-orm/d1"
 
 export type FindCompanyAccountProfileProps = Readonly<{
   organizationId: string
@@ -25,7 +25,6 @@ type CompanyAccountProfileRow = Readonly<{
   created_at: number
   updated_at: number
 }>
-type Context = D1Database
 
 /** company_account_profilesのD1永続化。 */
 export class CompanyAccountProfileRepository implements CompanyAccountProfilePort {
@@ -36,7 +35,7 @@ export class CompanyAccountProfileRepository implements CompanyAccountProfilePor
   ): Promise<CompanyAccountProfileEntity | null | Error> {
     try {
       const row = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT organization_id, account_id, display_name, created_at, updated_at
            FROM ${companyAccountProfiles}
            WHERE organization_id = ${props.organizationId} AND account_id = ${props.accountId}`,
@@ -57,16 +56,14 @@ export class CompanyAccountProfileRepository implements CompanyAccountProfilePor
 
   async save(profile: CompanyAccountProfileEntity): Promise<void | Error> {
     try {
-      const guard = new CompanyAccountProfileRenameGuardAdapter(drizzle(this.c)).build(
-        profile.accountId,
-      )
+      const guard = new CompanyAccountProfileRenameGuardAdapter(this.c).build(profile.accountId)
       const update = toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`UPDATE ${companyAccountProfiles}
            SET display_name = ${profile.displayName}, updated_at = ${profile.updatedAt.getTime()}
            WHERE organization_id = ${profile.organizationId} AND account_id = ${profile.accountId}`,
       )
-      const results = await this.c.batch([toD1Statement(this.c, guard), update])
+      const results = await this.c.env.DB.batch([toD1Statement(this.c.env.DB, guard), update])
       return results.length === 2 &&
         results.every((result) => result.success) &&
         results[1]?.meta.changes === 1

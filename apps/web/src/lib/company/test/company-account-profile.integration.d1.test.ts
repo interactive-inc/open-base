@@ -1,9 +1,10 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { UpdateCompanyAccountProfile } from "@open-base/core/company/profile/application/account-profile/update-company-account-profile"
 import { CompanyAccountProfileRepository } from "@open-base/core/company/profile/infrastructure/repositories/account-profile/company-account-profile.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
 import { CompanyAccountNameManagedByEmployeeError } from "@open-base/core/company/profile/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schemaSql = `
   CREATE TABLE system_accounts (
@@ -45,7 +46,7 @@ describe("Company Account Profile", () => {
       INSERT INTO company_account_profiles VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 'Employee name', 100, 100);
     `,
     })
-    const repository = new CompanyAccountProfileRepository(database)
+    const repository = new CompanyAccountProfileRepository(createContext(database))
     const commit = database.batch.bind(database)
     database.batch = async (statements) => {
       await database
@@ -55,12 +56,14 @@ describe("Company Account Profile", () => {
         .run()
       return commit(statements)
     }
-    const result = await new UpdateCompanyAccountProfile(repository).execute(
-      COMPANY_DEFAULT_ORGANIZATION_ID,
-      "d5858208-e680-4db8-a05d-8bf4f900c24e",
-      "Stale rename",
-      new Date(200),
-    )
+    const result = await new UpdateCompanyAccountProfile(createContext(database), {
+      companyAccountProfileRepository: repository,
+    }).execute({
+      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      accountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
+      displayName: "Stale rename",
+      now: new Date(200),
+    })
     expect(result).toBeInstanceOf(CompanyAccountNameManagedByEmployeeError)
     expect(
       await database
@@ -77,14 +80,14 @@ describe("Company Account Profile", () => {
       INSERT INTO company_account_employee_resource_bindings VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'link-1', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 'employee-1');
     `,
     })
-    const result = await new UpdateCompanyAccountProfile(
-      new CompanyAccountProfileRepository(database),
-    ).execute(
-      COMPANY_DEFAULT_ORGANIZATION_ID,
-      "d5858208-e680-4db8-a05d-8bf4f900c24e",
-      "Employee name",
-      new Date(200),
-    )
+    const result = await new UpdateCompanyAccountProfile(createContext(database), {
+      companyAccountProfileRepository: new CompanyAccountProfileRepository(createContext(database)),
+    }).execute({
+      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      accountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
+      displayName: "Employee name",
+      now: new Date(200),
+    })
     expect(result).not.toBeInstanceOf(Error)
     expect(
       await database
@@ -103,7 +106,7 @@ describe("Company Account Profile", () => {
         VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 'Before', 100, 100);
     `,
     })
-    const repository = new CompanyAccountProfileRepository(database)
+    const repository = new CompanyAccountProfileRepository(createContext(database))
 
     const before = await repository.find({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -114,12 +117,14 @@ describe("Company Account Profile", () => {
     if (before === null || before instanceof Error) return
     expect(before.displayName).toBe("Before")
 
-    const updated = await new UpdateCompanyAccountProfile(repository).execute(
-      COMPANY_DEFAULT_ORGANIZATION_ID,
-      "d5858208-e680-4db8-a05d-8bf4f900c24e",
-      "After",
-      new Date(200),
-    )
+    const updated = await new UpdateCompanyAccountProfile(createContext(database), {
+      companyAccountProfileRepository: repository,
+    }).execute({
+      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      accountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
+      displayName: "After",
+      now: new Date(200),
+    })
     expect(updated).not.toBeNull()
     expect(updated).not.toBeInstanceOf(Error)
     if (updated === null || updated instanceof Error) return
@@ -135,15 +140,17 @@ describe("Company Account Profile", () => {
 
   test("does not create a missing profile during update", async () => {
     const database = await createLocalD1Database({ schema: schemaSql })
-    const repository = new CompanyAccountProfileRepository(database)
+    const repository = new CompanyAccountProfileRepository(createContext(database))
 
     expect(
-      await new UpdateCompanyAccountProfile(repository).execute(
-        COMPANY_DEFAULT_ORGANIZATION_ID,
-        "missing",
-        "Name",
-        new Date(200),
-      ),
+      await new UpdateCompanyAccountProfile(createContext(database), {
+        companyAccountProfileRepository: repository,
+      }).execute({
+        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        accountId: "missing",
+        displayName: "Name",
+        now: new Date(200),
+      }),
     ).toBeNull()
   })
 })

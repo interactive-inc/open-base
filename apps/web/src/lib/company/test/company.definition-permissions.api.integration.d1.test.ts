@@ -1,3 +1,4 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { handleApiError } from "@/api/error-response/handle-api-error"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { companyRouteManifest } from "@/lib/company/route-manifest"
@@ -10,7 +11,7 @@ import { Hono } from "hono"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))
@@ -47,7 +48,11 @@ function createApp(
         permissions: [],
       }),
     )
-    c.set("companyClock", () => new Date("2026-08-28T00:00:00.000Z"))
+    c.set("now", () => new Date("2026-08-28T00:00:00.000Z"))
+    c.set("wallTime", () => Date.now())
+    c.set("uuid", () => crypto.randomUUID())
+    c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    c.set("companyClock", c.var.now)
     await next()
   })
   app.route("", companyAuthenticatedRoutes)
@@ -77,12 +82,20 @@ describe("Company等級定義の権限", () => {
     const { binding, database } = await createTestDatabase()
     const allowed = await createApp(database, ["company:read"]).request(
       "/definitions",
-      { headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID } },
+      {
+        headers: {
+          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        },
+      },
       { DB: binding },
     )
     const denied = await createApp(database, []).request(
       "/definitions",
-      { headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID } },
+      {
+        headers: {
+          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        },
+      },
       {
         DB: binding,
       },

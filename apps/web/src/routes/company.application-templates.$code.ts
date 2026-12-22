@@ -1,4 +1,4 @@
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
 import {
   loadSystemProcedure,
@@ -94,7 +94,7 @@ export const PUT = factory.createHandlers(
         new UnprocessableError("unknown approver role", "unknown_approver_role"),
       )
     }
-    const policy = createCompanyProcedureDecisionPolicy({
+    const policy = CompanyProcedureDecisionValue.create({
       approverRoles,
       workflow: currentPolicy.workflow,
       workflowRevision: currentPolicy.workflowRevision,

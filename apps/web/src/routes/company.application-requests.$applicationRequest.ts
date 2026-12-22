@@ -1,7 +1,7 @@
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
-import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import {
   reviseSystemApplication,
   systemProposalQuery,
@@ -99,7 +99,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const policy =
     policyValue instanceof Error
       ? policyValue
-      : parseCompanyProcedureDecisionPolicy(policyValue.value)
+      : CompanyProcedureDecisionValue.parse(policyValue.value)
   const payload = parseSystemApplicationBody(proposal)
   if (policy instanceof Error || payload instanceof Error) {
     throw new InternalError("invalid application data")

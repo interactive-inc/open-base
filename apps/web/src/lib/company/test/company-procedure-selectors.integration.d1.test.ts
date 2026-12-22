@@ -3,7 +3,7 @@ import { createProcedureCandidatesTestContext } from "@/lib/company/test/procedu
 import {
   zApplicationWorkflowStep,
   zWorkflowApproverSelector,
-} from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+} from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
 
 test("every accepted selector resolves a canonical candidate with its original index", async () => {
@@ -73,13 +73,14 @@ test("every accepted selector resolves a canonical candidate with its original i
   })
 
   for (const candidateSelectors of [step.approvers, step.escalation_approvers]) {
-    const matches = await new ResolveCompanyProcedureApproverMatchesAdapter({
-      c: fixture.context,
+    const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(
+      fixture.context,
+    ).resolveWorkflowApproverMatches({
       applicantEmployeeId: fixture.creator.employeeId,
       selectors: candidateSelectors,
       resolvedAt: fixture.at.toISOString(),
       targetDepartmentCode: root.code,
-    }).resolveWorkflowApproverMatches()
+    })
 
     if (matches instanceof Error) throw matches
 

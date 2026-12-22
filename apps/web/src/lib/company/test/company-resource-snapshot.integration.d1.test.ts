@@ -1,10 +1,10 @@
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
@@ -33,7 +33,7 @@ async function fixture() {
           id: "grade:one",
           revision: index + 1,
           state: revision.state,
-          effectiveFrom: restoreCalendarDate(revision.date),
+          effectiveFrom: CalendarDateValue.restore(revision.date),
           effectiveTo: null,
           attributes: {
             code: index === 1 || index === 3 ? "RENAMED" : "GRADE",
@@ -64,7 +64,7 @@ test("同じ会社版と有効日で再読込しても将来改名・遡及訂�
       organizationId,
       organizationRevision: revision,
       types: ["grade"],
-      effectiveOn: restoreCalendarDate(day),
+      effectiveOn: CalendarDateValue.restore(day),
     })
     if (!snapshot.ok) throw snapshot.cause
     expect(snapshot.organizationRevision).toBe(revision)
@@ -118,7 +118,7 @@ test("コードは会社版・有効日の資源を選んだ後で照合し、�
     const snapshot = await repository.findMany({
       organizationId,
       organizationRevision: revision,
-      effectiveOn: restoreCalendarDate(day),
+      effectiveOn: CalendarDateValue.restore(day),
       types: ["grade"],
       codes: [code],
     })
@@ -129,7 +129,7 @@ test("コードは会社版・有効日の資源を選んだ後で照合し、�
   }
   for (const query of [
     { organizationRevision: 2 },
-    { effectiveOn: restoreCalendarDate("2026-08-01") },
+    { effectiveOn: CalendarDateValue.restore("2026-08-01") },
     {},
   ]) {
     const snapshot = await repository.findMany({
@@ -165,7 +165,7 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
     type: "grade" as const,
     id: "grade:corrected-start",
     state: "active" as const,
-    effectiveFrom: restoreCalendarDate("2026-02-01"),
+    effectiveFrom: CalendarDateValue.restore("2026-02-01"),
     effectiveTo: null,
     attributes: { code: "GRADE", officialName: "Confirmed grade" },
   }
@@ -196,7 +196,7 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
     })),
     resources: [
       { ...resource, revision: 2, state: "void" as const },
-      { ...resource, revision: 3, effectiveFrom: restoreCalendarDate("2026-01-01") },
+      { ...resource, revision: 3, effectiveFrom: CalendarDateValue.restore("2026-01-01") },
     ],
   })
   if (correction instanceof Error) throw correction
@@ -206,11 +206,11 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
       organizationId,
       organizationRevision: revision,
       types: ["grade"],
-      effectiveOn: restoreCalendarDate("2026-03-01"),
+      effectiveOn: CalendarDateValue.restore("2026-03-01"),
     })
     if (!snapshot.ok) throw snapshot.cause
     expect(snapshot.resources.map((item) => item.toProps().effectiveFrom)).toEqual([
-      restoreCalendarDate("2026-01-01"),
+      CalendarDateValue.restore("2026-01-01"),
     ])
   }
   const ordinaryCancellation = CompanyChangeValue.create({
@@ -224,7 +224,7 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
         ...resource,
         revision: 4,
         state: "void",
-        effectiveFrom: restoreCalendarDate("2026-04-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-04-01"),
       },
     ],
   })
@@ -233,7 +233,7 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
   const afterCancellation = await repository.findMany({
     organizationId,
     types: ["grade"],
-    effectiveOn: restoreCalendarDate("2026-04-02"),
+    effectiveOn: CalendarDateValue.restore("2026-04-02"),
   })
   if (!afterCancellation.ok) throw afterCancellation.cause
   expect(afterCancellation.resources).toEqual([])
@@ -249,7 +249,7 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
     id: "grade:single-correction",
     revision: 1,
     state: "active" as const,
-    effectiveFrom: restoreCalendarDate("2026-02-01"),
+    effectiveFrom: CalendarDateValue.restore("2026-02-01"),
     effectiveTo: null,
     attributes: { code: "GRADE", officialName: "Grade" },
   }
@@ -273,7 +273,9 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
       { context: "system", kind: "document", id: "grade:single-original", version: "1" },
     ],
     corrections: [{ type: "grade", id: original.id, revision: 2, correctsRevision: 1 }],
-    resources: [{ ...original, revision: 2, effectiveFrom: restoreCalendarDate("2026-01-01") }],
+    resources: [
+      { ...original, revision: 2, effectiveFrom: CalendarDateValue.restore("2026-01-01") },
+    ],
   })
   if (correction instanceof Error) throw correction
   expect(await repository.write(correction)).toMatchObject({ kind: "applied" })
@@ -281,22 +283,22 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
     organizationId,
     organizationRevision: 1,
     types: ["grade"],
-    effectiveOn: restoreCalendarDate("2026-03-01"),
+    effectiveOn: CalendarDateValue.restore("2026-03-01"),
   })
   if (!beforeCorrection.ok) throw beforeCorrection.cause
   expect(beforeCorrection.resources.map((item) => item.toProps().effectiveFrom)).toEqual([
-    restoreCalendarDate("2026-02-01"),
+    CalendarDateValue.restore("2026-02-01"),
   ])
   for (const organizationRevision of [undefined, 2] as const) {
     const snapshot = await repository.findMany({
       organizationId,
       organizationRevision,
       types: ["grade"],
-      effectiveOn: restoreCalendarDate("2026-03-01"),
+      effectiveOn: CalendarDateValue.restore("2026-03-01"),
     })
     if (!snapshot.ok) throw snapshot.cause
     expect(snapshot.resources.map((item) => item.toProps().effectiveFrom)).toEqual([
-      restoreCalendarDate("2026-01-01"),
+      CalendarDateValue.restore("2026-01-01"),
     ])
   }
 })

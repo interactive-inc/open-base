@@ -1,11 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { drizzle } from "drizzle-orm/d1"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
@@ -43,7 +43,7 @@ test.each(["legalEntity", "site", "unit"] as const)(
       await f.write({
         resources: f.resources.map((resource) =>
           resource === f[kind]
-            ? { ...resource, effectiveTo: restoreCalendarDate("2030-07-01") }
+            ? { ...resource, effectiveTo: CalendarDateValue.restore("2030-07-01") }
             : resource,
         ),
         expectedRevision: 0,
@@ -90,7 +90,7 @@ test("整合した過去の閉鎖と訂正履歴をmigrationが書き換えず�
         ...resource,
         revision: 2,
         state: "void",
-        effectiveFrom: restoreCalendarDate("2030-07-01"),
+        effectiveFrom: CalendarDateValue.restore("2030-07-01"),
       })),
       expectedRevision: 1,
     }),
@@ -110,7 +110,7 @@ test("整合した過去の閉鎖と訂正履歴をmigrationが書き換えず�
   ).toEqual(history)
   expect(
     await f.write({
-      resources: [{ ...f.site, revision: 3, effectiveTo: restoreCalendarDate("2030-06-01") }],
+      resources: [{ ...f.site, revision: 3, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
       expectedRevision: 2,
     }),
   ).toMatchObject({ kind: "invalid" })
@@ -129,13 +129,12 @@ test("Applicationの検証を通さないbatchでも会社版の確定時に拒�
     reason: "Attempt independent closure",
     recordedAt: Date.parse("2030-06-01T00:00:00Z"),
     expectedRevision: 1,
-    resources: [{ ...f.site, revision: 2, effectiveTo: restoreCalendarDate("2030-07-01") }],
+    resources: [{ ...f.site, revision: 2, effectiveTo: CalendarDateValue.restore("2030-07-01") }],
   })
   if (change instanceof Error) throw change
-  const prepared = await new CompanyResourceJournalAdapter({
-    database: drizzle(f.database),
-    d1: f.database,
-  }).prepare(change)
+  const prepared = await new CompanyResourceJournalAdapter(createContext(f.database)).prepare(
+    change,
+  )
   if (prepared instanceof Error) throw prepared
   const attempted = await f.database
     .batch([...prepared.statements, prepared.commit])

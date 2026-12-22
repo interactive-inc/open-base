@@ -1,8 +1,10 @@
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 
 export type ResourceHead = Readonly<{ type: CompanyResourceType; id: string; revision: number }>
+
+type Props = Readonly<{ change: CompanyChangeValue }>
 
 /** 一社の一つのコマンドが確定する、分割できない台帳の一版。 */
 export class CompanyRevisionEntity {
@@ -11,11 +13,11 @@ export class CompanyRevisionEntity {
   readonly commandId: string
   readonly revision: number
 
-  private constructor(change: CompanyChangeValue) {
-    this.#change = change
-    this.organizationId = change.organizationId
-    this.commandId = change.commandId
-    this.revision = change.expectedRevision + 1
+  private constructor(props: Props) {
+    this.#change = props.change
+    this.organizationId = props.change.organizationId
+    this.commandId = props.change.commandId
+    this.revision = props.change.expectedRevision + 1
     Object.freeze(this)
   }
 
@@ -26,7 +28,7 @@ export class CompanyRevisionEntity {
   static create(input: CompanyChangeValue) {
     if (!CompanyChangeValue.isValid(input) || !Number.isSafeInteger(input.expectedRevision + 1))
       return new CompanyResourceValidationError("invalid_change")
-    return new CompanyRevisionEntity(input)
+    return new CompanyRevisionEntity({ change: input })
   }
 
   get change() {
@@ -38,12 +40,12 @@ export class CompanyRevisionEntity {
     const revisions = new Map(
       heads.map((head) => [JSON.stringify([head.type, head.id]), head.revision]),
     )
-    for (const { type, id, revision } of this.#change.resources) {
-      const key = JSON.stringify([type, id])
+    for (const item of this.#change.resources) {
+      const key = JSON.stringify([item.type, item.id])
       const actualRevision = revisions.get(key) ?? 0
-      if (revision !== actualRevision + 1)
-        return { kind: "resource_conflict" as const, type, id, actualRevision }
-      revisions.set(key, revision)
+      if (item.revision !== actualRevision + 1)
+        return { kind: "resource_conflict" as const, type: item.type, id: item.id, actualRevision }
+      revisions.set(key, item.revision)
     }
     return null
   }

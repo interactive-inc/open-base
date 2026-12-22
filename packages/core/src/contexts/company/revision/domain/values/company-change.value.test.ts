@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const employee = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -10,7 +10,7 @@ const employee = {
   id: "employee:1",
   revision: 1,
   state: "active",
-  effectiveFrom: restoreCalendarDate("2026-01-01"),
+  effectiveFrom: CalendarDateValue.restore("2026-01-01"),
   effectiveTo: null,
   attributes: { personId: "person:1" },
 } as const satisfies ResourceRevisionInput

@@ -1,11 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyAccountDisplayNameProjectionAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-display-name-projection.adapter"
 import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
 import { and, asc, inArray, sql } from "drizzle-orm"
-import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
 import { z } from "zod"
 
-type Context = Readonly<{
-  database: D1Database | Pick<DrizzleD1Database, "select">
+type DisplayNameQuery = Readonly<{
   organizationIds: ReadonlyArray<string>
   accountIds: ReadonlyArray<string>
   now: string
@@ -18,29 +17,34 @@ export class ReadCompanyAccountDisplayNamesAdapter {
     Object.freeze(this)
   }
 
-  async readCompanyAccountDisplayNames(): Promise<ReadonlyMap<string, string>> {
-    if (this.c.accountIds.length === 0 || this.c.organizationIds.length === 0) return new Map()
-    const database = "prepare" in this.c.database ? drizzle(this.c.database) : this.c.database
+  async readCompanyAccountDisplayNames(
+    query: DisplayNameQuery,
+  ): Promise<ReadonlyMap<string, string>> {
+    if (query.accountIds.length === 0 || query.organizationIds.length === 0) return new Map()
+    const database = this.c.var.database
     const names = await database
       .select({
         accountId: companyAccountProfiles.accountId,
-        displayName: new CompanyAccountDisplayNameProjectionAdapter({
-          now: new Date(this.c.now),
-          timeZone: this.c.timeZone,
-        }).project(companyAccountProfiles),
+        displayName: new CompanyAccountDisplayNameProjectionAdapter(this.c).project(
+          {
+            now: new Date(query.now),
+            timeZone: query.timeZone,
+          },
+          companyAccountProfiles,
+        ),
       })
       .from(companyAccountProfiles)
       .where(
         and(
           inArray(
             companyAccountProfiles.accountId,
-            sql`(SELECT value FROM json_each(${JSON.stringify([...new Set(this.c.accountIds)])}))`,
+            sql`(SELECT value FROM json_each(${JSON.stringify([...new Set(query.accountIds)])}))`,
           ),
-          this.c.organizationIds.includes("*")
+          query.organizationIds.includes("*")
             ? undefined
             : inArray(
                 companyAccountProfiles.organizationId,
-                sql`(SELECT value FROM json_each(${JSON.stringify([...new Set(this.c.organizationIds)])}))`,
+                sql`(SELECT value FROM json_each(${JSON.stringify([...new Set(query.organizationIds)])}))`,
               ),
         ),
       )

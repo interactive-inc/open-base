@@ -83,6 +83,6 @@ describe("ExternalIdentityImportEntity", () => {
     expect(await command.fingerprint("service-1")).toBe(await command.fingerprint("service-1"))
     expect(await command.fingerprint("service-1")).not.toBe(await command.fingerprint("service-2"))
     expect(await command.fingerprint("service-1")).not.toBe(await next.fingerprint("service-1"))
-    expect(Object.isFrozen(command.props.identities[0]?.newEmployee)).toBe(true)
+    expect(Object.isFrozen(command.identities[0]?.newEmployee)).toBe(true)
   })
 })

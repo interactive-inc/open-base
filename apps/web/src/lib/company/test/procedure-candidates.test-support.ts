@@ -1,7 +1,7 @@
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 従業員codeは投影tableではなく公開Company変更として準備する。 */
 export async function createProcedureCandidatesTestContext() {
@@ -35,7 +35,7 @@ export async function createProcedureCandidatesTestContext() {
     .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
     .first<number>("revision")
   if (root === null || revision === null) throw new Error("organization fixture missing")
-  const startsOn = resolveCompanyBusinessDate({
+  const startsOn = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.at.toISOString(),
     timeZone: "Asia/Tokyo",
   })

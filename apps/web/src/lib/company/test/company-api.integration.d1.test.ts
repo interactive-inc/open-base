@@ -1,3 +1,5 @@
+import { setCompanyExecution } from "@/lib/company/test/company-execution.test-support"
+import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { describe, expect, test } from "vitest"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -14,14 +16,9 @@ import { CompanyHTTPException } from "@/lib/company/errors"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { Hono } from "hono"
 import { hc } from "hono/client"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const companySql = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
-
-type TestEnv = {
-  Bindings: { DB: D1Database; COMPANY_TIME_ZONE: string }
-  Variables: { companyActor: CompanyActorValue; companyClock: () => Date }
-}
 
 const actor = CompanyActorValue.restore({
   accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
@@ -39,10 +36,10 @@ const actor = CompanyActorValue.restore({
 })
 
 function createClient(database: D1Database, currentActor: CompanyActorValue = actor) {
-  const app = new Hono<TestEnv>()
+  const app = new Hono<CompanyHttpEnvironment>()
     .use("*", async (context, next) => {
+      setCompanyExecution(context, database, () => new Date("2026-09-07T03:00:00.000Z"))
       context.set("companyActor", currentActor)
-      context.set("companyClock", () => new Date("2026-09-07T03:00:00.000Z"))
       await next()
     })
     .onError((error, context) => {

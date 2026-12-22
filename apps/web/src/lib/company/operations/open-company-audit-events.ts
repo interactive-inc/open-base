@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import {
   AuditEventAdapter,
   type AuditEventFilters,
@@ -17,5 +18,5 @@ export type CompanyAuditEventPage = AuditEventPage
 export function openCompanyAuditEvents(
   c: ConstructorParameters<typeof AuditEventAdapter>[0],
 ): CompanyAuditEvents {
-  return new AuditEventAdapter(c)
+  return new AuditEventAdapter(createContext(c))
 }

@@ -5,10 +5,15 @@ import {
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 type HistoricalResource = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionValue>
+}>
 
 /** 原履歴の版と期間を保全し、同じ発効日の訂正後の属性を検証する。 */
 export class CompanyResourceEffectiveHistoryValue {
-  private constructor(readonly resources: ReadonlyArray<ResourceRevisionValue>) {
+  readonly resources: ReadonlyArray<ResourceRevisionValue>
+  private constructor(props: Props) {
+    this.resources = props.resources
     Object.freeze(this)
   }
 
@@ -68,6 +73,6 @@ export class CompanyResourceEffectiveHistoryValue {
       })
       if (envelope instanceof Error) return envelope
     }
-    return new CompanyResourceEffectiveHistoryValue(Object.freeze(resources))
+    return new CompanyResourceEffectiveHistoryValue({ resources: Object.freeze(resources) })
   }
 }

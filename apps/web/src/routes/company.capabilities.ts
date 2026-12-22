@@ -3,12 +3,10 @@ import {
   COMPANY_API_VERSION,
   COMPANY_CORE_CAPABILITIES,
 } from "@/lib/company/capabilities/company-capabilities"
-import { createFactory } from "hono/factory"
-
-const factory = createFactory()
+import { publicFactory } from "@/api/http/factory"
 
 // @authorization authenticated - capability catalog contains no company data
-export const GET = factory.createHandlers((context) =>
+export const GET = publicFactory.createHandlers((context) =>
   context.json(
     {
       apiVersion: COMPANY_API_VERSION,

@@ -1,10 +1,10 @@
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 法人・拠点・勤務場所と安定した組織IDを持つ、独立した会社台帳を作る。 */
 export async function createCompanyPlaceTestContext(schemaSql?: string) {
@@ -15,7 +15,7 @@ export async function createCompanyPlaceTestContext(schemaSql?: string) {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate("2030-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-01-01"),
     effectiveTo: null,
   }
   const legalEntity: ResourceRevisionInput = {

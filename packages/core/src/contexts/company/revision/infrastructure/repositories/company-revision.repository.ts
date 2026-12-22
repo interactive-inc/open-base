@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
@@ -5,11 +6,10 @@ import {
   companyOrganizations,
   companyResourceHeads,
 } from "@open-base/core/database/schema/company/revision/journal"
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { type PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/ports/journal"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { drizzle } from "drizzle-orm/d1"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 import {
   CompanyRevisionEntity,
@@ -21,8 +21,7 @@ type CompanyCommandReceiptRow = Readonly<{
   organization_revision: number
 }>
 
-export type RevisionStorage = Readonly<{
-  database: D1Database
+type RevisionStorage = Readonly<{
   writeGuard?: Readonly<{
     prepare: (change: CompanyChangeValue) => ReadonlyArray<D1PreparedStatement>
     readFailure: (cause: unknown) => Error | null
@@ -32,7 +31,7 @@ export type RevisionStorage = Readonly<{
   atomicPayload?: unknown
 }>
 
-type Context = RevisionStorage &
+type RevisionOptions = RevisionStorage &
   Readonly<{
     prepareProjection: (
       change: CompanyChangeValue,
@@ -47,22 +46,25 @@ type Context = RevisionStorage &
 export class CompanyRevisionRepository {
   constructor(private readonly c: Context) {}
 
-  async save(entry: CompanyRevisionEntity): Promise<CompanyResourceWriteResult> {
+  async save(
+    options: RevisionOptions,
+    entry: CompanyRevisionEntity,
+  ): Promise<CompanyResourceWriteResult> {
     if (!CompanyRevisionEntity.isValid(entry))
       return { kind: "invalid", error: new CompanyResourceValidationError("invalid_change") }
-    const { change } = entry
-    if ((this.c.atomicStatements?.length ?? 0) > 0 && this.c.atomicPayload === undefined) {
+    const change = entry.change
+    if ((options.atomicStatements?.length ?? 0) > 0 && options.atomicPayload === undefined) {
       return { kind: "unavailable", cause: new Error("Atomic statements require a payload") }
     }
-    const journal = await openCompanyResourceJournal({
-      database: drizzle(this.c.database),
-      d1: this.c.database,
-    }).prepare(change, this.c.atomicPayload)
+    const journal = await new OpenCompanyResourceJournal(this.c).prepare(
+      change,
+      options.atomicPayload,
+    )
     if (journal instanceof Error) return { kind: "unavailable", cause: journal }
     const replay = await this.replay(entry, journal.fingerprint)
     if (replay) return replay
 
-    const written = await this.commit(entry, journal).catch(
+    const written = await this.commit(options, entry, journal).catch(
       (cause: unknown): CompanyResourceWriteResult => ({ kind: "unavailable", cause }),
     )
     if (written.kind === "applied") return written
@@ -82,10 +84,13 @@ export class CompanyRevisionRepository {
   }
 
   private async commit(
+    options: RevisionOptions,
     entry: CompanyRevisionEntity,
     journal: PreparedCompanyResourceJournal,
   ): Promise<CompanyResourceWriteResult> {
-    const { change, organizationId, revision: organizationRevision } = entry
+    const change = entry.change
+    const organizationId = entry.organizationId
+    const organizationRevision = entry.revision
     const actualRevision = await this.readOrganizationRevision(organizationId)
     if (actualRevision !== change.expectedRevision) {
       return { kind: "conflict", actualRevision }
@@ -93,7 +98,7 @@ export class CompanyRevisionRepository {
     const resourceConflict = await this.findResourceConflict(entry)
     if (resourceConflict !== null) return resourceConflict
 
-    const projection = await this.c.prepareProjection(change, journal.fingerprint)
+    const projection = await options.prepareProjection(change, journal.fingerprint)
     if (projection instanceof Error || "kind" in projection) {
       const concurrentRevision = await this.readOrganizationRevision(organizationId)
       if (concurrentRevision !== change.expectedRevision)
@@ -104,15 +109,15 @@ export class CompanyRevisionRepository {
       return projection
     }
     const statements = [
-      ...(this.c.writeGuard?.prepare(change) ?? []),
+      ...(options.writeGuard?.prepare(change) ?? []),
       ...journal.statements,
       ...projection,
-      ...(this.c.atomicStatements ?? []),
+      ...(options.atomicStatements ?? []),
       journal.commit,
     ]
 
     try {
-      await this.c.database.batch(statements)
+      await this.c.env.DB.batch(statements)
       return { kind: "applied", organizationRevision, replayed: false }
     } catch (cause) {
       const concurrentRevision = await this.readOrganizationRevision(organizationId)
@@ -126,7 +131,7 @@ export class CompanyRevisionRepository {
       if (this.isWorkforceConstraintFailure(cause)) {
         return { kind: "invalid", error: new CompanyResourceValidationError("invalid_resource") }
       }
-      return { kind: "unavailable", cause: this.c.writeGuard?.readFailure(cause) ?? cause }
+      return { kind: "unavailable", cause: options.writeGuard?.readFailure(cause) ?? cause }
     }
   }
 
@@ -179,7 +184,7 @@ export class CompanyRevisionRepository {
     commandId: string,
   ): Promise<CompanyCommandReceiptRow | null> {
     return toD1Statement(
-      this.c.database,
+      this.c.env.DB,
       sql`SELECT fingerprint, organization_revision FROM ${companyCommandReceipts} WHERE organization_id = ${organizationId} AND command_id = ${commandId}`,
     ).first<CompanyCommandReceiptRow>()
   }
@@ -188,7 +193,7 @@ export class CompanyRevisionRepository {
     return (
       (
         await toD1Statement(
-          this.c.database,
+          this.c.env.DB,
           sql`SELECT revision FROM ${companyOrganizations} WHERE id = ${organizationId}`,
         ).first<{ revision: number }>()
       )?.revision ?? 0
@@ -196,9 +201,9 @@ export class CompanyRevisionRepository {
   }
 
   private async findResourceConflict(entry: CompanyRevisionEntity) {
-    const keys = entry.change.resources.map(({ type, id }) => [type, id])
+    const keys = entry.change.resources.map((item) => [item.type, item.id])
     const heads = await toD1Statement(
-      this.c.database,
+      this.c.env.DB,
       sql`SELECT resource_type AS type, resource_id AS id, revision
     FROM ${companyResourceHeads} WHERE organization_id = ${entry.organizationId}
     AND (resource_type,resource_id) IN (

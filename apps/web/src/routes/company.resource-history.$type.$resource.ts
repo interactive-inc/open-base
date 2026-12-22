@@ -1,12 +1,11 @@
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { companyResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { redactCompanyResourceReasons } from "@/lib/company/readers/redact-company-resource-reasons"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyResourceHistoryRepository } from "@open-base/core/company/revision/infrastructure/repositories/core/company-resource-history.repository"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -16,7 +15,6 @@ import {
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
 
-const factory = createFactory<CompanyHttpEnvironment>()
 const revision = z
   .string()
   .regex(/^(0|[1-9]\d*)$/)
@@ -24,7 +22,7 @@ const revision = z
   .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
 
 // @authorization service - 人事資源の属性・原資料には従業員閲覧資格も要求する
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({ "x-company-organization-id": z.string().regex(/^\S{1,255}$/) }),
@@ -62,7 +60,11 @@ export const GET = factory.createHandlers(
       throw new CompanyAccessDeniedError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
     const query = context.req.valid("query")
-    const page = await new CompanyResourceHistoryRepository(context.env.DB).list({
+    const companyResourceHistoryRepository = new CompanyResourceHistoryRepository({
+      env: { ...context.env, DB: context.env.DB },
+      var: context.var,
+    })
+    const page = await companyResourceHistoryRepository.list({
       organizationId,
       type,
       id,

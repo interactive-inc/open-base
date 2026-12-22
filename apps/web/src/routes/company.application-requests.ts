@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import {
   submitSystemApplication,
   systemProposalQuery,

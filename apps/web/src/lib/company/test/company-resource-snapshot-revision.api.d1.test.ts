@@ -1,3 +1,4 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -5,7 +6,7 @@ import { Hono } from "hono"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
@@ -16,7 +17,7 @@ import { GET as GET_2 } from "@/routes/company.employments"
 import { GET as GET_3 } from "@/routes/company.profile"
 import { GET as GET_4 } from "@/routes/company.account-employee-links"
 import { GET as GET_5 } from "@/routes/company.legacy-personnel-action-records"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("会社の各台帳は同じ会社版で取得でき、遡及更新後も旧版の内容と有効期間を保つ", async () => {
   const database = await createLocalD1Database({
@@ -75,8 +76,8 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         revision,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2030-01-01"),
-        effectiveTo: revision === 1 ? null : restoreCalendarDate("2030-07-01"),
+        effectiveFrom: CalendarDateValue.restore("2030-01-01"),
+        effectiveTo: revision === 1 ? null : CalendarDateValue.restore("2030-07-01"),
       })),
     })
     if (command instanceof Error) throw command
@@ -85,7 +86,11 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
   const state = { authorized: true, employeeRead: true }
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
-    context.set("companyClock", () => new Date("2030-06-01T00:00:00Z"))
+    context.set("now", () => new Date("2030-06-01T00:00:00Z"))
+    context.set("wallTime", () => Date.now())
+    context.set("uuid", () => crypto.randomUUID())
+    context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    context.set("companyClock", context.var.now)
     context.set(
       "companyActor",
       CompanyActorValue.restore({
@@ -122,7 +127,9 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
     "account-employee-links",
     "legacy-personnel-action-records",
   ]) {
-    const headers = { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID }
+    const headers = {
+      "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+    }
     for (const revision of [1, 2]) {
       const response = await app.request(
         `/${path}?organization_revision=${revision}&effective_on=2030-06-01`,
@@ -166,7 +173,9 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
     state.authorized = true
   }
 
-  const headers = { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID }
+  const headers = {
+    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+  }
   state.employeeRead = false
   for (const path of [
     "people",

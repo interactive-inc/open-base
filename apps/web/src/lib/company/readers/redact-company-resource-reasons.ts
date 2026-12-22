@@ -23,7 +23,7 @@ export async function redactCompanyResourceReasons(props: {
   database: D1Database
   organizationId: string
   actor: CompanyActorValue
-  changes: ReadonlyArray<CompanyChangeRecordEntity["props"]>
+  changes: ReadonlyArray<CompanyChangeRecordEntity>
 }) {
   const { actor, changes } = props
   if (
@@ -60,7 +60,18 @@ export async function redactCompanyResourceReasons(props: {
     rows.results.filter((row) => row.is_own !== 1).map((row) => row.command_id),
   )
   return changes.map((change) => ({
-    ...change,
+    organization_revision: change.organization_revision,
+    resource_type: change.resource_type,
+    resource_id: change.resource_id,
+    revision: change.revision,
+    command_id: change.command_id,
+    actor_account_id: change.actor_account_id,
+    evidence_references: change.evidence_references,
+    corrects_revision: change.corrects_revision,
+    state: change.state,
+    effective_from: change.effective_from,
+    effective_to: change.effective_to,
+    recorded_at: change.recorded_at,
     reason: restricted.has(change.command_id) ? null : change.reason,
   }))
 }

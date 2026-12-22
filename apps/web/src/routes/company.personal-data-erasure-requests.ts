@@ -2,7 +2,7 @@ import { submitSystemAttachmentErasure } from "@/api/http/application-requests/l
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
@@ -38,9 +38,8 @@ export const POST = factory.createHandlers(
     if (body.target.kind === "attachment") {
       scope = { kind: "attachment", attachmentId: body.target.attachment_id }
     } else {
-      const employee = await openCompanyEmployeeDirectory(context).findByCode(
-        body.target.employee_code,
-      )
+      const openCompanyEmployeeDirectory = new OpenCompanyEmployeeDirectory(context)
+      const employee = await openCompanyEmployeeDirectory.findByCode(body.target.employee_code)
       if (employee instanceof Error) throw new InternalError("failed to find employee")
       if (employee === null) throw new NotFoundError("employee not found")
       const accountIds = await resolveSystemAccountIdsForEmployees(context, [employee.id])

@@ -1,11 +1,11 @@
-import { projectOrganizationUnit } from "@open-base/core/company/organization/domain/policies/project-organization-unit.policy"
+import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
 import { describe, expect, test } from "vitest"
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
 } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const employee = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -13,7 +13,7 @@ const employee = {
   id: "employee:1",
   revision: 1,
   state: "active",
-  effectiveFrom: restoreCalendarDate("2026-01-01"),
+  effectiveFrom: CalendarDateValue.restore("2026-01-01"),
   effectiveTo: null,
   attributes: { personId: "person:1", employeeCode: "E001" },
 } as const satisfies ResourceRevisionInput
@@ -24,7 +24,7 @@ describe("ResourceRevisionValue", () => {
     expect(resource).toBeInstanceOf(ResourceRevisionValue)
     if (!(resource instanceof ResourceRevisionValue)) return
 
-    expect(resource.contains(restoreCalendarDate("2026-06-01"))).toBe(true)
+    expect(resource.contains(CalendarDateValue.restore("2026-06-01"))).toBe(true)
     expect(resource.readText("personId")).toBe("person:1")
     expect(Object.isFrozen(resource)).toBe(true)
     expect(Object.isFrozen(resource.attributes)).toBe(true)
@@ -37,7 +37,7 @@ describe("ResourceRevisionValue", () => {
     expect(
       ResourceRevisionValue.create({
         ...employee,
-        effectiveTo: restoreCalendarDate("2025-12-31"),
+        effectiveTo: CalendarDateValue.restore("2025-12-31"),
       }),
     ).toEqual(expect.objectContaining({ code: "invalid_period" }))
   })

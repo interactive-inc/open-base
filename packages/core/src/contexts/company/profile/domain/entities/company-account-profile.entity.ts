@@ -1,6 +1,8 @@
 import { z } from "zod"
 
-export type CompanyAccountProfileProps = Readonly<{
+export type CompanyAccountProfileProps = Props
+
+type Props = Readonly<{
   organizationId: string
   accountId: string
   displayName: string
@@ -16,7 +18,7 @@ export class CompanyAccountProfileEntity {
   readonly createdAt: Date
   readonly updatedAt: Date
 
-  private constructor(props: CompanyAccountProfileProps) {
+  private constructor(props: Props) {
     this.organizationId = props.organizationId
     this.accountId = props.accountId
     this.displayName = props.displayName

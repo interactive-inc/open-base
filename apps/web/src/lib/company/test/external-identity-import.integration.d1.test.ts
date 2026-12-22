@@ -1,15 +1,16 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { ExternalIdentityImportInput } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { CompanyAccountEmployeeLinksReadAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/external-identities/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
-import { SystemIdentityAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/identity/system-identity-attachment.adapter"
+import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/interface/queries/authorize-identity-attachment"
 
 function update(
   input: ExternalIdentityImportInput,
@@ -80,9 +81,12 @@ describe("外部identityとCompany正本の同期", () => {
         })
       ).kind,
     ).toBe("applied")
-    const reader = new CompanyAccountEmployeeLinksReadAdapter({ env: { DB: c.database } })
-    expect(await reader.findMany({ asOf: restoreCalendarDate("2030-06-30") })).toEqual([])
-    const active = await reader.findMany({ asOf: restoreCalendarDate("2030-07-01") })
+    const reader = new ReadCompanyAccountEmployeeLinks({
+      ...createContext(c.database),
+      env: { DB: c.database },
+    })
+    expect(await reader.findMany({ asOf: CalendarDateValue.restore("2030-06-30") })).toEqual([])
+    const active = await reader.findMany({ asOf: CalendarDateValue.restore("2030-07-01") })
     if (active instanceof Error) throw active
     expect(active).toHaveLength(1)
     expect(
@@ -95,7 +99,7 @@ describe("外部identityとCompany正本の同期", () => {
     await execSql(c.database, "DROP TRIGGER IF EXISTS company_account_employee_links_delete_guard")
     await execSql(c.database, "DELETE FROM company_account_employee_links")
     await execSql(c.database, "DROP VIEW company_account_employee_link_periods")
-    expect(await reader.findMany({ asOf: restoreCalendarDate("2030-07-01") })).toEqual(active)
+    expect(await reader.findMany({ asOf: CalendarDateValue.restore("2030-07-01") })).toEqual(active)
   })
   test.each([
     "UPDATE system_role_bindings SET revoked_at = 1 WHERE id = '721e4694-365f-47cd-8983-0743ec63c76d'",
@@ -454,7 +458,7 @@ describe("外部identityとCompany正本の同期", () => {
 
     // 事前判定を通っても、同じ変更単位のSQL guardで昇格を拒否する。
     const bypass = vi
-      .spyOn(SystemIdentityAttachmentAdapter.prototype, "canAttach")
+      .spyOn(AuthorizeIdentityAttachment.prototype, "canAttach")
       .mockResolvedValue(true)
     try {
       expect((await c.application.execute(attach)).kind).not.toBe("applied")
@@ -551,8 +555,9 @@ describe("外部identityとCompany正本の同期", () => {
         }
       },
     })
-    const late = new ApplyExternalIdentities({
-      repository: new ExternalIdentityImportRepository({
+    const late = new ApplyExternalIdentities(createContext(database), {
+      externalIdentityImportRepository: new ExternalIdentityImportRepository({
+        ...createContext(database),
         env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
       }),
       actor: c.actor,
@@ -587,7 +592,7 @@ describe("外部identityとCompany正本の同期", () => {
     const resources = await new RevisionFixture({ database: c.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person", "employee", "employment"],
-      effectiveOn: restoreCalendarDate("2026-01-01"),
+      effectiveOn: CalendarDateValue.restore("2026-01-01"),
     })
     if (!resources.ok) throw resources.cause
     expect(resources.resources.map((resource) => resource.type).sort()).toEqual([
