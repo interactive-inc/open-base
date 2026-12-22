@@ -79,6 +79,14 @@ export class QuotationEntity {
       total_minor: quote.total_minor,
     }
   }
+  /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
+  static isSame(recorded: QuotationCommand, change: QuotationCommand): boolean {
+    return (
+      JSON.stringify(new QuotationChangeValue(recorded)) ===
+      JSON.stringify(new QuotationChangeValue(change))
+    )
+  }
+
   static change(previous: QuotationCommand | null, input: QuotationCommand) {
     const next = new QuotationChangeValue(input)
 

@@ -64,9 +64,11 @@ export class RecordOrder {
         return new ConflictError("invalid_order_transition")
       }
 
-      return this.deps.orderRepository.save(cancelled, props.key, [
-        this.deps.references.requireUnallocated(change.id),
-      ])
+      if (await this.deps.references.isAllocated(change.id)) {
+        return new ConflictError("order_allocated")
+      }
+
+      return this.deps.orderRepository.save(cancelled, props.key)
     }
 
     if (loaded.confirmed) {
@@ -84,6 +86,10 @@ export class RecordOrder {
 
     if (!quotation) {
       return new ConflictError("order_approval_invalid")
+    }
+
+    if (!quotation.isCurrent) {
+      return new ConflictError("order_quotation_outdated")
     }
 
     const procedure = new ApprovalProcedureValue({ configured: props.procedure }).forCurrency(
@@ -120,9 +126,6 @@ export class RecordOrder {
       return new ConflictError("invalid_order_transition")
     }
 
-    return this.deps.orderRepository.save(order, props.key, [
-      authorization.guard,
-      ...quotation.guards(),
-    ])
+    return this.deps.orderRepository.save(order, props.key)
   }
 }

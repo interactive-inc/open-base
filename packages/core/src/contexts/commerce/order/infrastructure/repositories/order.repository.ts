@@ -38,15 +38,10 @@ export class OrderRepository {
     }
   }
 
-  save(order: OrderEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (!references.length) {
-      throw new Error("missing_order_guards")
-    }
-
+  save(order: OrderEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: this.toRecord(order),
       key,
-      references,
     })
   }
 

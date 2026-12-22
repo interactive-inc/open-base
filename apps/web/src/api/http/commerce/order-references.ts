@@ -1,10 +1,11 @@
 import type { EmployedActor } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { OrderReferences } from "@open-base/core/commerce/order/interface/ports/order-references"
 import { ReadSubmittedQuotation } from "@open-base/core/commerce/quotation/interface/queries/read-submitted-quotation"
-import { RequireUnallocatedOrder } from "@open-base/core/work/project/interface/queries/require-unallocated-order"
+import type { QuotationCommand } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
+import { IsOrderAllocated } from "@open-base/core/work/project/interface/queries/is-order-allocated"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
-import { CommerceReferences } from "@/api/http/commerce/commerce-references"
+import { CommerceQuotationReferences } from "@/api/http/commerce/quotation-references"
 
 /** 受注が確かめる見積と案件を、それぞれの業務の公開操作で読む。 */
 export class CommerceOrderReferences implements OrderReferences {
@@ -26,14 +27,26 @@ export class CommerceOrderReferences implements OrderReferences {
       payload: quotation.payload,
       submittedBy: quotation.submittedBy,
       submittedAt: quotation.submittedAt,
-      guards: () => [
-        quotation.guard,
-        ...new CommerceReferences(this.c, this.actor).requireQuotation(quotation.quote),
-      ],
+      isCurrent: quotation.isLatest && (await this.isQuotationCurrent(quotation.quote)),
     }
   }
 
-  requireUnallocated(orderId: string) {
-    return new RequireUnallocatedOrder(this.c).execute({ id: orderId })
+  isAllocated(orderId: string) {
+    return new IsOrderAllocated(this.c).execute({ id: orderId })
+  }
+
+  private async isQuotationCurrent(quote: QuotationCommand) {
+    const references = new CommerceQuotationReferences(this.c, this.actor)
+
+    return (
+      quote.valid_through >= this.actor.now.toISOString().slice(0, 10) &&
+      (await references.isCustomerCurrent({
+        id: quote.customer_id,
+        revision: quote.customer_revision,
+        name: quote.customer_name,
+      })) &&
+      (await references.isOpportunityQualified(quote.opportunity_id, quote.customer_id)) &&
+      (await references.areOfferingsCurrent(quote.lines))
+    )
   }
 }

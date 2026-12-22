@@ -1,26 +1,26 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { offeringCatalogRevisions as offerings } from "@open-base/core/database/schema/catalog/offering/offerings"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{
   items: readonly { offering_id: string; offering_revision: number; offering_name: string }[]
   date: string
 }>
 
-/** 各明細の品名と版を検証する。価格は見積ごとの提示条件なので標準価格で上書きしない。 */
-export class RequireCurrentOfferings {
+/** 各明細の品名と版が最新で、その日に提供しているか。価格は見積ごとの提示条件なので比べない。 */
+export class AreOfferingsCurrent {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  execute(props: Props) {
+  async execute(props: Props): Promise<boolean> {
     const references = props.items.map((item) => ({
       id: item.offering_id,
       revision: item.offering_revision,
       name: item.offering_name,
     }))
 
-    return batchGuard(
+    return checkCondition(
       this.c.env.DB,
       sql`NOT EXISTS (
    SELECT 1 FROM json_each(${JSON.stringify(references)}) item

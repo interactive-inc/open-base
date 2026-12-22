@@ -72,14 +72,16 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
   expect((await call(path, draft)).status).toBe(409)
   const qualified = { ...lead, stage: "qualified", expected_revision: 1 }
   expect((await call("commerce/opportunities", qualified)).status).toBe(200)
-  for (const invalid of [
-    { customer_name: "Other" },
-    { customer_revision: 2 },
-    { lines: [{ ...line, offering_name: "Other" }] },
-    { valid_through: "2000-01-01" },
-    { status: "submitted" },
-  ]) {
-    expect((await call(path, { ...draft, ...invalid })).status).toBe(409)
+  for (const [invalid, code] of [
+    [{ customer_name: "Other" }, "quotation_customer_outdated"],
+    [{ customer_revision: 2 }, "quotation_customer_outdated"],
+    [{ lines: [{ ...line, offering_name: "Other" }] }, "quotation_offering_outdated"],
+    [{ valid_through: "2000-01-01" }, "quotation_expired"],
+    [{ status: "submitted" }, "invalid_quotation_transition"],
+  ] as const) {
+    const refused = await call(path, { ...draft, ...invalid })
+    expect(refused.status).toBe(409)
+    expect(await refused.text()).toContain(code)
   }
   for (const invalid of [
     { total_minor: 180 },
@@ -106,6 +108,7 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
     (await call("catalog/offerings", { ...product, name: "Revised", expected_revision: 1 })).status,
   ).toBe(200)
   expect((await call(path, submitted, key)).status).toBe(200)
+  expect((await call(path, { ...submitted, reason: "Other" }, key)).status).toBe(409)
   expect((await call(path, { ...draft, expected_revision: 2 })).status).toBe(409)
   const revised = {
     ...draft,

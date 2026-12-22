@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { CommerceReferences } from "@/api/http/commerce/commerce-references"
+import { CommerceQuotationReferences } from "@/api/http/commerce/quotation-references"
 import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
 import { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -44,14 +44,18 @@ export const POST = factory.createHandlers(
       "quotation:read",
       "opportunity:read",
     )
-    const references = new CommerceReferences(c, actor)
+    const references = new CommerceQuotationReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const repository = new QuotationRepository(context)
     const recordQuotation = new RecordQuotation(context, {
       quotationRepository: repository,
-      prepareReference: references.requireQuotation,
+      references,
     })
-    const result = await recordQuotation.execute({ ...command, key: key.data })
+    const result = await recordQuotation.execute({
+      ...command,
+      key: key.data,
+      today: actor.now.toISOString().slice(0, 10),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

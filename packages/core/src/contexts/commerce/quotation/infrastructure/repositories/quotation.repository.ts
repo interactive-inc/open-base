@@ -59,16 +59,28 @@ export class QuotationRepository {
       return { ...row, approval_payload: QuotationEntity.approvalPayload(command) }
     })
   }
-  load(id: string, revision: number) {
-    return this.c.var.revisions.snapshot(quotationCatalogRevisions, { id, revision }, (value) =>
-      QuotationChangeValue.schema.parse(value),
-    )
-  }
-  save(entity: QuotationEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return this.c.var.revisions.save(storage, {
-      command: QuotationRepository.revisionOf(entity),
+  /** 同じ冪等キーで記録した版と、最新の版を読む。 */
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(quotationCatalogRevisions, {
+      id,
       key,
-      references,
+      compare: "latest",
     })
+
+    return {
+      replay: loaded.replay ? this.restore(loaded.replay.snapshot_json) : null,
+      latest: loaded.current ? this.restore(loaded.current.snapshot_json) : null,
+    }
+  }
+
+  save(quotation: QuotationEntity, key: string) {
+    return this.c.var.revisions.save(storage, {
+      command: QuotationRepository.revisionOf(quotation),
+      key,
+    })
+  }
+
+  private restore(json: string): QuotationCommand {
+    return QuotationChangeValue.schema.parse(JSON.parse(json))
   }
 }

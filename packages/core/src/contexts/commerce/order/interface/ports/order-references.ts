@@ -1,5 +1,3 @@
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-
 /** 承認へ出した見積の版。 */
 type SubmittedQuotation = Readonly<{
   payload: Readonly<{
@@ -11,13 +9,13 @@ type SubmittedQuotation = Readonly<{
   }>
   submittedBy: string
   submittedAt: string
-  /** 見積とその参照先が、受注を保存するときも変わっていないことを確かめる文。 */
-  guards: () => readonly WriteEffect[]
+  /** 期限内の最新の版で、取引先、商談、商品も見積を出したときから変わっていないか。 */
+  isCurrent: boolean
 }>
 
 /** 受注がほかの業務に確かめること。見積と案件を知る合成側が実装する。 */
 export interface OrderReferences {
   readQuotation(id: string, revision: number): Promise<SubmittedQuotation | null>
-  /** どの案件にも割り当てられていないことを、取消と同じバッチで確かめる文。 */
-  requireUnallocated(orderId: string): WriteEffect
+  /** 取り消していない案件に割り当てているか。 */
+  isAllocated(orderId: string): Promise<boolean>
 }

@@ -139,7 +139,9 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   expect((await call(path, { ...stale, terms: "Different", expected_revision: 2 })).status).toBe(
     200,
   )
-  expect((await save(staleOrder)).status).toBe(409)
+  const outdated = await save(staleOrder)
+  expect(outdated.status).toBe(409)
+  expect(await outdated.text()).toContain("order_quotation_outdated")
   const mismatch = await submit({ ...payload, total_minor: 191 })
   await approve(mismatch, 1)
   await approve(mismatch, 2)
@@ -190,7 +192,9 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   ]
   const results = await Promise.all(candidates.map((item) => call(projects, item)))
   expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
-  expect((await save(cancel)).status).toBe(409)
+  const allocated = await save(cancel)
+  expect(allocated.status).toBe(409)
+  expect(await allocated.text()).toContain("order_allocated")
   expect(
     (await call(projects, { ...project, expected_revision: 1, allocation: undefined })).status,
   ).toBe(409)

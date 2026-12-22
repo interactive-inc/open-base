@@ -1,10 +1,4 @@
 import type { EmployedActor } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
-import { sql } from "drizzle-orm"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { RequireQualifiedOpportunity } from "@open-base/core/commerce/opportunity/interface/queries/require-qualified-opportunity"
-import { RequireCurrentOfferings } from "@open-base/core/catalog/offering/interface/queries/require-current-offerings"
-import { RequireCustomerVersion } from "@open-base/core/external/counterparty/interface/queries/require-customer-version"
-import type { QuotationCommand } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
@@ -18,7 +12,7 @@ import { RequireOpportunityUnreferencedByTargetSnapshots } from "@open-base/core
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 
 /**
- * 商談、営業活動、見積、受注の主体。商談を消すときは、営業活動、見積、受注、営業目標の見込みの写しの公開の文で、どれも
+ * 商談と営業活動の主体。商談を消すときは、営業活動、見積、受注、営業目標の見込みの写しの公開の文で、どれも
  * その商談を指していないことを削除と同じバッチで確かめる。
  */
 export class CommerceReferences {
@@ -43,25 +37,6 @@ export class CommerceReferences {
       throw new HTTPException(403, { message: "customer_reference_forbidden" })
     }
     return new RequireActiveCustomer(this.c).execute({ id, date: this.date })
-  }
-  readonly requireQuotation = (quote: QuotationCommand) => {
-    if (this.disabled.includes("offering") || !this.actor.permissionKeys.has("offering:read")) {
-      throw new HTTPException(403, { message: "offering_reference_forbidden" })
-    }
-    return [
-      batchGuard(this.actor.db, sql`${quote.valid_through} >= ${this.date}`),
-      this.requireCustomer(quote.customer_id),
-      new RequireCustomerVersion(this.c).execute({
-        id: quote.customer_id,
-        revision: quote.customer_revision,
-        name: quote.customer_name,
-      }),
-      new RequireQualifiedOpportunity(this.c).execute({
-        id: quote.opportunity_id,
-        customer: quote.customer_id,
-      }),
-      new RequireCurrentOfferings(this.c).execute({ items: quote.lines, date: this.date }),
-    ]
   }
   readonly requireOpportunity = (id: string) => new RequireOpenOpportunity(this.c).execute({ id })
   get opportunityDeletion() {

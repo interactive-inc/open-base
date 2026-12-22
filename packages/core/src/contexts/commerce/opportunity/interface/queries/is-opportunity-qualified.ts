@@ -1,19 +1,20 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { opportunityCatalogRevisions as opportunities } from "@open-base/core/database/schema/commerce/opportunity/opportunities"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{
   id: string
   customer: string
 }>
 
-export class RequireQualifiedOpportunity {
+/** 商談がその顧客のもので、見積を出せる段階か。 */
+export class IsOpportunityQualified {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  execute(props: Props) {
-    return batchGuard(
+  async execute(props: Props): Promise<boolean> {
+    return checkCondition(
       this.c.env.DB,
       sql`(
    SELECT json_extract(snapshot_json,'$.stage') IN ('qualified','negotiating')
