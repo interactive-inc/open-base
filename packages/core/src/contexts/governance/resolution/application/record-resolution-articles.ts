@@ -1,8 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ResolutionArticlesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-articles.repository"
 import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
 

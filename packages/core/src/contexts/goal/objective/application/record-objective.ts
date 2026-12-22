@@ -6,8 +6,7 @@ import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrast
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 import {
   ObjectiveVisibilityService,

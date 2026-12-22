@@ -1,6 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation/affiliations"

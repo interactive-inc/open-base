@@ -1,8 +1,7 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import type { AffiliationNoteRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AffiliationNoteEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-note.entity"
 

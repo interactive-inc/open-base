@@ -1,5 +1,5 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import type { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 import type { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"

@@ -1,4 +1,4 @@
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import {
   type QuotationCommand,
   QuotationChangeValue,

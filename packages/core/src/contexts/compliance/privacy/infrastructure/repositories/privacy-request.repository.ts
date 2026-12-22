@@ -5,7 +5,7 @@ import {
   type PrivacyRequestStatus,
 } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
 import {
   privacyRequestRevisions as requests,

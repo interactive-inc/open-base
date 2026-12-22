@@ -5,7 +5,7 @@ import type {
 } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import type { InventoryLocationCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
 import type { InventoryItemCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
 /** 保存した版。版の番号と記録した時刻を持つ。 */
 export type StoredVersion<T> = Readonly<Omit<T, "expected_revision">> &

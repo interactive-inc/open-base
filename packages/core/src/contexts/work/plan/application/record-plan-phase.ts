@@ -3,8 +3,7 @@ import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/pl
 import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { cycles } from "@open-base/core/work/plan/lib/phases/utils"
 import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 

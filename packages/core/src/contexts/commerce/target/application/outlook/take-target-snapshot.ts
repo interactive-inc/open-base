@@ -4,8 +4,7 @@ import type { TargetProbabilityRepository } from "@open-base/core/commerce/targe
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
 import {
   buildTargetOutlook,

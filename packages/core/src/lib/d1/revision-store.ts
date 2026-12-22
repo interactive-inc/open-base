@@ -1,4 +1,4 @@
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm"
 import { alias, QueryBuilder } from "drizzle-orm/sqlite-core"
 import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"

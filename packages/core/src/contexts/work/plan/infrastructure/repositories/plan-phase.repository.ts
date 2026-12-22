@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { planPhaseRevisions as phases } from "@open-base/core/database/schema/work/plan/plans"

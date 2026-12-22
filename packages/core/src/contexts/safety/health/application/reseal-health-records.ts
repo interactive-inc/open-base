@@ -1,5 +1,5 @@
 import { ForbiddenError, ValidationError, type ApplicationError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { HealthRecordResealAdapter } from "@open-base/core/safety/health/infrastructure/adapters/health-record-reseal.adapter"
 import type { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"

@@ -2,8 +2,7 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TaxProfileRepository } from "@open-base/core/accounting/tax/infrastructure/repositories/tax-profile.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TaxProfileEntity } from "@open-base/core/accounting/tax/domain/entities/tax-profile.entity"
 
 type Deps = Readonly<{

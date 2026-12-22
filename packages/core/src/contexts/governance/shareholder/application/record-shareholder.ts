@@ -1,7 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
 

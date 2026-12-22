@@ -1,6 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
 

@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employments } from "@open-base/core/database/schema/company/employment/employment"
 import { employmentPeriodVersions } from "@open-base/core/database/schema/company/employment/employment-periods"

@@ -9,7 +9,7 @@ import {
   frozenReferencesRules,
   type FrozenReferences,
 } from "@open-base/core/governance/resolution/lib/frozen-references-rules"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
 import {
   writtenResolutionStateRules,

@@ -22,7 +22,7 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { applyLifecycleMutations } from "@open-base/core/company/personnel/lib/lifecycle-mutations"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
 export type PersonnelActionCommand = {

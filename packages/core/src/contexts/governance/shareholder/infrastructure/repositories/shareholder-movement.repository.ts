@@ -3,7 +3,7 @@ import {
   type ShareholderMovementCommand,
 } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { shareholderMovements as movements } from "@open-base/core/database/schema/governance/shareholder/shareholders"
 import type { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"

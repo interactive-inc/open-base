@@ -6,7 +6,7 @@ import {
 import { type ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
 /** 公開の読み取りで返す、役員等の任期の版。会社版は読んだ側が添える。 */
 export type OfficerTerm = Readonly<{

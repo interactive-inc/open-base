@@ -4,8 +4,7 @@ import type { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/anno
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
 
 type Deps = Readonly<{

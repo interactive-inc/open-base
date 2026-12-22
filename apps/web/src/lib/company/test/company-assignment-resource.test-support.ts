@@ -1,6 +1,6 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { expect } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"

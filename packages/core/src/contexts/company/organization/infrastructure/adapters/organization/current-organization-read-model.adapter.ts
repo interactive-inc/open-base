@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
 describe("half-open period", () => {
   test("includes the start date and excludes the end date", () => {

@@ -1,6 +1,6 @@
 import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { resolutionWrittenConsents as consents } from "@open-base/core/database/schema/governance/resolution/resolutions"

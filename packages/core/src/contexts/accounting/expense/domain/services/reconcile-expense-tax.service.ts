@@ -1,5 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import { expenseFieldRules } from "@open-base/core/accounting/expense/lib/expense-field-rules"
 import type {

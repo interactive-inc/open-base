@@ -1,7 +1,7 @@
 import { LeaveChangeValue } from "@open-base/core/attendance/leave/domain/values/leave-change.value"
 import { leaveChange } from "@open-base/core/attendance/leave/lib/leave-constraints"
 import { z } from "zod"
-import { calendarDate } from "@open-base/core/lib/text/calendar-date"
+import { calendarDate } from "@open-base/core/lib/utils"
 
 export const leaveSnapshotSchema = z.strictObject({
   id: z.uuid(),

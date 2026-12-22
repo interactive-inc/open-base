@@ -1,6 +1,6 @@
 import { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { incidentJudgmentRevisions as judgments } from "@open-base/core/database/schema/compliance/incident/incidents"

@@ -29,18 +29,14 @@ const API_ROOT_FILES = new Set([
  * src/lib直下で許可する技術責務。業務・System・Company・API compositionの語彙を持つ
  * ディレクトリは依存を持たない純粋関数でも所有者があるため、所有contextかAPI rootへ置く。
  */
-const LIB_ROOT_DIRECTORIES = new Set([
-  "config",
-  "crypto",
-  "d1",
-  "database",
-  "http",
-  "object",
-  "period",
-  "text",
-  "validation",
+const LIB_ROOT_DIRECTORIES = new Set(["crypto", "d1", "database", "http", "validation"])
+const LIB_ROOT_FILES = new Set([
+  "errors.ts",
+  "half-open-period.ts",
+  "half-open-period.test.ts",
+  "utils.ts",
+  "utils.test.ts",
 ])
-const LIB_ROOT_FILES = new Set(["errors.ts"])
 export type ContextBoundaryViolation = Readonly<{
   file: string
   reason: string

@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { SystemEmailContext } from "@open-base/core/system/identity/interface/ports/system-context"
-import { escapeHtml } from "@open-base/core/lib/text/escape-html"
+import { escapeHtml } from "@open-base/core/lib/utils"
 
 type BuildProps = Readonly<{ origin: string; token: string; email: string; senderName: string }>
 type SendProps = Readonly<{ to: string; origin: string; token: string }>

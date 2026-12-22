@@ -2,8 +2,7 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
 
 type Deps = Readonly<{

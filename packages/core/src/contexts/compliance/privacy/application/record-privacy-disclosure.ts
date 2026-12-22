@@ -6,7 +6,7 @@ import {
   type PrivacyDisclosureSource,
 } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
 import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
 import { PrivacyActionService } from "@open-base/core/compliance/privacy/domain/services/privacy-action.service"

@@ -1,6 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 import {
   type TaxRegistration,

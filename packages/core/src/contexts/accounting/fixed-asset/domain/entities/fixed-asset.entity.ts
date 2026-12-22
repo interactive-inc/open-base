@@ -1,5 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {

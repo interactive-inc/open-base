@@ -1,4 +1,4 @@
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import {
   type EmployeeProps,
   EmployeeSnapshotValue,

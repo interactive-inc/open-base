@@ -1,4 +1,4 @@
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { OrganizationRelation } from "@open-base/core/company/organization/domain/values/organization-relation.value"
 import { managementChain } from "@open-base/core/company/organization/lib/management-chain"

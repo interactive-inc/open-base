@@ -6,7 +6,7 @@ import {
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
 import {
   whistleblowingEntries as entries,

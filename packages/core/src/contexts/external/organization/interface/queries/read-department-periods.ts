@@ -3,7 +3,7 @@ import { desc, eq } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { organizationDepartmentRevisions as departments } from "@open-base/core/database/schema/external/organization/organizations"
 import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**

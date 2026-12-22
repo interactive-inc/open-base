@@ -12,7 +12,7 @@ import {
   type AgendaItem,
   type MeetingAttendee,
 } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
 
 const resolutionReferencesService = new ResolutionReferencesService()

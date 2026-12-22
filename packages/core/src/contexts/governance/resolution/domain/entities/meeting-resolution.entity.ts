@@ -9,7 +9,7 @@ import {
   type MeetingResolutionCommand,
   type StoredMeetingResolutionCommand,
 } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 
 /** 記録した決議の版。 */

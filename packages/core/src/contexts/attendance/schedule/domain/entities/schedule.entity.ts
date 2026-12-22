@@ -2,7 +2,7 @@ import { ScheduleChangeValue } from "@open-base/core/attendance/schedule/domain/
 import { scheduleChange } from "@open-base/core/attendance/schedule/lib/schedule-constraints"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { z } from "zod"
-import { calendarDate } from "@open-base/core/lib/text/calendar-date"
+import { calendarDate } from "@open-base/core/lib/utils"
 
 export const scheduleSnapshotSchema = z.strictObject({
   id: z.uuid(),

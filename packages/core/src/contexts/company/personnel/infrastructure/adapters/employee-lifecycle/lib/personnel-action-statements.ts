@@ -1,6 +1,6 @@
 import { type EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { type LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,

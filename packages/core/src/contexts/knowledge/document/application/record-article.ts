@@ -1,7 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
 

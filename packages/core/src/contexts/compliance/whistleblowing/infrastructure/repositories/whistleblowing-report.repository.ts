@@ -7,7 +7,7 @@ import {
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import {
   whistleblowingEntries as entries,

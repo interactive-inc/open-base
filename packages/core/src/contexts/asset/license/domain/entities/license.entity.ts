@@ -1,7 +1,7 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
 import { licenseChange } from "@open-base/core/asset/license/lib/license-constraints"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 export const licenseSnapshotSchema = licenseChange.extend({

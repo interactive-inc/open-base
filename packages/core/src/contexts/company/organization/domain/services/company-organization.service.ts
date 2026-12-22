@@ -1,6 +1,6 @@
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
 import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"

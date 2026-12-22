@@ -1,5 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 
 type Entry = Pick<

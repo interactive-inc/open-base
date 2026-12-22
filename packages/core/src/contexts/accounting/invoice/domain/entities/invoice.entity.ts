@@ -1,6 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"

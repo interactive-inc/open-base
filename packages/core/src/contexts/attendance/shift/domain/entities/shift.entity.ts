@@ -2,7 +2,7 @@ import { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values
 import { shiftChange, timelineSchema } from "@open-base/core/attendance/shift/lib/shift-constraints"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { z } from "zod"
-import { calendarDate } from "@open-base/core/lib/text/calendar-date"
+import { calendarDate } from "@open-base/core/lib/utils"
 
 const instant = z.iso.datetime({ precision: 3 })
 export const shiftSnapshotSchema = z.strictObject({

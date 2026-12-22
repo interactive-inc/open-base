@@ -1,7 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { JournalAccountEntity } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
 

@@ -1,6 +1,6 @@
 import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { healthAccessEvents as events } from "@open-base/core/database/schema/safety/health/health"

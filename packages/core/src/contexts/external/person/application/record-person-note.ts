@@ -1,8 +1,7 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
 

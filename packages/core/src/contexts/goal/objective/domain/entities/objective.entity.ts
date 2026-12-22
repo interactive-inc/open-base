@@ -1,6 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 import { ObjectiveVisibilityService } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
 

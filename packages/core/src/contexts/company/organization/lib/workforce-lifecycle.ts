@@ -12,7 +12,7 @@ import {
   type WorkforceSchedule,
 } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { employeeIdentity } from "@open-base/core/company/workforce/lib/employee-identity"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { isValidOrgResponsibilityType } from "@open-base/core/company/kernel/lib/org-responsibility-type"
 import { type OrganizationUnitPeriod } from "@open-base/core/company/organization/lib/organization-unit"

@@ -7,8 +7,8 @@ import {
   CalendarDateValue,
 } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { type OrganizationUnitId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
-import { parentMapHasCycle } from "@open-base/core/lib/period/parent-map-has-cycle"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
+import { parentMapHasCycle } from "@open-base/core/lib/utils"
 import { OrganizationInvariantViolationValue } from "@open-base/core/company/organization/domain/values/organization-invariant-violation.value"
 import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
 

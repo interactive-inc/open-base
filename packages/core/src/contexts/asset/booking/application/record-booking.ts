@@ -2,8 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { BookingEntity } from "@open-base/core/asset/booking/domain/entities/booking.entity"
 
 type Deps = Readonly<{

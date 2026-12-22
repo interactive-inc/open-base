@@ -1,4 +1,4 @@
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import {

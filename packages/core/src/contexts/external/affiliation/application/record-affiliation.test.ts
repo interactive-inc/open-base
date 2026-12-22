@@ -1,5 +1,5 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import {
   fakeWriteEffect,
   repositoryFake,

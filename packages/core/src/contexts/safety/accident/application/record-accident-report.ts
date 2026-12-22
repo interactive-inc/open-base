@@ -1,8 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { AccidentRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident.repository"
 import type { AccidentReportRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident-report.repository"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccidentReportEntity } from "@open-base/core/safety/accident/domain/entities/accident-report.entity"
 

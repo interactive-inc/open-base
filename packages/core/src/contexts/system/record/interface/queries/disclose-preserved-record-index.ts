@@ -1,4 +1,4 @@
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { DisclosePreservedRecordIndexPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-index-persistence.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"

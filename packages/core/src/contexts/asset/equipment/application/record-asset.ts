@@ -2,8 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { AssetEntity } from "@open-base/core/asset/equipment/domain/entities/asset.entity"
 
 type Deps = Readonly<{

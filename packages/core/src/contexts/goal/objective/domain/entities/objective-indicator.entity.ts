@@ -4,7 +4,7 @@ import {
   type ObjectiveIndicatorCommand,
 } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 export const objectiveIndicatorSnapshotSchema =

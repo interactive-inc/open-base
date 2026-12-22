@@ -1,5 +1,5 @@
-import { parentMapHasCycle } from "@open-base/core/lib/period/parent-map-has-cycle"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { parentMapHasCycle } from "@open-base/core/lib/utils"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import type { WorkforcePeriodVersion } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
 import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"

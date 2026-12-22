@@ -1,6 +1,6 @@
 import { type WorkforceManagerRelation } from "@open-base/core/company/organization/domain/values/workforce-manager-relation.value"
 import { type EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { workforcePeriod } from "@open-base/core/company/workforce/lib/workforce-period"
 import { type CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { type WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"

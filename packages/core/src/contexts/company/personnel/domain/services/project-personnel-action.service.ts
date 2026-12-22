@@ -22,7 +22,7 @@ import {
   type PersonnelActionInput,
   personnelActionInputSchema,
 } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { splitAssignmentManagerPeriod } from "@open-base/core/company/organization/lib/assignment-manager-period"

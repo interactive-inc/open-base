@@ -1,5 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import type { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 
 type Affiliation = Pick<

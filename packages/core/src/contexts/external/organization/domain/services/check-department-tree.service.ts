@@ -1,6 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
-import { parentMapHasCycle } from "@open-base/core/lib/period/parent-map-has-cycle"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
+import { parentMapHasCycle } from "@open-base/core/lib/utils"
 import type {
   DepartmentCommand,
   DepartmentPeriod,

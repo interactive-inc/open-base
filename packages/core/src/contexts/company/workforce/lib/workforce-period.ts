@@ -7,7 +7,7 @@ import {
   type CalendarDate,
   CalendarDateValue,
 } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
 function activeWorkforcePeriods<TPeriod extends WorkforcePeriodVersion>(
   periods: ReadonlyArray<TPeriod>,

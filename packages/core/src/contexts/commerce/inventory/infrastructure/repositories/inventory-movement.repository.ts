@@ -4,7 +4,7 @@ import {
   type InventoryMovementKind,
 } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { inventoryMovements as movements } from "@open-base/core/database/schema/commerce/inventory/inventory"
 import type { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"

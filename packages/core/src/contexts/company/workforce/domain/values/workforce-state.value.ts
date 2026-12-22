@@ -1,6 +1,6 @@
 import { workforcePeriod } from "@open-base/core/company/workforce/lib/workforce-period"
 import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,

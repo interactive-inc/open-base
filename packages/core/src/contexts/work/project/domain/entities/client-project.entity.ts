@@ -1,5 +1,5 @@
 import { type ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 import {
   ClientProjectChangeValue,

@@ -3,8 +3,7 @@ import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/i
 import type { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
 import {
   type ApprovedQuotation,

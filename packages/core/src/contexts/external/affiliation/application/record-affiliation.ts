@@ -1,12 +1,11 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
 import { CheckAffiliationPeriodsService } from "@open-base/core/external/affiliation/domain/services/check-affiliation-periods.service"
-import type { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import type { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
 const checkAffiliationPeriodsService = new CheckAffiliationPeriodsService()
 

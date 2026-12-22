@@ -3,7 +3,7 @@ import {
   type InventoryItemCommand,
 } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { inventoryItemRevisions as items } from "@open-base/core/database/schema/commerce/inventory/inventory"
 import type { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"

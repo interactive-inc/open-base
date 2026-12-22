@@ -1,5 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OfferingEntity } from "@open-base/core/catalog/offering/domain/entities/offering.entity"

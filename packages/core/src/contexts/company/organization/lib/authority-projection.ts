@@ -2,7 +2,7 @@ import {
   type WorkforceStateProps,
   WorkforceStateValue,
 } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/period/half-open-period"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import { workforcePeriod } from "@open-base/core/company/workforce/lib/workforce-period"
 import { isValidOrgResponsibilityType } from "@open-base/core/company/kernel/lib/org-responsibility-type"

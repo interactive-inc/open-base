@@ -9,7 +9,7 @@ import {
   type StoredMinutesCommand,
 } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import {
   minutesSignaturesRules,

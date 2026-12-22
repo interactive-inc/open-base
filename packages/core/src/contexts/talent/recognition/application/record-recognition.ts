@@ -1,8 +1,7 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
-import { sameJson } from "@open-base/core/lib/object/same-json"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
 
 type Deps = Readonly<{

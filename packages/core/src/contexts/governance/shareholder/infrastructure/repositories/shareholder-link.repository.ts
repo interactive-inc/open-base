@@ -3,7 +3,7 @@ import {
   type ShareholderLinkCommand,
 } from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { shareholderLinkRevisions as links } from "@open-base/core/database/schema/governance/shareholder/shareholders"

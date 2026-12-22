@@ -1,0 +1,92 @@
+import { describe, expect, test } from "vitest"
+import {
+  calendarDate,
+  escapeHtml,
+  omitKeys,
+  parentMapHasCycle,
+  sameJson,
+} from "@open-base/core/lib/utils"
+
+test("指定のキーだけを除いて、残したキーの順序と値を保つ", () => {
+  const retained = Symbol("retained")
+  const detail = { id: "item" }
+  const record = Object.freeze({ id: 1, derived: 2, detail, version: 3, [retained]: true })
+  const result = omitKeys(record, ["derived", "version"])
+  expect(Object.keys(result)).toEqual(["id", "detail"])
+  expect(result.detail).toBe(detail)
+  expect(result[retained]).toBe(true)
+  expect(record.derived).toBe(2)
+})
+
+test("除外するキーがなくても別のオブジェクトを返す", () => {
+  const record = { id: 1 }
+  expect(omitKeys(record, [])).not.toBe(record)
+})
+
+test("再送の比較は入れ子でもキーの順序を無視し、値と配列の順序を区別する", () => {
+  const first = {
+    items: [
+      { id: 1, amount: 20 },
+      { id: 2, amount: 30 },
+    ],
+    reason: null,
+  }
+  expect(
+    sameJson(first, {
+      reason: null,
+      items: [
+        { amount: 20, id: 1 },
+        { amount: 30, id: 2 },
+      ],
+    }),
+  ).toBe(true)
+  expect(sameJson(first, { ...first, items: first.items.toReversed() })).toBe(false)
+  expect(sameJson(first, { items: first.items })).toBe(false)
+  expect(sameJson(first, { ...first, reason: "" })).toBe(false)
+  expect(sameJson({ ["__proto__"]: 1 }, {})).toBe(false)
+})
+
+describe("parentMapHasCycle", () => {
+  test("accepts a tree of any depth", () => {
+    const parents = new Map(Array.from({ length: 1000 }, (_, index) => [index + 1, index]))
+    expect(parentMapHasCycle(parents)).toBe(false)
+  })
+
+  test("finds a self reference and a longer loop", () => {
+    expect(parentMapHasCycle(new Map([["a", "a"]]))).toBe(true)
+    expect(
+      parentMapHasCycle(
+        new Map([
+          ["a", "b"],
+          ["b", "c"],
+          ["c", "a"],
+          ["d", "a"],
+        ]),
+      ),
+    ).toBe(true)
+  })
+
+  test("accepts branches that share an ancestor", () => {
+    expect(
+      parentMapHasCycle(
+        new Map([
+          ["b", "a"],
+          ["c", "a"],
+          ["d", "b"],
+          ["e", "b"],
+        ]),
+      ),
+    ).toBe(false)
+  })
+})
+
+test("同じ時刻でも時間帯ごとの暦日を返す", () => {
+  expect(calendarDate("2026-01-31T15:00:00.000Z", "Asia/Tokyo")).toBe("2026-02-01")
+  expect(calendarDate("2026-01-31T15:00:00.000Z", "UTC")).toBe("2026-01-31")
+})
+
+test("HTMLの特殊文字を一度だけ実体参照へ変換する", () => {
+  expect(escapeHtml(`<a title="x">&'</a>`)).toBe(
+    "&lt;a title=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;",
+  )
+})

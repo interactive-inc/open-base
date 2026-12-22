@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/object/omit-keys"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 
