@@ -1,17 +1,17 @@
+import { type MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import { expect, test } from "vitest"
 import {
   MinutesEntity,
   type MinutesContext,
   type MinutesVersion,
 } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
-import type { MinutesCommand } from "@open-base/core/governance/resolution/domain/resolution-command"
 import {
   auditBoardMeetingOf,
   meetingOf,
   meetingVersionOf,
   minutesOf,
   signatureOf,
-} from "@open-base/core/governance/resolution/domain/resolution.test-support"
+} from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 const meeting = meetingOf()
 const results = meeting.agenda.map((item) => ({ agenda_item_id: item.id, revision: 1 }))
@@ -23,10 +23,31 @@ const base: MinutesContext = {
 }
 
 /** 版を足し、保存した版として返す。 */
-function save(previous: MinutesVersion | null, command: MinutesCommand, context = base) {
+function save(
+  previous: MinutesVersion | null,
+  command: Readonly<MinutesChangeValue>,
+  context = base,
+) {
   const next = MinutesEntity.change(previous, command, context)
   if (typeof next === "string") throw new Error(next)
-  return { revision: (previous?.revision ?? 0) + 1, snapshot: next.snapshot }
+  return {
+    revision: (previous?.revision ?? 0) + 1,
+    snapshot: {
+      meeting_revision: next.meetingRevision,
+      resolution_revisions: next.resolutionRevisions,
+      corrects_revision: next.correctsRevision,
+      meeting_id: next.meetingId,
+      expected_revision: next.baseRevision,
+      status: next.status,
+      form: next.form,
+      proceedings: next.proceedings,
+      statements: next.statements,
+      author_attendee_id: next.authorAttendeeId,
+      notes: next.notes,
+      original: next.original,
+      correction_reason: next.correctionReason,
+    },
+  }
 }
 
 const signed = (revision: number) =>
@@ -62,7 +83,7 @@ test("取締役会の議事録は、確定する下書きの版に出席した�
   const confirmed = MinutesEntity.change(draft, confirm, { ...base, signatures: signed(1) })
   expect(confirmed).toBeInstanceOf(MinutesEntity)
   if (typeof confirmed === "string") return
-  expect(confirmed.snapshot.resolution_revisions).toHaveLength(2)
+  expect(confirmed.resolutionRevisions).toHaveLength(2)
 })
 
 test("確定は下書きと同じ内容で、会議の版と議題ごとの結果の版が下書きのときから変わらず、すべての議題に結果があるときだけ行う", () => {
@@ -147,7 +168,7 @@ test("確定した版の後は理由を付けた訂正の下書きだけを足�
     context,
   )
   if (typeof again === "string") throw new Error(again)
-  expect(again.snapshot.corrects_revision).toBe(2)
+  expect(again.correctsRevision).toBe(2)
 })
 
 test("議事録の作成者は出席した取締役に限り、開催した会議にだけ議事録を作る", () => {

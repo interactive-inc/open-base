@@ -1,8 +1,9 @@
+import { createContext, withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { recordExternalOrganization } from "@tests/external-subject"
 import { requestChannel } from "@/lib/http/request-channel"
-import { readShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
+import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
 
 const classes = "governance/shareholder-classes"
 const shareholders = "governance/shareholders"
@@ -569,14 +570,21 @@ test("結び付けは人の本人が根拠とともに記録し、相手を確�
   expect(detail.links).toMatchObject([{ subject: link.subject, evidence: "corporate_number" }])
   // 個人情報の請求の対応は、公開の読み取りで相手に結び付いた記載だけを探せる。
   const subject = { type: "organization", organization_id: organization.id } as const
-  expect(await readShareholdersLinkedTo({ db, guards: [] }, subject)).toEqual([
-    { shareholder_id: acme.id, link_revision: 1 },
-  ])
+  const context = withRevisionAccess(createContext(db), {
+    accountId: person.accountId,
+    requestId: crypto.randomUUID(),
+    now: new Date(),
+    guards: [],
+    disclose: async () => {},
+    audit: () => [],
+  })
+  const readLinks = new ReadShareholdersLinkedTo(context)
+  expect(await readLinks.execute(subject)).toEqual([{ shareholder_id: acme.id, link_revision: 1 }])
   // 結び付けを外す版も人が記録し、前の版を残す。
   await ok(links, { ...link, expected_revision: 1, subject: null, reason: "Wrong company" })
   const after = await ok<{ links: Json[] }>(`${shareholders}/${acme.id}`)
   expect(after.links.map((row) => row.revision)).toEqual([2, 1])
-  expect(await readShareholdersLinkedTo({ db, guards: [] }, subject)).toEqual([])
+  expect(await readLinks.execute(subject)).toEqual([])
 })
 
 test("閲覧と謄写の請求は受け付けた内容を変えず、拒むのは人の本人が125条3項の事由で記録する", async () => {

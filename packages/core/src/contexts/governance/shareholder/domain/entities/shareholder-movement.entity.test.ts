@@ -7,7 +7,7 @@ import {
   shareClassOf,
   shareholderOf,
   today,
-} from "@open-base/core/governance/shareholder/domain/shareholder.test-support"
+} from "@open-base/core/governance/shareholder/test/shareholder.test-support"
 
 /** 普通株式1,000株をすべて一人に発行した名簿。 */
 function founded() {

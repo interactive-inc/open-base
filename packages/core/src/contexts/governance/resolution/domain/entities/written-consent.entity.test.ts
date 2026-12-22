@@ -8,7 +8,7 @@ import {
   today,
   writtenFrozenOf,
   writtenOf,
-} from "@open-base/core/governance/resolution/domain/resolution.test-support"
+} from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 const command = writtenOf()
 const saved = WrittenResolutionEntity.change(null, command, {
@@ -18,7 +18,24 @@ const saved = WrittenResolutionEntity.change(null, command, {
   consents: [],
 })
 if (typeof saved === "string") throw new Error(saved)
-const proposal = { revision: 1, snapshot: saved.snapshot }
+const proposal = {
+  revision: 1,
+  snapshot: {
+    frozen: saved.frozen,
+    articles_revision: saved.articlesRevision,
+    id: saved.id,
+    expected_revision: saved.baseRevision,
+    body: saved.body,
+    proposed_on: saved.proposedOn,
+    proposer: saved.proposer,
+    subject: saved.subject,
+    content: saved.content,
+    targets: saved.targets,
+    auditors: saved.auditors,
+    status: saved.status,
+    reason: saved.reason,
+  },
+}
 const [director1, director2] = command.targets
 const auditor = command.auditors[0]!
 const context = { proposal, consents: [], now, dateOf, decidedByHuman: true }

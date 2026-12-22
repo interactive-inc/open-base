@@ -1,10 +1,10 @@
-import { drizzle } from "drizzle-orm/d1"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { readEffectiveRegulations } from "@open-base/core/governance/regulation/interface/queries/read-effective-regulations"
+import { ReadEffectiveRegulations } from "@open-base/core/governance/regulation/interface/queries/read-effective-regulations"
 
 const root = "governance/regulations"
 const procedure = "regulation_review@1"
@@ -23,7 +23,7 @@ const addDays = (day: string, days: number) => {
 async function setup(features = "regulation", permissions = everything) {
   const api = await employedApiFixture("/", features, permissions, 0)
   const { db, fixture, call } = api
-  const today = resolveCompanyBusinessDate({
+  const today = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.context.env.NOW!,
     timeZone: "Asia/Tokyo",
   }) as string
@@ -320,7 +320,9 @@ test("周知の記録の無い版は有効な版として渡さず、取り消�
       acknowledged_at: null,
     }),
   ])
-  expect(await readEffectiveRegulations(db, { on: today, kind: "rule" })).toEqual({
+  expect(
+    await new ReadEffectiveRegulations(createContext(db)).execute({ on: today, kind: "rule" }),
+  ).toEqual({
     effective: [],
     withheld: [],
   })
@@ -425,7 +427,7 @@ test("従業員は周知を記録した確定の版だけを一度確認し、�
 
 test("原本はSystemの添付の内容と名前で固定し、版と同じバッチで紐付ける", async () => {
   const api = await setup()
-  const attachments = new AttachmentAdapter({ var: { database: drizzle(api.db) } })
+  const attachments = new AttachmentAdapter(createContext(api.db))
   const upload = async (name: string) => {
     const id = crypto.randomUUID()
     const reserved = await attachments.reserve({

@@ -1,27 +1,25 @@
+import {
+  storedMeetingRules,
+  type StoredMeetingCommand,
+} from "@open-base/core/governance/resolution/lib/stored-meeting-rules"
+import { type MeetingBody } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { resolutionMeetingRevisions as meetings } from "@open-base/core/database/schema/governance/resolution/resolutions"
-import {
-  storedMeetingSchema,
-  type MeetingBody,
-  type StoredMeetingCommand,
-} from "@open-base/core/governance/resolution/domain/resolution-command"
 import type {
   MeetingEntity,
   MeetingVersion,
 } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: meetings, target: "resolution_meeting" }
 const parse = (row: { snapshot_json: string }) =>
-  storedMeetingSchema.parse(JSON.parse(row.snapshot_json))
+  storedMeetingRules.schema.parse(JSON.parse(row.snapshot_json))
 
 export class MeetingRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 会議の最新の版か、一つの会議のすべての版を、記録した人と時刻とともに返す。会議体と状態で絞る。読んだ識別子と版を
@@ -37,15 +35,16 @@ export class MeetingRepository {
       limit: number
     }>,
   ) {
-    const { body, status, ...page } = query
+    const body = query.body
+    const status = query.status
+    const page = omitKeys(query, ["body", "status"])
     const filters: SQL[] = [
       ...(body === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.body') = ${body}`]),
       ...(status === undefined
         ? []
         : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]),
     ]
-    return readCatalogRevisions<StoredMeetingCommand>(
-      this.c,
+    return this.c.var.revisions.read<StoredMeetingCommand>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -78,20 +77,24 @@ export class MeetingRepository {
   }
 
   private async read(query: Parameters<typeof toD1Statement>[1]) {
-    const [result] = await this.c.db.batch<{ revision: number; snapshot_json: string }>([
-      toD1Statement(this.c.db, query),
-      ...this.c.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+        toD1Statement(this.c.env.DB, query),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = result?.results[0]
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, meetings, {
+    const loaded = await this.c.var.revisions.load(meetings, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? { revision: current.revision, snapshot: parse(current) } : null,
@@ -99,6 +102,27 @@ export class MeetingRepository {
   }
 
   save(meeting: MeetingEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: meeting.snapshot, key, references })
+    const command = {
+      frozen: meeting.frozen,
+      id: meeting.id,
+      expected_revision: meeting.baseRevision,
+      body: meeting.body,
+      title: meeting.title,
+      held_on: meeting.heldOn,
+      opened_at: meeting.openedAt,
+      closed_at: meeting.closedAt,
+      place: meeting.place,
+      online_method: meeting.onlineMethod,
+      chair_attendee_id: meeting.chairAttendeeId,
+      attendees: meeting.attendees,
+      agenda: meeting.agenda,
+      status: meeting.status,
+      reason: meeting.reason,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references,
+    })
   }
 }

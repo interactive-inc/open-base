@@ -1,8 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { regulationAcknowledgments as acknowledgments } from "@open-base/core/database/schema/governance/regulation/regulations"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 
 export type RegulationAcknowledgment = Readonly<{
   regulation_id: string
@@ -20,26 +20,25 @@ const columns = {
 
 /** 従業員が確定の版を確認した記録。追記だけで、同じ人が同じ版を確認した記録は一つ。 */
 export class RegulationAcknowledgmentRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 同じ冪等キーで記録した確認と、同じ人が同じ版を確認した記録を一度に読む。 */
   async load(input: Readonly<{ id: string; revision: number; employeeId: string; key: string }>) {
-    const { db, guards, accountId } = this.c
-    const [replay, existing] = await db.batch<RegulationAcknowledgment>([
+    const batch2 = await this.c.env.DB.batch<RegulationAcknowledgment>([
       toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select(columns)
           .from(acknowledgments)
           .where(
             and(
-              eq(acknowledgments.actorAccountId, accountId),
+              eq(acknowledgments.actorAccountId, this.c.var.revisions.access.accountId),
               eq(acknowledgments.idempotencyKey, input.key),
             ),
           ),
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select(columns)
           .from(acknowledgments)
@@ -51,25 +50,28 @@ export class RegulationAcknowledgmentRepository {
             ),
           ),
       ),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const replay = batch2[0]
+    const existing = batch2[1]
     return { replay: replay?.results[0] ?? null, existing: existing?.results[0] ?? null }
   }
 
   /** 規程のすべての確認を、版と従業員の順に読む。 */
   async list(regulationId: string): Promise<RegulationAcknowledgment[]> {
-    const { db, guards } = this.c
-    const [result] = await db.batch<RegulationAcknowledgment>([
-      toD1Statement(
-        db,
-        new QueryBuilder()
-          .select(columns)
-          .from(acknowledgments)
-          .where(eq(acknowledgments.regulationId, regulationId))
-          .orderBy(asc(acknowledgments.revision), asc(acknowledgments.employeeId)),
-      ),
-      ...guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<RegulationAcknowledgment>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select(columns)
+            .from(acknowledgments)
+            .where(eq(acknowledgments.regulationId, regulationId))
+            .orderBy(asc(acknowledgments.revision), asc(acknowledgments.employeeId)),
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("regulation_acknowledgments_unavailable")
     return result.results
   }
@@ -77,22 +79,24 @@ export class RegulationAcknowledgmentRepository {
   /** 一人の従業員が、指定した規程のどれかの版を確認した記録。 */
   async listOwn(employeeId: string, regulationIds: readonly string[]) {
     if (!regulationIds.length) return []
-    const { db, guards } = this.c
-    const [result] = await db.batch<RegulationAcknowledgment>([
-      toD1Statement(
-        db,
-        new QueryBuilder()
-          .select(columns)
-          .from(acknowledgments)
-          .where(
-            and(
-              eq(acknowledgments.employeeId, employeeId),
-              inArray(acknowledgments.regulationId, [...regulationIds]),
+
+    const result = (
+      await this.c.env.DB.batch<RegulationAcknowledgment>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select(columns)
+            .from(acknowledgments)
+            .where(
+              and(
+                eq(acknowledgments.employeeId, employeeId),
+                inArray(acknowledgments.regulationId, [...regulationIds]),
+              ),
             ),
-          ),
-      ),
-      ...guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("regulation_acknowledgments_unavailable")
     return result.results
   }
@@ -102,8 +106,7 @@ export class RegulationAcknowledgmentRepository {
     input: Readonly<{ id: string; revision: number; employeeId: string }>,
     key: string,
   ): Promise<RegulationAcknowledgment | "regulation_changed"> {
-    const { db, guards, accountId, requestId, now } = this.c
-    const acknowledgedAt = now.toISOString()
+    const acknowledgedAt = this.c.var.revisions.access.now.toISOString()
     const names = [
       acknowledgments.regulationId,
       acknowledgments.revision,
@@ -117,23 +120,23 @@ export class RegulationAcknowledgmentRepository {
       input.id,
       input.revision,
       input.employeeId,
-      accountId,
-      requestId,
+      this.c.var.revisions.access.accountId,
+      this.c.var.revisions.access.requestId,
       key,
       acknowledgedAt,
     ]
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${acknowledgments} (${sql.join(names, sql`, `)}) VALUES (${sql.join(
         values.map((value) => sql`${value}`),
         sql`, `,
       )})`,
     )
     try {
-      await db.batch([
-        ...guards,
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
         insert,
-        ...this.c.audit("regulation_acknowledgment", input.id, input.revision),
+        ...this.c.var.revisions.access.audit("regulation_acknowledgment", input.id, input.revision),
       ])
       return {
         regulation_id: input.id,

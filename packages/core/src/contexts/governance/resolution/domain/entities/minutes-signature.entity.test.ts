@@ -8,7 +8,7 @@ import {
   minutesOf,
   now,
   signatureOf,
-} from "@open-base/core/governance/resolution/domain/resolution.test-support"
+} from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 const meeting = meetingOf()
 const version = meetingVersionOf(meeting)
@@ -21,7 +21,7 @@ function minutesVersion(form: "paper" | "electronic", status: "draft" | "confirm
     decidedByHuman: true,
   })
   if (typeof draft === "string") throw new Error(draft)
-  return { revision: 1, snapshot: { ...draft.snapshot, status } }
+  return { revision: 1, snapshot: { ...toMinutesRecord(draft), status } }
 }
 
 test("署名は議事録の最新の下書きの版に、出席した取締役か監査役の分を、議事録の形に合う方法で記録する", () => {
@@ -83,7 +83,7 @@ test("監査役会の議事録には出席した監査役だけが署名し、�
   })
   if (typeof draft === "string") throw new Error(draft)
   const context = {
-    minutes: { revision: 1, snapshot: draft.snapshot },
+    minutes: { revision: 1, snapshot: toMinutesRecord(draft) },
     meeting: auditVersion,
     now,
   }
@@ -96,3 +96,21 @@ test("監査役会の議事録には出席した監査役だけが署名し、�
     "resolution_signer_not_attendee",
   )
 })
+
+function toMinutesRecord(value: MinutesEntity) {
+  return {
+    meeting_revision: value.meetingRevision,
+    resolution_revisions: value.resolutionRevisions,
+    corrects_revision: value.correctsRevision,
+    meeting_id: value.meetingId,
+    expected_revision: value.baseRevision,
+    status: value.status,
+    form: value.form,
+    proceedings: value.proceedings,
+    statements: value.statements,
+    author_attendee_id: value.authorAttendeeId,
+    notes: value.notes,
+    original: value.original,
+    correction_reason: value.correctionReason,
+  }
+}

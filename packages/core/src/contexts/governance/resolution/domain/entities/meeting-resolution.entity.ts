@@ -1,9 +1,9 @@
 import {
-  meetingResolutionCommandSchema,
-  storedMeetingResolutionSchema,
+  MeetingResolutionValue,
   type MeetingResolutionCommand,
   type StoredMeetingResolutionCommand,
-} from "@open-base/core/governance/resolution/domain/resolution-command"
+} from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 
 export type MeetingResolutionFailure =
@@ -32,13 +32,44 @@ export type MeetingResolutionContext = Readonly<{
   decidedByHuman: boolean
 }>
 
+type Props = Readonly<{
+  meetingRevision: number
+  agendaItemId: string
+  meetingId: string
+  baseRevision: number
+  result: "adopted" | "rejected" | "withdrawn" | "reported"
+  votes: { for: number; against: number; abstained: number } | null
+  specialInterestAttendeeIds: string[]
+  summary: string | null
+  reason: string
+}>
+
 /**
  * 議題ごとの決議の結果の版。開催した会議の最新の版にある議題だけに記録し、決議を求める議案には可決、否決、取り下げ、
  * 報告の事項には報告を記録する。特別の利害関係を持つ人は、取締役会に出席した取締役に限る。議事録が確定している間は版を
  * 足さず、訂正は議事録の訂正の下書きを始めてから行う。記録は人の本人に限る。決議が有効かは判定しない。
  */
 export class MeetingResolutionEntity {
-  private constructor(readonly snapshot: Readonly<StoredMeetingResolutionCommand>) {
+  readonly meetingRevision
+  readonly agendaItemId
+  readonly meetingId
+  readonly baseRevision
+  readonly result
+  readonly votes
+  readonly specialInterestAttendeeIds
+  readonly summary
+  readonly reason
+
+  private constructor(props: Props) {
+    this.meetingRevision = props.meetingRevision
+    this.agendaItemId = props.agendaItemId
+    this.meetingId = props.meetingId
+    this.baseRevision = props.baseRevision
+    this.result = props.result
+    this.votes = props.votes
+    this.specialInterestAttendeeIds = props.specialInterestAttendeeIds
+    this.summary = props.summary
+    this.reason = props.reason
     Object.freeze(this)
   }
 
@@ -47,7 +78,7 @@ export class MeetingResolutionEntity {
     input: MeetingResolutionCommand,
     context: MeetingResolutionContext,
   ): MeetingResolutionEntity | MeetingResolutionFailure {
-    const command = meetingResolutionCommandSchema.parse(input)
+    const command = new MeetingResolutionValue(input)
     if ((previous?.revision ?? 0) !== command.expected_revision)
       return "resolution_item_revision_conflict"
     if (previous && previous.snapshot.meeting_id !== command.meeting_id)
@@ -72,11 +103,28 @@ export class MeetingResolutionEntity {
       return "resolution_special_interest_invalid"
     if (context.minutesConfirmed) return "resolution_minutes_confirmed"
     if (!context.decidedByHuman) return "resolution_human_decision_required"
-    return new MeetingResolutionEntity(
-      Object.freeze(
-        storedMeetingResolutionSchema.parse({ ...command, meeting_revision: meeting.revision }),
-      ),
-    )
+    const fields = MeetingResolutionValue.storedMeetingResolutionSchema.parse({
+      agenda_item_id: command.agenda_item_id,
+      meeting_id: command.meeting_id,
+      expected_revision: command.expected_revision,
+      result: command.result,
+      votes: command.votes,
+      special_interest_attendee_ids: command.special_interest_attendee_ids,
+      summary: command.summary,
+      reason: command.reason,
+      meeting_revision: meeting.revision,
+    })
+    return new MeetingResolutionEntity({
+      meetingRevision: fields.meeting_revision,
+      agendaItemId: fields.agenda_item_id,
+      meetingId: fields.meeting_id,
+      baseRevision: fields.expected_revision,
+      result: fields.result,
+      votes: fields.votes,
+      specialInterestAttendeeIds: fields.special_interest_attendee_ids,
+      summary: fields.summary,
+      reason: fields.reason,
+    })
   }
 }
 
@@ -84,6 +132,6 @@ export class MeetingResolutionEntity {
 export function meetingResolutionCommandOf(
   stored: StoredMeetingResolutionCommand,
 ): MeetingResolutionCommand {
-  const { meeting_revision: _, ...command } = stored
+  const command = omitKeys(stored, ["meeting_revision"])
   return command
 }

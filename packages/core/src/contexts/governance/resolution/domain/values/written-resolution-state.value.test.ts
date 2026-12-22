@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { writtenResolutionState } from "@open-base/core/governance/resolution/domain/values/written-resolution-state.value"
+import { writtenResolutionStateRules } from "@open-base/core/governance/resolution/lib/written-resolution-state-rules"
 
 const proposal = {
   status: "proposed" as const,
@@ -18,7 +18,7 @@ test("全員の同意がそろうまでは決議にせず、そろったら最�
     kind: "consent" as const,
     declared_at: "2027-06-30T23:30:00+09:00",
   }
-  expect(writtenResolutionState(proposal, [first], dateOf)).toEqual({
+  expect(writtenResolutionStateRules.writtenResolutionState(proposal, [first], dateOf)).toEqual({
     status: "pending",
     missing: ["t2"],
   })
@@ -28,7 +28,9 @@ test("全員の同意がそろうまでは決議にせず、そろったら最�
     kind: "consent" as const,
     declared_at: "2027-07-01T00:10:00+09:00",
   }
-  expect(writtenResolutionState(proposal, [last, first], dateOf)).toEqual({
+  expect(
+    writtenResolutionStateRules.writtenResolutionState(proposal, [last, first], dateOf),
+  ).toEqual({
     status: "resolved",
     resolved_at: "2027-07-01T00:10:00+09:00",
     resolved_on: "2027-07-01",
@@ -44,11 +46,17 @@ test("監査役の異議と取り下げは決議にしない", () => {
     { target_id: "t2", kind: "consent" as const, declared_at: "2027-06-30T11:00:00+09:00" },
     { target_id: "a1", kind: "objection" as const, declared_at: "2027-06-30T09:00:00+09:00" },
   ]
-  expect(writtenResolutionState(proposal, consents, dateOf)).toEqual({
+  expect(writtenResolutionStateRules.writtenResolutionState(proposal, consents, dateOf)).toEqual({
     status: "objected",
     objected_by: ["a1"],
   })
-  expect(writtenResolutionState({ ...proposal, status: "withdrawn" }, consents, dateOf)).toEqual({
+  expect(
+    writtenResolutionStateRules.writtenResolutionState(
+      { ...proposal, status: "withdrawn" },
+      consents,
+      dateOf,
+    ),
+  ).toEqual({
     status: "withdrawn",
   })
 })

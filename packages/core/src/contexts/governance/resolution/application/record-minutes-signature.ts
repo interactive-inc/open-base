@@ -1,16 +1,33 @@
-import {
-  minutesSignatureCommandSchema,
-  type MinutesSignatureCommand,
-} from "@open-base/core/governance/resolution/domain/resolution-command"
-import { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
-import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
-import type { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
 import type { MinutesSignatureRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes-signature.repository"
+import type { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
+import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
 
-type Context = Readonly<{
-  signatures: Pick<MinutesSignatureRepository, "load" | "save">
-  minutes: Pick<MinutesRepository, "readLatest">
-  meetings: Pick<MeetingRepository, "readRevision">
+type Deps = Readonly<{
+  signaturesRepository: MinutesSignatureRepository
+  minutesRepository: MinutesRepository
+  meetingsRepository: MeetingRepository
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: 0
+  meeting_id: string
+  minutes_revision: number
+  attendee_id: string
+  method: "signature" | "name_and_seal" | "electronic_signature"
+  verification: {
+    attachment_id: string
+    sha256: string
+    outcome: "verified" | "failed"
+    verifier: string
+    verified_at: string
+  }
+  note: string | null
+  key: string
+  now: Date
 }>
 
 /**
@@ -18,28 +35,36 @@ type Context = Readonly<{
  * ない。議事録の最新の版が下書きで、その版が指す会議に出席した取締役か監査役の署名だけを記録する。署名も検証もせず、外で
  * 検証した結果を受け取ったまま残す。
  */
-export async function recordMinutesSignature(
-  c: Context,
-  input: MinutesSignatureCommand,
-  key: string,
-  preparation: Readonly<{ now: Date }>,
-) {
-  const command = minutesSignatureCommandSchema.parse(input)
-  const { replay, existing } = await c.signatures.load(command.id, key)
-  if (replay)
-    return JSON.stringify(replay.snapshot) === JSON.stringify(command)
-      ? { id: command.id, revision: replay.revision }
-      : "idempotency_key_reused"
-  if (existing) return "resolution_signature_exists"
-  const minutes = await c.minutes.readLatest(command.meeting_id)
-  const meeting = minutes
-    ? await c.meetings.readRevision(command.meeting_id, minutes.snapshot.meeting_revision)
-    : null
-  const signature = MinutesSignatureEntity.record(command, {
-    minutes,
-    meeting,
-    now: preparation.now,
-  })
-  if (typeof signature === "string") return signature
-  return c.signatures.save(signature, key)
+export class RecordMinutesSignature {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.signaturesRepository.load(props.id, props.key)
+    const replay = loaded.replay
+    const existing = loaded.existing
+    if (replay)
+      return sameJson(replay.snapshot, omitKeys(props, ["key", "now"]))
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    if (existing) return "resolution_signature_exists"
+    const minutes = await this.deps.minutesRepository.readLatest(props.meeting_id)
+    const meeting = minutes
+      ? await this.deps.meetingsRepository.readRevision(
+          props.meeting_id,
+          minutes.snapshot.meeting_revision,
+        )
+      : null
+    const signature = MinutesSignatureEntity.record(omitKeys(props, ["key", "now"]), {
+      minutes,
+      meeting,
+      now: props.now,
+    })
+    if (typeof signature === "string") return signature
+    return this.deps.signaturesRepository.save(signature, props.key)
+  }
 }

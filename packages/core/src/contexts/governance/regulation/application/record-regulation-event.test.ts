@@ -1,20 +1,25 @@
-import { expect, test } from "vitest"
+import { RegulationRenewalAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-renewal.adapter"
 import {
-  recordRegulationEvent,
-  type RegulationEventPreparation,
-} from "@open-base/core/governance/regulation/application/record-regulation-event"
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
+import { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
+import { expect, test } from "vitest"
+import { RecordRegulationEvent } from "@open-base/core/governance/regulation/application/record-regulation-event"
 import type {
   PlannedRegulationEvent,
   RegulationEvent,
-} from "@open-base/core/governance/regulation/domain/regulation-event"
+} from "@open-base/core/governance/regulation/lib/regulation-event-rules"
 import type { RegulationSnapshot } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 import {
   establishedOf,
   owner,
-} from "@open-base/core/governance/regulation/domain/regulation.test-support"
+} from "@open-base/core/governance/regulation/test/regulation.test-support"
 
 const { established } = establishedOf()
-const notification = { name: "notification" } as unknown as D1PreparedStatement
+const notification = fakeWriteEffect({ name: "notification" })
 
 function fake(
   state: {
@@ -28,51 +33,59 @@ function fake(
   const saved: Array<{
     event: PlannedRegulationEvent
     head: number
-    effects: readonly D1PreparedStatement[]
+    effects: readonly object[]
   }> = []
   const notified: string[] = []
   const context = {
-    regulations: {
+    regulationsRepository: repositoryFake(RegulationRepository, {
       find: async () => {
         const head = state.head === undefined ? established : state.head
         return { head, target: head }
       },
-    },
-    events: {
+    }),
+    eventsRepository: repositoryFake(RegulationEventRepository, {
       list: async () => [],
       replay: async () => state.replay ?? null,
       save: async (
         event: PlannedRegulationEvent,
         head: number,
         _key: string,
-        effects: readonly D1PreparedStatement[],
+        effects: readonly object[],
       ) => {
         if (state.changed) return "regulation_changed" as const
         saved.push({ event, head, effects })
         return { ...event, recorded_at: "2028-03-10T00:00:00.000Z" }
       },
-    },
+    }),
   }
-  const preparation: RegulationEventPreparation = {
+  const dependencies = {
+    now: new Date("2028-03-10T00:00:00Z"),
     today: state.today ?? "2028-03-10",
-    renewalRecipient: async () => (state.recipient === undefined ? "account" : state.recipient),
-    notifyRenewal: (input) => {
-      notified.push(`${input.accountId}:${input.title}`)
-      return [notification]
-    },
+    renewalAdapter: repositoryFake(RegulationRenewalAdapter, {
+      recipient: async () => (state.recipient === undefined ? "account" : state.recipient),
+      notify: (input) => {
+        notified.push(`${input.accountId}:${input.title}`)
+        return [notification]
+      },
+    }),
   }
-  return { context, preparation, saved, notified }
+  return { context, dependencies, saved, notified }
 }
 
 test("周知は読んだ最新の版の番号を前提に保存し、通知を並べない", async () => {
-  const { context, preparation, saved, notified } = fake()
-  const result = await recordRegulationEvent(
-    context,
-    established.id,
-    { kind: "notified", revision: 2, occurred_on: "2027-03-25", method: "posting", note: null },
-    "key",
-    preparation,
-  )
+  const { context, dependencies, saved, notified } = fake()
+  const result = await new RecordRegulationEvent(unitContext, {
+    ...context,
+    ...dependencies,
+  }).execute({
+    regulationId: established.id,
+    kind: "notified",
+    revision: 2,
+    occurred_on: "2027-03-25",
+    method: "posting",
+    note: null,
+    key: "key",
+  })
   expect(result).toMatchObject({ kind: "notified", revision: 2, method: "posting" })
   expect(saved.map((item) => [item.head, item.effects])).toEqual([[2, []]])
   expect(notified).toEqual([])
@@ -80,21 +93,22 @@ test("周知は読んだ最新の版の番号を前提に保存し、通知を�
 
 test("知らせる記録は担当者のアカウントへの通知を同じバッチに並べ、アカウントが無ければ記録しない", async () => {
   const remind = { kind: "reminded" as const, revision: 2, note: null }
-  const { context, preparation, saved, notified } = fake()
+  const { context, dependencies, saved, notified } = fake()
   expect(
-    await recordRegulationEvent(context, established.id, remind, "key", preparation),
+    await new RecordRegulationEvent(unitContext, { ...context, ...dependencies }).execute({
+      regulationId: established.id,
+      ...remind,
+      key: "key",
+    }),
   ).toMatchObject({ kind: "reminded", employee_id: owner })
   expect(saved[0]!.effects).toEqual([notification])
   expect(notified).toEqual([`account:${established.title}`])
   const missing = fake({ recipient: null })
   expect(
-    await recordRegulationEvent(
-      missing.context,
-      established.id,
-      remind,
-      "key",
-      missing.preparation,
-    ),
+    await new RecordRegulationEvent(unitContext, {
+      ...missing.context,
+      ...missing.dependencies,
+    }).execute({ regulationId: established.id, ...remind, key: "key" }),
   ).toBe("regulation_renewal_owner_unavailable")
   expect(missing.saved).toEqual([])
 })
@@ -120,41 +134,34 @@ test("同じ鍵の再送は保存済みの記録を返し、違う手続きは�
   }
   const replayed = fake({ replay: prior })
   expect(
-    await recordRegulationEvent(
-      replayed.context,
-      established.id,
-      notice,
-      "key",
-      replayed.preparation,
-    ),
+    await new RecordRegulationEvent(unitContext, {
+      ...replayed.context,
+      ...replayed.dependencies,
+    }).execute({ regulationId: established.id, ...notice, key: "key" }),
   ).toEqual(prior)
   expect(
-    await recordRegulationEvent(
-      replayed.context,
-      established.id,
-      { ...notice, occurred_on: "2027-03-29" },
-      "key",
-      replayed.preparation,
-    ),
+    await new RecordRegulationEvent(unitContext, {
+      ...replayed.context,
+      ...replayed.dependencies,
+    }).execute({
+      regulationId: established.id,
+      ...notice,
+      occurred_on: "2027-03-29",
+      key: "key",
+    }),
   ).toBe("idempotency_key_reused")
   const missing = fake({ head: null })
   expect(
-    await recordRegulationEvent(
-      missing.context,
-      established.id,
-      notice,
-      "key",
-      missing.preparation,
-    ),
+    await new RecordRegulationEvent(unitContext, {
+      ...missing.context,
+      ...missing.dependencies,
+    }).execute({ regulationId: established.id, ...notice, key: "key" }),
   ).toBe("regulation_not_found")
   const changed = fake({ changed: true })
   expect(
-    await recordRegulationEvent(
-      changed.context,
-      established.id,
-      notice,
-      "key",
-      changed.preparation,
-    ),
+    await new RecordRegulationEvent(unitContext, {
+      ...changed.context,
+      ...changed.dependencies,
+    }).execute({ regulationId: established.id, ...notice, key: "key" }),
   ).toBe("regulation_changed")
 })

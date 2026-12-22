@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -7,10 +8,9 @@ import {
 import type {
   PlannedRegulationEvent,
   RegulationEvent,
-} from "@open-base/core/governance/regulation/domain/regulation-event"
+} from "@open-base/core/governance/regulation/lib/regulation-event-rules"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 
 const columns = {
   id: events.id,
@@ -27,39 +27,46 @@ const columns = {
 
 /** 規程の手続きの記録。追記だけで、取消も新しい記録として足す。 */
 export class RegulationEventRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 規程のすべての手続きの記録を、記録した順に読む。同じ時刻の記録は追記した順に並べる。 */
   async list(regulationId: string): Promise<RegulationEvent[]> {
-    const { db, guards } = this.c
-    const [result] = await db.batch<RegulationEvent>([
-      toD1Statement(
-        db,
-        new QueryBuilder()
-          .select(columns)
-          .from(events)
-          .where(eq(events.regulationId, regulationId))
-          .orderBy(asc(events.recordedAt), sql`rowid`),
-      ),
-      ...guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<RegulationEvent>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select(columns)
+            .from(events)
+            .where(eq(events.regulationId, regulationId))
+            .orderBy(asc(events.recordedAt), sql`rowid`),
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("regulation_events_unavailable")
     return result.results
   }
 
   /** 同じ冪等キーで記録した手続きの記録。 */
   async replay(key: string): Promise<RegulationEvent | null> {
-    const { db, guards, accountId } = this.c
-    const [result] = await db.batch<RegulationEvent>([
-      toD1Statement(
-        db,
-        new QueryBuilder()
-          .select(columns)
-          .from(events)
-          .where(and(eq(events.actorAccountId, accountId), eq(events.idempotencyKey, key))),
-      ),
-      ...guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<RegulationEvent>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select(columns)
+            .from(events)
+            .where(
+              and(
+                eq(events.actorAccountId, this.c.var.revisions.access.accountId),
+                eq(events.idempotencyKey, key),
+              ),
+            ),
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return result?.results[0] ?? null
   }
 
@@ -73,12 +80,11 @@ export class RegulationEventRepository {
     key: string,
     effects: readonly D1PreparedStatement[],
   ): Promise<RegulationEvent | "regulation_changed"> {
-    const { db, guards, accountId, requestId, now } = this.c
     const unchanged = batchGuard(
-      db,
+      this.c.env.DB,
       sql`(SELECT max(${regulations.revision}) FROM ${regulations} WHERE ${regulations.recordId} = ${event.regulation_id}) = ${headRevision}`,
     )
-    const recordedAt = now.toISOString()
+    const recordedAt = this.c.var.revisions.access.now.toISOString()
     const names = [
       events.id,
       events.regulationId,
@@ -104,25 +110,29 @@ export class RegulationEventRepository {
       event.note,
       event.employee_id,
       event.retracts_id,
-      accountId,
-      requestId,
+      this.c.var.revisions.access.accountId,
+      this.c.var.revisions.access.requestId,
       key,
       recordedAt,
     ]
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${events} (${sql.join(names, sql`, `)}) VALUES (${sql.join(
         values.map((value) => sql`${value}`),
         sql`, `,
       )})`,
     )
     try {
-      await db.batch([
-        ...guards,
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
         unchanged,
         insert,
         ...effects,
-        ...this.c.audit("regulation_event", event.regulation_id, event.revision),
+        ...this.c.var.revisions.access.audit(
+          "regulation_event",
+          event.regulation_id,
+          event.revision,
+        ),
       ])
       return { ...event, recorded_at: recordedAt }
     } catch (error) {

@@ -2,12 +2,9 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
-import {
-  regulationAcknowledgmentCommandSchema,
-  regulationCommandSchema,
-  regulationKindSchema,
-} from "@open-base/core/governance/regulation/domain/regulation-command"
-import { regulationEventCommandSchema } from "@open-base/core/governance/regulation/domain/regulation-event"
+import { regulationAcknowledgmentCommandSchema } from "@open-base/core/governance/regulation/interface/regulation-acknowledgment.schema"
+import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
+import { regulationEventCommandSchema } from "@open-base/core/governance/regulation/interface/regulation-event.schema"
 
 const path = (id: string, resource: string) => `/governance/regulations/${segment(id)}/${resource}`
 
@@ -26,7 +23,7 @@ export function registerRegulationTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
       status: z.enum(["draft", "established", "cancelled"]).optional(),
-      kind: regulationKindSchema.optional(),
+      kind: RegulationChangeValue.regulationKindSchema.optional(),
       expires_by: z.iso.date().optional(),
     },
     readOnly,
@@ -35,7 +32,7 @@ export function registerRegulationTools(server: McpServer) {
   server.tool(
     "regulation_save",
     "Draft, establish or cancel a version of a rule or agreement only with explicit user intent. Expected revision 0 drafts it; the kind never changes. Limits and a renewal owner belong to agreements only, and an overtime agreement needs an end date. Original documents are uploaded attachments fixed by hash and name. Establish only a draft revision another person approved, with its application number; this tool cannot approve. An established version never changes: amend by adding a draft with an amendment summary and an effective date after the last established version, then establish it. Only a rule never established can be cancelled. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: regulationCommandSchema },
+    { idempotency_key: z.uuid(), record: RegulationChangeValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -49,7 +46,7 @@ export function registerRegulationTools(server: McpServer) {
   server.tool(
     "regulation_effective",
     "List the established version of each rule and agreement in effect on a date (today if omitted) that has a notice recorded by that date, with its body, limits, version number and whether you acknowledged it. A version in effect without a notice is withheld and never passed as in effect; readers of every version also see the withheld ones. Use the returned regulation ID, revision and version when another record relies on a limit.",
-    { on: z.iso.date().optional(), kind: regulationKindSchema.optional() },
+    { on: z.iso.date().optional(), kind: RegulationChangeValue.regulationKindSchema.optional() },
     readOnly,
     async (query) => jsonResult(await apiRequest("/governance/regulations/effective", { query })),
   )

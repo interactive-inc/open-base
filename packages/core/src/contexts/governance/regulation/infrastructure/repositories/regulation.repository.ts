@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { regulationRevisions as regulations } from "@open-base/core/database/schema/governance/regulation/regulations"
@@ -7,11 +9,8 @@ import {
   type RegulationEntity,
   type RegulationSnapshot,
 } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
-import type { RegulationKind } from "@open-base/core/governance/regulation/domain/regulation-command"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { RegulationKind } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: regulations, target: "regulation" }
@@ -27,7 +26,7 @@ export type RegulationQuery = CatalogQuery &
   }>
 
 export class RegulationRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 検索語は題名に一致させる。下書きの版には、承認に回す本文を付ける。 */
   async list(query: RegulationQuery) {
@@ -40,8 +39,7 @@ export class RegulationRepository {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.established.effective_until') <= ${query.expires_by}`,
       )
-    const rows = await readCatalogRevisions<RegulationSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<RegulationSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -51,14 +49,14 @@ export class RegulationRepository {
       query,
     )
     return rows.map((row) => {
-      const {
-        record_id: _id,
-        revision,
-        actor_account_id: _actor,
-        recorded_at: _time,
-        request_id: _request,
-        ...snapshot
-      } = row
+      const revision = row.revision
+      const snapshot = omitKeys(row, [
+        "record_id",
+        "revision",
+        "actor_account_id",
+        "recorded_at",
+        "request_id",
+      ])
       const parsed = regulationSnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
@@ -68,11 +66,13 @@ export class RegulationRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, regulations, {
+    const loaded = await this.c.var.revisions.load(regulations, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -82,10 +82,9 @@ export class RegulationRepository {
 
   /** 最新の版と、指定した版を一度に読む。版を指定しなければ最新の版だけを読む。 */
   async find(id: string, revision: number | null) {
-    const { db, guards } = this.c
     const read = (condition: SQL | undefined) =>
       toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select({ revision: regulations.revision, snapshot_json: regulations.snapshotJson })
           .from(regulations)
@@ -93,11 +92,13 @@ export class RegulationRepository {
           .orderBy(desc(regulations.revision))
           .limit(1),
       )
-    const [head, picked] = await db.batch<{ revision: number; snapshot_json: string }>([
+    const batch2 = await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
       read(undefined),
       read(revision === null ? sql`0` : eq(regulations.revision, revision)),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const head = batch2[0]
+    const picked = batch2[1]
     const latest = head?.results[0]
     const chosen = picked?.results[0]
     return {
@@ -107,8 +108,27 @@ export class RegulationRepository {
   }
 
   save(regulation: RegulationEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, {
-      command: regulation.snapshot,
+    const command = {
+      id: regulation.id,
+      expected_revision: regulation.baseRevision,
+      kind: regulation.kind,
+      title: regulation.title,
+      body: regulation.body,
+      effective_from: regulation.effectiveFrom,
+      effective_until: regulation.effectiveUntil,
+      limits: regulation.limits,
+      documents: regulation.documents,
+      renewal: regulation.renewal,
+      amendment_summary: regulation.amendmentSummary,
+      change: regulation.change,
+      reason: regulation.reason,
+      status: regulation.status,
+      drafted_by: regulation.draftedBy,
+      version: regulation.version,
+      established: regulation.established,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
       key,
       references,
     })

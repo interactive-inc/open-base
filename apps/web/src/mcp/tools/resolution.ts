@@ -1,20 +1,16 @@
+import { ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
+import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
+import { WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
+import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
+import { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
+import { MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
+import { MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
+import { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
+import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
-import {
-  MEETING_BODIES,
-  MEETING_STATUSES,
-  RESOLUTION_INSPECTION_STATUSES,
-  meetingCommandSchema,
-  meetingResolutionCommandSchema,
-  minutesCommandSchema,
-  minutesSignatureCommandSchema,
-  resolutionArticlesCommandSchema,
-  resolutionInspectionCommandSchema,
-  writtenConsentCommandSchema,
-  writtenResolutionCommandSchema,
-} from "@open-base/core/governance/resolution/domain/resolution-command"
 
 const root = "/governance"
 const range = {
@@ -30,8 +26,8 @@ export function registerResolutionTools(server: McpServer) {
     "resolution_meetings",
     "List the latest version of shareholders' meetings and board meetings with date, place or online method, chair, attendees with their frozen officer term or register versions (kind, outside flag, representative director term) and agenda. Filter by body and status. Reads record the IDs and revisions in the audit.",
     {
-      body: z.enum(MEETING_BODIES).optional(),
-      status: z.enum(MEETING_STATUSES).optional(),
+      body: z.enum(meetingBodyRules.MEETING_BODIES).optional(),
+      status: z.enum(meetingBodyRules.MEETING_STATUSES).optional(),
       ...range,
     },
     readOnly,
@@ -48,7 +44,7 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_meeting_save",
     "Record a shareholders' or board meeting or a new version only with explicit user intent: body (fixed), date and times, place or online method, chair, attendees and agenda, and status scheduled, held or cancelled. Directors, auditors and accounting advisors point to Company officer terms (officer_id; outside directors and auditors need not be employees) and shareholders to register entries; their versions on the meeting date are frozen with the officer kind and outside flag. A representative director attends on their director term. One person attends once: on a re-election day do not list both the ending and the new term. Shareholder attendees need the shareholder register feature and its read permission. Cancelled meetings take no versions and held meetings never go back. Notice, quorum and validity are not judged. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: meetingCommandSchema },
+    { idempotency_key: z.uuid(), record: MeetingChangeValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/meetings`, idempotency_key, record)),
@@ -56,7 +52,7 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_result_record",
     "Record the result of one agenda item of a held meeting only with explicit user intent: adopted, rejected or withdrawn for a resolution item, reported for a report item, optional vote counts and directors with a special interest. Not while the minutes are confirmed; start a correction draft first. A person records it in their own session; agents are refused. Validity is never judged. High risk. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: meetingResolutionCommandSchema },
+    { idempotency_key: z.uuid(), record: MeetingResolutionValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -70,7 +66,7 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_minutes_save",
     "Record a minutes version for a held meeting only with explicit user intent. Drafts may change freely. Confirming repeats the latest draft unchanged, needs a result for every agenda item, and for a board meeting a verified signature record of every attending director and auditor on that draft; a person confirms in their own session and agents are refused (high risk). Confirmed minutes never change: correct them with a new draft carrying a correction reason. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: minutesCommandSchema },
+    { idempotency_key: z.uuid(), record: MinutesChangeValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -84,7 +80,7 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_signature_record",
     "Record a signature of an attending director or auditor on the latest minutes draft only with explicit user intent: method (signature or name and seal for paper, electronic signature for electronic minutes) and the result of a verification done elsewhere with the attachment ID and hash. This tool never signs or verifies. A later record of the same person replaces the earlier one. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: minutesSignatureCommandSchema },
+    { idempotency_key: z.uuid(), record: MinutesSignatureValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -98,7 +94,7 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_written_records",
     "List the latest version of written resolutions (resolutions without a meeting) with proposer, targets and auditors and their frozen versions. Filter by body. Reads record the IDs and revisions in the audit.",
-    { body: z.enum(MEETING_BODIES).optional(), ...range },
+    { body: z.enum(meetingBodyRules.MEETING_BODIES).optional(), ...range },
     readOnly,
     async (query) => jsonResult(await apiRequest(`${root}/written-resolutions`, { query })),
   )
@@ -113,7 +109,7 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_written_save",
     "Record a written resolution proposal or a new version only with explicit user intent: body (fixed), proposed date, proposer, subject and content, targets (directors for the board, shareholders for shareholders) and auditors for the board, directors and auditors by Company officer term (officer_id); their versions on the proposed date are frozen and one person counts once even on a re-election day. A board proposal needs articles of incorporation that allow it on the proposed date. Once any consent is recorded only withdrawing without changes is allowed. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: writtenResolutionCommandSchema },
+    { idempotency_key: z.uuid(), record: WrittenResolutionValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/written-resolutions`, idempotency_key, record)),
@@ -121,7 +117,7 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_consent_record",
     "Record a target's consent or an auditor's objection to the latest version of a written resolution only with explicit user intent, with the time it arrived and the document reference. One per person; nothing after the proposal is resolved or objected. It is resolved only when every target consents, at the time the last consent arrived. A person records it in their own session; agents are refused. High risk. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: writtenConsentCommandSchema },
+    { idempotency_key: z.uuid(), record: WrittenConsentValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -142,7 +138,7 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_articles_save",
     "Record a new version of whether the articles of incorporation allow board resolutions without a meeting only with explicit user intent, with the effective date (never before the previous version), the article reference and a reason. The articles are never interpreted. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: resolutionArticlesCommandSchema },
+    { idempotency_key: z.uuid(), record: ResolutionArticlesValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/resolution-articles`, idempotency_key, record)),
@@ -152,7 +148,7 @@ export function registerResolutionTools(server: McpServer) {
     "List requests to inspect or copy minutes or written resolution documents with requester type, kinds, stated reason, received date, court permission reference, status, response date and refusal reason. Requester names only with the inspection permission. Pass an id with history true for every version. Reads record the IDs and revisions in the audit.",
     {
       id: z.uuid().optional(),
-      status: z.enum(RESOLUTION_INSPECTION_STATUSES).optional(),
+      status: z.enum(ResolutionInspectionValue.RESOLUTION_INSPECTION_STATUSES).optional(),
       history: z.boolean().optional(),
       ...range,
     },
@@ -167,7 +163,10 @@ export function registerResolutionTools(server: McpServer) {
   server.tool(
     "resolution_inspection_save",
     "Record a request to inspect or copy recorded minutes or a written resolution, or the response to it, only with explicit user intent. The target, requester, kinds, stated reason, received date and court permission reference never change. A response is complied or refused with the responded date; a refusal carries its reason and is recorded by a person in their own session; agents are refused. Whether to refuse or whether court permission is needed is never judged here. Answered requests take no further versions. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: resolutionInspectionCommandSchema },
+    {
+      idempotency_key: z.uuid(),
+      record: ResolutionInspectionValue.schema,
+    },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/resolution-inspections`, idempotency_key, record)),

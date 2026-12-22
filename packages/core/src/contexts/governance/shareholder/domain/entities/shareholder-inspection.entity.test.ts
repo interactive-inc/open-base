@@ -3,7 +3,7 @@ import { ShareholderInspectionEntity } from "@open-base/core/governance/sharehol
 import {
   inspectionOf,
   today,
-} from "@open-base/core/governance/shareholder/domain/shareholder.test-support"
+} from "@open-base/core/governance/shareholder/test/shareholder.test-support"
 
 const human = { today, decidedByHuman: true }
 

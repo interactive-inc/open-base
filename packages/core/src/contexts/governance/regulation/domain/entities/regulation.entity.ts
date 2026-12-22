@@ -1,14 +1,10 @@
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
-  isWellFormedRegulation,
-  regulationApplicationNumberSchema,
-  regulationCommandSchema,
-  regulationFieldsSchema,
-  type RegulationCommand,
+  RegulationChangeValue,
   type RegulationDocument,
-} from "@open-base/core/governance/regulation/domain/regulation-command"
-import { regulationApprovalPayload } from "@open-base/core/governance/regulation/domain/regulation-approval"
+} from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
+import { regulationApprovalRules } from "@open-base/core/governance/regulation/lib/regulation-approval-rules"
 
 /** 一度に紐付ける原本の上限。添付の確認は一度に10件までを扱う。 */
 const MAX_ADDED_DOCUMENTS = 10
@@ -17,7 +13,7 @@ const MAX_ADDED_DOCUMENTS = 10
 const establishedSchema = z.strictObject({
   version: z.number().int().positive(),
   revision: z.number().int().positive(),
-  application_number: regulationApplicationNumberSchema,
+  application_number: RegulationChangeValue.regulationApplicationNumberSchema,
   effective_from: z.iso.date(),
   effective_until: z.iso.date().nullable(),
 })
@@ -35,9 +31,9 @@ const DERIVED_KEYS = Object.keys(derivedSchema.shape)
 
 const STATUS_OF = { drafted: "draft", established: "established", cancelled: "cancelled" } as const
 
-export const regulationSnapshotSchema = regulationFieldsSchema
+export const regulationSnapshotSchema = RegulationChangeValue.regulationFieldsSchema
   .extend(derivedSchema.shape)
-  .refine(isWellFormedRegulation, "invalid regulation")
+  .refine(RegulationChangeValue.isWellFormedRegulation, "invalid regulation")
   .refine(
     (value) =>
       value.status === STATUS_OF[value.change.type] &&
@@ -61,15 +57,15 @@ export type RegulationFailure =
   | "regulation_approval_invalid"
 
 /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
-export function regulationCommandOf(snapshot: RegulationSnapshot): RegulationCommand {
-  const entries = Object.entries(snapshot).filter(([key]) => !DERIVED_KEYS.includes(key))
-  return regulationCommandSchema.parse(Object.fromEntries(entries))
+export function regulationCommandOf(snapshot: RegulationSnapshot): Readonly<RegulationChangeValue> {
+  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+  return RegulationChangeValue.schema.parse(Object.fromEntries(entries))
 }
 
 /** 下書きの版を承認に回す本文。下書きでなければ無い。 */
 export function regulationApprovalPayloadOf(snapshot: RegulationSnapshot) {
   if (snapshot.status !== "draft") return null
-  return regulationApprovalPayload(snapshot, {
+  return regulationApprovalRules.regulationApprovalPayload(snapshot, {
     kind: snapshot.kind,
     title: snapshot.title,
     version: (snapshot.established?.version ?? 0) + 1,
@@ -85,7 +81,7 @@ export function regulationApprovalPayloadOf(snapshot: RegulationSnapshot) {
 /** 更新の担当者の在籍をCompanyで確かめる版か。下書きで担当者を新しく決めたか変えたときに確かめる。 */
 export function requiresRegulationRenewalOwner(
   previous: RegulationSnapshot | null,
-  command: RegulationCommand,
+  command: RegulationChangeValue,
 ) {
   return (
     command.change.type === "drafted" &&
@@ -94,7 +90,7 @@ export function requiresRegulationRenewalOwner(
   )
 }
 
-const contentOf = (value: RegulationCommand | RegulationSnapshot) =>
+const contentOf = (value: RegulationChangeValue | RegulationSnapshot) =>
   JSON.stringify([
     value.kind,
     value.title,
@@ -108,7 +104,7 @@ const contentOf = (value: RegulationCommand | RegulationSnapshot) =>
   ])
 
 /** 前の版に無い原本。同じ添付を別の内容で指すときは無効とし、null を返す。 */
-function addedDocuments(previous: RegulationSnapshot | null, next: RegulationCommand) {
+function addedDocuments(previous: RegulationSnapshot | null, next: RegulationChangeValue) {
   const kept = new Map(
     (previous?.documents ?? []).map((document) => [document.attachment_id, document]),
   )
@@ -127,6 +123,47 @@ export type RegulationContext = Readonly<{
   approval: ApprovedSubmission | null
 }>
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  kind: "work_rules" | "rule" | "overtime_agreement" | "agreement"
+  title: string
+  body: string
+  effectiveFrom: string
+  effectiveUntil: string | null
+  limits: {
+    key: string
+    label: string
+    value: number
+    unit: "minutes" | "hours" | "days" | "times"
+  }[]
+  documents: {
+    attachment_id: string
+    sha256: string
+    file_name: string
+    content_type: string
+    byte_size: number
+  }[]
+  renewal: { owner_employee_id: string; notice_days: number } | null
+  amendmentSummary: string | null
+  change:
+    | { type: "drafted" }
+    | { type: "established"; application_number: number }
+    | { type: "cancelled" }
+  reason: string
+  status: "established" | "cancelled" | "draft"
+  draftedBy: string
+  version: number | null
+  established: {
+    version: number
+    revision: number
+    application_number: number
+    effective_from: string
+    effective_until: string | null
+  } | null
+  addedDocuments: readonly RegulationDocument[]
+}>
+
 /**
  * 規程か協定の版。下書きは何度でも直せ、確定は直前の下書きの版を本文にした承認を、その下書きを記録した人以外が
  * 判断したときだけ足せる。確定の版は下書きの内容を変えず、確定の通し番号を持つ。施行した版は変えず、改定は確定した
@@ -134,19 +171,53 @@ export type RegulationContext = Readonly<{
  * 取消は一度も確定していない下書きだけで、取り消した規程には版を足さない。種類は最初の版から変えない。
  */
 export class RegulationEntity {
-  private constructor(
-    readonly snapshot: Readonly<RegulationSnapshot>,
-    readonly addedDocuments: readonly RegulationDocument[],
-  ) {
+  readonly id
+  readonly baseRevision
+  readonly kind
+  readonly title
+  readonly body
+  readonly effectiveFrom
+  readonly effectiveUntil
+  readonly limits
+  readonly documents
+  readonly renewal
+  readonly amendmentSummary
+  readonly change
+  readonly reason
+  readonly status
+  readonly draftedBy
+  readonly version
+  readonly established
+  readonly addedDocuments
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.kind = props.kind
+    this.title = props.title
+    this.body = props.body
+    this.effectiveFrom = props.effectiveFrom
+    this.effectiveUntil = props.effectiveUntil
+    this.limits = props.limits
+    this.documents = props.documents
+    this.renewal = props.renewal
+    this.amendmentSummary = props.amendmentSummary
+    this.change = props.change
+    this.reason = props.reason
+    this.status = props.status
+    this.draftedBy = props.draftedBy
+    this.version = props.version
+    this.established = props.established
+    this.addedDocuments = props.addedDocuments
     Object.freeze(this)
   }
 
   static change(
     previous: RegulationSnapshot | null,
-    input: RegulationCommand,
+    input: RegulationChangeValue,
     context: RegulationContext,
   ): RegulationEntity | RegulationFailure {
-    const next = regulationCommandSchema.parse(input)
+    const next = new RegulationChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "regulation_revision_conflict"
     if (previous?.status === "cancelled") return "regulation_cancelled"
@@ -154,7 +225,7 @@ export class RegulationEntity {
       return "invalid_regulation_transition"
     if (!previous && next.change.type !== "drafted") return "invalid_regulation_transition"
     const established = previous?.established ?? null
-    const { type } = next.change
+    const type = next.change.type
     if (type === "drafted") {
       if (established === null && next.amendment_summary !== null)
         return "invalid_regulation_transition"
@@ -171,22 +242,51 @@ export class RegulationEntity {
     if (!added) return "invalid_regulation_transition"
     const confirmed = RegulationEntity.establish(previous, next, context)
     if (typeof confirmed === "string") return confirmed
-    return new RegulationEntity(
-      regulationSnapshotSchema.parse({
-        ...next,
-        status: STATUS_OF[type],
-        drafted_by: type === "drafted" ? context.accountId : previous?.drafted_by,
-        version: type === "established" ? (confirmed?.version ?? null) : null,
-        established: confirmed,
-      }),
-      added,
-    )
+    const fields = regulationSnapshotSchema.parse({
+      id: next.id,
+      expected_revision: next.expected_revision,
+      kind: next.kind,
+      title: next.title,
+      body: next.body,
+      effective_from: next.effective_from,
+      effective_until: next.effective_until,
+      limits: next.limits,
+      documents: next.documents,
+      renewal: next.renewal,
+      amendment_summary: next.amendment_summary,
+      change: next.change,
+      reason: next.reason,
+      status: STATUS_OF[type],
+      drafted_by: type === "drafted" ? context.accountId : previous?.drafted_by,
+      version: type === "established" ? (confirmed?.version ?? null) : null,
+      established: confirmed,
+    })
+    return new RegulationEntity({
+      id: fields.id,
+      baseRevision: fields.expected_revision,
+      kind: fields.kind,
+      title: fields.title,
+      body: fields.body,
+      effectiveFrom: fields.effective_from,
+      effectiveUntil: fields.effective_until,
+      limits: fields.limits,
+      documents: fields.documents,
+      renewal: fields.renewal,
+      amendmentSummary: fields.amendment_summary,
+      change: fields.change,
+      reason: fields.reason,
+      status: fields.status,
+      draftedBy: fields.drafted_by,
+      version: fields.version,
+      established: fields.established,
+      addedDocuments: added,
+    })
   }
 
   /** 確定の版では直前の下書きの版に結び付いた承認を確かめ、通し番号を足す。それ以外は前の確定を残す。 */
   private static establish(
     previous: RegulationSnapshot | null,
-    next: RegulationCommand,
+    next: RegulationChangeValue,
     context: RegulationContext,
   ) {
     const established = previous?.established ?? null

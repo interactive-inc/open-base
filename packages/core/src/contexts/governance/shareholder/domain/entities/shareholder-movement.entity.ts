@@ -1,20 +1,15 @@
 import {
-  shareholderMovementCommandSchema,
+  ShareholderMovementValue,
   type ShareholderMovementCommand,
   type ShareholderMovementKind,
   type ShareholderMovementLine,
-} from "@open-base/core/governance/shareholder/domain/shareholder-command"
+} from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
 import {
-  applyMovement,
-  heldSharesByClass,
-  holdingKey,
-  holdingsOn,
-  orderMovements,
-  versionOn,
+  shareholderRegisterRules,
   type StoredShareClass,
   type StoredShareholder,
   type StoredShareholderMovement,
-} from "@open-base/core/governance/shareholder/domain/values/shareholder-register.value"
+} from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
 
 export type ShareholderMovementFailure =
   | "shareholder_human_decision_required"
@@ -73,6 +68,25 @@ function fitsKind(kind: ShareholderMovementKind, lines: readonly ShareholderMove
   }
 }
 
+type Props = Readonly<{
+  id: string
+  kind: "other" | "transfer" | "issuance" | "cancellation" | "split" | "consolidation"
+  effectiveOn: string
+  lines: {
+    shareholder_id: string
+    class_id: string
+    shares: number
+    acquired_on: string | null
+    certificate_numbers: string[]
+  }[]
+  evidence: (
+    | { type: "attachment"; attachment_id: string; sha256: string }
+    | { type: "document"; description: string }
+  )[]
+  decision: { decided_on: string; decided_by: string; reference: string } | null
+  note: string | null
+}>
+
 /**
  * 株式の異動の記録。人が本人のセッションで記録する。有効日は今日より後にも、記録済みの異動の最後の有効日より前にも
  * しない。行の株主と種類は有効日に記載と版があるものに限る。当てた後に、どの株主の持株も負にならず、触れた種類の持株の
@@ -80,7 +94,22 @@ function fitsKind(kind: ShareholderMovementKind, lines: readonly ShareholderMove
  * 番号に、減る行の番号はその株主が持つ番号に限る。譲渡の承認や名義書換の可否は判定せず、決めたことの記録だけを持つ。
  */
 export class ShareholderMovementEntity {
-  private constructor(readonly snapshot: Readonly<ShareholderMovementCommand>) {
+  readonly id
+  readonly kind
+  readonly effectiveOn
+  readonly lines
+  readonly evidence
+  readonly decision
+  readonly note
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.kind = props.kind
+    this.effectiveOn = props.effectiveOn
+    this.lines = props.lines
+    this.evidence = props.evidence
+    this.decision = props.decision
+    this.note = props.note
     Object.freeze(this)
   }
 
@@ -88,31 +117,36 @@ export class ShareholderMovementEntity {
     input: ShareholderMovementCommand,
     context: ShareholderMovementContext,
   ): ShareholderMovementEntity | ShareholderMovementFailure {
-    const next = Object.freeze(shareholderMovementCommandSchema.parse(input))
+    const next = new ShareholderMovementValue(input)
     if (!context.decidedByHuman) return "shareholder_human_decision_required"
     if (next.effective_on > context.today) return "shareholder_movement_in_future"
-    const latest = orderMovements(context.movements).at(-1)
+    const latest = shareholderRegisterRules.orderMovements(context.movements).at(-1)
     if (latest && next.effective_on < latest.effective_on)
       return "shareholder_movement_out_of_order"
     if (!fitsKind(next.kind, next.lines)) return "shareholder_movement_kind_invalid"
     for (const line of next.lines) {
       const versions = context.shareholders.get(line.shareholder_id)
       if (!versions?.length) return "shareholder_not_found"
-      if (!versionOn(versions, next.effective_on)) return "shareholder_not_effective"
+      if (!shareholderRegisterRules.versionOn(versions, next.effective_on))
+        return "shareholder_not_effective"
       const classes = context.classes.get(line.class_id)
       if (!classes?.length) return "shareholder_class_not_found"
-      if (!versionOn(classes, next.effective_on)) return "shareholder_class_not_effective"
+      if (!shareholderRegisterRules.versionOn(classes, next.effective_on))
+        return "shareholder_class_not_effective"
     }
     const certificates = next.lines.flatMap((line) => line.certificate_numbers)
     if (!context.certificatesIssued && certificates.length > 0)
       return "shareholder_certificates_not_issued"
 
-    const holdings = holdingsOn(context.movements, null)
+    const holdings = shareholderRegisterRules.holdingsOn(context.movements, null)
     const issuedNumbers = new Set<string>()
-    for (const [key, holding] of holdings)
-      for (const number of holding.certificates) issuedNumbers.add(`${key.split(":")[1]}:${number}`)
+    for (const entry of holdings)
+      for (const number of entry[1].certificates)
+        issuedNumbers.add(`${entry[0].split(":")[1]}:${number}`)
     for (const line of next.lines.filter((item) => item.shares < 0)) {
-      const held = holdings.get(holdingKey(line.shareholder_id, line.class_id))?.certificates
+      const held = holdings.get(
+        shareholderRegisterRules.holdingKey(line.shareholder_id, line.class_id),
+      )?.certificates
       if (line.certificate_numbers.some((number) => !held?.has(number)))
         return "shareholder_certificate_not_held"
       for (const number of line.certificate_numbers)
@@ -125,15 +159,29 @@ export class ShareholderMovementEntity {
         issuedNumbers.add(key)
       }
 
-    applyMovement(holdings, next)
+    shareholderRegisterRules.applyMovement(holdings, next)
     for (const line of next.lines)
-      if ((holdings.get(holdingKey(line.shareholder_id, line.class_id))?.shares ?? 0) < 0)
+      if (
+        (holdings.get(shareholderRegisterRules.holdingKey(line.shareholder_id, line.class_id))
+          ?.shares ?? 0) < 0
+      )
         return "shareholder_holding_negative"
-    const held = heldSharesByClass(holdings)
+    const held = shareholderRegisterRules.heldSharesByClass(holdings)
     for (const classId of new Set(next.lines.map((line) => line.class_id))) {
-      const version = versionOn(context.classes.get(classId) ?? [], next.effective_on)
+      const version = shareholderRegisterRules.versionOn(
+        context.classes.get(classId) ?? [],
+        next.effective_on,
+      )
       if (version?.issued_shares !== held.get(classId)) return "shareholder_class_total_mismatch"
     }
-    return new ShareholderMovementEntity(next)
+    return new ShareholderMovementEntity({
+      id: next.id,
+      kind: next.kind,
+      effectiveOn: next.effective_on,
+      lines: next.lines,
+      evidence: next.evidence,
+      decision: next.decision,
+      note: next.note,
+    })
   }
 }

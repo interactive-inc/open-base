@@ -14,19 +14,19 @@
 
 ## 有効な版
 
-`interface/queries/read-effective-regulations` が、ある日に有効な確定の版を規程ごとに一つ選ぶ。有効な版が複数あれば施行日の最も遅い版を当て、その日までの取り消していない周知の記録が無ければ前の版に戻さず `withheld` に分けて渡さない。選び方は `domain/policies/select-effective-regulations.policy` の純粋な関数が持つ。他のcontextは結果の規程の識別子、版、通し番号を自分の記録に残す。
+`interface/queries/read-effective-regulations` が、ある日に有効な確定の版を規程ごとに一つ選ぶ。有効な版が複数あれば施行日の最も遅い版を当て、その日までの取り消していない周知の記録が無ければ前の版に戻さず `withheld` に分けて渡さない。`SelectEffectiveRegulationsService` の `selectEffectiveRegulations` が適用する版を選ぶ。他のcontextは結果の規程の識別子、版、通し番号を自分の記録に残す。
 
 ## 承認
 
-ドメインが申請の本文（`domain/regulation-approval.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認を取得する処理は合成側（`apps/web/src/api/http/prepare-regulation-actor.ts`）が持つ。手続きは `REGULATION_APPROVAL_PROCEDURE`。
+ドメインが申請の本文（`lib/regulation-approval-rules.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認はルートで注入する `c.var.verifyApproval` で取得する。手続きは `REGULATION_APPROVAL_PROCEDURE`。
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存せず、SystemとCompanyへの依存は合成側が持つ。applicationは `RegulationPreparation` と `RegulationEventPreparation` で受け取る。
+規程のユースケースは原本の照合に `RegulationAttachmentAdapter`、更新通知には `RegulationRenewalAdapter` を使う。各アダプターがCompanyとSystemの公開操作を呼ぶ。
 
 - 更新の担当者の在籍はCompanyの `open-company-employee-directory`、アカウントとの対応は `open-company-account-employee-links-read` で今日の状態を読む。
-- 原本はSystemの `prepare-attachment-evidence` で照合し、紐付ける文を版の追記と同じバッチに並べる。
-- 担当者への通知はSystemの `prepare-system-notification-publication-batch` で題名だけを送り、手続きの記録と同じバッチに並べる。
+- 原本はSystemの `system-attachment-evidence` で照合し、紐付ける文を版の追記と同じバッチに並べる。
+- 担当者への通知はSystemの `system-notification-publication-batch` で題名だけを送り、手続きの記録と同じバッチに並べる。
 - 社内告知は使わない。周知の方法と日付はこのcontextが記録する。
 
 ## 検証

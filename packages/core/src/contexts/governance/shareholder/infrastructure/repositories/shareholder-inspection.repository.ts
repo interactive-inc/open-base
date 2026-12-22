@@ -1,22 +1,20 @@
-import { sql, type SQL } from "drizzle-orm"
-import { shareholderInspectionRevisions as inspections } from "@open-base/core/database/schema/governance/shareholder/shareholders"
 import {
-  shareholderInspectionCommandSchema,
+  ShareholderInspectionValue,
   type ShareholderInspectionCommand,
   type ShareholderInspectionStatus,
-} from "@open-base/core/governance/shareholder/domain/shareholder-command"
+} from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
+import { sql, type SQL } from "drizzle-orm"
+import { shareholderInspectionRevisions as inspections } from "@open-base/core/database/schema/governance/shareholder/shareholders"
 import type { ShareholderInspectionEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-inspection.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: inspections, target: "shareholder_inspection" }
 const parse = (row: { snapshot_json: string }) =>
-  shareholderInspectionCommandSchema.parse(JSON.parse(row.snapshot_json))
+  ShareholderInspectionValue.schema.parse(JSON.parse(row.snapshot_json))
 
 export class ShareholderInspectionRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 請求の最新の版か、一つの請求のすべての版を、対応した人（記録した人）と時刻とともに返す。状態で絞り、名前や理由
@@ -32,11 +30,11 @@ export class ShareholderInspectionRepository {
     }>,
     personal: boolean,
   ) {
-    const { status, ...page } = query
+    const status = query.status
+    const page = omitKeys(query, ["status"])
     const filters: SQL[] =
       status === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]
-    const rows = await readCatalogRevisions<ShareholderInspectionCommand>(
-      this.c,
+    const rows = await this.c.var.revisions.read<ShareholderInspectionCommand>(
       {
         ...storage,
         target: personal ? "shareholder_inspection_personal" : storage.target,
@@ -51,11 +49,13 @@ export class ShareholderInspectionRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, inspections, {
+    const loaded = await this.c.var.revisions.load(inspections, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -63,6 +63,18 @@ export class ShareholderInspectionRepository {
   }
 
   save(inspection: ShareholderInspectionEntity, key: string) {
-    return saveCatalogRevision(this.c, storage, { command: inspection.snapshot, key })
+    const command = {
+      id: inspection.id,
+      expected_revision: inspection.baseRevision,
+      requester: inspection.requester,
+      kinds: inspection.kinds,
+      stated_reason: inspection.statedReason,
+      received_on: inspection.receivedOn,
+      status: inspection.status,
+      responded_on: inspection.respondedOn,
+      refusal_reason: inspection.refusalReason,
+      note: inspection.note,
+    }
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

@@ -8,14 +8,14 @@ import {
   meetingVersionOf,
   nextId,
   today,
-} from "@open-base/core/governance/resolution/domain/resolution.test-support"
+} from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 test("会議の版は固定した版を持ち、会議体を変えず、取りやめた会議と開催した会議を戻さない", () => {
   const first = meetingOf({ status: "scheduled", closed_at: null })
   const created = MeetingEntity.change(null, first, { today, frozen: frozenOf(first) })
   expect(created).toBeInstanceOf(MeetingEntity)
   if (typeof created === "string") return
-  expect(created.snapshot.frozen.officers.map((officer) => officer.attendee_id)).toEqual(
+  expect(created.frozen.officers.map((officer) => officer.attendee_id)).toEqual(
     first.attendees.map((attendee) => attendee.id),
   )
   const previous = meetingVersionOf(first)
@@ -111,12 +111,12 @@ test("従業員でない社外取締役と社外監査役、法人の会計参�
   const saved = MeetingEntity.change(null, meeting, { today, frozen })
   expect(saved).toBeInstanceOf(MeetingEntity)
   if (typeof saved === "string") return
-  expect(saved.snapshot.frozen.officers.map((officer) => [officer.kind, officer.outside])).toEqual([
+  expect(saved.frozen.officers.map((officer) => [officer.kind, officer.outside])).toEqual([
     ["director", true],
     ["auditor", true],
     ["accounting_advisor", false],
   ])
-  expect(saved.snapshot.frozen.officers.every((officer) => officer.employee_id === null)).toBe(true)
+  expect(saved.frozen.officers.every((officer) => officer.employee_id === null)).toBe(true)
 })
 
 test("再任の日に前の任期と後の任期で同じ人を出席させると、二度数えずに拒む", () => {
@@ -147,7 +147,7 @@ test("監査役会の出席者として任期を指すのは監査役だけで�
   const created = MeetingEntity.change(null, meeting, { today, frozen: frozenOf(meeting) })
   expect(created).toBeInstanceOf(MeetingEntity)
   if (typeof created === "string") return
-  expect(created.snapshot.frozen.officers.map((officer) => officer.kind)).toEqual([
+  expect(created.frozen.officers.map((officer) => officer.kind)).toEqual([
     "auditor",
     "auditor",
     "auditor",

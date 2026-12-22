@@ -1,15 +1,14 @@
+import { shareholderFailure } from "@/api/http/shareholder-failure"
+import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareShareholderActor, shareholderFailure } from "@/api/http/prepare-shareholder-actor"
-import { shareholderCommandSchema } from "@open-base/core/governance/shareholder/domain/shareholder-command"
-import { saveShareholder } from "@open-base/core/governance/shareholder/application/save-shareholder"
+import { RecordShareholder } from "@open-base/core/governance/shareholder/application/record-shareholder"
 import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
 
-const factory = createFactory<HonoEnv>()
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
@@ -21,11 +20,15 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareShareholderActor(c, "shareholder:read")
+    const actor = await c.var.requireEmployedActor("shareholder:read")
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new ShareholderRepository(actor).list(
+    const shareholderRepository = new ShareholderRepository(context)
+    const data = await shareholderRepository.list(
       { ...query, history: false },
-      actor.personal,
+      actor.permissionKeys.has("shareholder:personal:read"),
     )
     return c.json({
       data,
@@ -37,17 +40,20 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主名簿の参照と変更の権限を検査し、記載の版を、氏名か名称と住所を受け取ったまま、区分を変えず、有効日を前の版より前にせずに足し、社外の人物や従業員とは結び付けない
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", shareholderCommandSchema),
+  zValidator("json", ShareholderChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareShareholderActor(c, "shareholder:write")
-    const result = await saveShareholder(
-      { shareholders: new ShareholderRepository(actor) },
-      command,
-      key.data,
-    )
+    const actor = await c.var.requireEmployedActor("shareholder:write", "shareholder:read")
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
+    const shareholdersRepository = new ShareholderRepository(context)
+    const recordShareholder = new RecordShareholder(context, {
+      shareholdersRepository,
+    })
+    const result = await recordShareholder.execute({ ...command, key: key.data })
     if (typeof result === "string") shareholderFailure(result)
     return c.json(result)
   },

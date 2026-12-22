@@ -1,0 +1,121 @@
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
+import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
+import { ShareholderInspectionRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-inspection.repository"
+import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
+import { expect, test } from "vitest"
+import { RecordShareClass } from "@open-base/core/governance/shareholder/application/record-share-class"
+import { RecordShareholder } from "@open-base/core/governance/shareholder/application/record-shareholder"
+import { RecordShareholderInspection } from "@open-base/core/governance/shareholder/application/record-shareholder-inspection"
+import type { ShareClassEntity } from "@open-base/core/governance/shareholder/domain/entities/share-class.entity"
+import type { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
+import type { ShareholderInspectionEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-inspection.entity"
+import {
+  inspectionOf,
+  shareClassOf,
+  shareholderOf,
+  today,
+} from "@open-base/core/governance/shareholder/test/shareholder.test-support"
+
+/** 版を読む偽物。保存したものを返す。 */
+function versioned<
+  T extends { id: string; expected_revision: number },
+  E extends { id: string; baseRevision: number },
+>(state: { latest?: T; replay?: { snapshot: T; revision: number } } = {}) {
+  const saved: E[] = []
+  return {
+    saved,
+    load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
+    save: async (entity: E) => {
+      saved.push(entity)
+      return { id: entity.id, revision: entity.baseRevision + 1 }
+    },
+  }
+}
+
+test("種類の版は記録済みの異動の最後の有効日を読んで確かめ、再送は保存済みの版を返す", async () => {
+  const first = shareClassOf()
+  const classes = versioned<typeof first, ShareClassEntity>({ latest: first })
+  const next = { ...first, expected_revision: 1, issued_shares: 2000, effective_on: "2021-04-01" }
+  expect(
+    await new RecordShareClass(unitContext, {
+      classesRepository: repositoryFake(ShareClassRepository, classes),
+      movementsRepository: repositoryFake(ShareholderMovementRepository, {
+        readLatestEffectiveOn: async () => "2022-01-01",
+      }),
+    }).execute({ ...next, key: "key" }),
+  ).toBe("shareholder_class_before_movement")
+  expect(
+    await new RecordShareClass(unitContext, {
+      classesRepository: repositoryFake(ShareClassRepository, classes),
+      movementsRepository: repositoryFake(ShareholderMovementRepository, {
+        readLatestEffectiveOn: async () => "2021-04-01",
+      }),
+    }).execute({ ...next, key: "key" }),
+  ).toEqual({ id: first.id, revision: 2 })
+  const replayed = versioned<typeof first, ShareClassEntity>({
+    replay: { snapshot: first, revision: 1 },
+  })
+  const movements = { readLatestEffectiveOn: async () => null }
+  expect(
+    await new RecordShareClass(unitContext, {
+      classesRepository: repositoryFake(ShareClassRepository, replayed),
+      movementsRepository: repositoryFake(ShareholderMovementRepository, movements),
+    }).execute({
+      ...first,
+      key: "key",
+    }),
+  ).toEqual({
+    id: first.id,
+    revision: 1,
+  })
+  expect(
+    await new RecordShareClass(unitContext, {
+      classesRepository: repositoryFake(ShareClassRepository, replayed),
+      movementsRepository: repositoryFake(ShareholderMovementRepository, movements),
+    }).execute({
+      ...first,
+      name: "Other",
+      key: "key",
+    }),
+  ).toBe("idempotency_key_reused")
+})
+
+test("記載の版と請求の版は前の版を読んで確かめて保存する", async () => {
+  const first = shareholderOf()
+  const shareholders = versioned<typeof first, ShareholderEntity>({ latest: first })
+  expect(
+    await new RecordShareholder(unitContext, {
+      shareholdersRepository: repositoryFake(ShareholderRepository, shareholders),
+    }).execute({
+      ...first,
+      expected_revision: 1,
+      kind: "corporation",
+      key: "key",
+    }),
+  ).toBe("shareholder_kind_fixed")
+  expect(shareholders.saved).toEqual([])
+  const received = inspectionOf()
+  const inspections = versioned<typeof received, ShareholderInspectionEntity>({ latest: received })
+  const refused = {
+    ...received,
+    expected_revision: 1,
+    status: "refused" as const,
+    responded_on: today,
+    refusal_reason: "purpose_other_than_rights" as const,
+  }
+  expect(
+    await new RecordShareholderInspection(unitContext, {
+      inspectionsRepository: repositoryFake(ShareholderInspectionRepository, inspections),
+      today,
+      decidedByHuman: false,
+    }).execute({ ...refused, key: "key" }),
+  ).toBe("shareholder_human_decision_required")
+  expect(
+    await new RecordShareholderInspection(unitContext, {
+      inspectionsRepository: repositoryFake(ShareholderInspectionRepository, inspections),
+      today,
+      decidedByHuman: true,
+    }).execute({ ...refused, key: "key" }),
+  ).toEqual({ id: received.id, revision: 2 })
+})

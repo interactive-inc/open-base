@@ -1,5 +1,8 @@
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
+import { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
 import { expect, test } from "vitest"
-import { recordWrittenConsent } from "@open-base/core/governance/resolution/application/record-written-consent"
+import { RecordWrittenConsent } from "@open-base/core/governance/resolution/application/record-written-consent"
 import type { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
 import { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
 import {
@@ -9,7 +12,7 @@ import {
   today,
   writtenFrozenOf,
   writtenOf,
-} from "@open-base/core/governance/resolution/domain/resolution.test-support"
+} from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 const command = writtenOf()
 const entity = WrittenResolutionEntity.change(null, command, {
@@ -19,7 +22,26 @@ const entity = WrittenResolutionEntity.change(null, command, {
   consents: [],
 })
 if (typeof entity === "string") throw new Error(entity)
-const proposals = { readLatest: async () => ({ revision: 1, snapshot: entity.snapshot }) }
+const proposals = {
+  readLatest: async () => ({
+    revision: 1,
+    snapshot: {
+      frozen: entity.frozen,
+      articles_revision: entity.articlesRevision,
+      id: entity.id,
+      expected_revision: entity.baseRevision,
+      body: entity.body,
+      proposed_on: entity.proposedOn,
+      proposer: entity.proposer,
+      subject: entity.subject,
+      content: entity.content,
+      targets: entity.targets,
+      auditors: entity.auditors,
+      status: entity.status,
+      reason: entity.reason,
+    },
+  }),
+}
 const preparation = { now, dateOf, decidedByHuman: true }
 
 test("記録済みの意思表示を読んで一人一つを確かめ、再送は記録済みの意思表示を返す", async () => {
@@ -32,19 +54,30 @@ test("記録済みの意思表示を読んで一人一つを確かめ、再送�
     ],
     save: async (consent: WrittenConsentEntity) => {
       saved.push(consent)
-      return { id: consent.snapshot.id, revision: 1 }
+      return { id: consent.id, revision: 1 }
     },
   }
   expect(
-    await recordWrittenConsent(
-      { consents, proposals },
-      consentOf(command.id, command.targets[0]!.id),
-      "key",
-      preparation,
-    ),
+    await new RecordWrittenConsent(unitContext, {
+      consentsRepository: repositoryFake(WrittenConsentRepository, consents),
+      proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
+      ...preparation,
+    }).execute({
+      ...consentOf(command.id, command.targets[0]!.id),
+      key: "key",
+    }),
   ).toBe("resolution_written_target_recorded")
   const second = consentOf(command.id, command.targets[1]!.id)
-  expect(await recordWrittenConsent({ consents, proposals }, second, "key", preparation)).toEqual({
+  expect(
+    await new RecordWrittenConsent(unitContext, {
+      consentsRepository: repositoryFake(WrittenConsentRepository, consents),
+      proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
+      ...preparation,
+    }).execute({
+      ...second,
+      key: "key",
+    }),
+  ).toEqual({
     id: second.id,
     revision: 1,
   })
@@ -53,21 +86,38 @@ test("記録済みの意思表示を読んで一人一つを確かめ、再送�
     load: async () => ({ replay: { snapshot: second, revision: 1 }, existing: second }),
   }
   expect(
-    await recordWrittenConsent({ consents: replayed, proposals }, second, "key", preparation),
+    await new RecordWrittenConsent(unitContext, {
+      consentsRepository: repositoryFake(WrittenConsentRepository, replayed),
+      proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
+      ...preparation,
+    }).execute({
+      ...second,
+      key: "key",
+    }),
   ).toEqual({
     id: second.id,
     revision: 1,
   })
   expect(
-    await recordWrittenConsent(
-      { consents: replayed, proposals },
-      { ...second, note: "Other" },
-      "key",
-      preparation,
-    ),
+    await new RecordWrittenConsent(unitContext, {
+      consentsRepository: repositoryFake(WrittenConsentRepository, replayed),
+      proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
+      ...preparation,
+    }).execute({
+      ...second,
+      note: "Other",
+      key: "key",
+    }),
   ).toBe("idempotency_key_reused")
   const exists = { ...consents, load: async () => ({ replay: null, existing: second }) }
   expect(
-    await recordWrittenConsent({ consents: exists, proposals }, second, "other", preparation),
+    await new RecordWrittenConsent(unitContext, {
+      consentsRepository: repositoryFake(WrittenConsentRepository, exists),
+      proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
+      ...preparation,
+    }).execute({
+      ...second,
+      key: "other",
+    }),
   ).toBe("resolution_consent_exists")
 })

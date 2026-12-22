@@ -4,7 +4,7 @@ import {
   meetingOf,
   meetingVersionOf,
   resolutionOf,
-} from "@open-base/core/governance/resolution/domain/resolution.test-support"
+} from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 const context = (meeting: ReturnType<typeof meetingOf>) => ({
   meeting: meetingVersionOf(meeting, 2),
@@ -21,7 +21,7 @@ test("開催した会議の議題に結果を記録し、記録したときの�
   )
   expect(adopted).toBeInstanceOf(MeetingResolutionEntity)
   if (typeof adopted === "string") return
-  expect(adopted.snapshot.meeting_revision).toBe(2)
+  expect(adopted.meetingRevision).toBe(2)
   expect(
     MeetingResolutionEntity.change(null, resolutionOf(meeting, 1), context(meeting)),
   ).toBeInstanceOf(MeetingResolutionEntity)
@@ -113,7 +113,20 @@ test("版の競合と会議を変える版を拒む", () => {
   const meeting = meetingOf()
   const first = MeetingResolutionEntity.change(null, resolutionOf(meeting, 0), context(meeting))
   if (typeof first === "string") throw new Error(first)
-  const previous = { revision: 1, snapshot: first.snapshot }
+  const previous = {
+    revision: 1,
+    snapshot: {
+      meeting_revision: first.meetingRevision,
+      agenda_item_id: first.agendaItemId,
+      meeting_id: first.meetingId,
+      expected_revision: first.baseRevision,
+      result: first.result,
+      votes: first.votes,
+      special_interest_attendee_ids: first.specialInterestAttendeeIds,
+      summary: first.summary,
+      reason: first.reason,
+    },
+  }
   expect(MeetingResolutionEntity.change(previous, resolutionOf(meeting, 0), context(meeting))).toBe(
     "resolution_item_revision_conflict",
   )

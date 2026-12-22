@@ -2,8 +2,8 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { requestChannel } from "@/lib/http/request-channel"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 const meetings = "governance/meetings"
@@ -63,14 +63,14 @@ async function setup(permissions = everything, features = "resolution,shareholde
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision: 1,
     state: "active" as const,
-    effectiveFrom: restoreCalendarDate("2026-04-01"),
+    effectiveFrom: CalendarDateValue.restore("2026-04-01"),
     effectiveTo: null,
   }
   const person = (id: string): ResourceRevisionInput => ({
     ...common,
     type: "person",
     id,
-    effectiveFrom: restoreCalendarDate("2020-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2020-01-01"),
     attributes: { officialName: "Example Officer" },
   })
   const term = (
@@ -81,11 +81,11 @@ async function setup(permissions = everything, features = "resolution,shareholde
     ...common,
     type: "officer",
     id,
-    effectiveFrom: restoreCalendarDate(period.from ?? "2026-04-01"),
+    effectiveFrom: CalendarDateValue.restore(period.from ?? "2026-04-01"),
     effectiveTo:
       period.endedOn === undefined
         ? null
-        : restoreCalendarDate(
+        : CalendarDateValue.restore(
             new Date(Date.parse(`${period.endedOn}T00:00:00Z`) + 86_400_000)
               .toISOString()
               .slice(0, 10),
@@ -432,7 +432,7 @@ test("出席する取締役、監査役、株主は会議の日の任期と記�
       id: "officer:director-2",
       revision: 2,
       state: "active",
-      effectiveFrom: restoreCalendarDate("2026-04-01"),
+      effectiveFrom: CalendarDateValue.restore("2026-04-01"),
       effectiveTo: null,
       attributes: {
         kind: "director",

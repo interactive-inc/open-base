@@ -1,22 +1,20 @@
+import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
+import { resolutionFailure } from "@/api/http/resolution-failure"
+import { ResolutionShareholders } from "@/api/http/resolution-shareholders"
+import { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
+import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareResolutionActor, resolutionFailure } from "@/api/http/prepare-resolution-actor"
-import {
-  MEETING_BODIES,
-  MEETING_STATUSES,
-  meetingCommandSchema,
-} from "@open-base/core/governance/resolution/domain/resolution-command"
-import { saveMeeting } from "@open-base/core/governance/resolution/application/save-meeting"
+import { RecordMeeting } from "@open-base/core/governance/resolution/application/record-meeting"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 
-const factory = createFactory<HonoEnv>()
 const querySchema = z.strictObject({
-  body: z.enum(MEETING_BODIES).optional(),
-  status: z.enum(MEETING_STATUSES).optional(),
+  body: z.enum(meetingBodyRules.MEETING_BODIES).optional(),
+  status: z.enum(meetingBodyRules.MEETING_STATUSES).optional(),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
@@ -26,9 +24,13 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareResolutionActor(c, "resolution:read")
+    const actor = await c.var.requireEmployedActor("resolution:read")
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new MeetingRepository(actor).list({ ...query, history: false })
+    const meetingRepository = new MeetingRepository(context)
+    const data = await meetingRepository.list({ ...query, history: false })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -39,18 +41,25 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主総会と取締役会の参照と記録の権限を検査し、会議の版を会議体を変えずに足し、出席する取締役、監査役、会計参与はCompanyの役員等の任期を区分を確かめて、同じ人物を一度だけ、株主は株主名簿の機能と参照の権限を確かめて記載を、会議の日の版で固定し、固定した記載の版を保存と同じバッチで確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", meetingCommandSchema),
+  zValidator("json", MeetingChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareResolutionActor(c, "resolution:write")
-    const result = await saveMeeting(
-      { meetings: new MeetingRepository(actor) },
-      command,
-      key.data,
-      { today: actor.today, freeze: actor.freeze },
-    )
+    const actor = await c.var.requireEmployedActor("resolution:write", "resolution:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+
+    const resolutionShareholders = new ResolutionShareholders(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const officerAdapter = new ResolutionOfficerAdapter(context)
+    const meetingsRepository = new MeetingRepository(context)
+    const recordMeeting = new RecordMeeting(context, {
+      meetingsRepository,
+      today,
+      officerAdapter,
+      freezeShareholders: resolutionShareholders.freeze,
+    })
+    const result = await recordMeeting.execute({ ...command, key: key.data })
     if (typeof result === "string") resolutionFailure(result)
     return c.json(result)
   },

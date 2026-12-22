@@ -1,0 +1,58 @@
+import type { ShareholderInspectionRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-inspection.repository"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ShareholderInspectionEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-inspection.entity"
+
+type Deps = Readonly<{
+  inspectionsRepository: ShareholderInspectionRepository
+  today: string
+  decidedByHuman: boolean
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  requester: { type: "other" | "shareholder" | "creditor"; name: string }
+  kinds: ("inspection" | "copy")[]
+  stated_reason: string
+  received_on: string
+  status: "received" | "refused" | "complied"
+  responded_on: string | null
+  refusal_reason:
+    | "purpose_other_than_rights"
+    | "obstruction_or_common_interest"
+    | "selling_information"
+    | "sold_information_within_two_years"
+    | null
+  note: string | null
+  key: string
+}>
+
+/**
+ * 閲覧と謄写の請求の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。拒んだ記録は人の本人
+ * だけが残せる。版の競合は保存の側で後の方を取り消す。
+ */
+export class RecordShareholderInspection {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.inspectionsRepository.load(props.id, props.key)
+    const replay = loaded.replay
+    const latest = loaded.latest
+    if (replay)
+      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    const inspection = ShareholderInspectionEntity.change(latest, omitKeys(props, ["key"]), {
+      today: this.deps.today,
+      decidedByHuman: this.deps.decidedByHuman,
+    })
+    if (typeof inspection === "string") return inspection
+    return this.deps.inspectionsRepository.save(inspection, props.key)
+  }
+}

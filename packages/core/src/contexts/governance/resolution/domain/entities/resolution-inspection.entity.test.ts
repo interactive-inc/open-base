@@ -4,7 +4,7 @@ import {
   inspectionOf,
   nextId,
   today,
-} from "@open-base/core/governance/resolution/domain/resolution.test-support"
+} from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 const human = { today, decidedByHuman: true }
 

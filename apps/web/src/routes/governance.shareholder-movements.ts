@@ -1,17 +1,17 @@
+import { parseShareholderCertificatesIssued } from "@/api/http/parse-shareholder-certificates-issued"
+import { shareholderFailure } from "@/api/http/shareholder-failure"
+import { ShareholderMovementValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareShareholderActor, shareholderFailure } from "@/api/http/prepare-shareholder-actor"
-import { shareholderMovementCommandSchema } from "@open-base/core/governance/shareholder/domain/shareholder-command"
-import { recordShareholderMovement } from "@open-base/core/governance/shareholder/application/record-shareholder-movement"
+import { RecordShareholderMovement } from "@open-base/core/governance/shareholder/application/record-shareholder-movement"
 import { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 
-const factory = createFactory<HonoEnv>()
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),
   shareholder_id: z.uuid().lowercase().optional(),
@@ -25,9 +25,13 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareShareholderActor(c, "shareholder:read")
+    const actor = await c.var.requireEmployedActor("shareholder:read")
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new ShareholderMovementRepository(actor).list(query)
+    const shareholderMovementRepository = new ShareholderMovementRepository(context)
+    const data = await shareholderMovementRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -38,26 +42,27 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主名簿の参照と異動の権限を検査し、人の本人だけが異動を根拠の書類とともに有効日の順に記録し、持株が負になる異動と、種類の持株の合計が有効日の発行済みの総数と合わない異動を拒み、読んだ異動の数を保存と同じバッチで確かめ、譲渡の承認や名義書換の可否は判定しない
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", shareholderMovementCommandSchema),
+  zValidator("json", ShareholderMovementValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareShareholderActor(c, "shareholder:movement")
-    const result = await recordShareholderMovement(
-      {
-        movements: new ShareholderMovementRepository(actor),
-        classes: new ShareClassRepository(actor),
-        shareholders: new ShareholderRepository(actor),
-      },
-      command,
-      key.data,
-      {
-        today: actor.today,
-        decidedByHuman: actor.human,
-        certificatesIssued: actor.certificatesIssued(),
-      },
-    )
+    const actor = await c.var.requireEmployedActor("shareholder:movement", "shareholder:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
+    const movementsRepository = new ShareholderMovementRepository(context)
+    const classesRepository = new ShareClassRepository(context)
+    const shareholdersRepository = new ShareholderRepository(context)
+    const recordShareholderMovement = new RecordShareholderMovement(context, {
+      movementsRepository,
+      classesRepository,
+      shareholdersRepository,
+      today: today,
+      decidedByHuman: c.var.resolveOperationPrincipal() === "human",
+      certificatesIssued: parseShareholderCertificatesIssued(c.env.SHAREHOLDER_CERTIFICATES_ISSUED),
+    })
+    const result = await recordShareholderMovement.execute({ ...command, key: key.data })
     if (typeof result === "string") shareholderFailure(result)
     return c.json(result)
   },

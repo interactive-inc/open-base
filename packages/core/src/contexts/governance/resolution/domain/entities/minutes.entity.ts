@@ -1,15 +1,14 @@
 import {
-  minutesCommandSchema,
-  minutesRequireSignatures,
-  storedMinutesSchema,
-  type MinutesCommand,
+  MinutesChangeValue,
   type StoredMinutesCommand,
-} from "@open-base/core/governance/resolution/domain/resolution-command"
+} from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
+import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import {
-  unsignedSigners,
+  minutesSignaturesRules,
   type StoredMinutesSignature,
-} from "@open-base/core/governance/resolution/domain/values/minutes-signatures.value"
+} from "@open-base/core/governance/resolution/lib/minutes-signatures-rules"
 
 export type MinutesFailure =
   | "resolution_minutes_revision_conflict"
@@ -37,7 +36,7 @@ export type MinutesContext = Readonly<{
 }>
 
 /** 確定のときに下書きと同じであることを求める内容。 */
-const content = (value: MinutesCommand | StoredMinutesCommand) =>
+const content = (value: MinutesChangeValue | StoredMinutesCommand) =>
   JSON.stringify([
     value.form,
     value.proceedings,
@@ -48,6 +47,22 @@ const content = (value: MinutesCommand | StoredMinutesCommand) =>
     value.correction_reason,
   ])
 
+type Props = Readonly<{
+  meetingRevision: number
+  resolutionRevisions: { agenda_item_id: string; revision: number }[]
+  correctsRevision: number | null
+  meetingId: string
+  baseRevision: number
+  status: "draft" | "confirmed"
+  form: "paper" | "electronic"
+  proceedings: string
+  statements: string | null
+  authorAttendeeId: string | null
+  notes: string | null
+  original: { attachment_id: string; sha256: string } | null
+  correctionReason: string | null
+}>
+
 /**
  * 議事録の版。開催した会議の最新の版に対して下書きを重ね、最後の下書きと同じ内容の版で確定する。確定には議題のすべてに
  * 決議の記録を求め、下書きのときと会議の版と決議の版が変わっていないことを確かめる。取締役会では出席した取締役と監査役、
@@ -56,16 +71,43 @@ const content = (value: MinutesCommand | StoredMinutesCommand) =>
  * 理由は確定まで同じにする。確定は人の本人に限る。
  */
 export class MinutesEntity {
-  private constructor(readonly snapshot: Readonly<StoredMinutesCommand>) {
+  readonly meetingRevision
+  readonly resolutionRevisions
+  readonly correctsRevision
+  readonly meetingId
+  readonly baseRevision
+  readonly status
+  readonly form
+  readonly proceedings
+  readonly statements
+  readonly authorAttendeeId
+  readonly notes
+  readonly original
+  readonly correctionReason
+
+  private constructor(props: Props) {
+    this.meetingRevision = props.meetingRevision
+    this.resolutionRevisions = props.resolutionRevisions
+    this.correctsRevision = props.correctsRevision
+    this.meetingId = props.meetingId
+    this.baseRevision = props.baseRevision
+    this.status = props.status
+    this.form = props.form
+    this.proceedings = props.proceedings
+    this.statements = props.statements
+    this.authorAttendeeId = props.authorAttendeeId
+    this.notes = props.notes
+    this.original = props.original
+    this.correctionReason = props.correctionReason
     Object.freeze(this)
   }
 
   static change(
     previous: MinutesVersion | null,
-    input: MinutesCommand,
+    input: MinutesChangeValue,
     context: MinutesContext,
   ): MinutesEntity | MinutesFailure {
-    const command = minutesCommandSchema.parse(input)
+    const command = new MinutesChangeValue(input)
     if ((previous?.revision ?? 0) !== command.expected_revision)
       return "resolution_minutes_revision_conflict"
     const meeting = context.meeting
@@ -113,33 +155,56 @@ export class MinutesEntity {
       if (JSON.stringify(previous.snapshot.resolution_revisions) !== JSON.stringify(resolutions))
         return "resolution_minutes_results_changed"
       if (
-        minutesRequireSignatures(meeting.snapshot.body) &&
-        unsignedSigners(meeting.snapshot, previous.revision, context.signatures).length > 0
+        meetingBodyRules.minutesRequireSignatures(meeting.snapshot.body) &&
+        minutesSignaturesRules.unsignedSigners(
+          meeting.snapshot,
+          previous.revision,
+          context.signatures,
+        ).length > 0
       )
         return "resolution_minutes_signatures_missing"
       if (!context.decidedByHuman) return "resolution_human_decision_required"
     }
 
-    return new MinutesEntity(
-      Object.freeze(
-        storedMinutesSchema.parse({
-          ...command,
-          meeting_revision: meeting.revision,
-          resolution_revisions: resolutions,
-          corrects_revision: correctsRevision,
-        }),
-      ),
-    )
+    const fields = MinutesChangeValue.storedMinutesSchema.parse({
+      meeting_id: command.meeting_id,
+      expected_revision: command.expected_revision,
+      status: command.status,
+      form: command.form,
+      proceedings: command.proceedings,
+      statements: command.statements,
+      author_attendee_id: command.author_attendee_id,
+      notes: command.notes,
+      original: command.original,
+      correction_reason: command.correction_reason,
+      meeting_revision: meeting.revision,
+      resolution_revisions: resolutions,
+      corrects_revision: correctsRevision,
+    })
+    return new MinutesEntity({
+      meetingRevision: fields.meeting_revision,
+      resolutionRevisions: fields.resolution_revisions,
+      correctsRevision: fields.corrects_revision,
+      meetingId: fields.meeting_id,
+      baseRevision: fields.expected_revision,
+      status: fields.status,
+      form: fields.form,
+      proceedings: fields.proceedings,
+      statements: fields.statements,
+      authorAttendeeId: fields.author_attendee_id,
+      notes: fields.notes,
+      original: fields.original,
+      correctionReason: fields.correction_reason,
+    })
   }
 }
 
 /** 保存した版から、受け取った内容だけを取り出す。 */
-export function minutesCommandOf(stored: StoredMinutesCommand): MinutesCommand {
-  const {
-    meeting_revision: _meeting,
-    resolution_revisions: _resolutions,
-    corrects_revision: _corrects,
-    ...command
-  } = stored
+export function minutesCommandOf(stored: StoredMinutesCommand): Readonly<MinutesChangeValue> {
+  const command = omitKeys(stored, [
+    "meeting_revision",
+    "resolution_revisions",
+    "corrects_revision",
+  ])
   return command
 }

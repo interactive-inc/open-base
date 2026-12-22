@@ -1,15 +1,12 @@
+import { ShareholderInspectionValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
+import { ShareholderMovementValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
+import { ShareholderLinkValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
+import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
+import { ShareClassValue } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
-import {
-  SHAREHOLDER_INSPECTION_STATUSES,
-  shareClassCommandSchema,
-  shareholderCommandSchema,
-  shareholderInspectionCommandSchema,
-  shareholderLinkCommandSchema,
-  shareholderMovementCommandSchema,
-} from "@open-base/core/governance/shareholder/domain/shareholder-command"
 
 const root = "/governance"
 const range = {
@@ -36,7 +33,7 @@ export function registerShareholderTools(server: McpServer) {
   server.tool(
     "shareholder_class_save",
     "Record a share class or a new version of it only with explicit user intent: name, issued shares at the effective date and a reason. The effective date is never before the previous version or the last recorded movement. Recording common stock as one class is required even without class shares. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: shareClassCommandSchema },
+    { idempotency_key: z.uuid(), record: ShareClassValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/shareholder-classes`, idempotency_key, record)),
@@ -59,7 +56,7 @@ export function registerShareholderTools(server: McpServer) {
   server.tool(
     "shareholder_save",
     "Record a shareholder register entry or a new version only with explicit user intent: individual or corporation (fixed), the name and address exactly as written in the register, an effective date not before the previous version and a reason. Entries are never matched to external people, organizations or employees automatically. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: shareholderCommandSchema },
+    { idempotency_key: z.uuid(), record: ShareholderChangeValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/shareholders`, idempotency_key, record)),
@@ -67,7 +64,7 @@ export function registerShareholderTools(server: McpServer) {
   server.tool(
     "shareholder_link",
     "Link a shareholder register entry to an external person or organization, or unlink it with subject null, only with explicit user intent and the evidence a person checked. Never link on a name or address match. A person records it in their own session; agents are refused. The entry keeps its own name and address. High risk. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: shareholderLinkCommandSchema },
+    { idempotency_key: z.uuid(), record: ShareholderLinkValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -93,7 +90,10 @@ export function registerShareholderTools(server: McpServer) {
   server.tool(
     "shareholder_movement_record",
     "Record a share movement only with explicit user intent: kind, effective date (not before the last recorded movement, not in the future), lines of share changes (increases carry the acquired date), evidence documents and optionally who decided it with a reference. Holdings may never go negative and the held total of each touched class must equal its issued shares at the effective date. Transfer approval and registration are not judged here, only recorded. Certificate numbers only when the company issues certificates. A person records it in their own session; agents are refused. Correct mistakes with a reverse movement. High risk. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: shareholderMovementCommandSchema },
+    {
+      idempotency_key: z.uuid(),
+      record: ShareholderMovementValue.schema,
+    },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/shareholder-movements`, idempotency_key, record)),
@@ -110,7 +110,7 @@ export function registerShareholderTools(server: McpServer) {
     "List requests to inspect or copy the shareholder register with requester type, stated reason, received date, status, response date, refusal reason and who responded. Requester names only with the personal-data permission. Pass an id with history true for every version. Reads record the IDs and revisions in the audit.",
     {
       id: z.uuid().optional(),
-      status: z.enum(SHAREHOLDER_INSPECTION_STATUSES).optional(),
+      status: z.enum(ShareholderInspectionValue.SHAREHOLDER_INSPECTION_STATUSES).optional(),
       history: z.boolean().optional(),
       ...range,
     },
@@ -125,7 +125,10 @@ export function registerShareholderTools(server: McpServer) {
   server.tool(
     "shareholder_inspection_save",
     "Record a request to inspect or copy the shareholder register, or the response to it, only with explicit user intent. The requester (shareholder, creditor or other with a name), kinds, stated reason and received date never change. A response is complied or refused with the responded date; a refusal names one reason from the Companies Act article 125 paragraph 3 and is recorded by a person in their own session; agents are refused. Whether to refuse is never judged here. Answered requests take no further versions. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: shareholderInspectionCommandSchema },
+    {
+      idempotency_key: z.uuid(),
+      record: ShareholderInspectionValue.schema,
+    },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/shareholder-inspections`, idempotency_key, record)),

@@ -1,21 +1,32 @@
-import {
-  writtenConsentCommandSchema,
-  type WrittenConsentCommand,
-} from "@open-base/core/governance/resolution/domain/resolution-command"
-import { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
 import type { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
 import type { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
 
-type Context = Readonly<{
-  consents: Pick<WrittenConsentRepository, "load" | "save" | "readFor">
-  proposals: Pick<WrittenResolutionRepository, "readLatest">
-}>
+type Deps = Readonly<{
+  consentsRepository: WrittenConsentRepository
+  proposalsRepository: WrittenResolutionRepository
 
-/** 合成側が用意する、今の時刻、届いた日時を会社の暦日に直す関数、要求の主体。 */
-export type WrittenConsentPreparation = Readonly<{
+  /** 合成側が用意する、今の時刻、届いた日時を会社の暦日に直す関数、要求の主体。 */
+
   now: Date
   dateOf: (instant: string) => string
   decidedByHuman: boolean
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: 0
+  written_resolution_id: string
+  proposal_revision: number
+  target_id: string
+  kind: "consent" | "objection"
+  declared_at: string
+  form: "electronic" | "paper"
+  document: { attachment_id: string; sha256: string } | null
+  note: string | null
+  key: string
 }>
 
 /**
@@ -23,24 +34,37 @@ export type WrittenConsentPreparation = Readonly<{
  * 記録は足さない。提案の最新の版と記録済みの意思表示を読み、対象者の同意か監査役の異議を一人に一つだけ残す。記録は人の
  * 本人に限る。一人一つと、全員の同意がそろった後に足さないことは、triggerも保存の時に確かめる。
  */
-export async function recordWrittenConsent(
-  c: Context,
-  input: WrittenConsentCommand,
-  key: string,
-  preparation: WrittenConsentPreparation,
-) {
-  const command = writtenConsentCommandSchema.parse(input)
-  const { replay, existing } = await c.consents.load(command.id, key)
-  if (replay)
-    return JSON.stringify(replay.snapshot) === JSON.stringify(command)
-      ? { id: command.id, revision: replay.revision }
-      : "idempotency_key_reused"
-  if (existing) return "resolution_consent_exists"
-  const [proposal, consents] = await Promise.all([
-    c.proposals.readLatest(command.written_resolution_id),
-    c.consents.readFor(command.written_resolution_id),
-  ])
-  const consent = WrittenConsentEntity.record(command, { ...preparation, proposal, consents })
-  if (typeof consent === "string") return consent
-  return c.consents.save(consent, key)
+export class RecordWrittenConsent {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.consentsRepository.load(props.id, props.key)
+    const replay = loaded.replay
+    const existing = loaded.existing
+    if (replay)
+      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    if (existing) return "resolution_consent_exists"
+    const results = await Promise.all([
+      this.deps.proposalsRepository.readLatest(props.written_resolution_id),
+      this.deps.consentsRepository.readFor(props.written_resolution_id),
+    ])
+    const proposal = results[0]
+    const consents = results[1]
+    const consent = WrittenConsentEntity.record(omitKeys(props, ["key"]), {
+      now: this.deps.now,
+      dateOf: this.deps.dateOf,
+      decidedByHuman: this.deps.decidedByHuman,
+      proposal,
+      consents,
+    })
+    if (typeof consent === "string") return consent
+    return this.deps.consentsRepository.save(consent, props.key)
+  }
 }

@@ -6,7 +6,7 @@ import {
   today,
   writtenFrozenOf,
   writtenOf,
-} from "@open-base/core/governance/resolution/domain/resolution.test-support"
+} from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 const articles = { revision: 3, board_written_resolution: true }
 
@@ -24,8 +24,8 @@ test("取締役会の提案は提案した日に有効な定款の定めを求�
   ).toBe("resolution_articles_not_provided")
   const saved = WrittenResolutionEntity.change(null, proposal, { ...context, articles })
   if (typeof saved === "string") throw new Error(saved)
-  expect(saved.snapshot.articles_revision).toBe(3)
-  expect(saved.snapshot.frozen.officers.map((officer) => officer.attendee_id)).toContain(
+  expect(saved.articlesRevision).toBe(3)
+  expect(saved.frozen.officers.map((officer) => officer.attendee_id)).toContain(
     "00000000-0000-4000-8000-000000000000",
   )
 })
@@ -45,7 +45,7 @@ test("株主総会の提案は定款の定めを求めず、対象者と提案�
     consents: [],
   })
   if (typeof saved === "string") throw new Error(saved)
-  expect(saved.snapshot.articles_revision).toBeNull()
+  expect(saved.articlesRevision).toBeNull()
   expect(() =>
     WrittenResolutionEntity.change(
       null,
@@ -70,7 +70,7 @@ test("意思表示が記録された提案は内容を変えずに取り下げ�
     consents: [],
   })
   if (typeof first === "string") throw new Error(first)
-  const previous = { revision: 1, snapshot: first.snapshot }
+  const previous = { revision: 1, snapshot: toWrittenResolutionRecord(first) }
   const next = { ...proposal, expected_revision: 1 }
   const one = [consentOf(proposal.id, proposal.targets[0]!.id)]
   const context = { today, frozen, articles, consents: one }
@@ -95,7 +95,10 @@ test("意思表示が記録された提案は内容を変えずに取り下げ�
       { ...context, consents: all },
     ),
   ).toBe("resolution_written_resolved")
-  const withdrawn = { revision: 2, snapshot: { ...first.snapshot, status: "withdrawn" as const } }
+  const withdrawn = {
+    revision: 2,
+    snapshot: { ...toWrittenResolutionRecord(first), status: "withdrawn" as const },
+  }
   expect(
     WrittenResolutionEntity.change(
       withdrawn,
@@ -165,3 +168,21 @@ test("監査役会の決議は省略できないので、監査役会の提案�
     }),
   ).toThrow()
 })
+
+function toWrittenResolutionRecord(value: WrittenResolutionEntity) {
+  return {
+    frozen: value.frozen,
+    articles_revision: value.articlesRevision,
+    id: value.id,
+    expected_revision: value.baseRevision,
+    body: value.body,
+    proposed_on: value.proposedOn,
+    proposer: value.proposer,
+    subject: value.subject,
+    content: value.content,
+    targets: value.targets,
+    auditors: value.auditors,
+    status: value.status,
+    reason: value.reason,
+  }
+}

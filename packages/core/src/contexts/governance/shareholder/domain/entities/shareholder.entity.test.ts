@@ -6,13 +6,13 @@ import {
   nextId,
   shareClassOf,
   shareholderOf,
-} from "@open-base/core/governance/shareholder/domain/shareholder.test-support"
+} from "@open-base/core/governance/shareholder/test/shareholder.test-support"
 
 test("記載は名簿に書いたとおりに残し、区分を変えず、有効日を前の版より前にしない", () => {
   const first = shareholderOf({ name: " Example  Person " })
   const created = ShareholderEntity.change(null, first)
   expect(created).toBeInstanceOf(ShareholderEntity)
-  expect((created as ShareholderEntity).snapshot.name).toBe(" Example  Person ")
+  expect((created as ShareholderEntity).name).toBe(" Example  Person ")
   const next = { ...first, expected_revision: 1, reason: "Moved" }
   expect(ShareholderEntity.change(first, { ...next, kind: "corporation" })).toBe(
     "shareholder_kind_fixed",

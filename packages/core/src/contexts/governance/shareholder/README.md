@@ -12,19 +12,19 @@
 
 ## 持株とある日の名簿
 
-`domain/values/shareholder-register.value` の純粋な関数が持株を求める。異動を有効日と記録した順に当て、一つの異動では減る行を先に当ててから増える行を当てる。取得した日は持株が無い状態から最後に増えた行の取得した日にする。ある日に有効な版は、`lib/period/half-open-period` の期間で、次の版の有効日の前日までとして選ぶ。
+`lib/shareholder-register-rules` の純粋な関数が持株を求める。異動を有効日と記録した順に当て、一つの異動では減る行を先に当ててから増える行を当てる。取得した日は持株が無い状態から最後に増えた行の取得した日にする。ある日に有効な版は、`lib/period/half-open-period` の期間で、次の版の有効日の前日までとして選ぶ。
 
 `ShareholderMovementEntity.record` は記録済みのすべての異動、種類、記載を読んで、行の形、有効日の順、持株が負にならないこと、触れた種類の持株の合計と有効日の発行済みの総数の一致、株券の番号を確かめる。読んだ異動の数は `ShareholderMovementRepository.requireCount` の文で保存と同じバッチに並べ、読んだ後に足された異動を見落とさない。
 
-`application/read-shareholder-register` は、ある日の種類と発行済みの総数、持株の合計と一致するか、持株のある株主とその日の記載を返す。
+`interface/queries/read-shareholder-register` は、ある日の種類と発行済みの総数、持株の合計と一致するか、持株のある株主とその日の記載を返す。
 
 ## 閲覧と監査
 
-すべての操作に `shareholder:read` を求める。個人の株主の氏名、住所、理由、結び付けと、請求者の名前は `shareholder:personal:read` を持つ人にだけ返し、持たない人には `domain/values/shareholder-view.value` が識別子、版、区分だけに絞る。読んだ記載の識別子と版を監査に残し、個人の情報を返しうる読み取りは対象を `shareholder_personal` に分ける。名前や住所では検索させない。
+すべての操作に `shareholder:read` を求める。個人の株主の氏名、住所、理由、結び付けと、請求者の名前は `shareholder:personal:read` を持つ人にだけ返し、持たない人には `lib/shareholder-view-rules` が識別子、版、区分だけに絞る。読んだ記載の識別子と版を監査に残し、個人の情報を返しうる読み取りは対象を `shareholder_personal` に分ける。名前や住所では検索させない。
 
 ## 公開する操作
 
-`interface/queries/read-shareholders-linked-to` は、社外の人物か組織に今結び付いている記載の識別子と結び付けの版を返す。個人情報の請求の対応が本人の記載を探すための読み取りで、記載の中身は返さない。合成側（`apps/web/src/api/http/prepare-privacy-actor`）が開示では見つけた記載を `application/read-shareholder` で書き出し、消去では記載を消さずに名簿に残す義務を理由として残す。
+`interface/queries/read-shareholders-linked-to` は、社外の人物か組織に今結び付いている記載の識別子と結び付けの版を返す。個人情報の請求の対応が本人の記載を探すための読み取りで、記載の中身は返さない。合成側（`apps/web/src/api/http/privacy-references`）が開示では見つけた記載を `interface/queries/read-shareholder` で書き出し、消去では記載を消さずに名簿に残す義務を理由として残す。
 
 `interface/queries/read-shareholder-revisions-on` は、記載の識別子ごとに、ある日に有効な最新の版の番号を返す。株主総会の出席者や決議の省略の対象者として記載の版を固定するための読み取りで、記載の中身は返さない。読んだ版がまだ最新かを確かめる文も返し、合成側が保存と同じバッチに並べる。
 

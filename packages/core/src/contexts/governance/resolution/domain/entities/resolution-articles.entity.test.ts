@@ -1,9 +1,9 @@
+import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
 import { expect, test } from "vitest"
 import {
   ResolutionArticlesEntity,
   articlesOn,
 } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
-import { RESOLUTION_ARTICLES_ID } from "@open-base/core/governance/resolution/domain/resolution-command"
 
 const first = {
   expected_revision: 0,
@@ -17,7 +17,7 @@ const first = {
 test("定款の定めは会社に一つの記録へ版を足し、有効日を前の版より前にしない", () => {
   const saved = ResolutionArticlesEntity.change(null, first)
   if (typeof saved === "string") throw new Error(saved)
-  expect(saved.snapshot.id).toBe(RESOLUTION_ARTICLES_ID)
+  expect(saved.id).toBe(ResolutionArticlesValue.RESOLUTION_ARTICLES_ID)
   const next = { ...first, expected_revision: 1, board_written_resolution: false }
   expect(ResolutionArticlesEntity.change(first, { ...next, effective_on: "2027-03-31" })).toBe(
     "resolution_articles_effective_backward",
