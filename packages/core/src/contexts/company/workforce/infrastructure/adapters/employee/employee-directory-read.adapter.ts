@@ -1,26 +1,26 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
-import type { PersistedEmploymentStatus } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
-import type { EmploymentType } from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
-import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
-import { companyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
-import { companyEmploymentStateTableSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-table-sql"
-import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/definitions/employee-directory-entry.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import type { PersistedEmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
+import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
+import type { DrizzleD1Database } from "drizzle-orm/d1"
+import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
+import { CompanyEmploymentStateTableSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-table-sql"
+import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/values/employee-directory-entry.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { companyEmployeeDirectorySql } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/company-employee-directory-sql"
 import { assertPublicEmployeeBindings } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/public-employee-binding"
 import { checkPublicEmployeeBindings } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/check-public-employee-bindings"
 import { publicEmployeeBindingStatement } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/public-employee-binding-statement"
 import { z } from "zod"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { toEmployeeSearchKey } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/to-employee-search-key"
 
 const employeeDirectoryRow = z.object({
@@ -51,7 +51,6 @@ export type CompanyAccountEmployeeDirectoryEntry = Readonly<{
   employee: CompanyEmployeeDirectoryEntry
 }>
 
-type Context = Readonly<{ env: CompanyContext["env"]; asOf?: CalendarDate }>
 type DateQuery =
   | Readonly<{ asOf: CalendarDate }>
   | Readonly<{ now: string; timeZone: string | undefined }>
@@ -78,14 +77,16 @@ export class CompanyEmployeeDirectoryReadAdapter {
       }>,
   ) {
     const asOf =
-      "asOf" in c ? c.asOf : resolveCompanyBusinessDate({ now: c.now, timeZone: c.timeZone })
+      "asOf" in c
+        ? c.asOf
+        : new ResolveCompanyBusinessDateService().resolve({ now: c.now, timeZone: c.timeZone })
     if (asOf instanceof Error) throw asOf
     const alias = sql.identifier(c.alias)
     const column = (name: string) => sql`${alias}.${sql.identifier(name)}`
     const resolvedCount = column("resolved_count")
     const bindingCount = column("binding_count")
     const candidateType = column("employment_type")
-    const body = companyEmploymentStateTableSql(asOf)
+    const body = new CompanyEmploymentStateTableSql().execute(asOf)
     const typeOrUnbound = (predicate: SQL) =>
       sql<boolean>`(${resolvedCount} = 1 AND (${bindingCount} = 0
         OR (${bindingCount} = 1 AND ${predicate})))`
@@ -114,7 +115,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
   /** 従業員名だけが必要な製品の参照も、同じ人物履歴へ揃える。 */
   static async findNames(
     c: Readonly<{
-      database: D1Database | Pick<DrizzleD1Database, "select">
+      database: Pick<DrizzleD1Database, "select">
       now: string
       timeZone: string | undefined
       employeeIds: ReadonlyArray<EmployeeId>
@@ -122,13 +123,16 @@ export class CompanyEmployeeDirectoryReadAdapter {
   ): Promise<ReadonlyMap<EmployeeId, string> | Error> {
     const employeeIds = c.employeeIds
     if (employeeIds.length === 0) return new Map()
-    const asOf = resolveCompanyBusinessDate({ now: c.now, timeZone: c.timeZone })
+    const asOf = new ResolveCompanyBusinessDateService().resolve({
+      now: c.now,
+      timeZone: c.timeZone,
+    })
     if (asOf instanceof Error) return asOf
     const bindingError = await assertPublicEmployeeBindings(c.database)
     if (bindingError !== null) return bindingError
     try {
-      const database = "prepare" in c.database ? drizzle(c.database) : c.database
-      const history = companyEmploymentStateSql(asOf)
+      const database = c.database
+      const history = new CompanyEmploymentStateSql().execute(asOf)
       const rows = await database.select({
         id: sql<string>`id`,
         official_name: sql<string>`official_name`,
@@ -141,7 +145,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
         .parse(rows)
       const nameById = new Map<EmployeeId, string>()
       for (const row of names) {
-        const employeeId = restoreWorkforceId("employee", row.id)
+        const employeeId = restoreOpaqueWorkforceId("employee", row.id)
         if (nameById.has(employeeId)) return new Error("Company employee identity is ambiguous")
         nameById.set(employeeId, row.official_name)
       }
@@ -151,20 +155,27 @@ export class CompanyEmployeeDirectoryReadAdapter {
     }
   }
 
-  findById(employeeId: EmployeeId): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
-    return this.find(sql`employee.id = ${employeeId}`)
+  findById(
+    employeeId: EmployeeId,
+    asOf?: CalendarDate,
+  ): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
+    return this.find(sql`employee.id = ${employeeId}`, asOf)
   }
 
-  findByCode(employeeCode: string): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
-    return this.find(sql`employee.employee_code = ${employeeCode}`)
+  findByCode(
+    employeeCode: string,
+    asOf?: CalendarDate,
+  ): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
+    return this.find(sql`employee.employee_code = ${employeeCode}`, asOf)
   }
 
   async findForEmployeeIds(
     employeeIds: ReadonlyArray<EmployeeId>,
+    asOf?: CalendarDate,
   ): Promise<ReadonlyArray<CompanyEmployeeDirectoryEntry> | Error> {
     const unique = [...new Set(employeeIds)]
     if (unique.length === 0) return []
-    const businessDate = this.businessDate()
+    const businessDate = this.businessDate(asOf)
     if (businessDate instanceof Error) return businessDate
 
     try {
@@ -180,10 +191,12 @@ export class CompanyEmployeeDirectoryReadAdapter {
           ),
         )
       }
-      const [binding, ...snapshots] = await this.c.env.DB.batch([
+      const batch2 = await this.c.env.DB.batch([
         publicEmployeeBindingStatement(this.c.env.DB),
         ...statements,
       ])
+      const binding = batch2[0]
+      const snapshots = batch2.slice(1)
       const bindingError = checkPublicEmployeeBindings(binding)
       if (bindingError !== null) return bindingError
       if (snapshots.length !== statements.length || snapshots.some((snapshot) => !snapshot.success))
@@ -207,10 +220,11 @@ export class CompanyEmployeeDirectoryReadAdapter {
 
   async findForAccountIds(
     accountIds: ReadonlyArray<AccountId>,
+    asOf?: CalendarDate,
   ): Promise<ReadonlyArray<CompanyAccountEmployeeDirectoryEntry> | Error> {
     const unique = [...new Set(accountIds)]
     if (unique.length === 0) return []
-    const businessDate = this.businessDate()
+    const businessDate = this.businessDate(asOf)
     if (businessDate instanceof Error) return businessDate
 
     const statements: D1PreparedStatement[] = []
@@ -244,10 +258,12 @@ export class CompanyEmployeeDirectoryReadAdapter {
     }
 
     try {
-      const [binding, ...snapshots] = await this.c.env.DB.batch([
+      const batch2 = await this.c.env.DB.batch([
         publicEmployeeBindingStatement(this.c.env.DB),
         ...statements,
       ])
+      const binding = batch2[0]
+      const snapshots = batch2.slice(1)
       const bindingError = checkPublicEmployeeBindings(binding)
       if (bindingError !== null) return bindingError
       if (
@@ -276,13 +292,16 @@ export class CompanyEmployeeDirectoryReadAdapter {
     }
   }
 
-  async list(input: {
-    query: string | null
-    organizationUnit: string | null
-    status: "active" | "leave" | "retired" | null
-    limit: number
-    offset: number
-  }): Promise<CompanyEmployeeDirectoryPage | Error> {
+  async list(
+    input: {
+      query: string | null
+      organizationUnit: string | null
+      status: "active" | "leave" | "retired" | null
+      limit: number
+      offset: number
+    },
+    asOf?: CalendarDate,
+  ): Promise<CompanyEmployeeDirectoryPage | Error> {
     if (
       !Number.isSafeInteger(input.limit) ||
       input.limit < 1 ||
@@ -293,7 +312,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
     )
       return new Error("invalid Company employee directory page")
 
-    const businessDate = this.businessDate()
+    const businessDate = this.businessDate(asOf)
     if (businessDate instanceof Error) return businessDate
 
     const conditions: SQL[] = []
@@ -310,7 +329,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
     const source = sql`${this.fromSql()} ${where}`
 
     try {
-      const [binding, ...snapshot] = await this.c.env.DB.batch([
+      const batch2 = await this.c.env.DB.batch([
         publicEmployeeBindingStatement(this.c.env.DB),
         toD1Statement(
           this.c.env.DB,
@@ -322,6 +341,8 @@ export class CompanyEmployeeDirectoryReadAdapter {
           sql`${companyEmployeeDirectorySql(businessDate)} SELECT count(*) AS total ${source}`,
         ),
       ])
+      const binding = batch2[0]
+      const snapshot = batch2.slice(1)
       const bindingError = checkPublicEmployeeBindings(binding)
       if (bindingError !== null) return bindingError
       const rows = snapshot[0]
@@ -372,12 +393,15 @@ export class CompanyEmployeeDirectoryReadAdapter {
     }
   }
 
-  private async find(predicate: SQL): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
-    const businessDate = this.businessDate()
+  private async find(
+    predicate: SQL,
+    asOf?: CalendarDate,
+  ): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
+    const businessDate = this.businessDate(asOf)
     if (businessDate instanceof Error) return businessDate
 
     try {
-      const [binding, rows] = await this.c.env.DB.batch([
+      const batch2 = await this.c.env.DB.batch([
         publicEmployeeBindingStatement(this.c.env.DB),
         toD1Statement(
           this.c.env.DB,
@@ -385,6 +409,8 @@ export class CompanyEmployeeDirectoryReadAdapter {
            WHERE ${predicate} LIMIT 2`,
         ),
       ])
+      const binding = batch2[0]
+      const rows = batch2[1]
       const bindingError = checkPublicEmployeeBindings(binding)
       if (bindingError !== null) return bindingError
       if (rows === undefined || !rows.success)
@@ -398,10 +424,10 @@ export class CompanyEmployeeDirectoryReadAdapter {
     }
   }
 
-  private businessDate() {
-    if (this.c.asOf !== undefined) return this.c.asOf
-    return resolveCompanyBusinessDate({
-      now: this.c.env.NOW ?? new Date().toISOString(),
+  private businessDate(asOf?: CalendarDate) {
+    if (asOf !== undefined) return asOf
+    return new ResolveCompanyBusinessDateService().resolve({
+      now: this.c.var.now().toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
   }
@@ -436,7 +462,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
     }
 
     return Object.freeze({
-      id: restoreWorkforceId("employee", row.id),
+      id: restoreOpaqueWorkforceId("employee", row.id),
       officialName: row.official_name,
       employeeCode: row.employee_code,
       email: row.email,
@@ -445,7 +471,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
         row.employment_id === null || row.employment_status === null
           ? null
           : Object.freeze({
-              id: restoreWorkforceId("employment", row.employment_id),
+              id: restoreOpaqueWorkforceId("employment", row.employment_id),
               status: row.employment_status,
             }),
       primaryAssignment:

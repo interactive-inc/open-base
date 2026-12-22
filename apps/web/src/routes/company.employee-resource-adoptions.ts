@@ -2,8 +2,7 @@ import { ApplyEmployeeResourceAdoption } from "@open-base/core/company/workforce
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
 import { EmployeeResourceAdoptionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption.repository"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -15,16 +14,13 @@ import {
   CompanyHeadersInvalidError,
 } from "@/lib/company/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization service - 既定organizationのCompany管理者だけが移行対象の履歴を確認する
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "query",
     z.object({ employee_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/) }).strict(),
@@ -41,21 +37,25 @@ export const GET = factory.createHandlers(
     )
       throw new CompanyAccessDeniedError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
-    const observedOn = resolveCompanyBusinessDate({
+    const observedOn = context.var.companyBusinessDate.resolve({
       now: (context.var.companyClock?.() ?? new Date()).toISOString(),
       timeZone: context.env.COMPANY_TIME_ZONE,
     })
     if (observedOn instanceof Error) throw new CompanyReadUnavailableError(observedOn)
-    const snapshot = await new EmployeeResourceAdoptionSnapshotAdapter(context.env.DB).find(
+    const employeeResourceAdoptionSnapshotAdapter = new EmployeeResourceAdoptionSnapshotAdapter({
+      env: { ...context.env, DB: context.env.DB },
+      var: context.var,
+    })
+    const snapshot = await employeeResourceAdoptionSnapshotAdapter.find(
       context.req.valid("query").employee_id,
     )
     if (snapshot instanceof Error) throw new CompanyReadUnavailableError(snapshot)
     if (snapshot === null) throw new CompanyEmployeeNotFoundError()
     return context.json(
       {
-        snapshot: snapshot.props.value,
-        snapshotDigest: snapshot.props.digest,
-        expectedRevision: snapshot.props.value.organizationRevision ?? 0,
+        snapshot: snapshot.value,
+        snapshotDigest: snapshot.digest,
+        expectedRevision: snapshot.value.organizationRevision ?? 0,
         observedOn,
       },
       200,
@@ -64,7 +64,7 @@ export const GET = factory.createHandlers(
 )
 
 // @authorization service - Company管理者が確認した人物履歴と既存雇用を照合して接続する
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
@@ -113,22 +113,23 @@ export const POST = factory.createHandlers(
     const actor = context.var.companyActor
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const body = context.req.valid("json")
-    const result = await new ApplyEmployeeResourceAdoption({
+    const employeeResourceAdoptionRepository = new EmployeeResourceAdoptionRepository(c)
+    const applyEmployeeResourceAdoption = new ApplyEmployeeResourceAdoption(c, {
       actor,
       now: context.var.companyClock?.() ?? new Date(),
-      repository: new EmployeeResourceAdoptionRepository({
-        env: { DB: context.env.DB, COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE },
-      }),
-    }).execute({
+      employeeResourceAdoptionRepository,
+    })
+    const result = await applyEmployeeResourceAdoption.execute({
       ...body,
       commandId: context.req.valid("header")["idempotency-key"],
-      observedOn: restoreCalendarDate(body.observedOn),
+      observedOn: CalendarDateValue.restore(body.observedOn),
       resources: body.resources.map((resource) => ({
         ...resource,
-        effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+        effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
-          resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+          resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
       })),
     })
     if (result instanceof CompanyOperationError) throw toHttpException(result)

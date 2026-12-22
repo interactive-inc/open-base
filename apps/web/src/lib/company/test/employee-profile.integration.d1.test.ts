@@ -1,7 +1,9 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { OrganizationResourceAdoptionEntity } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
 import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
 import { OrganizationResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-resource-adoption.repository"
-import * as employeeTextValidation from "@open-base/core/company/kernel/domain/definitions/is-canonical-employee-text.definition"
+import * as employeeText from "@open-base/core/company/kernel/lib/employee-text"
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import { POST as POST_PEOPLE } from "@/routes/company.people"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
@@ -14,9 +16,9 @@ import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { employeeProfileVersionSchema } from "@open-base/core/company/workforce/domain/definitions/employee-profile-version.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { employeeProfileVersionSchema } from "@open-base/core/company/workforce/lib/employee-profile-version"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { ReadCompanyAccountDisplayNamesAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/read-company-account-display-names.adapter"
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
@@ -31,7 +33,7 @@ import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-direc
 import {
   COMPANY_DEFAULT_ORGANIZATION_ID,
   COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-} from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))
@@ -65,7 +67,11 @@ async function fixture() {
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
     context.set("companyActor", actors.current)
-    context.set("companyClock", () => clock.now)
+    context.set("now", () => clock.now)
+    context.set("wallTime", () => Date.now())
+    context.set("uuid", () => crypto.randomUUID())
+    context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    context.set("companyClock", context.var.now)
     context.set("database", drizzle(database))
     context.set("auditContext", {
       requestId: crypto.randomUUID(),
@@ -98,7 +104,7 @@ async function fixture() {
         id: "person:profile",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: {
           officialName: "Example Person",
@@ -112,7 +118,7 @@ async function fixture() {
         id: employeeId,
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: { personId: "person:profile", employeeCode: "PROFILE-001" },
       },
@@ -122,7 +128,7 @@ async function fixture() {
         id: "5b1c2d3e-4f50-4a61-8b72-9c8d7e6f5a41",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: { employeeId, status: "ACTIVE", employmentType: "FULL_TIME" },
       },
@@ -132,7 +138,7 @@ async function fixture() {
         id: "5b1c2d3e-4f50-4a61-8b72-9c8d7e6f5a42",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: { accountId: "e419466c-18a7-4fec-a665-7bf591769bf4", employeeId },
       },
@@ -200,7 +206,7 @@ test("Account表示名も会社営業日の人物履歴を使い、将来の改�
         id: "person:profile",
         revision: 2,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-07-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-07-01"),
         effectiveTo: null,
         attributes: {
           officialName: "Future Person",
@@ -215,13 +221,14 @@ test("Account表示名も会社営業日の人物履歴を使い、将来の改�
     kind: "applied",
   })
   for (const instant of ["2026-06-30T14:59:59Z", "2026-06-30T15:00:00Z"]) {
-    const names = await new ReadCompanyAccountDisplayNamesAdapter({
-      database: context.database,
+    const names = await new ReadCompanyAccountDisplayNamesAdapter(
+      createContext(context.database),
+    ).readCompanyAccountDisplayNames({
       organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
       accountIds: ["e419466c-18a7-4fec-a665-7bf591769bf4", "2ccf9e1e-fbf0-4aae-a773-d07276461938"],
       now: instant,
       timeZone: "Asia/Tokyo",
-    }).readCompanyAccountDisplayNames()
+    })
     if (names instanceof Error) throw names
     expect(names.get("e419466c-18a7-4fec-a665-7bf591769bf4")).toBe(
       instant.endsWith("14:59:59Z") ? "Example Person" : "Future Person",
@@ -232,13 +239,14 @@ test("Account表示名も会社営業日の人物履歴を使い、将来の改�
 
 test("人物履歴の開始前は接続済みAccountの古いprofileを表示せず、未接続profileだけを返す", async () => {
   const context = await fixture()
-  const names = await new ReadCompanyAccountDisplayNamesAdapter({
-    database: context.database,
+  const names = await new ReadCompanyAccountDisplayNamesAdapter(
+    createContext(context.database),
+  ).readCompanyAccountDisplayNames({
     organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
     accountIds: ["e419466c-18a7-4fec-a665-7bf591769bf4", "2ccf9e1e-fbf0-4aae-a773-d07276461938"],
     now: "2025-12-31T14:59:59Z",
     timeZone: "Asia/Tokyo",
-  }).readCompanyAccountDisplayNames()
+  })
   expect([...names]).toEqual([["2ccf9e1e-fbf0-4aae-a773-d07276461938", "Unlinked Person"]])
 })
 
@@ -255,13 +263,14 @@ test("旧Account対応表と互換ビューを除いても公開対応と人物�
     )
     .run()
   await execSql(context.database, "DROP VIEW IF EXISTS company_account_employee_link_periods")
-  const names = await new ReadCompanyAccountDisplayNamesAdapter({
-    database: context.database,
+  const names = await new ReadCompanyAccountDisplayNamesAdapter(
+    createContext(context.database),
+  ).readCompanyAccountDisplayNames({
     organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
     accountIds: ["e419466c-18a7-4fec-a665-7bf591769bf4"],
     now: "2026-06-01T00:00:00Z",
     timeZone: "Asia/Tokyo",
-  }).readCompanyAccountDisplayNames()
+  })
   expect(names.get("e419466c-18a7-4fec-a665-7bf591769bf4")).toBe("Example Person")
 })
 
@@ -296,8 +305,9 @@ test("Account表示名の参照範囲と複数会社の優先順を守り、大�
     ["01900060-0000-7000-8000-fc74928b5e2f"],
     [],
   ]) {
-    const names = await new ReadCompanyAccountDisplayNamesAdapter({
-      database: context.database,
+    const names = await new ReadCompanyAccountDisplayNamesAdapter(
+      createContext(context.database),
+    ).readCompanyAccountDisplayNames({
       organizationIds,
       accountIds: [
         "e419466c-18a7-4fec-a665-7bf591769bf4",
@@ -306,7 +316,7 @@ test("Account表示名の参照範囲と複数会社の優先順を守り、大�
       ],
       now: "2026-06-01T00:00:00Z",
       timeZone: "Asia/Tokyo",
-    }).readCompanyAccountDisplayNames()
+    })
     if (
       organizationIds.length === 0 ||
       organizationIds.includes("01900060-0000-7000-8000-fc74928b5e2f")
@@ -327,14 +337,15 @@ test("Account表示名の参照範囲と複数会社の優先順を守り、大�
 test("会社timezoneが不明なAccount名を推測して返さない", async () => {
   const context = await fixture()
   for (const timeZone of [undefined, "invalid/timezone"]) {
-    const rejected = await new ReadCompanyAccountDisplayNamesAdapter({
-      database: context.database,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
-      accountIds: ["e419466c-18a7-4fec-a665-7bf591769bf4"],
-      now: "2026-06-01T00:00:00Z",
-      timeZone,
-    })
-      .readCompanyAccountDisplayNames()
+    const rejected = await new ReadCompanyAccountDisplayNamesAdapter(
+      createContext(context.database),
+    )
+      .readCompanyAccountDisplayNames({
+        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        accountIds: ["e419466c-18a7-4fec-a665-7bf591769bf4"],
+        now: "2026-06-01T00:00:00Z",
+        timeZone,
+      })
       .catch((error: unknown) => error)
     expect(rejected).toBeInstanceOf(Error)
   }
@@ -355,8 +366,8 @@ test("Account対応の終了日には古いprofile名へ戻らず、会社上の
         id: "5b1c2d3e-4f50-4a61-8b72-9c8d7e6f5a42",
         revision: 2,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
-        effectiveTo: restoreCalendarDate("2026-07-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
+        effectiveTo: CalendarDateValue.restore("2026-07-01"),
         attributes: { accountId: "e419466c-18a7-4fec-a665-7bf591769bf4", employeeId },
       },
     ],
@@ -365,13 +376,14 @@ test("Account対応の終了日には古いprofile名へ戻らず、会社上の
   expect(await new RevisionFixture({ database: context.database }).write(link)).toMatchObject({
     kind: "applied",
   })
-  const names = await new ReadCompanyAccountDisplayNamesAdapter({
-    database: context.database,
+  const names = await new ReadCompanyAccountDisplayNamesAdapter(
+    createContext(context.database),
+  ).readCompanyAccountDisplayNames({
     organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
     accountIds: ["e419466c-18a7-4fec-a665-7bf591769bf4"],
     now: "2026-06-30T15:00:00Z",
     timeZone: "Asia/Tokyo",
-  }).readCompanyAccountDisplayNames()
+  })
   expect(names.size).toBe(0)
   expect(
     await context.database
@@ -401,7 +413,7 @@ test("Account対応の空白期間と再接続を公開revisionだけで判定�
           id: "5b1c2d3e-4f50-4a61-8b72-9c8d7e6f5a42",
           revision,
           state,
-          effectiveFrom: restoreCalendarDate(effectiveFrom),
+          effectiveFrom: CalendarDateValue.restore(effectiveFrom),
           effectiveTo: null,
           attributes: { accountId: "e419466c-18a7-4fec-a665-7bf591769bf4", employeeId },
         },
@@ -417,13 +429,14 @@ test("Account対応の空白期間と再接続を公開revisionだけで判定�
     ["2026-06-30T15:00:00Z", undefined],
     ["2026-08-31T15:00:00Z", "Example Person"],
   ] as const) {
-    const names = await new ReadCompanyAccountDisplayNamesAdapter({
-      database: context.database,
+    const names = await new ReadCompanyAccountDisplayNamesAdapter(
+      createContext(context.database),
+    ).readCompanyAccountDisplayNames({
       organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
       accountIds: ["e419466c-18a7-4fec-a665-7bf591769bf4"],
       now,
       timeZone: "Asia/Tokyo",
-    }).readCompanyAccountDisplayNames()
+    })
     expect(names.get("e419466c-18a7-4fec-a665-7bf591769bf4")).toBe(expectedName)
   }
 })
@@ -471,7 +484,7 @@ describe("employee profile writes share the public Person history", () => {
     const history = await new RevisionFixture({ database: context.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person"],
-      effectiveOn: restoreCalendarDate("2026-06-01"),
+      effectiveOn: CalendarDateValue.restore("2026-06-01"),
     })
     expect(history.ok && history.resources[0]?.readText("officialName")).toBe("Example Person")
     expect(
@@ -682,7 +695,7 @@ describe("employee profile writes share the public Person history", () => {
           id: "person:profile",
           revision: 2,
           state: "active",
-          effectiveFrom: restoreCalendarDate(profile.effectiveOn),
+          effectiveFrom: CalendarDateValue.restore(profile.effectiveOn),
           effectiveTo: null,
           attributes: {
             officialName: "Example Person",
@@ -734,7 +747,7 @@ describe("employee profile writes share the public Person history", () => {
           id: "person:profile",
           revision: 2,
           state: "active",
-          effectiveFrom: restoreCalendarDate("2026-07-01"),
+          effectiveFrom: CalendarDateValue.restore("2026-07-01"),
           effectiveTo: null,
           attributes: {
             officialName: "Future Person",
@@ -765,7 +778,7 @@ describe("employee profile writes share the public Person history", () => {
     }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person"],
-      effectiveOn: restoreCalendarDate("2026-07-01"),
+      effectiveOn: CalendarDateValue.restore("2026-07-01"),
     })
     expect(scheduled.ok && scheduled.resources[0]?.readText("officialName")).toBe("Future Person")
     expect(scheduled.ok && scheduled.resources[0]?.readText("phone")).toBe("010-1000-1000")
@@ -859,7 +872,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
           id: "person:profile",
           revision: props.revision,
           state: "active",
-          effectiveFrom: restoreCalendarDate(props.effectiveFrom),
+          effectiveFrom: CalendarDateValue.restore(props.effectiveFrom),
           effectiveTo: null,
           attributes: {
             officialName: props.officialName,
@@ -883,7 +896,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person"],
-      effectiveOn: restoreCalendarDate((await context.version()).effectiveOn),
+      effectiveOn: CalendarDateValue.restore((await context.version()).effectiveOn),
     })
     if (!canonical.ok) throw new Error("failed to read canonical person")
     const person = canonical.resources[0]
@@ -899,19 +912,20 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     })
     if (profiles instanceof Error) throw profiles
     const staffNames = await CompanyEmployeeDirectoryReadAdapter.findNames({
-      database: context.database,
+      database: drizzle(context.database),
       now,
       timeZone: "Asia/Tokyo",
-      employeeIds: [restoreWorkforceId("employee", employeeId)],
+      employeeIds: [restoreOpaqueWorkforceId("employee", employeeId)],
     })
     if (staffNames instanceof Error) throw staffNames
-    const accountNames = await new ReadCompanyAccountDisplayNamesAdapter({
-      database: context.database,
+    const accountNames = await new ReadCompanyAccountDisplayNamesAdapter(
+      createContext(context.database),
+    ).readCompanyAccountDisplayNames({
       organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
       accountIds: [accountId],
       now,
       timeZone: "Asia/Tokyo",
-    }).readCompanyAccountDisplayNames()
+    })
     return {
       canonical: {
         name: person?.readText("officialName"),
@@ -964,7 +978,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
       accountName: "Corrected Person",
     })
     // 訂正を保存する前の会社版を指定した読み取りは、その時点の値を返す。
-    const beforeCorrection = await new EmployeeProfileSnapshotAdapter(context.database).find({
+    const beforeCorrection = await new EmployeeProfileSnapshotAdapter(
+      createContext(context.database),
+    ).find({
       employeeId,
       effectiveOn: "2026-06-02",
       organizationRevision: 2,
@@ -1045,7 +1061,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     // 会社版を指定した読み取りは、その会社版より後に保存された同じ発効日の版と訂正を数えない。
     const names: Array<string | null> = []
     for (const organizationRevision of [2, 3]) {
-      const snapshot = await new EmployeeProfileSnapshotAdapter(context.database).find({
+      const snapshot = await new EmployeeProfileSnapshotAdapter(
+        createContext(context.database),
+      ).find({
         employeeId,
         effectiveOn: "2026-06-02",
         organizationRevision,
@@ -1118,7 +1136,7 @@ async function readOrganization(context: Awaited<ReturnType<typeof fixture>>) {
       NOW: context.clock.now.toISOString(),
     },
     var: {
-      database: drizzle(context.database),
+      ...createContext(context.database, () => context.clock.now).var,
       auditContext: {
         requestId: "profile-validation",
         clientName: "api",
@@ -1131,16 +1149,16 @@ async function readOrganization(context: Awaited<ReturnType<typeof fixture>>) {
 
 test("過去に保存された不正な電話番号は、有効な新しい人物の版で訂正して組織の参照を復旧できる", async () => {
   const context = await fixture()
-  const rootSnapshot = await new OrganizationResourceAdoptionSnapshotAdapter(context.database).find(
-    COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-  )
+  const rootSnapshot = await new OrganizationResourceAdoptionSnapshotAdapter(
+    createContext(context.database),
+  ).find(COMPANY_ROOT_ORGANIZATION_UNIT_ID)
   if (rootSnapshot === null || rootSnapshot instanceof Error)
     throw new Error("missing root snapshot")
   const adoption = OrganizationResourceAdoptionEntity.create({
     commandId: "profile:root",
     organizationUnitId: COMPANY_ROOT_ORGANIZATION_UNIT_ID,
     expectedRevision: 1,
-    snapshotDigest: rootSnapshot.props.digest,
+    snapshotDigest: rootSnapshot.digest,
     observedOn: "2026-06-02",
     reason: "Confirmed organization history",
     actorAccountId: context.actor.accountId,
@@ -1154,6 +1172,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   })
   if (adoption instanceof Error) throw adoption
   const adopted = await new OrganizationResourceAdoptionRepository({
+    ...createContext(context.database),
     env: context.environment,
   }).adopt(adoption)
   if (adopted instanceof Error) throw adopted
@@ -1171,7 +1190,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         id: "person:other",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: { officialName: "Other Person", phone: "010-2000-2000" },
       },
@@ -1181,7 +1200,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         id: otherEmployeeId,
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: { personId: "person:other", employeeCode: "OTHER-002" },
       },
@@ -1191,7 +1210,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         id: "ca3c67d9-3a55-4e12-8d22-3cdce0bd86d2",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: { employeeId: otherEmployeeId, status: "ACTIVE", employmentType: "FULL_TIME" },
       },
@@ -1201,7 +1220,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         id: "ef423e42-6eba-48db-8587-41b2505874cd",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: {
           organizationUnitId: "f37f8fe2-8cf4-488f-bb08-d8f8daa7b4ab",
@@ -1217,7 +1236,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         id: "6bca3222-3a4f-4c18-a680-788a9026cb47",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2026-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-01-01"),
         effectiveTo: null,
         attributes: {
           employeeId: otherEmployeeId,
@@ -1240,9 +1259,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   if (beforeCounts === null) throw new Error("missing revision counts")
   const profile = await context.version()
   // 過去の緩い入力検証で保存された状態を、実際の保存経路で準備する。
-  const oldValidation = vi
-    .spyOn(employeeTextValidation, "isCanonicalEmployeeText")
-    .mockReturnValue(true)
+  const oldValidation = vi.spyOn(employeeText, "isCanonicalEmployeeText").mockReturnValue(true)
   try {
     expect((await context.write({ phone: "010\n12345678", profile })).status).toBe(200)
   } finally {

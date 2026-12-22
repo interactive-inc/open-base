@@ -1,10 +1,10 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
-import { drizzle } from "drizzle-orm/d1"
-import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("千人を超える会社のAccountを問い合わせ上限内で読み、停止中の対応を除外する", async () => {
   let reading = false
@@ -15,9 +15,9 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
     },
   })
   const people = Array.from({ length: 1001 }, (_, index) => ({
-    accountId: deterministicCompanyId("test-account", `workforce-${index}`),
-    employeeId: deterministicCompanyId("test-employee", `workforce-${index}`),
-    linkId: deterministicCompanyId("account-link", `workforce-${index}`),
+    accountId: companyId.generateCompanyId("test-account", `workforce-${index}`),
+    employeeId: companyId.generateCompanyId("test-employee", `workforce-${index}`),
+    linkId: companyId.generateCompanyId("account-link", `workforce-${index}`),
     status: index === 0 ? "locked" : index === 1 ? "suspended" : "active",
   }))
   const input = JSON.stringify(people)
@@ -98,10 +98,10 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
       FROM company_resource_heads WHERE resource_type = 'account-employee-link'`),
   ])
   reading = true
-  const result = await new OrganizationWorkforceSnapshotAdapter({
+  const result = await new ReadOrganizationWorkforceSnapshot({
     env: { DB: database, COMPANY_TIME_ZONE: "UTC", NOW: "2030-01-01T00:00:00.000Z" },
     var: {
-      database: drizzle(database),
+      ...createContext(database, () => new Date("2030-01-01T00:00:00.000Z")).var,
       auditContext: {
         requestId: "workforce-account-batch",
         clientName: "api",
@@ -109,7 +109,7 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
         externalRequestId: null,
       },
     },
-  }).readAllSnapshot(restoreCalendarDate("2030-01-01"))
+  }).readAllSnapshot(CalendarDateValue.restore("2030-01-01"))
   // 失敗した読取の原因をそのまま出し、CIでだけ起きる失敗も原因から追えるようにする。
   if (!result.ok) throw result.cause
   expect(result.schedules).toHaveLength(1001)

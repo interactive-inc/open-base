@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employments } from "@open-base/core/database/schema/company/employment/employment"
@@ -14,13 +15,13 @@ import type { CompanyChangeValue } from "@open-base/core/company/revision/domain
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 
-const date = z.string().refine(isCalendarDate)
+const date = z.string().refine(CalendarDateValue.isValid)
 const periodRow = z.object({
   period_id: z.string(),
   revision: z.number().int().positive(),
@@ -37,7 +38,7 @@ const bindingRow = z.object({
   last_action_id: z.string().nullable(),
 })
 type StatusRow = z.infer<typeof statusRow>
-type Context = D1Database
+
 type Props = Readonly<{
   resource: ResourceRevisionValue
   stagedHistory: ReadonlyArray<ResourceRevisionValue>
@@ -89,30 +90,30 @@ export class CompanyEmploymentResourceProjectionAdapter {
       ),
     ])
     if (timeline instanceof Error) return timeline
-    const snapshot = await this.c.batch([
+    const snapshot = await this.c.env.DB.batch([
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT organization_id, resource_revision, lifecycle_revision, last_action_id
         FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND resource_id = ${resource.id}`,
       ),
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ${timeline.employeeId}`,
       ),
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT period_id, revision, employee_id, starts_on, ends_on, is_void
         FROM ${employmentPeriodVersions} WHERE period_id = ${resource.id} ORDER BY revision DESC LIMIT 1`,
       ),
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT period_id, revision, employee_id, status, starts_on, ends_on, is_void
         FROM company_employee_status_period_versions AS period WHERE employment_period_id = ${resource.id}
           AND NOT EXISTS (SELECT 1 FROM company_employee_status_period_versions AS newer
             WHERE newer.period_id = period.period_id AND newer.revision > period.revision)`,
       ),
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT organization_id, resource_revision, lifecycle_revision, last_action_id
         FROM company_workforce_resource_bindings WHERE resource_type = 'employee' AND resource_id = ${timeline.employeeId}`,
       ),
@@ -194,7 +195,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
     // 人事発令は雇用が複数でも改訂番号を1回だけ進めるので、雇用ごとのずれを足さない。
     const expectedRevision =
       baseRevision + (props.recordedBy === undefined ? props.revisionOffset : 0)
-    const actionId = props.recordedBy?.actionId ?? crypto.randomUUID()
+    const actionId = props.recordedBy?.actionId ?? this.c.var.uuid()
     const recordedAt = Math.floor(props.change.recordedAt / 1000)
     const summary = CanonicalSystemJsonValue.create({
       kind: "employment_revised",
@@ -218,7 +219,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
       if (revision.data === null && props.revisionOffset === 0) {
         statements.push(
           toD1Statement(
-            this.c,
+            this.c.env.DB,
             lifecycleChanges.initializeBootstrapRevision({
               employeeId: timeline.employeeId,
               updatedAt: recordedAt,
@@ -228,7 +229,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
       }
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           lifecycleChanges.advanceEmploymentRevision({
             updatedAt: recordedAt,
             employeeId: timeline.employeeId,
@@ -236,10 +237,10 @@ export class CompanyEmploymentResourceProjectionAdapter {
           }),
         ),
       )
-      statements.push(abortWhenPreviousStatementChangedNoRows(this.c))
+      statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           lifecycleChanges.recordEmploymentAction({
             actionId,
             employeeId: timeline.employeeId,
@@ -279,7 +280,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
     if (binding.data === null) {
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`INSERT INTO ${employments}
         (id, employee_id, contract_name, employment_type, hire_date, status, termination_date, created_at, updated_at)
         SELECT ${resource.id}, ${timeline.employeeId}, coalesce(${resource.readNullableText("officialName") ?? null}, employee.official_name), ${timeline.employmentType}, ${startsOn}, ${status},
@@ -290,7 +291,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
     } else {
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`UPDATE ${employments} SET
         contract_name = coalesce(${resource.readNullableText("officialName") ?? null}, contract_name), employment_type = ${timeline.employmentType},
         hire_date = CASE WHEN ${
@@ -303,7 +304,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
         ),
       )
     }
-    statements.push(abortWhenPreviousStatementChangedNoRows(this.c))
+    statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
     // 人事発令は変わった期間だけを版として残す。値が同じ版を原記録へ重ねない。
     const employmentPeriodUnchanged =
       props.recordedBy !== undefined &&
@@ -314,7 +315,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
     if (!employmentPeriodUnchanged) {
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`INSERT INTO ${employmentPeriodVersions}
         (period_id, revision, employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
         VALUES (${resource.id}, ${(previous.data?.revision ?? 0) + 1}, ${timeline.employeeId}, ${startsOn}, ${endsOn}, ${isVoid ? 1 : 0}, ${actionId}, ${recordedAt})`,
@@ -334,7 +335,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
     if (props.recordedBy === undefined) {
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           workforceChanges.bindEmployment({
             resourceId: resource.id,
             organizationId: resource.organizationId,
@@ -368,7 +369,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
       if (key instanceof Error) return key
       const digest = await ProposalDigestValue.create(key)
       if (digest instanceof Error) return digest
-      periods.set(deterministicCompanyId("resource-status", digest.toString()), period)
+      periods.set(companyId.generateCompanyId("resource-status", digest.toString()), period)
     }
     const previousById = new Map(props.previous.map((period) => [period.period_id, period]))
     const statements: D1PreparedStatement[] = []
@@ -393,7 +394,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
         continue
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           lifecycleChanges.appendEmployeeStatus({
             periodId,
             revision: (previous?.revision ?? 0) + 1,

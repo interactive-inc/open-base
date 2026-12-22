@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import {
@@ -8,7 +9,7 @@ import {
 import type { AdoptionResource } from "@/lib/company/test/employee-resource-adoption.test-support"
 import { CompanyEmploymentResourceHistoryAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function fixture() {
   const imported: AdoptionResource[] = []
@@ -75,7 +76,9 @@ test("原履歴を保全して訂正と全員の接続を原子的に保存し�
     ]),
   )
   expect(await context.legacy()).toEqual(legacy)
-  const history = await new CompanyEmploymentResourceHistoryAdapter(context.database).read({
+  const history = await new CompanyEmploymentResourceHistoryAdapter(
+    createContext(context.database),
+  ).read({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     id: batchEmploymentId(1),
   })

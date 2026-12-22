@@ -1,6 +1,6 @@
 import { readCompanyEmployeeProfiles } from "@/lib/company/operations/read-company-employee-profiles"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { expect, test } from "vitest"
 
@@ -17,7 +17,7 @@ test("表示用の氏名と従業員 code を、接続済みは公開 resource�
   const profiles = await readCompanyEmployeeProfiles({
     database: f.database,
     employeeIds: [f.creator.employeeId, "31cf526f-0921-48a3-be38-c1458aaf2671", "employee:missing"],
-    asOf: restoreCalendarDate("2030-06-01"),
+    asOf: CalendarDateValue.restore("2030-06-01"),
   })
   if (profiles instanceof Error) throw profiles
 
@@ -26,10 +26,10 @@ test("表示用の氏名と従業員 code を、接続済みは公開 resource�
     officialName: expect.stringMatching(/\S/),
   })
   expect(
-    profiles.get(restoreWorkforceId("employee", "31cf526f-0921-48a3-be38-c1458aaf2671")),
+    profiles.get(restoreOpaqueWorkforceId("employee", "31cf526f-0921-48a3-be38-c1458aaf2671")),
   ).toEqual({
     officialName: "Unconnected Person",
     employeeCode: "LEGACY-9",
   })
-  expect(profiles.has(restoreWorkforceId("employee", "employee:missing"))).toBe(false)
+  expect(profiles.has(restoreOpaqueWorkforceId("employee", "employee:missing"))).toBe(false)
 })

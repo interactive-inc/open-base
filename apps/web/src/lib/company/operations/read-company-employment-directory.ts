@@ -1,13 +1,14 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
-  employmentStatuses,
   type EmploymentStatus,
-} from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
+  employmentStatuses,
+} from "@open-base/core/company/employment/lib/employment-status"
 import {
-  employmentTypes,
   type EmploymentType,
-} from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
+  employmentTypes,
+} from "@open-base/core/company/employment/lib/employment-type"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { readCompanyEmploymentPersonNames } from "@/lib/company/operations/read-company-employment-person-names"
 import { readCompanyEmploymentStartDates } from "@/lib/company/operations/read-company-employment-start-dates"
@@ -55,7 +56,7 @@ export async function readCompanyEmploymentDirectory(
     return new Error("Invalid Company employment directory query")
   }
 
-  const repository = openCompanyResources({ database: input.database })
+  const repository = new ReadCompanyResources(createContext(input.database))
   const employments = await repository.findMany({
     organizationId: input.organizationId,
     types: ["employment"],

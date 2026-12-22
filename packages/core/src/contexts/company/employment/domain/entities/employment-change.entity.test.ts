@@ -1,7 +1,8 @@
+import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { test, expect } from "vitest"
 import { EmploymentChangeEntity } from "@open-base/core/company/employment/domain/entities/employment-change.entity"
 import { EmploymentChangeRepository } from "@open-base/core/company/employment/infrastructure/repositories/employment-change.repository"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { EmploymentActor } from "@open-base/core/company/employment/interface/ports/employment-actor"
 
@@ -17,7 +18,7 @@ const employment = {
   type: "employment",
   revision: 2,
   state: "active",
-  effectiveFrom: restoreCalendarDate("2030-01-01"),
+  effectiveFrom: CalendarDateValue.restore("2030-01-01"),
   effectiveTo: null,
   attributes: { employeeId: "employee-1", status: "ACTIVE", employmentType: "FULL_TIME" },
 } as const
@@ -54,22 +55,21 @@ test("保存は検証済みの雇用変更だけを受け取り、依頼者は�
   if (aggregate instanceof Error || aggregate === "forbidden")
     throw new Error("expected valid employment")
   const saved: string[] = []
-  const repository = new EmploymentChangeRepository({
-    append: async (entry) => {
-      saved.push(entry.actorAccountId)
-      return { kind: "applied", organizationRevision: 2, replayed: false }
-    },
-  })
+  const repository = new EmploymentChangeRepository(unitContext)
+  const append: Parameters<EmploymentChangeRepository["save"]>[0] = async (entry) => {
+    saved.push(entry.actorAccountId)
+    return { kind: "applied", organizationRevision: 2, replayed: false }
+  }
   const imitation = {
     commandId: aggregate.commandId,
     organizationId: aggregate.organizationId,
     entry: aggregate.entry,
   }
   // @ts-expect-error JSON から作った同じ形の値は業務モデルとして保存できない。
-  expect(await repository.save(imitation)).toMatchObject({
+  expect(await repository.save(append, imitation)).toMatchObject({
     kind: "invalid",
   })
   expect(saved).toEqual([])
-  expect(await repository.save(aggregate)).toMatchObject({ kind: "applied" })
+  expect(await repository.save(append, aggregate)).toMatchObject({ kind: "applied" })
   expect(saved).toEqual(["actor"])
 })

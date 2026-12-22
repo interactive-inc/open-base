@@ -1,10 +1,10 @@
-import { openCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OpenCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmploymentType } from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
-import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Employment = Readonly<{
   employeeId: string
@@ -17,7 +17,6 @@ type Employment = Readonly<{
   operationId: string
   reason: string
 }>
-type Context = D1Database
 
 /** 接続済み従業員への雇用追加を、公開履歴・期間・人事記録と同じtransactionへ載せる。 */
 export class AdditionalEmploymentPersistenceAdapter {
@@ -32,37 +31,34 @@ export class AdditionalEmploymentPersistenceAdapter {
     if (new Set(inputs.map((input) => input.employeeId)).size !== inputs.length)
       return new Error("one additional employment per employee is required")
     const statements: D1PreparedStatement[] = []
-    for (const [index, input] of inputs.entries()) {
+    for (const entry of inputs.entries()) {
       const change = CompanyChangeValue.create({
-        commandId: input.operationId,
-        actorAccountId: input.actorAccountId,
-        expectedRevision: expectedOrganizationRevision + index,
-        reason: input.reason,
-        recordedAt: input.occurredAt.getTime(),
+        commandId: entry[1].operationId,
+        actorAccountId: entry[1].actorAccountId,
+        expectedRevision: expectedOrganizationRevision + entry[0],
+        reason: entry[1].reason,
+        recordedAt: entry[1].occurredAt.getTime(),
         resources: [
           {
             organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
             type: "employment",
-            id: input.employmentId,
+            id: entry[1].employmentId,
             revision: 1,
             state: "active",
-            effectiveFrom: input.effectiveOn,
+            effectiveFrom: entry[1].effectiveOn,
             effectiveTo: null,
             attributes: {
-              employeeId: input.employeeId,
-              employmentType: input.employmentType,
-              status: input.status,
+              employeeId: entry[1].employeeId,
+              employmentType: entry[1].employmentType,
+              status: entry[1].status,
             },
           },
         ],
       })
       if (change instanceof Error) return change
-      const journal = await openCompanyResourceJournal({
-        database: drizzle(this.c),
-        d1: this.c,
-      }).prepare(change)
+      const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
       if (journal instanceof Error) return journal
-      const projection = await openCompanyWorkforceResourceProjection(this.c).prepare(
+      const projection = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
         change,
         journal.fingerprint,
       )

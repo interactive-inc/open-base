@@ -1,5 +1,5 @@
 import { accountEmployeeLinks } from "@open-base/core/database/schema/company/profile/account-employee-links"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { eq } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 

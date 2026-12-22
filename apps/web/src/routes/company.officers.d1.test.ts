@@ -1,16 +1,18 @@
+import { setCompanyExecution } from "@/lib/company/test/company-execution.test-support"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/iam/company-permission-key"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { readCompanyOfficers } from "@/lib/company/operations/read-company-officers"
+import { ReadCompanyOfficers } from "@open-base/core/company/officer/interface/queries/read-company-officers"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { GET, POST } from "@/routes/company.officers"
 import { POST as POST_PEOPLE } from "@/routes/company.people"
 import { employedApiFixture } from "@tests/employed-api"
@@ -39,7 +41,7 @@ function person(id: string): ResourceRevisionInput {
     id,
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate("2020-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2020-01-01"),
     effectiveTo: null,
     attributes: { officialName: "Example Outside Person" },
   }
@@ -95,8 +97,8 @@ async function setup() {
   const appFor = (actor: CompanyActorValue) =>
     new Hono<CompanyHttpEnvironment>()
       .use("*", async (context, next) => {
+        setCompanyExecution(context, database, () => new Date("2026-12-20T00:00:00Z"))
         context.set("companyActor", actor)
-        context.set("companyClock", () => new Date("2026-12-20T00:00:00Z"))
         await next()
       })
       .onError((error, context) => {
@@ -313,11 +315,11 @@ describe("/company/officers", () => {
       (await f.send({ reason: "Appointed", resources: [officer(), auditor, auditCorporation] }))
         .status,
     ).toBe(201)
-    const officers = await readCompanyOfficers({
-      database: f.database,
+    const directory = new ReadCompanyOfficers(createContext(f.database))
+    const officers = await directory.execute({
       organizationId,
       kinds: ["director", "auditor", "accounting-auditor"],
-      effectiveOn: restoreCalendarDate("2026-07-01"),
+      effectiveOn: CalendarDateValue.restore("2026-07-01"),
     })
     if (officers instanceof Error) throw officers
     expect(
@@ -334,11 +336,10 @@ describe("/company/officers", () => {
       employee_id: null,
       officer_revision: 1,
     })
-    const byId = await readCompanyOfficers({
-      database: f.database,
+    const byId = await directory.execute({
       organizationId,
       officerIds: ["officer:outside-director"],
-      effectiveOn: restoreCalendarDate("2026-06-25"),
+      effectiveOn: CalendarDateValue.restore("2026-06-25"),
     })
     expect(byId instanceof Error ? byId : byId.size).toBe(0)
   })

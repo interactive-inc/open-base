@@ -1,22 +1,23 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 
 type HistoricalIdentity = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionInput>
+  corrections: ReadonlyArray<CompanyResourceCorrection>
+}>
 
 /** 確認済みの入社日より後に始まる Person / Employee の初期期間を、追記で拡張する。 */
 export class CompanyWorkforceIdentityStartCorrectionValue {
   readonly resources: ReadonlyArray<ResourceRevisionInput>
   readonly corrections: ReadonlyArray<CompanyResourceCorrection>
 
-  private constructor(
-    resources: ReadonlyArray<ResourceRevisionInput>,
-    corrections: ReadonlyArray<CompanyResourceCorrection>,
-  ) {
-    this.resources = Object.freeze([...resources])
-    this.corrections = Object.freeze([...corrections])
+  private constructor(props: Props) {
+    this.resources = Object.freeze([...props.resources])
+    this.corrections = Object.freeze([...props.corrections])
     Object.freeze(this)
   }
 
@@ -46,7 +47,7 @@ export class CompanyWorkforceIdentityStartCorrectionValue {
     const firstActive = current[0]
     if (firstActive === undefined) return new CompanyResourceValidationError("invalid_resource")
     if (firstActive.effectiveFrom <= startsOn)
-      return new CompanyWorkforceIdentityStartCorrectionValue([], [])
+      return new CompanyWorkforceIdentityStartCorrectionValue({ resources: [], corrections: [] })
     if (current.some((resource) => resource.state !== "active"))
       return new CompanyResourceValidationError("invalid_resource")
 
@@ -76,6 +77,6 @@ export class CompanyWorkforceIdentityStartCorrectionValue {
       )[0]?.effectiveFrom !== startsOn
     )
       return new CompanyResourceValidationError("invalid_resource")
-    return new CompanyWorkforceIdentityStartCorrectionValue(resources, corrections)
+    return new CompanyWorkforceIdentityStartCorrectionValue({ resources, corrections })
   }
 }

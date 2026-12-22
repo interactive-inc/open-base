@@ -1,28 +1,30 @@
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
-type Props = Readonly<{
+type CreateProps = Readonly<{
   employeeId: string
   history: ReadonlyArray<ResourceRevisionValue>
   basis: ReadonlyArray<ResourceRevisionValue>
   schedule: LifecycleSchedule
+}>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionValue>
 }>
 
 /** 雇用と所属の終了に合わせて等級割当・任用・決裁資格を閉じ、将来の別任用と訂正元を保つ。 */
 export class CompanyEmploymentDependentChangeValue {
   readonly resources: ReadonlyArray<ResourceRevisionValue>
 
-  private constructor(resources: ReadonlyArray<ResourceRevisionValue>) {
-    this.resources = Object.freeze([...resources])
+  private constructor(props: Props) {
+    this.resources = Object.freeze([...props.resources])
     Object.freeze(this)
   }
 
-  static create(props: Props): CompanyEmploymentDependentChangeValue | Error {
+  static create(props: CreateProps): CompanyEmploymentDependentChangeValue | Error {
     const history = props.history.toSorted((left, right) => left.revision - right.revision)
     const first = history[0]
     if (
@@ -45,9 +47,9 @@ export class CompanyEmploymentDependentChangeValue {
     if (
       [...props.schedule.employments, ...props.schedule.assignments].some(
         (period) =>
-          !isCalendarDate(period.startsOn) ||
+          !CalendarDateValue.isValid(period.startsOn) ||
           (period.endsOn !== null &&
-            (!isCalendarDate(period.endsOn) || period.endsOn <= period.startsOn)),
+            (!CalendarDateValue.isValid(period.endsOn) || period.endsOn <= period.startsOn)),
       )
     )
       return new CompanyResourceValidationError("invalid_period")
@@ -60,13 +62,13 @@ export class CompanyEmploymentDependentChangeValue {
           ...props.schedule.assignments.flatMap((period) => [period.startsOn, period.endsOn]),
         ]
           .filter((date) => date !== null)
-          .map((date) => restoreCalendarDate(date)),
+          .map((date) => CalendarDateValue.restore(date)),
       ),
     ].sort()
     const resources: ResourceRevisionValue[] = []
-    for (const [index, date] of dates.entries()) {
-      const source = this.at(props.basis, date)
-      const current = this.at([...history, ...resources], date)
+    for (const entry of dates.entries()) {
+      const source = this.at(props.basis, entry[1])
+      const current = this.at([...history, ...resources], entry[1])
       const reference = source ?? current
       if (reference === undefined) continue
       const employmentId = source?.readText("employmentId")
@@ -84,7 +86,7 @@ export class CompanyEmploymentDependentChangeValue {
           !period.isVoid &&
           period.employeeId === props.employeeId &&
           (!employmentBound || period.employmentId === employmentId) &&
-          periodContainsDate(period, date),
+          periodContainsDate(period, entry[1]),
       )
       const assigned =
         source?.type !== "organizational-authority" ||
@@ -93,15 +95,17 @@ export class CompanyEmploymentDependentChangeValue {
             !period.isVoid &&
             period.employeeId === props.employeeId &&
             period.employmentPeriodId === employmentId &&
-            periodContainsDate(period, date) &&
+            periodContainsDate(period, entry[1]) &&
             (source.readText("scopeType") !== "organization-unit" ||
               period.organizationUnitId === source.readText("scopeId")),
         )
       const active =
-        source?.state === "active" && source.contains(date) && (!involved || (employed && assigned))
+        source?.state === "active" &&
+        source.contains(entry[1]) &&
+        (!involved || (employed && assigned))
       const state = active ? "active" : "void"
-      const end = dates[index + 1] ?? null
-      const wasActive = current?.state === "active" && current.contains(date)
+      const end = dates[entry[0] + 1] ?? null
+      const wasActive = current?.state === "active" && current.contains(entry[1])
       if (!active && !wasActive) continue
       if (
         active &&
@@ -119,14 +123,14 @@ export class CompanyEmploymentDependentChangeValue {
         id: reference.id,
         revision: history.length + resources.length + 1,
         state,
-        effectiveFrom: date,
+        effectiveFrom: entry[1],
         effectiveTo: end,
         attributes: reference.attributes,
       })
       if (resource instanceof Error) return resource
       resources.push(resource)
     }
-    return new CompanyEmploymentDependentChangeValue(resources)
+    return new CompanyEmploymentDependentChangeValue({ resources })
   }
 
   private static at(history: ReadonlyArray<ResourceRevisionValue>, date: CalendarDate) {

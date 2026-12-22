@@ -50,7 +50,13 @@ type Props = Readonly<{ value: z.infer<typeof schema>; digest: string; sourceJso
 
 /** 等級付与の元の列を保全し、確認時の定義を過去の名称・雇用期間として扱わない。 */
 export class GradeAwardSourceSnapshotValue {
-  private constructor(readonly props: Props) {
+  readonly value
+  readonly digest
+  readonly sourceJson
+  private constructor(props: Props) {
+    this.value = props.value
+    this.digest = props.digest
+    this.sourceJson = props.sourceJson
     Object.freeze(this)
   }
 

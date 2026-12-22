@@ -1,5 +1,5 @@
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { expect, vi, test } from "vitest"
 import { GET as events } from "@/routes/company.employee-lifecycle.$code.events"
 import { Hono } from "hono"
@@ -10,8 +10,8 @@ import { GET as state } from "@/routes/company.employee-lifecycle.$code.state"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("将来コード・遡及訂正・予約の訂正で人事状態の対象と応答コードを同じ有効日に揃える", async () => {
   const f = await createGovernanceTaskTestContext()
@@ -23,7 +23,7 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
   })
   if (!head.ok || head.resources[0] === undefined) throw new Error("missing employee")
   const employee = head.resources[0].toProps()
-  const today = restoreCalendarDate(f.at.toISOString().slice(0, 10))
+  const today = CalendarDateValue.restore(f.at.toISOString().slice(0, 10))
   await f.write([
     {
       ...employee,
@@ -44,6 +44,9 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
         }),
       )
       c.set("database", f.context.var.database)
+      c.set("now", f.context.var.now)
+      c.set("wallTime", f.context.var.wallTime)
+      c.set("uuid", f.context.var.uuid)
       c.set("auditContext", f.context.var.auditContext)
       await next()
     })
@@ -63,7 +66,7 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
     {
       ...employee,
       revision: employee.revision + 2,
-      effectiveFrom: restoreCalendarDate(future),
+      effectiveFrom: CalendarDateValue.restore(future),
       attributes: { ...employee.attributes, employeeCode: "FUTURE-CODE" },
     },
   ])
@@ -75,7 +78,9 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
   })
   if (!publicCurrent.ok) throw new Error("public snapshot failed")
   const oldLookup = await new EmployeeRepository(f.context).find({ code: "BEFORE-CODE" })
-  const futureLookup = await new EmployeeRepository(f.context).find({ code: "FUTURE-CODE" })
+  const futureLookup = await new EmployeeRepository(f.context).find({
+    code: "FUTURE-CODE",
+  })
   const afterResponse = await readState("BEFORE-CODE")
   const futureResponse = await readState("FUTURE-CODE")
   expect(beforeResponse.status).toBe(200)
@@ -132,7 +137,7 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
     {
       ...employee,
       revision: employee.revision + 4,
-      effectiveFrom: restoreCalendarDate(future),
+      effectiveFrom: CalendarDateValue.restore(future),
       attributes: { ...employee.attributes, employeeCode: "CORRECTED-CODE" },
     },
   ])
@@ -162,7 +167,7 @@ test("基準日を追加しても100件の従業員IDがD1のbind上限を超え
   const ids = [
     f.creator.employeeId,
     ...Array.from({ length: 99 }, (_, index) =>
-      restoreWorkforceId("employee", `employee:missing:${index}`),
+      restoreOpaqueWorkforceId("employee", `employee:missing:${index}`),
     ),
   ]
   const prepare = f.database.prepare.bind(f.database)

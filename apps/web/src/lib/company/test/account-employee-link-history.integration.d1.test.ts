@@ -1,21 +1,23 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { AccountEmployeeLinkReadAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/account-employee-link-read.adapter"
+import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
-import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
+import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import * as links from "@/routes/company.account-employee-links"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function fixture() {
   const f = await createGovernanceTaskTestContext()
@@ -38,7 +40,11 @@ async function fixture() {
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (c, next) => {
     if (actor !== undefined) c.set("companyActor", actor)
-    c.set("companyClock", () => f.at)
+    c.set("now", () => f.at)
+    c.set("wallTime", () => Date.now())
+    c.set("uuid", () => crypto.randomUUID())
+    c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    c.set("companyClock", c.var.now)
     c.set("database", f.context.var.database)
     c.set("auditContext", f.context.var.auditContext)
     await next()
@@ -84,26 +90,28 @@ async function fixture() {
     (SELECT count(*) FROM company_account_employee_resource_bindings)) AS snapshot`)
       .first<string>("snapshot")
   const expectPresence = async (date: string, present: boolean) => {
-    const asOf = restoreCalendarDate(date)
-    const found = await new AccountEmployeeLinkReadAdapter(f.context).find({
+    const asOf = CalendarDateValue.restore(date)
+    const found = await new ReadAccountEmployeeLink(f.context).find({
       kind: "by_account",
-      accountId: restoreWorkforceId("system_account", person.accountId),
+      accountId: restoreOpaqueWorkforceId("system_account", person.accountId),
       asOf,
     })
     expect(found).toMatchObject({ ok: true, records: present ? [{ link: person }] : [] })
-    const directory = await new CompanyEmployeeDirectoryReadAdapter({
-      env: f.context.env,
-      asOf,
-    }).findForAccountIds([person.accountId])
+    const directory = await new CompanyEmployeeDirectoryReadAdapter(
+      createContext(f.database),
+    ).findForAccountIds([person.accountId], asOf)
     if (directory instanceof Error) throw directory
     expect(directory.map((entry) => entry.employee.id)).toEqual(present ? [person.employeeId] : [])
-    const snapshot = await new OrganizationWorkforceSnapshotAdapter(f.context).readAllSnapshot(asOf)
+    const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot(asOf)
     if (!snapshot.ok) throw snapshot.cause
     expect(
       snapshot.schedules.find((entry) => entry.employee.id === person.employeeId)?.accountLink,
     ).toEqual(
       present
-        ? { ...person, accountId: restoreWorkforceId("system_account", person.accountId) }
+        ? {
+            ...person,
+            accountId: restoreOpaqueWorkforceId("system_account", person.accountId),
+          }
         : null,
     )
     const published = await new RevisionFixture({ database: f.database }).findMany({
@@ -174,17 +182,19 @@ describe("Account対応の公開履歴と会社の参照", () => {
     await f.expectPresence("2030-07-31", true)
     await f.expectPresence("2030-08-01", false)
     await f.expectPresence("2030-09-01", true)
-    const before = new AccountEmployeeLinkReadAdapter({
+    const before = new ReadAccountEmployeeLink({
       ...f.context,
-      env: { ...f.context.env, NOW: "2030-07-31T14:59:59Z" },
+      env: f.context.env,
+      var: { ...f.context.var, now: () => new Date("2030-07-31T14:59:59Z") },
     })
-    const after = new AccountEmployeeLinkReadAdapter({
+    const after = new ReadAccountEmployeeLink({
       ...f.context,
-      env: { ...f.context.env, NOW: "2030-07-31T15:00:00Z" },
+      env: f.context.env,
+      var: { ...f.context.var, now: () => new Date("2030-07-31T15:00:00Z") },
     })
     const query = {
       kind: "by_account",
-      accountId: restoreWorkforceId("system_account", f.person.accountId),
+      accountId: restoreOpaqueWorkforceId("system_account", f.person.accountId),
     } satisfies Parameters<typeof before.find>[0]
     expect(await before.find(query)).toMatchObject({ records: [{ link: f.person }] })
     expect(await after.find(query)).toMatchObject({ records: [] })
@@ -257,7 +267,7 @@ describe("Account対応の公開履歴と会社の参照", () => {
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       revision: 1,
       state: "active",
-      effectiveFrom: restoreCalendarDate("2030-01-01"),
+      effectiveFrom: CalendarDateValue.restore("2030-01-01"),
       effectiveTo: null,
     } satisfies Omit<typeof f.resource, "type" | "id" | "attributes">
     await f.write([
@@ -315,10 +325,10 @@ describe("Account対応の公開履歴と会社の参照", () => {
     expect(Number((await f.post(next, "link:create", revision)).status)).toBe(200)
     expect(await f.persisted()).toBe(saved)
     expect(
-      await new CompanyEmployeeDirectoryReadAdapter({
-        env: f.context.env,
-        asOf: restoreCalendarDate("2030-01-01"),
-      }).findForAccountIds([zAccountId.parse("58dc1933-304b-4601-992a-beed89f1b842")]),
+      await new CompanyEmployeeDirectoryReadAdapter(createContext(f.database)).findForAccountIds(
+        [zAccountId.parse("58dc1933-304b-4601-992a-beed89f1b842")],
+        CalendarDateValue.restore("2030-01-01"),
+      ),
     ).toMatchObject([{ employee: { id: "7e872dde-51a8-4551-a45f-35639886d177" } }])
     for (const sql of [
       "UPDATE company_account_employee_resource_bindings SET account_id = 'account:changed'",

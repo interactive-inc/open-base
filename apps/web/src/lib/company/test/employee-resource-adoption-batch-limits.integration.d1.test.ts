@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, vi, test } from "vitest"
 import { z } from "zod"
@@ -7,7 +8,7 @@ import {
 } from "@/lib/company/test/employee-resource-adoption-batch.test-support"
 import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@open-base/core/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
+import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@open-base/core/company/workforce/lib/employee-resource-adoption-batch-limit"
 
 test("大きい確認履歴を複数SQLへ分けても最後の証跡失敗で全件取り消し、DBの文字列・bind上限内で再試行する", async () => {
   const context = await createEmployeeAdoptionBatchFixture(10, 95)
@@ -68,22 +69,24 @@ test("確認履歴の合計が上限を超える依頼は保存を始めず拒�
   // 8MBの確認履歴をローカルD1へ入れずに、同じSQLの合計判定を小さい上限で確かめる。
   const context = await createEmployeeAdoptionBatchFixture(3, 2)
   const input = await context.input()
-  const sources = await new EmployeeResourceAdoptionSnapshotAdapter(context.database).findMany(
-    context.employees.map((employee) => employee.employeeId),
-  )
+  const sources = await new EmployeeResourceAdoptionSnapshotAdapter(
+    createContext(context.database),
+  ).findMany(context.employees.map((employee) => employee.employeeId))
   if (sources instanceof Error) throw sources
   const total = sources.reduce(
-    (bytes, snapshot) => bytes + new TextEncoder().encode(snapshot.props.sourceJson).length,
+    (bytes, snapshot) => bytes + new TextEncoder().encode(snapshot.sourceJson).length,
     0,
   )
   const ids = context.employees.map((employee) => employee.employeeId)
   expect(
-    await new EmployeeResourceAdoptionSnapshotAdapter(context.database).findMany(ids, total),
+    await new EmployeeResourceAdoptionSnapshotAdapter(createContext(context.database)).findMany(
+      ids,
+      total,
+    ),
   ).toHaveLength(ids.length)
-  const tooLarge = await new EmployeeResourceAdoptionSnapshotAdapter(context.database).findMany(
-    ids,
-    total - 1,
-  )
+  const tooLarge = await new EmployeeResourceAdoptionSnapshotAdapter(
+    createContext(context.database),
+  ).findMany(ids, total - 1)
   expect(tooLarge).toBeInstanceOf(CompanyValidationError)
   expect((tooLarge as CompanyValidationError).code).toBe(
     "employee_resource_adoption_batch_too_large",
@@ -91,7 +94,7 @@ test("確認履歴の合計が上限を超える依頼は保存を始めず拒�
 
   const before = await context.state()
   // 実際の合計判定のSQLを、ここだけ小さい上限で動かす。
-  const adapter = new EmployeeResourceAdoptionSnapshotAdapter(context.database)
+  const adapter = new EmployeeResourceAdoptionSnapshotAdapter(createContext(context.database))
   // spyの前に束縛し、元の読取を呼ぶ。
   const read = adapter.findMany.bind(adapter)
   const limited = vi

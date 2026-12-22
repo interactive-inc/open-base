@@ -1,21 +1,22 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
+import { type Context, createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { Hono } from "hono"
 import { drizzle } from "drizzle-orm/d1"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
-import { DirectPersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { readCompanyEmploymentStartDates } from "@/lib/company/operations/read-company-employment-start-dates"
-import { ResolveLiveEmployeeAccessAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/resolve-live-employee-access.adapter"
-import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
+import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
+import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET as GET_ORGANIZATION_TREE } from "@/routes/company.organization-tree"
@@ -32,20 +33,20 @@ import { GET as GET_EMPLOYMENTS, POST as POST_EMPLOYMENTS } from "@/routes/compa
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))
   .sort()
   .map((file) => readFileSync(join(COMPANY_TEST_MIGRATIONS_DIR, file), "utf8"))
   .join("\n")
-const employeeId = restoreWorkforceId(
+const employeeId = restoreOpaqueWorkforceId(
   "employee",
-  deterministicCompanyId("test-employee", "resource"),
+  companyId.generateCompanyId("test-employee", "resource"),
 )
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
-const otherEmployeeId = restoreWorkforceId("employee", "956ba876-937f-459d-b143-0e2f29d25f74")
+const otherEmployeeId = restoreOpaqueWorkforceId("employee", "956ba876-937f-459d-b143-0e2f29d25f74")
 const actor = CompanyActorValue.restore({
   accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
   employeeId: otherEmployeeId,
@@ -82,7 +83,7 @@ const employee: Resource = {
 const employment: Resource = {
   ...person,
   type: "employment",
-  id: deterministicCompanyId("test-employment", "resource"),
+  id: companyId.generateCompanyId("test-employment", "resource"),
   attributes: { employeeId, status: "ACTIVE", employmentType: "FULL_TIME" },
 }
 
@@ -98,7 +99,11 @@ async function fixture(companyActor = actor) {
       clientIp: null,
       externalRequestId: null,
     })
-    c.set("companyClock", () => new Date(c.env.NOW ?? "2026-06-01T00:00:00Z"))
+    c.set("now", () => new Date(c.env.NOW ?? "2026-06-01T00:00:00Z"))
+    c.set("wallTime", () => Date.now())
+    c.set("uuid", () => crypto.randomUUID())
+    c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    c.set("companyClock", c.var.now)
     await next()
   })
   app.onError((error, c) => {
@@ -174,10 +179,10 @@ async function fixture(companyActor = actor) {
   const context = (now: string) => ({
     env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo", NOW: now },
   })
-  const lifecycleContext: CompanyContext = {
+  const lifecycleContext: Context = {
     env: context("2026-12-01T00:00:00Z").env,
     var: {
-      database: drizzle(database),
+      ...createContext(database, () => new Date("2026-12-01T00:00:00Z")).var,
       auditContext: {
         requestId: "00000000-0000-4000-8000-000000000001",
         clientName: "api",
@@ -193,12 +198,12 @@ async function fixture(companyActor = actor) {
     readOrganization: (path: string, date = "2026-06-01") =>
       app.request(path, {}, { ...context(`${date}T00:00:00Z`).env }),
     workforce: (date = "2026-06-01") =>
-      new OrganizationWorkforceSnapshotAdapter(lifecycleContext).readAllSnapshot(
-        restoreCalendarDate(date),
+      new ReadOrganizationWorkforceSnapshot(lifecycleContext).readAllSnapshot(
+        CalendarDateValue.restore(date),
       ),
     organization: (date = "2026-06-01") =>
       new ReadCanonicalOrganizationStateAdapter(lifecycleContext).readCanonicalOrganizationState(
-        restoreCalendarDate(date),
+        CalendarDateValue.restore(date),
       ),
     correctStart: (
       startsOn: string,
@@ -239,9 +244,15 @@ async function fixture(companyActor = actor) {
         { DB: database },
       ),
     directory: (now: string) =>
-      new CompanyEmployeeDirectoryReadAdapter(context(now)).findById(employeeId),
+      new CompanyEmployeeDirectoryReadAdapter({
+        ...lifecycleContext,
+        var: { ...lifecycleContext.var, now: () => new Date(now) },
+      }).findById(employeeId),
     access: (now: string) =>
-      new ResolveLiveEmployeeAccessAdapter(context(now)).resolveLiveEmployeeAccess(employeeId),
+      new ResolveLiveEmployeeAccess({
+        ...lifecycleContext,
+        var: { ...lifecycleContext.var, now: () => new Date(now) },
+      }).resolveLiveEmployeeAccess(employeeId),
     readEmployment: (date: string) =>
       app.request(
         `/company/employments?as_of=${date}`,
@@ -279,20 +290,23 @@ async function fixture(companyActor = actor) {
       if (employeeRevision === null || organizationRevision === null)
         throw new Error("missing lifecycle revision")
       await interleave.afterObserved?.()
-      return new DirectPersonnelActionAdapter({
-        ...lifecycleContext,
-        env: { ...lifecycleContext.env, DB: interleave.database ?? database },
-      }).apply({
+      return createDirectPersonnelAction(
+        {
+          ...lifecycleContext,
+          env: { ...lifecycleContext.env, DB: interleave.database ?? database },
+        },
+        [],
+      ).execute({
         session: {
           accountId: zAccountId.parse(actor.accountId),
-          employeeId: restoreWorkforceId("employee", "956ba876-937f-459d-b143-0e2f29d25f74"),
+          employeeId: restoreOpaqueWorkforceId("employee", "956ba876-937f-459d-b143-0e2f29d25f74"),
           hasPermission: (permission) => permission === "employee:lifecycle:apply",
         },
         employeeId,
         idempotencyKey: key,
         expectedEmployeeRevision: employeeRevision,
         expectedOrganizationRevision: organizationRevision,
-        input,
+        ...input,
       })
     },
     initialize: async () => {
@@ -316,7 +330,7 @@ async function registerOtherEmployee(f: Awaited<ReturnType<typeof fixture>>, rev
   }
   const otherEmployment = {
     ...employment,
-    id: deterministicCompanyId("test-employment", "other"),
+    id: companyId.generateCompanyId("test-employment", "other"),
     attributes: { ...employment.attributes, employeeId: otherEmployee.id },
   }
   for (const resource of [otherPerson, otherEmployee, otherEmployment]) {
@@ -724,7 +738,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         {
           kind: "leave_started",
           employeeCode: "RESOURCE-001",
-          eventOn: restoreCalendarDate("2026-07-01"),
+          eventOn: CalendarDateValue.restore("2026-07-01"),
         },
         "later-start:leave",
       ),
@@ -751,7 +765,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         {
           kind: "leave_started",
           employeeCode: "RESOURCE-001",
-          eventOn: restoreCalendarDate("2026-07-01"),
+          eventOn: CalendarDateValue.restore("2026-07-01"),
         },
         "earlier-start:leave",
       ),
@@ -789,7 +803,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     })
     expect(startsOn).toBeInstanceOf(Map)
     if (startsOn instanceof Error) throw startsOn
-    expect(startsOn.get(employment.id)).toBe(restoreCalendarDate("2025-12-01"))
+    expect(startsOn.get(employment.id)).toBe(CalendarDateValue.restore("2025-12-01"))
   })
 
   test("休職履歴がある雇用の開始日を後ろ倒ししても後続状態を保つ", async () => {
@@ -800,7 +814,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         {
           kind: "leave_started",
           employeeCode: "RESOURCE-001",
-          eventOn: restoreCalendarDate("2026-07-01"),
+          eventOn: CalendarDateValue.restore("2026-07-01"),
         },
         "existing:leave",
       ),
@@ -894,7 +908,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     const leave: PersonnelActionInput = {
       kind: "leave_started",
       employeeCode: "RESOURCE-001",
-      eventOn: restoreCalendarDate("2027-01-01"),
+      eventOn: CalendarDateValue.restore("2027-01-01"),
     }
     expect(await f.applyPersonnelAction(leave, "journal:leave")).toMatchObject({ replayed: false })
     expect(await (await f.readEmployment("2026-12-31")).json()).toMatchObject({
@@ -951,7 +965,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         {
           kind: "leave_started",
           employeeCode: "RESOURCE-001",
-          eventOn: restoreCalendarDate("2027-01-01"),
+          eventOn: CalendarDateValue.restore("2027-01-01"),
         },
         "journal:corrected-leave",
       ),
@@ -966,13 +980,13 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       await f.applyPersonnelAction(
         {
           kind: "corrected",
-          eventOn: restoreCalendarDate("2026-12-01"),
+          eventOn: CalendarDateValue.restore("2026-12-01"),
           correctsActionId: actionId,
           reason: "Correct the confirmed leave start",
           replacementAction: {
             kind: "leave_started",
             employeeCode: "RESOURCE-001",
-            eventOn: restoreCalendarDate("2027-01-15"),
+            eventOn: CalendarDateValue.restore("2027-01-15"),
           },
         },
         "journal:correct-leave",
@@ -983,7 +997,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         {
           kind: "returned",
           employeeCode: "RESOURCE-001",
-          eventOn: restoreCalendarDate("2027-02-01"),
+          eventOn: CalendarDateValue.restore("2027-02-01"),
         },
         "journal:return",
       ),
@@ -993,7 +1007,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         {
           kind: "retired",
           employeeCode: "RESOURCE-001",
-          retirementOn: restoreCalendarDate("2027-03-31"),
+          retirementOn: CalendarDateValue.restore("2027-03-31"),
         },
         "journal:retire",
       ),
@@ -1013,7 +1027,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
           kind: "rehire",
           employmentType: "PART_TIME",
           employeeCode: "RESOURCE-001",
-          eventOn: restoreCalendarDate("2027-06-01"),
+          eventOn: CalendarDateValue.restore("2027-06-01"),
         },
         "journal:rehire",
       ),
@@ -1198,7 +1212,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         {
           kind: "retired",
           employeeCode: "RESOURCE-001",
-          retirementOn: restoreCalendarDate("2026-03-31"),
+          retirementOn: CalendarDateValue.restore("2026-03-31"),
         },
         "type:retire",
       ),
@@ -1206,7 +1220,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     const input: PersonnelActionInput = {
       kind: "rehire",
       employeeCode: "RESOURCE-001",
-      eventOn: restoreCalendarDate("2026-05-01"),
+      eventOn: CalendarDateValue.restore("2026-05-01"),
       employmentType: "PART_TIME",
     }
     expect(await f.applyPersonnelAction(input, "type:rehire")).toMatchObject({
@@ -1245,7 +1259,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       await f.applyPersonnelAction(
         {
           kind: "corrected",
-          eventOn: restoreCalendarDate("2026-04-01"),
+          eventOn: CalendarDateValue.restore("2026-04-01"),
           correctsActionId: actionId,
           reason: "Correct confirmed contract",
           replacementAction: { ...input, employmentType: "FULL_TIME" },
@@ -1294,7 +1308,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     const leave: PersonnelActionInput = {
       kind: "leave_started",
       employeeCode: "RESOURCE-001",
-      eventOn: restoreCalendarDate("2027-01-01"),
+      eventOn: CalendarDateValue.restore("2027-01-01"),
     }
     expect(await f.applyPersonnelAction(leave, "journal:rollback")).toBeInstanceOf(Error)
     expect(await counts()).toEqual(before)
@@ -1310,7 +1324,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
   const leaveOnEmploymentEnd: PersonnelActionInput = {
     kind: "leave_started",
     employeeCode: "RESOURCE-001",
-    eventOn: restoreCalendarDate("2027-01-01"),
+    eventOn: CalendarDateValue.restore("2027-01-01"),
   }
   const shortenEmployment = (f: Awaited<ReturnType<typeof fixture>>) =>
     f.write({ ...employment, revision: 2, effectiveTo: "2027-01-01" }, 3)
@@ -1730,7 +1744,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     expect(
       (
         await f.write(
-          { ...employment, id: deterministicCompanyId("test-employment", "overlap") },
+          { ...employment, id: companyId.generateCompanyId("test-employment", "overlap") },
           3,
         )
       ).status,
@@ -1769,7 +1783,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         await f.write(
           {
             ...employment,
-            id: deterministicCompanyId("test-employment", "rehire"),
+            id: companyId.generateCompanyId("test-employment", "rehire"),
             effectiveFrom: "2026-05-01",
           },
           4,
@@ -1781,11 +1795,14 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       employment: { id: employment.id, status: "TERMINATED" },
     })
     expect(await f.directory("2026-05-01T00:00:00Z")).toMatchObject({
-      employment: { id: deterministicCompanyId("test-employment", "rehire"), status: "ACTIVE" },
+      employment: {
+        id: companyId.generateCompanyId("test-employment", "rehire"),
+        status: "ACTIVE",
+      },
     })
     const overlapping = {
       ...employment,
-      id: deterministicCompanyId("test-employment", "closed-overlap"),
+      id: companyId.generateCompanyId("test-employment", "closed-overlap"),
       effectiveFrom: "2026-03-01",
       effectiveTo: "2026-03-15",
     }
@@ -1804,7 +1821,10 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       employment: { id: employment.id, status: "ACTIVE" },
     })
     expect(await f.directory("2026-05-01T00:00:00Z")).toMatchObject({
-      employment: { id: deterministicCompanyId("test-employment", "rehire"), status: "ACTIVE" },
+      employment: {
+        id: companyId.generateCompanyId("test-employment", "rehire"),
+        status: "ACTIVE",
+      },
     })
   })
 

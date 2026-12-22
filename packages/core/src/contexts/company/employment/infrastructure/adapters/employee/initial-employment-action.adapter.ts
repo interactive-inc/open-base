@@ -1,11 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/personnel/lifecycle-changes"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 
 type Props = Readonly<{
   employeeId: string
@@ -24,8 +25,6 @@ export type InitialEmploymentAction = Readonly<{
   statements: ReadonlyArray<D1PreparedStatement>
 }>
 
-type Context = D1Database
-
 /**
  * 最初の雇用の発令（initial_state）と改訂番号だけを記録する。
  *
@@ -39,7 +38,7 @@ export class InitialEmploymentActionAdapter {
 
   async prepare(props: Props): Promise<InitialEmploymentAction | Error> {
     if (
-      !isCalendarDate(props.effectiveOn) ||
+      !CalendarDateValue.isValid(props.effectiveOn) ||
       !Number.isFinite(props.occurredAt.getTime()) ||
       props.operationId.length === 0 ||
       props.operationId.length > 128 ||
@@ -63,14 +62,14 @@ export class InitialEmploymentActionAdapter {
     if (summary instanceof Error) return summary
     const fingerprint = await ProposalDigestValue.create(summary)
     if (fingerprint instanceof Error) return fingerprint
-    const actionId = deterministicCompanyId("initial-employment", fingerprint.toString())
+    const actionId = companyId.generateCompanyId("initial-employment", fingerprint.toString())
     const recordedAt = Math.floor(props.occurredAt.getTime() / 1000)
 
     return {
       actionId,
       statements: [
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           lifecycleChanges.recordInitialAction({
             actionId,
             employeeId: props.employeeId,
@@ -82,9 +81,9 @@ export class InitialEmploymentActionAdapter {
             summaryJson: summary.toString(),
           }),
         ),
-        abortWhenPreviousStatementChangedNoRows(this.c),
+        abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           lifecycleChanges.initializeBootstrapRevision({
             employeeId: props.employeeId,
             updatedAt: recordedAt,

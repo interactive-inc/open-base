@@ -11,13 +11,13 @@ import {
   type EmployeeResourceAdoptionTerminationInput,
 } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-termination.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import type { EmployeeResourceAdoptionSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 
-type Context = Omit<EmployeeResourceAdoptionInput, "resources" | "reuseExistingHistory"> &
+type CorrectionDetails = Omit<EmployeeResourceAdoptionInput, "resources" | "reuseExistingHistory"> &
   Readonly<{ actorAccountId: string; recordedAt: number }>
 export type EmployeeResourceAdoptionConfirmation = Readonly<{
   command: EmployeeResourceAdoptionEntity
@@ -25,30 +25,40 @@ export type EmployeeResourceAdoptionConfirmation = Readonly<{
   heads: ReadonlyArray<ResourceRevisionInput>
   termination: EmployeeResourceAdoptionTerminationValue | null
 }>
+type Props = EmployeeResourceAdoptionConfirmation
 
 /** 確認済みの訂正を原履歴へ追記し、訂正後の全期間と台帳の一致を検査する。 */
 export class EmployeeResourceAdoptionCorrectionValue {
-  private constructor(readonly props: EmployeeResourceAdoptionConfirmation) {
+  readonly command
+  readonly corrections
+  readonly heads
+  readonly termination
+  private constructor(props: Props) {
+    this.command = props.command
+    this.corrections = props.corrections
+    this.heads = props.heads
+    this.termination = props.termination
     Object.freeze(this)
   }
 
   static create(
     snapshot: EmployeeResourceAdoptionSnapshotValue,
     input: Readonly<{
-      context: Context
+      context: CorrectionDetails
       corrections: ReadonlyArray<ResourceRevisionInput>
       terminationBoundaryCorrection?: EmployeeResourceAdoptionTerminationInput
     }>,
   ): EmployeeResourceAdoptionCorrectionValue | Error {
     if (input.corrections.length < 1 || input.corrections.length > 20) return this.invalid()
-    const source = snapshot.props.value.publicResources.map((resource) => ({
+    const source = snapshot.value.publicResources.map((resource) => ({
       organizationId: resource.organizationId,
       type: resource.type,
       id: resource.id,
       revision: resource.revision,
       state: resource.state,
-      effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
-      effectiveTo: resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+      effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
+      effectiveTo:
+        resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
       attributes: resource.attributes,
     }))
     const heads = new Map<string, ResourceRevisionInput>()
@@ -60,11 +70,11 @@ export class EmployeeResourceAdoptionCorrectionValue {
       )
     const expectedHeads = canonical([...heads.values()])
     const actualHeads = canonical(
-      snapshot.props.value.publicHeads.map((resource) => ({
+      snapshot.value.publicHeads.map((resource) => ({
         ...resource,
-        effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+        effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
-          resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+          resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
       })),
     )
     if (
@@ -92,7 +102,7 @@ export class EmployeeResourceAdoptionCorrectionValue {
     if (history.length > 100) return this.invalid()
     const effective = CompanyResourceEffectiveHistoryValue.create(history)
     if (effective instanceof Error) return this.invalid()
-    for (const employment of snapshot.props.value.employments) {
+    for (const employment of snapshot.value.employments) {
       const timeline = CompanyEmploymentResourceTimelineValue.create(
         history.filter(
           (resource) => resource.type === "employment" && resource.id === employment.id,
@@ -118,11 +128,11 @@ export class EmployeeResourceAdoptionCorrectionValue {
       input.terminationBoundaryCorrection === undefined
         ? null
         : EmployeeResourceAdoptionTerminationValue.create(
-            snapshot.props.value,
+            snapshot.value,
             input.terminationBoundaryCorrection,
           )
     if (termination instanceof Error) return termination
-    const error = command.validateFacts(termination?.props.source ?? snapshot.props.value)
+    const error = command.validateFacts(termination?.source ?? snapshot.value)
     if (error !== null) return error
     return new EmployeeResourceAdoptionCorrectionValue(
       Object.freeze({

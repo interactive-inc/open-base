@@ -1,4 +1,4 @@
-import { RegisterEmployee } from "@/api/http/employees/register-employee"
+import { RegisterEmployee } from "@/lib/company/operations/register-employee"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { ApplicationError } from "@open-base/core/lib/errors"
@@ -51,7 +51,9 @@ export const POST = factory.createHandlers(
     const action = await resolvePersonnelActionInput(context, wire, body.expected_company_revision)
     if (action instanceof CompanyOperationError) throw toCompanyHttpException(action)
     if (action.kind !== "hire") throw new BadRequestError("hire action is required")
-    const result = await new RegisterEmployee(context).execute({
+    const now = context.var.now()
+    const registerEmployee = RegisterEmployee.create(context, now)
+    const result = await registerEmployee.execute({
       action,
       expectedCompanyRevision: body.expected_company_revision,
       email: body.email,
@@ -59,7 +61,7 @@ export const POST = factory.createHandlers(
       oidcSubject: body.oidc_subject,
       roleKey: body.role,
       idempotencyKey,
-      now: context.var.now(),
+      now,
     })
     if (result instanceof ApplicationError) throw toHttpException(result)
     return context.json(

@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyEmploymentStartCorrectionValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const initial = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -11,8 +11,8 @@ const initial = {
   id: "employment:one",
   revision: 1,
   state: "active" as const,
-  effectiveFrom: restoreCalendarDate("2026-01-01"),
-  effectiveTo: restoreCalendarDate("2026-07-01"),
+  effectiveFrom: CalendarDateValue.restore("2026-01-01"),
+  effectiveTo: CalendarDateValue.restore("2026-07-01"),
   attributes: {
     employeeId: "9e174baf-3240-4253-9cba-16bc3e431cca",
     employmentType: "PART_TIME",
@@ -22,7 +22,7 @@ const initial = {
 const leave = {
   ...initial,
   revision: 2,
-  effectiveFrom: restoreCalendarDate("2026-07-01"),
+  effectiveFrom: CalendarDateValue.restore("2026-07-01"),
   effectiveTo: null,
   attributes: { ...initial.attributes, status: "ON_LEAVE" },
 }
@@ -32,7 +32,7 @@ function plan(startsOn: string, correctsRevision = 1) {
   return CompanyEmploymentStartCorrectionValue.create({
     history,
     correctsRevision,
-    startsOn: restoreCalendarDate(startsOn),
+    startsOn: CalendarDateValue.restore(startsOn),
     commandId: "correct:start",
     recordedAt: 1_000,
   })
@@ -91,13 +91,13 @@ test("開始日訂正は後続の契約更新と休職の属性を変更しな�
   const source = [
     {
       ...initial,
-      effectiveTo: restoreCalendarDate("2026-04-01"),
+      effectiveTo: CalendarDateValue.restore("2026-04-01"),
       attributes: { ...initial.attributes, contractTerm: fixedTerm },
     },
     {
       ...initial,
       revision: 2,
-      effectiveFrom: restoreCalendarDate("2026-04-01"),
+      effectiveFrom: CalendarDateValue.restore("2026-04-01"),
       attributes: { ...initial.attributes, contractTerm: indefinite },
     },
     {
@@ -109,7 +109,7 @@ test("開始日訂正は後続の契約更新と休職の属性を変更しな�
   const result = CompanyEmploymentStartCorrectionValue.create({
     history: source,
     correctsRevision: 1,
-    startsOn: restoreCalendarDate("2026-02-01"),
+    startsOn: CalendarDateValue.restore("2026-02-01"),
     commandId: "correct:contract-start",
     recordedAt: 1_000,
   })

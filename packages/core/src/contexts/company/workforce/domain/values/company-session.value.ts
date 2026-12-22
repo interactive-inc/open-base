@@ -1,6 +1,6 @@
-import type { EmploymentStatus } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { EmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 type Props = Readonly<{
   accountId: AccountId
@@ -12,31 +12,21 @@ type Props = Readonly<{
 
 /** 認証済みSystem AccountとCompany上の在籍・権限を結び付けた実行主体。 */
 export class CompanySessionValue {
-  constructor(private readonly props: Props) {
+  readonly accountId
+  readonly employeeId
+  readonly employmentStatus
+  readonly permissions
+  readonly roleKeys
+  constructor(props: Props) {
+    this.accountId = props.accountId
+    this.employeeId = props.employeeId
+    this.employmentStatus = props.employmentStatus
+    this.permissions = props.permissions
+    this.roleKeys = props.roleKeys
     Object.freeze(this)
   }
 
-  get accountId(): AccountId {
-    return this.props.accountId
-  }
-
-  get employeeId(): EmployeeId {
-    return this.props.employeeId
-  }
-
-  get employmentStatus(): EmploymentStatus {
-    return this.props.employmentStatus
-  }
-
-  get permissions(): ReadonlySet<string> {
-    return this.props.permissions
-  }
-
-  get roleKeys(): ReadonlyArray<string> {
-    return this.props.roleKeys
-  }
-
   hasPermission(permission: string): boolean {
-    return permission.length > 0 && this.props.permissions.has(permission)
+    return permission.length > 0 && this.permissions.has(permission)
   }
 }

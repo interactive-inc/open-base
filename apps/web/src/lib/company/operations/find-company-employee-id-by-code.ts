@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { companyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 
 /**
  * 従業員 code から従業員 ID を、従業員ごとの正本で引く公開境界。
@@ -22,7 +22,7 @@ export async function findCompanyEmployeeIdByCode(
 ): Promise<EmployeeId | null | Error> {
   const effectiveOn =
     input.asOf ??
-    resolveCompanyBusinessDate({
+    new ResolveCompanyBusinessDateService().resolve({
       now: input.now ?? new Date().toISOString(),
       timeZone: input.timeZone,
     })
@@ -30,12 +30,12 @@ export async function findCompanyEmployeeIdByCode(
   try {
     const rows = await toD1Statement(
       input.database,
-      sql`${companyEmployeeProfileSql(effectiveOn)}
+      sql`${new CompanyEmployeeProfileSql().execute(effectiveOn)}
          SELECT id FROM employee_profiles WHERE employee_code = ${input.employeeCode} LIMIT 2`,
     ).all<{ id: string }>()
     if (rows.results.length > 1) return new Error("Company employee code is ambiguous")
     const row = rows.results[0]
-    return row === undefined ? null : restoreWorkforceId("employee", row.id)
+    return row === undefined ? null : restoreOpaqueWorkforceId("employee", row.id)
   } catch (cause) {
     return cause instanceof Error ? cause : new Error("failed to find Company employee")
   }

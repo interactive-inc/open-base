@@ -1,9 +1,9 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { createEmployeeAdoptionFixture } from "@/lib/company/test/employee-resource-adoption.test-support"
 import { expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const path = "/company/workforce-connection-completions"
 
@@ -100,7 +100,7 @@ test("完了を記録した会社では、公開履歴へ未接続の従業員�
     {
       kind: "returned",
       employeeCode: "ADOPT-001",
-      eventOn: restoreCalendarDate("2026-08-20"),
+      eventOn: CalendarDateValue.restore("2026-08-20"),
     },
     "unconnected-return",
   )

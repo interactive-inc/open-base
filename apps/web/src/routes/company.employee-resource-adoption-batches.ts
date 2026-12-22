@@ -1,6 +1,6 @@
 import { ApplyEmployeeResourceAdoptionBatch } from "@open-base/core/company/workforce/application/employees/apply-employee-resource-adoption-batch"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { EmployeeResourceAdoptionBatchRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption-batch.repository"
 import {
   CompanyAuthenticationRequiredError,
@@ -9,16 +9,13 @@ import {
   CompanyHeadersInvalidError,
 } from "@/lib/company/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization service - Company管理者が確認した既存履歴を全員まとめて接続する
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
@@ -87,24 +84,25 @@ export const POST = factory.createHandlers(
     const actor = context.var.companyActor
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const body = context.req.valid("json")
-    const result = await new ApplyEmployeeResourceAdoptionBatch({
+    const employeeResourceAdoptionBatchRepository = new EmployeeResourceAdoptionBatchRepository(c)
+    const applyEmployeeResourceAdoptionBatch = new ApplyEmployeeResourceAdoptionBatch(c, {
       actor,
       now: context.var.companyClock?.() ?? new Date(),
-      repository: new EmployeeResourceAdoptionBatchRepository({
-        env: { DB: context.env.DB, COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE },
-      }),
-    }).execute({
+      employeeResourceAdoptionBatchRepository,
+    })
+    const result = await applyEmployeeResourceAdoptionBatch.execute({
       ...body,
       commandId: context.req.valid("header")["idempotency-key"],
-      observedOn: restoreCalendarDate(body.observedOn),
+      observedOn: CalendarDateValue.restore(body.observedOn),
       employees: body.employees.map((employee) => ({
         ...employee,
         corrections: employee.corrections?.map((resource) => ({
           ...resource,
-          effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+          effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
           effectiveTo:
-            resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+            resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
         })),
       })),
     })

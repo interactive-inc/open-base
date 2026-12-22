@@ -1,26 +1,37 @@
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 type Period = Readonly<{ startsOn: string; endsOn: string | null }>
-type Props = Readonly<{
+type CreateProps = Readonly<{
   histories: ReadonlyArray<ReadonlyArray<ResourceRevisionInput>>
   from: string
   through: string
 }>
+type Props = Readonly<{
+  joinCount: number
+  retireCount: number
+}>
 
 /** 確認済み雇用履歴の連続在籍を数え、兼務・契約更新を入退社として重複計上しない。 */
 export class CompanyEmploymentMovementsValue {
-  private constructor(
-    readonly joinCount: number,
-    readonly retireCount: number,
-  ) {
+  readonly joinCount: number
+  readonly retireCount: number
+  private constructor(props: Props) {
+    this.joinCount = props.joinCount
+    this.retireCount = props.retireCount
     Object.freeze(this)
   }
 
-  static create(props: Props): CompanyEmploymentMovementsValue | CompanyResourceValidationError {
-    if (!isCalendarDate(props.from) || !isCalendarDate(props.through) || props.from > props.through)
+  static create(
+    props: CreateProps,
+  ): CompanyEmploymentMovementsValue | CompanyResourceValidationError {
+    if (
+      !CalendarDateValue.isValid(props.from) ||
+      !CalendarDateValue.isValid(props.through) ||
+      props.from > props.through
+    )
       return new CompanyResourceValidationError("invalid_period")
     const periodsByEmployee = new Map<string, Period[]>()
     for (const history of props.histories) {
@@ -65,6 +76,6 @@ export class CompanyEmploymentMovementsValue {
         if (props.from <= retiredOn && retiredOn <= props.through) retireCount += 1
       }
     }
-    return new CompanyEmploymentMovementsValue(joinCount, retireCount)
+    return new CompanyEmploymentMovementsValue({ joinCount, retireCount })
   }
 }

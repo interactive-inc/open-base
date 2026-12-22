@@ -1,7 +1,7 @@
 import { OrganizationChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-change.repository"
-import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
 import {
   CompanySnapshotRevisionError,
@@ -25,21 +25,20 @@ import {
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 訂正の確認対象となる開始境界と、その元revisionを同じ会社版から返す。 */
 // @authorization service
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "header",
-    z.object({ "x-company-organization-id": z.literal(COMPANY_DEFAULT_ORGANIZATION_ID) }),
+    z.object({
+      "x-company-organization-id": z.literal(COMPANY_DEFAULT_ORGANIZATION_ID),
+    }),
     (validation) => {
       if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
     },
@@ -94,7 +93,7 @@ export const GET = factory.createHandlers(
 
 /** 確認済みの原資料から雇用開始日を訂正し、後続の在籍履歴を保全する。 */
 // @authorization service
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
@@ -141,6 +140,7 @@ export const POST = factory.createHandlers(
       throw new CompanyAccessDeniedError()
     const database = context.env.DB
     if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: database }, var: context.var }
     const headers = context.req.valid("header")
     const body = context.req.valid("json")
     const expectedRevision = Number(headers["if-match"].replace(/^W\//, "").replace(/^"|"$/g, ""))
@@ -154,7 +154,7 @@ export const POST = factory.createHandlers(
       employmentId: body.employmentId,
       expectedRevision,
       correctsRevision: body.correctsRevision,
-      startsOn: restoreCalendarDate(body.startsOn),
+      startsOn: CalendarDateValue.restore(body.startsOn),
       commandId: headers["idempotency-key"],
       recordedAt,
     })
@@ -163,15 +163,16 @@ export const POST = factory.createHandlers(
     if (planned instanceof CompanyResourceValidationError)
       throw new CompanyInvariantValidationError(planned.code, planned)
     if (planned instanceof Error) throw new CompanyReadUnavailableError(planned)
-    const result = await new ApplyOrganizationChange({
+    const organizationChangeRepository = new OrganizationChangeRepository(c)
+    const companyRevisionRepository = new OpenCompanyRevisions(c, {
+      writeGuard: context.var.companyResourceWriteGuard,
+    })
+    const applyOrganizationChange = new ApplyOrganizationChange(c, {
       actor,
-      repository: new OrganizationChangeRepository({
-        append: openCompanyRevisions({
-          database,
-          writeGuard: context.var.companyResourceWriteGuard,
-        }),
-      }),
-    }).execute({
+      organizationChangeRepository,
+      companyRevisionRepository,
+    })
+    const result = await applyOrganizationChange.execute({
       commandId: headers["idempotency-key"],
       expectedRevision,
       reason: body.reason,

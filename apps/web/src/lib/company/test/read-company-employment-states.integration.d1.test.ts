@@ -1,14 +1,14 @@
 import { expect, test } from "vitest"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { readCompanyEmploymentDirectory } from "@/lib/company/operations/read-company-employment-directory"
 import { readCompanyEmploymentStates } from "@/lib/company/operations/read-company-employment-states"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("雇用の在籍状態と雇用形態を雇用名簿と同じ Company 版で返す", async () => {
   const fixture = await createGovernanceTaskTestContext()
-  const effectiveOn = resolveCompanyBusinessDate({
+  const effectiveOn = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.at.toISOString(),
     timeZone: "Asia/Tokyo",
   })
@@ -45,7 +45,7 @@ test("雇用が始まる前の有効日と不正な組織では雇用を補完�
   const before = await readCompanyEmploymentStates({
     database: fixture.database,
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-    effectiveOn: restoreCalendarDate("1900-01-01"),
+    effectiveOn: CalendarDateValue.restore("1900-01-01"),
   })
   if (before instanceof Error) throw before
   expect(before.items).toEqual([])
@@ -54,7 +54,7 @@ test("雇用が始まる前の有効日と不正な組織では雇用を補完�
     await readCompanyEmploymentStates({
       database: fixture.database,
       organizationId: "",
-      effectiveOn: restoreCalendarDate("2026-01-01"),
+      effectiveOn: CalendarDateValue.restore("2026-01-01"),
     }),
   ).toBeInstanceOf(Error)
 })

@@ -1,6 +1,6 @@
 import type { EmployeeResourceAdoptionSnapshot } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { nextCalendarDate } from "@open-base/core/company/kernel/domain/definitions/next-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 export type EmployeeResourceAdoptionTerminationInput = Readonly<{
   employmentId: string
@@ -15,7 +15,15 @@ type Props = Readonly<{
 
 /** 退職日と既存の公開終了日で裏付けられた初期期間だけを翌日まで補正する。 */
 export class EmployeeResourceAdoptionTerminationValue {
-  private constructor(readonly props: Props) {
+  readonly source
+  readonly employment
+  readonly status
+  readonly previousActionId
+  private constructor(props: Props) {
+    this.source = props.source
+    this.employment = props.employment
+    this.status = props.status
+    this.previousActionId = props.previousActionId
     Object.freeze(this)
   }
 
@@ -28,6 +36,10 @@ export class EmployeeResourceAdoptionTerminationValue {
     const statuses = source.statusPeriods.filter(
       (row) => row.employmentPeriodId === input.employmentId,
     )
+    const terminationDate =
+      contract === undefined || contract.terminationDate === null
+        ? null
+        : CalendarDateValue.create(contract.terminationDate)
     const period = periods[0]
     const status = statuses[0]
     if (
@@ -36,7 +48,9 @@ export class EmployeeResourceAdoptionTerminationValue {
       contract === undefined ||
       contract.terminationDate === null ||
       contract.status !== "TERMINATED" ||
-      nextCalendarDate(contract.terminationDate) !== input.endsOn ||
+      terminationDate === null ||
+      terminationDate instanceof Error ||
+      terminationDate.next() !== input.endsOn ||
       periods.length !== 1 ||
       statuses.length !== 1 ||
       period === undefined ||

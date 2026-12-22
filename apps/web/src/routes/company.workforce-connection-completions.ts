@@ -10,16 +10,13 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - Company管理者だけが接続の状態と完了の記録を読む
-export const GET = factory.createHandlers(async (context) => {
+export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
   if (actor === undefined) throw new CompanyAuthenticationRequiredError()
   if (
@@ -29,13 +26,17 @@ export const GET = factory.createHandlers(async (context) => {
     throw new CompanyReadForbiddenError()
   const database = context.env.DB
   if (database === undefined) throw new CompanyDatabaseUnavailableError()
-  const status = await new WorkforceConnectionCompletionRepository(database).status()
+  const workforceConnectionCompletionRepository = new WorkforceConnectionCompletionRepository({
+    env: { ...context.env, DB: database },
+    var: context.var,
+  })
+  const status = await workforceConnectionCompletionRepository.status()
   if (status instanceof Error) throw new CompanyReadUnavailableError(status)
   return context.json(status)
 })
 
 // @authorization service - Company管理資格と全件の接続をapplicationとDBで再検査して一度だけ記録する
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,255}$/) }),
@@ -55,12 +56,15 @@ export const POST = factory.createHandlers(
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     const database = context.env.DB
     if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: database }, var: context.var }
     const clock = context.var.companyClock
-    const result = await new CompleteWorkforceConnection({
+    const workforceConnectionCompletionRepository = new WorkforceConnectionCompletionRepository(c)
+    const completeWorkforceConnection = new CompleteWorkforceConnection(c, {
       actor,
-      repository: new WorkforceConnectionCompletionRepository(database),
+      workforceConnectionCompletionRepository,
       now: clock === undefined ? new Date() : clock(),
-    }).execute({
+    })
+    const result = await completeWorkforceConnection.execute({
       commandId: context.req.valid("header")["idempotency-key"],
       reason: context.req.valid("json").reason,
     })

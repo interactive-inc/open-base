@@ -1,8 +1,8 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 const employeeId = restoreWorkforceId("employee", testLiteralId("employee:1"))
 
@@ -10,7 +10,7 @@ describe("WorkforceStateValue", () => {
   test("雇用前状態を配属のないイミュータブル値として復元する", () => {
     const state = WorkforceStateValue.restore({
       employeeId,
-      asOf: restoreCalendarDate("2026-01-01"),
+      asOf: CalendarDateValue.restore("2026-01-01"),
       status: "PRE_HIRE",
       employmentId: null,
       primaryAssignment: null,
@@ -25,7 +25,7 @@ describe("WorkforceStateValue", () => {
   })
 
   test("雇用がないのに配属を持つ状態を拒否する", () => {
-    const asOf = restoreCalendarDate("2026-01-01")
+    const asOf = CalendarDateValue.restore("2026-01-01")
     expect(
       WorkforceStateValue.restore({
         employeeId,

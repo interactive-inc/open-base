@@ -1,25 +1,26 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { createEmployeeAdoptionFixture } from "@/lib/company/test/employee-resource-adoption.test-support"
 import type { AdoptionResource } from "@/lib/company/test/employee-resource-adoption.test-support"
 import { prepareUnpublishedEmployment } from "@/lib/company/test/unpublished-employment.test-support"
 import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 
 /** 一括接続の追加従業員の ID。index は 1 から始まる。 */
 export function batchEmployeeId(index: number): string {
-  return deterministicCompanyId("test-employee", `batch-${index}`)
+  return companyId.generateCompanyId("test-employee", `batch-${index}`)
 }
 
 /** 一括接続の追加従業員の雇用 ID。 */
 export function batchEmploymentId(index: number): string {
-  return deterministicCompanyId("test-employment", `batch-${index}`)
+  return companyId.generateCompanyId("test-employment", `batch-${index}`)
 }
 
 /** 一括接続の追加従業員に対応する Account の ID。 */
 export function batchAccountId(index: number): string {
-  return deterministicCompanyId("test-account", `batch-${index}`)
+  return companyId.generateCompanyId("test-account", `batch-${index}`)
 }
 
 /** 状態の比較で一度に読む行数。長い確認履歴の行でも応答が大きくなりすぎない数にする。 */
@@ -40,8 +41,8 @@ export async function createEmployeeAdoptionBatchFixture(
     },
   ]
   for (const index of Array.from({ length: count - 1 }, (_, offset) => offset + 1)) {
-    const employeeId = restoreWorkforceId("employee", batchEmployeeId(index))
-    const employmentId = restoreWorkforceId("employment", batchEmploymentId(index))
+    const employeeId = restoreOpaqueWorkforceId("employee", batchEmployeeId(index))
+    const employmentId = restoreOpaqueWorkforceId("employment", batchEmploymentId(index))
     const accountId = batchAccountId(index)
     const officialName = `Person ${index}`
     const employeeCode = `BATCH-${index}`
@@ -74,11 +75,11 @@ export async function createEmployeeAdoptionBatchFixture(
     const initial = await prepareUnpublishedEmployment(context.database, {
       employeeId,
       employmentId,
-      effectiveOn: restoreCalendarDate("2020-01-01"),
+      effectiveOn: CalendarDateValue.restore("2020-01-01"),
       status: "active",
       occurredAt: new Date("2020-01-01T00:00:00Z"),
       actorAccountId: context.actor.accountId,
-      operationId: deterministicCompanyId("test-operation", `historical-${index}`),
+      operationId: companyId.generateCompanyId("test-operation", `historical-${index}`),
       reason: "Confirmed historical registration",
     })
     await context.database.batch([...initial])
@@ -184,7 +185,7 @@ export async function createEmployeeAdoptionBatchFixture(
     ),
   )
   for (const employee of employees) {
-    const resourceId = deterministicCompanyId("account-link", employee.employeeId)
+    const resourceId = companyId.generateCompanyId("account-link", employee.employeeId)
     await seedResource({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       type: "account-employee-link",
@@ -202,17 +203,17 @@ export async function createEmployeeAdoptionBatchFixture(
       .run()
   }
   const input = async () => {
-    const snapshots = await new EmployeeResourceAdoptionSnapshotAdapter(context.database).findMany(
-      employees.map((employee) => employee.employeeId),
-    )
+    const snapshots = await new EmployeeResourceAdoptionSnapshotAdapter(
+      createContext(context.database),
+    ).findMany(employees.map((employee) => employee.employeeId))
     if (snapshots instanceof Error) throw snapshots
     return {
-      expectedRevision: snapshots[0]!.props.value.organizationRevision!,
+      expectedRevision: snapshots[0]!.value.organizationRevision!,
       observedOn: "2026-09-07",
       reason: "Confirmed against personnel records",
       employees: snapshots.map((snapshot) => ({
-        employeeId: snapshot.props.value.employee.id,
-        snapshotDigest: snapshot.props.digest,
+        employeeId: snapshot.value.employee.id,
+        snapshotDigest: snapshot.digest,
       })),
     }
   }

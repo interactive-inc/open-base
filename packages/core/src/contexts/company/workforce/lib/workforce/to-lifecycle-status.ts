@@ -1,5 +1,5 @@
-import type { EmploymentStatus } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
-import type { LifecycleEmployeeStatus } from "@open-base/core/company/workforce/domain/definitions/lifecycle-employee-status.definition"
+import type { EmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
+import type { LifecycleEmployeeStatus } from "@open-base/core/company/workforce/lib/lifecycle-employee-status"
 
 /** 共通Workforceの在籍状態を既存APIの語彙へ変換する。 */
 export function toLifecycleStatus(status: EmploymentStatus): LifecycleEmployeeStatus {

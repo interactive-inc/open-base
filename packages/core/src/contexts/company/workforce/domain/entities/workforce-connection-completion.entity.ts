@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schema = z
   .object({
@@ -19,7 +19,18 @@ export type WorkforceConnectionCompletionInput = Pick<Props, "commandId" | "reas
  * 接続の完了は推測せず、この宣言があるときだけ未接続の従業員への発令を拒否へ切り替える。
  */
 export class WorkforceConnectionCompletionEntity {
-  private constructor(readonly props: Props) {
+  readonly organizationId
+  readonly commandId
+  readonly actorAccountId
+  readonly reason
+  readonly recordedAt
+
+  private constructor(props: Props) {
+    this.organizationId = props.organizationId
+    this.commandId = props.commandId
+    this.actorAccountId = props.actorAccountId
+    this.reason = props.reason
+    this.recordedAt = props.recordedAt
     Object.freeze(this)
   }
 

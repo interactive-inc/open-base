@@ -1,9 +1,10 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
-  employmentStatuses,
   type EmploymentStatus,
-} from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
+  employmentStatuses,
+} from "@open-base/core/company/employment/lib/employment-status"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 export type CompanyEmploymentsByEmployee = Readonly<{
@@ -33,9 +34,7 @@ export async function readCompanyEmploymentsByEmployee(
     return new Error("Invalid Company employee employment query")
   }
 
-  const result = await openCompanyResources({
-    database: input.database,
-  }).findMany({
+  const result = await new ReadCompanyResources(createContext(input.database)).findMany({
     organizationId: input.organizationId,
     types: ["employment"],
     employmentEmployeeIds: employeeIds,

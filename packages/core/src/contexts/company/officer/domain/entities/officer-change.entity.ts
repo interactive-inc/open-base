@@ -4,11 +4,13 @@ import {
 } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { validateOfficerTerm } from "@open-base/core/company/officer/domain/policies/validate-officer-term.policy"
+import { OfficerTermValue } from "@open-base/core/company/officer/domain/values/officer-term.value"
 
 export type OfficerChangeAction = "register" | "revise" | "void"
 
 const changeAction = { register: "create", revise: "update", void: "delete" } as const
+
+type Props = Readonly<{ entry: CompanyChangeValue }>
 
 /**
  * 役員等の任期の版を一つの会社版にまとめた変更。書けるのは `officer:write` を持つ主体だけで、会社の変更資格や
@@ -19,10 +21,10 @@ export class OfficerChangeEntity {
   readonly commandId: string
   readonly organizationId: string
 
-  private constructor(entry: CompanyChangeValue) {
-    this.#entry = entry
-    this.commandId = entry.commandId
-    this.organizationId = entry.organizationId
+  private constructor(props: Props) {
+    this.#entry = props.entry
+    this.commandId = props.entry.commandId
+    this.organizationId = props.entry.organizationId
     Object.freeze(this)
   }
 
@@ -49,9 +51,9 @@ export class OfficerChangeEntity {
     if (action === "register" && command.corrections.length > 0)
       return new CompanyResourceValidationError("invalid_change")
     for (const resource of command.resources) {
-      const invalid = validateOfficerTerm(resource)
+      const invalid = OfficerTermValue.validate(resource)
       if (invalid !== null) return invalid
     }
-    return new OfficerChangeEntity(command)
+    return new OfficerChangeEntity({ entry: command })
   }
 }

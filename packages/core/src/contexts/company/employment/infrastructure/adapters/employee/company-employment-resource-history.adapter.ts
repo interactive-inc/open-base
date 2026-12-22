@@ -1,11 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
 
-const date = z.string().refine(isCalendarDate)
-type Context = D1Database
+const date = z.string().refine(CalendarDateValue.isValid)
+
 export type CompanyEmploymentResourceHistoryEntry = ResourceRevisionInput &
   Readonly<{ correctsRevision: number | null }>
 
@@ -19,7 +20,7 @@ export class CompanyEmploymentResourceHistoryAdapter {
     resource: Readonly<{ organizationId: string; id: string }>,
   ): Promise<ReadonlyArray<CompanyEmploymentResourceHistoryEntry> | Error> {
     const rows = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT revision, state, effective_from, effective_to, attributes_json, corrects_revision
       FROM company_resource_revisions WHERE organization_id = ${resource.organizationId} AND resource_type = 'employment' AND resource_id = ${resource.id}
       ORDER BY revision`,
@@ -74,7 +75,7 @@ export class CompanyEmploymentResourceHistoryAdapter {
       return new Error("invalid employment history query")
     }
     const rows = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json, corrects_revision
       FROM company_resource_revisions
       WHERE organization_id = ${input.organizationId} AND resource_type = 'employment'

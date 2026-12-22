@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmploymentType } from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"

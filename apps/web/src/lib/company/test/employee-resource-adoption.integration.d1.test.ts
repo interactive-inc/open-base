@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
@@ -7,8 +8,8 @@ import {
 } from "@/lib/company/test/employee-resource-adoption.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const counts = (database: D1Database) =>
   database
@@ -120,7 +121,11 @@ describe("existing employee resource adoption", () => {
     expect(phone.status).toBe(200)
     expect(
       await f.personnel(
-        { kind: "returned", employeeCode: "ADOPT-001", eventOn: restoreCalendarDate("2026-09-07") },
+        {
+          kind: "returned",
+          employeeCode: "ADOPT-001",
+          eventOn: CalendarDateValue.restore("2026-09-07"),
+        },
         "adopted-resume",
       ),
     ).toMatchObject({ replayed: false })
@@ -129,7 +134,7 @@ describe("existing employee resource adoption", () => {
         {
           kind: "retired",
           employeeCode: "ADOPT-001",
-          retirementOn: restoreCalendarDate("2026-09-30"),
+          retirementOn: CalendarDateValue.restore("2026-09-30"),
         },
         "adopted-retire",
       ),
@@ -139,7 +144,7 @@ describe("existing employee resource adoption", () => {
         {
           kind: "rehire",
           employeeCode: "ADOPT-001",
-          eventOn: restoreCalendarDate("2026-11-01"),
+          eventOn: CalendarDateValue.restore("2026-11-01"),
           employmentType: "FULL_TIME",
         },
         "adopted-rehire",
@@ -329,12 +334,12 @@ describe("existing employee resource adoption", () => {
       `INSERT INTO company_employees (id, official_name, employee_code, created_at, updated_at) VALUES ('1953cffc-119b-42c7-bbab-82c56499e4ac', 'Other', 'OTHER', 0, 0);
       INSERT INTO company_employment_period_versions (period_id, revision, employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at) SELECT period_id, revision + 1, '1953cffc-119b-42c7-bbab-82c56499e4ac', starts_on, ends_on, is_void, recorded_by_action_id, recorded_at FROM company_employment_period_versions LIMIT 1;`,
     )
-    const snapshot = await new EmployeeResourceAdoptionSnapshotAdapter(f.database).find(
-      adoptionEmployeeId,
-    )
+    const snapshot = await new EmployeeResourceAdoptionSnapshotAdapter(
+      createContext(f.database),
+    ).find(adoptionEmployeeId)
     if (snapshot === null || snapshot instanceof Error) throw new Error("missing snapshot")
     expect(
-      snapshot.props.value.employmentPeriods.some(
+      snapshot.value.employmentPeriods.some(
         (r) => r.employeeId === "1953cffc-119b-42c7-bbab-82c56499e4ac",
       ),
     ).toBe(true)
@@ -368,7 +373,7 @@ describe("existing employee resource adoption", () => {
         {
           kind: "retired",
           employeeCode: "ADOPT-001",
-          retirementOn: restoreCalendarDate("2026-08-31"),
+          retirementOn: CalendarDateValue.restore("2026-08-31"),
         },
         "legacy-retired",
       ),

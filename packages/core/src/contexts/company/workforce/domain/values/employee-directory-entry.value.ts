@@ -1,0 +1,21 @@
+import type { EmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
+import type { EmployeeId, EmploymentId } from "@open-base/core/company/kernel/lib/workforce-id"
+
+/** Companyが所有するEmployeeと、現在の雇用・主務所属を合成した読取りモデル。 */
+export type CompanyEmployeeDirectoryEntry = Readonly<{
+  id: EmployeeId
+  officialName: string
+  employeeCode: string | null
+  email: string | null
+  phone: string | null
+  employment: Readonly<{
+    id: EmploymentId
+    status: EmploymentStatus
+  }> | null
+  primaryAssignment: Readonly<{
+    organizationUnitId: string
+    organizationUnitCode: string
+    organizationUnitName: string
+    positionTitle: string | null
+  }> | null
+}>

@@ -1,37 +1,43 @@
-import {
-  WorkforceConnectionCompletionEntity,
-  type WorkforceConnectionCompletionInput,
-} from "@open-base/core/company/workforce/domain/entities/workforce-connection-completion.entity"
+import type { WorkforceConnectionCompletionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/workforce-connection-completion.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { WorkforceConnectionCompletionEntity } from "@open-base/core/company/workforce/domain/entities/workforce-connection-completion.entity"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { WorkforceConnectionCompletionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/workforce-connection-completion.repository"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-type Context = Readonly<{
+type Deps = Readonly<{
   actor: CompanyActorValue
-  repository: WorkforceConnectionCompletionRepository
+  workforceConnectionCompletionRepository: WorkforceConnectionCompletionRepository
   now: Date
+}>
+
+type Props = Readonly<{
+  reason: string
+  commandId: string
 }>
 
 /** 全件の接続を確かめた会社管理者が、接続の完了を一度だけ記録する。 */
 export class CompleteWorkforceConnection {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async execute(input: WorkforceConnectionCompletionInput) {
+  async execute(props: Props) {
     if (
-      !this.c.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      !this.c.actor.hasCapability("company:admin")
+      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !this.deps.actor.hasCapability("company:admin")
     )
       return new CompanyForbiddenError()
     const completion = WorkforceConnectionCompletionEntity.create({
-      ...input,
+      ...props,
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-      actorAccountId: this.c.actor.accountId,
-      recordedAt: this.c.now.getTime(),
+      actorAccountId: this.deps.actor.accountId,
+      recordedAt: this.deps.now.getTime(),
     })
     if (completion instanceof Error) return completion
-    return this.c.repository.complete(completion)
+    return this.deps.workforceConnectionCompletionRepository.complete(completion)
   }
 }

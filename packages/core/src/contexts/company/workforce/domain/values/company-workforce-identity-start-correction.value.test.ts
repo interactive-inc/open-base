@@ -1,8 +1,8 @@
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyWorkforceIdentityStartCorrectionValue } from "@open-base/core/company/workforce/domain/values/company-workforce-identity-start-correction.value"
 import { describe, expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const initial: ResourceRevisionInput = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -10,7 +10,7 @@ const initial: ResourceRevisionInput = {
   id: "employee:one",
   revision: 1,
   state: "active",
-  effectiveFrom: restoreCalendarDate("2020-07-01"),
+  effectiveFrom: CalendarDateValue.restore("2020-07-01"),
   effectiveTo: null,
   attributes: { personId: "person:one", employeeCode: "E001" },
 }
@@ -19,7 +19,7 @@ describe("Person / Employee の開始期間の訂正", () => {
   test("元の資源を消さず、早い開始日と現在の資源を同じ変更で保つ", () => {
     const result = CompanyWorkforceIdentityStartCorrectionValue.create(
       [initial],
-      restoreCalendarDate("2020-06-01"),
+      CalendarDateValue.restore("2020-06-01"),
     )
     expect(result).not.toBeInstanceOf(Error)
     if (result instanceof Error) return
@@ -35,12 +35,12 @@ describe("Person / Employee の開始期間の訂正", () => {
     const later: ResourceRevisionInput = {
       ...initial,
       revision: 2,
-      effectiveFrom: restoreCalendarDate("2024-01-01"),
+      effectiveFrom: CalendarDateValue.restore("2024-01-01"),
       attributes: { ...initial.attributes, employeeCode: "E002" },
     }
     const result = CompanyWorkforceIdentityStartCorrectionValue.create(
       [initial, later],
-      restoreCalendarDate("2020-06-01"),
+      CalendarDateValue.restore("2020-06-01"),
     )
     expect(result).not.toBeInstanceOf(Error)
     if (result instanceof Error) return
@@ -54,7 +54,7 @@ describe("Person / Employee の開始期間の訂正", () => {
   test("既に期間が含まれるときは訂正を増やさない", () => {
     const result = CompanyWorkforceIdentityStartCorrectionValue.create(
       [initial],
-      restoreCalendarDate("2020-08-01"),
+      CalendarDateValue.restore("2020-08-01"),
     )
     expect(result).toMatchObject({ resources: [], corrections: [] })
   })

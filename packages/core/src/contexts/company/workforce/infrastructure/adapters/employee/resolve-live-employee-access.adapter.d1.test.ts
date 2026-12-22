@@ -1,15 +1,17 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { ResolveLiveEmployeeAccessAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/resolve-live-employee-access.adapter"
-import { createEmployeeEmploymentTestDatabase } from "@open-base/core/company/employment/infrastructure/adapters/employee/lib/create-employee-employment-test-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
+import { createEmployeeEmploymentTestDatabase } from "@open-base/core/company/employment/test/create-employee-employment-test-database.test-support"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const employeeId = restoreWorkforceId("employee", "employee:1")
+const employeeId = restoreOpaqueWorkforceId("employee", "employee:1")
 
 function resolve(database: D1Database, now: string, timeZone: string | undefined = "Asia/Tokyo") {
-  return new ResolveLiveEmployeeAccessAdapter({
-    env: { DB: database, NOW: now, COMPANY_TIME_ZONE: timeZone },
+  return new ResolveLiveEmployeeAccess({
+    ...createContext(database, () => new Date(now)),
+    env: { DB: database, COMPANY_TIME_ZONE: timeZone },
   }).resolveLiveEmployeeAccess(employeeId)
 }
 
@@ -25,10 +27,11 @@ describe("Companyの在籍期間に基づくアクセス判定", () => {
       INSERT INTO company_employment_period_versions VALUES ('employment:2', 1, 'employee:2', '2026-01-01', NULL, 0);
       INSERT INTO company_employee_status_period_versions VALUES ('status:2', 1, 'employment:2', 'employee:2', 'leave', '2026-01-01', NULL, 0);
     `)
-    const second = restoreWorkforceId("employee", "employee:2")
-    const missing = restoreWorkforceId("employee", "employee:missing")
-    const adapter = new ResolveLiveEmployeeAccessAdapter({
-      env: { DB: database, NOW: "2026-08-01T00:00:00Z", COMPANY_TIME_ZONE: "UTC" },
+    const second = restoreOpaqueWorkforceId("employee", "employee:2")
+    const missing = restoreOpaqueWorkforceId("employee", "employee:missing")
+    const adapter = new ResolveLiveEmployeeAccess({
+      ...createContext(database, () => new Date("2026-08-01T00:00:00Z")),
+      env: { DB: database, COMPANY_TIME_ZONE: "UTC" },
     })
     const result = await adapter.resolveMany([employeeId, second, employeeId, missing])
     if (result instanceof Error) throw result

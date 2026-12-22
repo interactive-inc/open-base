@@ -8,7 +8,7 @@ import {
   createEmployeeAdoptionBatchFixture,
 } from "@/lib/company/test/employee-resource-adoption-batch.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("全Account対応が接続済みである制約を保ち、台帳と公開履歴を変えず全員を一度で接続する", async () => {
   const context = await createEmployeeAdoptionBatchFixture()
@@ -173,7 +173,10 @@ test("再送も現在のCompany管理資格を要求する", async () => {
   const accesses: ReadonlyArray<
     Pick<Parameters<typeof CompanyActorValue.restore>[0], "organizationIds" | "capabilities">
   > = [
-    { organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID], capabilities: ["company:read"] },
+    {
+      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      capabilities: ["company:read"],
+    },
     { organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"], capabilities: ["company:admin"] },
   ]
   for (const access of accesses) {

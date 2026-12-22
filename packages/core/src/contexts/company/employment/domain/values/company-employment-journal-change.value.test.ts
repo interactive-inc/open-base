@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest"
 import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-journal-change.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const employeeId = restoreWorkforceId("employee", "employee:journal")
-const employmentId = restoreWorkforceId("employment", "employment:journal")
+const employeeId = restoreOpaqueWorkforceId("employee", "employee:journal")
+const employmentId = restoreOpaqueWorkforceId("employment", "employment:journal")
 const attributes = { employeeId, employmentType: "PART_TIME", status: "ACTIVE" }
 const base = {
   periodId: employmentId,
@@ -33,7 +33,7 @@ function initial() {
     id: employmentId,
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate(base.startsOn),
+    effectiveFrom: CalendarDateValue.restore(base.startsOn),
     effectiveTo: null,
     attributes,
   })
@@ -125,7 +125,7 @@ describe("期間訂正から公開雇用の追記を作る", () => {
       {
         ...initial().toProps(),
         revision: 2,
-        effectiveFrom: restoreCalendarDate("2026-07-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-07-01"),
         attributes: { ...attributes, status: "ON_LEAVE" },
       },
     ]
@@ -157,11 +157,11 @@ describe("期間訂正から公開雇用の追記を作る", () => {
   })
   test("元の開始revisionを訂正しても既存の休職までの在籍期間を失わない", () => {
     const history = [
-      { ...initial().toProps(), effectiveTo: restoreCalendarDate("2026-07-01") },
+      { ...initial().toProps(), effectiveTo: CalendarDateValue.restore("2026-07-01") },
       {
         ...initial().toProps(),
         revision: 2,
-        effectiveFrom: restoreCalendarDate("2026-07-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-07-01"),
         attributes: { ...attributes, status: "ON_LEAVE" },
       },
     ]
@@ -203,11 +203,11 @@ describe("期間訂正から公開雇用の追記を作る", () => {
   })
   test("開始日を後ろへ訂正しても既存の休職と雇用区分を維持する", () => {
     const history = [
-      { ...initial().toProps(), effectiveTo: restoreCalendarDate("2026-07-01") },
+      { ...initial().toProps(), effectiveTo: CalendarDateValue.restore("2026-07-01") },
       {
         ...initial().toProps(),
         revision: 2,
-        effectiveFrom: restoreCalendarDate("2026-07-01"),
+        effectiveFrom: CalendarDateValue.restore("2026-07-01"),
         attributes: { ...attributes, status: "ON_LEAVE" },
       },
     ]
@@ -256,7 +256,9 @@ describe("期間訂正から公開雇用の追記を作る", () => {
     ).toBeInstanceOf(Error)
     expect(
       changes({
-        statuses: [{ ...status, employeeId: restoreWorkforceId("employee", "employee:other") }],
+        statuses: [
+          { ...status, employeeId: restoreOpaqueWorkforceId("employee", "employee:other") },
+        ],
       }),
     ).toBeInstanceOf(Error)
   })

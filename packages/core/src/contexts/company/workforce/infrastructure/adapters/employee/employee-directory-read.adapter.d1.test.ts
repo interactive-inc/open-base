@@ -1,22 +1,24 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { drizzle } from "drizzle-orm/d1"
 import { employments } from "@open-base/core/database/schema/company/employment/employment"
 import { alias } from "drizzle-orm/sqlite-core"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { describe, expect, vi, test } from "vitest"
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
-import { createEmployeeEmploymentTestDatabase } from "@open-base/core/company/employment/infrastructure/adapters/employee/lib/create-employee-employment-test-database.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { createEmployeeEmploymentTestDatabase } from "@open-base/core/company/employment/test/create-employee-employment-test-database.test-support"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { testAccountId } from "@system/test/system-test-id.test-support"
 
 const legacyAccount = testAccountId("account:legacy")
 
 function directory(database: D1Database, now: string) {
   return new CompanyEmployeeDirectoryReadAdapter({
-    env: { DB: database, NOW: now, COMPANY_TIME_ZONE: "Asia/Tokyo" },
+    ...createContext(database, () => new Date(now)),
+    env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
   })
 }
 
@@ -112,7 +114,7 @@ describe("氏名・雇用区分の時点参照", () => {
       status: "ACTIVE" | "TERMINATED"
     }>) {
       const state = CompanyEmployeeDirectoryReadAdapter.employmentStateTable({
-        asOf: restoreCalendarDate(scenario.date),
+        asOf: CalendarDateValue.restore(scenario.date),
         alias: "scheduled_employment_state",
       })
       expect(
@@ -225,7 +227,7 @@ describe("雇用状態の派生表", () => {
     )
     const selected = alias(employments, "filtered_employment")
     const state = CompanyEmployeeDirectoryReadAdapter.employmentStateTable({
-      asOf: restoreCalendarDate("2026-08-01"),
+      asOf: CalendarDateValue.restore("2026-08-01"),
       alias: "filtered_employment_state",
     })
     const filtered = (where: ReturnType<typeof state.isEmploymentType>) =>
@@ -270,7 +272,7 @@ describe("雇用状態の派生表", () => {
     ]) {
       const database = await attributeDatabase(scenario.additional)
       const state = CompanyEmployeeDirectoryReadAdapter.employmentStateTable({
-        asOf: restoreCalendarDate(scenario.date),
+        asOf: CalendarDateValue.restore(scenario.date),
         alias: "filtered_employment_state",
       })
       const count = async (where: ReturnType<typeof state.isEmploymentType>) =>
@@ -378,7 +380,7 @@ describe("Company directoryの在籍時点", () => {
   test("公開履歴に未接続の従業員が残る場合は一覧・単体・一括・Account参照を同じ読取の中で拒否する", async () => {
     const database = await createEmployeeEmploymentTestDatabase(publicAccountLinkSchema, false)
     const reader = directory(database, "2026-09-01T00:00:00Z")
-    const employeeId = restoreWorkforceId("employee", "employee:1")
+    const employeeId = restoreOpaqueWorkforceId("employee", "employee:1")
     const batch = vi.spyOn(database, "batch")
     const prepare = vi.spyOn(database, "prepare")
     for (const read of [
@@ -407,14 +409,13 @@ describe("Company directoryの在籍時点", () => {
         ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:200', 1, 'active', '2026-01-01', NULL, '{"officialName":"Another Person"}'),
         ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee', 'employee:200', 1, 'active', '2026-01-01', NULL, '{"personId":"person:200","employeeCode":null}');
     `)
-    const employeeId = restoreWorkforceId("employee", "employee:1")
+    const employeeId = restoreOpaqueWorkforceId("employee", "employee:1")
     const ids = Array.from({ length: 201 }, (_, index) =>
-      restoreWorkforceId("employee", `employee:${index}`),
+      restoreOpaqueWorkforceId("employee", `employee:${index}`),
     )
-    const result = await new CompanyEmployeeDirectoryReadAdapter({
-      env: { DB: database, NOW: "2026-12-01T00:00:00Z", COMPANY_TIME_ZONE: "Asia/Tokyo" },
-      asOf: restoreCalendarDate("2026-09-01"),
-    }).findForEmployeeIds([...ids, employeeId])
+    const result = await new CompanyEmployeeDirectoryReadAdapter(
+      createContext(database),
+    ).findForEmployeeIds([...ids, employeeId], CalendarDateValue.restore("2026-09-01"))
     expect(result).toMatchObject([
       { id: employeeId, employment: { status: "ACTIVE" } },
       { id: "employee:200", employment: null },
@@ -478,7 +479,7 @@ describe("Company directoryの在籍時点", () => {
       )
     try {
       const ids = Array.from({ length: 100 }, (_, index) =>
-        restoreWorkforceId("employee", testDerivedId("employee", index)),
+        restoreOpaqueWorkforceId("employee", testDerivedId("employee", index)),
       )
       expect(
         await directory(database, "2026-09-01T00:00:00Z").findForEmployeeIds(ids),
@@ -660,16 +661,24 @@ describe("Company directoryの在籍時点", () => {
 })
 
 function employeeNamesReader(
-  props: Omit<Parameters<typeof CompanyEmployeeDirectoryReadAdapter.findNames>[0], "employeeIds">,
+  props: Omit<
+    Parameters<typeof CompanyEmployeeDirectoryReadAdapter.findNames>[0],
+    "employeeIds" | "database"
+  > & { database: D1Database | ReturnType<typeof drizzle> },
 ) {
   return {
     findForEmployeeIds: (
-      employeeIds: ReadonlyArray<ReturnType<typeof restoreWorkforceId<"employee">>>,
-    ) => CompanyEmployeeDirectoryReadAdapter.findNames({ ...props, employeeIds }),
+      employeeIds: ReadonlyArray<ReturnType<typeof restoreOpaqueWorkforceId<"employee">>>,
+    ) =>
+      CompanyEmployeeDirectoryReadAdapter.findNames({
+        ...props,
+        database: "prepare" in props.database ? drizzle(props.database) : props.database,
+        employeeIds,
+      }),
   }
 }
 
-const employeeId = restoreWorkforceId("employee", "employee:1")
+const employeeId = restoreOpaqueWorkforceId("employee", "employee:1")
 const history = `
   UPDATE company_employees SET official_name = 'Future Person';
   INSERT INTO company_workforce_resource_bindings VALUES
@@ -737,7 +746,7 @@ describe("Company従業員名の期間参照", () => {
   test("未接続の従業員名は旧台帳で補わず、201件の参照を拒否する", async () => {
     const database = await createEmployeeEmploymentTestDatabase("", false)
     const ids = Array.from({ length: 201 }, (_, index) =>
-      restoreWorkforceId("employee", `employee:${index}`),
+      restoreOpaqueWorkforceId("employee", `employee:${index}`),
     )
     const names = await employeeNamesReader({
       database,

@@ -1,7 +1,8 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { z } from "zod"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeFeedRepository } from "@open-base/core/company/revision/infrastructure/repositories/core/company-change-feed.repository"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
@@ -36,7 +37,7 @@ test("個別雇用APIも契約を保存し、履歴保存の失敗を全取消�
   const snapshot = await new RevisionFixture({ database: f.database }).findMany({
     organizationId: f.employment.organizationId,
     organizationRevision: await f.companyRevision(),
-    effectiveOn: restoreCalendarDate("2030-06-01"),
+    effectiveOn: CalendarDateValue.restore("2030-06-01"),
     types: ["employment"],
     ids: [f.employment.id],
   })
@@ -90,12 +91,12 @@ test("休職・復職と将来の契約更新を同じ雇用履歴に保持す�
     {
       kind: "leave_started" as const,
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-07-01"),
+      eventOn: CalendarDateValue.restore("2030-07-01"),
     },
     {
       kind: "returned" as const,
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-08-01"),
+      eventOn: CalendarDateValue.restore("2030-08-01"),
     },
   ]) {
     const applied = await f.personnel(input, `contract:${input.kind}`)
@@ -110,7 +111,7 @@ test("休職・復職と将来の契約更新を同じ雇用履歴に保持す�
     const snapshot = await repository.findMany({
       organizationId: initial.organizationId,
       organizationRevision: await f.companyRevision(),
-      effectiveOn: restoreCalendarDate(scenario.date),
+      effectiveOn: CalendarDateValue.restore(scenario.date),
       types: ["employment"],
       ids: [initial.id],
     })
@@ -178,7 +179,7 @@ test("将来の契約更新を取消しても旧会社版から取消前の内�
     const snapshot = await repository.findMany({
       organizationId: initial.organizationId,
       organizationRevision: scenario.organizationRevision,
-      effectiveOn: restoreCalendarDate("2031-01-01"),
+      effectiveOn: CalendarDateValue.restore("2031-01-01"),
       types: ["employment"],
       ids: [initial.id],
     })
@@ -216,7 +217,7 @@ test("契約更新を会社版へ追記し、未記録・過去版・現在・�
   }
   expect(Number((await f.write([renewal], confirmedRevision, "contract:renewal")).status)).toBe(201)
   const repository = new RevisionFixture({ database: f.database })
-  const changePage = await new CompanyChangeFeedRepository(f.database).list({
+  const changePage = await new CompanyChangeFeedRepository(createContext(f.database)).list({
     organizationId: initial.organizationId,
     afterRevision: confirmedRevision,
     afterType: null,
@@ -251,7 +252,7 @@ test("契約更新を会社版へ追記し、未記録・過去版・現在・�
     const snapshot = await repository.findMany({
       organizationId: initial.organizationId,
       organizationRevision: scenario.revision,
-      effectiveOn: restoreCalendarDate(scenario.date),
+      effectiveOn: CalendarDateValue.restore(scenario.date),
       types: ["employment"],
       ids: [initial.id],
     })
@@ -296,7 +297,7 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "contract:retire",
   )
@@ -305,13 +306,13 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
   const corrected = await f.personnel(
     {
       kind: "corrected",
-      eventOn: restoreCalendarDate("2030-06-01"),
+      eventOn: CalendarDateValue.restore("2030-06-01"),
       correctsActionId: retired.action.id,
       reason: "Correct retirement date",
       replacementAction: {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-07-31"),
+        retirementOn: CalendarDateValue.restore("2030-07-31"),
       },
     },
     "contract:correct-retirement",
@@ -325,7 +326,7 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
     const snapshot = await repository.findMany({
       organizationId: f.employment.organizationId,
       organizationRevision: scenario.revision,
-      effectiveOn: restoreCalendarDate("2030-07-01"),
+      effectiveOn: CalendarDateValue.restore("2030-07-01"),
       types: ["employment"],
       ids: [f.employment.id],
     })
@@ -337,7 +338,7 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
     {
       kind: "rehire",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-09-01"),
+      eventOn: CalendarDateValue.restore("2030-09-01"),
       employmentType: "FULL_TIME",
     },
     "contract:rehire",
@@ -346,7 +347,7 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
   const snapshot = await repository.findMany({
     organizationId: f.employment.organizationId,
     organizationRevision: await f.companyRevision(),
-    effectiveOn: restoreCalendarDate("2030-09-01"),
+    effectiveOn: CalendarDateValue.restore("2030-09-01"),
     types: ["employment"],
   })
   if (!snapshot.ok) throw snapshot.cause

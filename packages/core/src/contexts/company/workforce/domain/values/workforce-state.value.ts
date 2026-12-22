@@ -1,21 +1,21 @@
+import { workforcePeriod } from "@open-base/core/company/workforce/lib/workforce-period"
+import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
   WorkforcePeriodVersion,
-} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+  WorkforceLifecycleSchedule,
+} from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { InvalidWorkforceStateError } from "@open-base/core/company/workforce/domain/errors"
-import { isOrgResponsibilityType } from "@open-base/core/company/kernel/domain/definitions/org-responsibility-type.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { isValidOrgResponsibilityType } from "@open-base/core/company/kernel/lib/org-responsibility-type"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
-  employmentStatuses,
   type EmploymentStatus,
-} from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
-import type {
-  EmployeeId,
-  EmploymentId,
-} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+  employmentStatuses,
+} from "@open-base/core/company/employment/lib/employment-status"
+import type { EmployeeId, EmploymentId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 export type WorkforceStateProps = Readonly<{
   employeeId: EmployeeId
@@ -26,6 +26,7 @@ export type WorkforceStateProps = Readonly<{
   concurrentAssignments: ReadonlyArray<OrgAssignmentPeriod>
   responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
 }>
+type Props = WorkforceStateProps
 
 /** 一人のEmployeeについて、同一基準日時点で確定したWorkforce状態。 */
 export class WorkforceStateValue {
@@ -43,9 +44,9 @@ export class WorkforceStateValue {
       period.revision >= 1 &&
       Number.isSafeInteger(period.recordedAt) &&
       period.recordedAt >= 0 &&
-      isCalendarDate(period.startsOn) &&
+      CalendarDateValue.isValid(period.startsOn) &&
       (period.endsOn === null ||
-        (isCalendarDate(period.endsOn) && period.startsOn < period.endsOn)) &&
+        (CalendarDateValue.isValid(period.endsOn) && period.startsOn < period.endsOn)) &&
       !period.isVoid &&
       periodContainsDate(period, asOf)
     )
@@ -55,7 +56,7 @@ export class WorkforceStateValue {
     return Object.freeze({ ...period })
   }
 
-  private constructor(props: WorkforceStateProps) {
+  private constructor(props: Props) {
     this.employeeId = props.employeeId
     this.asOf = props.asOf
     this.status = props.status
@@ -74,7 +75,7 @@ export class WorkforceStateValue {
   }
 
   static restore(props: WorkforceStateProps): WorkforceStateValue | InvalidWorkforceStateError {
-    if (!isCalendarDate(props.asOf) || !employmentStatuses.includes(props.status)) {
+    if (!CalendarDateValue.isValid(props.asOf) || !employmentStatuses.includes(props.status)) {
       return new InvalidWorkforceStateError()
     }
     const assignments = [
@@ -107,7 +108,7 @@ export class WorkforceStateValue {
         responsibility.employeeId !== props.employeeId ||
         responsibility.employmentId !== props.employmentId ||
         !WorkforceStateValue.isCanonicalPeriod(responsibility, props.asOf) ||
-        !isOrgResponsibilityType(responsibility.responsibilityType) ||
+        !isValidOrgResponsibilityType(responsibility.responsibilityType) ||
         !assignments.some(
           (assignment) => assignment.organizationUnitId === responsibility.organizationUnitId,
         ) ||
@@ -120,14 +121,104 @@ export class WorkforceStateValue {
     return new WorkforceStateValue(props)
   }
 
+  /** 正規化済みscheduleから、半開区間の基準日時点状態を決定的に解決する。 */
+  static resolve(
+    schedule: WorkforceLifecycleSchedule,
+    asOf: CalendarDate,
+  ): WorkforceStateProps | WorkforceStateResolutionError {
+    const employments = schedule.employments.filter((period) => !period.isVoid)
+    const currentEmployments = employments.filter((period) => periodContainsDate(period, asOf))
+    if (currentEmployments.length > 1) {
+      return new WorkforceStateResolutionError("employment_state_ambiguous")
+    }
+
+    const employment = currentEmployments[0]
+    if (employment === undefined) {
+      const baselineStatus =
+        schedule.baselineState !== undefined && schedule.baselineState.asOf <= asOf
+          ? schedule.baselineState.status
+          : null
+      return new WorkforceStateValue({
+        employeeId: schedule.employeeId,
+        asOf,
+        status:
+          baselineStatus ??
+          (employments.some((period) => period.startsOn <= asOf) ? "TERMINATED" : "PRE_HIRE"),
+        employmentId: null,
+        primaryAssignment: null,
+        concurrentAssignments: [],
+        responsibilities: [],
+      })
+    }
+
+    const statuses = schedule.statuses.filter(
+      (period) =>
+        !period.isVoid &&
+        period.employmentId === employment.employmentId &&
+        periodContainsDate(period, asOf),
+    )
+    if (statuses.length === 0) {
+      return new WorkforceStateResolutionError("status_state_missing")
+    }
+    if (statuses.length > 1) {
+      return new WorkforceStateResolutionError("status_state_ambiguous")
+    }
+
+    const assignments = schedule.assignments
+      .filter(
+        (period) =>
+          !period.isVoid &&
+          period.employmentId === employment.employmentId &&
+          periodContainsDate(period, asOf),
+      )
+      .sort(workforcePeriod.compareWorkforcePeriods)
+    const primaryAssignments = assignments.filter(
+      (assignment) => assignment.assignmentType === "PRIMARY",
+    )
+    if (primaryAssignments.length > 1) {
+      return new WorkforceStateResolutionError("primary_assignment_state_ambiguous")
+    }
+
+    return new WorkforceStateValue({
+      employeeId: schedule.employeeId,
+      asOf,
+      status: statuses[0]!.status,
+      employmentId: employment.employmentId,
+      primaryAssignment: primaryAssignments[0] ?? null,
+      concurrentAssignments: assignments.filter(
+        (assignment) => assignment.assignmentType === "CONCURRENT",
+      ),
+      responsibilities: schedule.responsibilities
+        .filter(
+          (period) =>
+            !period.isVoid &&
+            period.employmentId === employment.employmentId &&
+            periodContainsDate(period, asOf),
+        )
+        .sort(workforcePeriod.compareWorkforcePeriods),
+    })
+  }
+
+  static isEligible(state: WorkforceStateProps | undefined): state is WorkforceStateProps {
+    return (
+      state !== undefined &&
+      state.employmentId !== null &&
+      (state.status === "ACTIVE" || state.status === "ON_LEAVE")
+    )
+  }
+
+  static assignments(state: WorkforceStateProps): ReadonlyArray<OrgAssignmentPeriod> {
+    return [
+      ...(state.primaryAssignment === null ? [] : [state.primaryAssignment]),
+      ...state.concurrentAssignments,
+    ]
+  }
+
   get assignments(): ReadonlyArray<OrgAssignmentPeriod> {
-    return Object.freeze([
-      ...(this.primaryAssignment === null ? [] : [this.primaryAssignment]),
-      ...this.concurrentAssignments,
-    ])
+    return Object.freeze(WorkforceStateValue.assignments(this))
   }
 
   get isEligible(): boolean {
-    return this.employmentId !== null && (this.status === "ACTIVE" || this.status === "ON_LEAVE")
+    return WorkforceStateValue.isEligible(this)
   }
 }

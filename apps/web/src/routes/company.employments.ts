@@ -1,7 +1,7 @@
 /** /company/employments */
 import { EmploymentChangeRepository } from "@open-base/core/company/employment/infrastructure/repositories/employment-change.repository"
-import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
 import { CreateEmployments } from "@open-base/core/company/employment/application/employments/create-employments"
@@ -12,9 +12,8 @@ import {
   CompanySnapshotRevisionError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -31,15 +30,12 @@ import {
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
 
-const factory = createFactory<CompanyHttpEnvironment>()
-
 // @authorization service
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
@@ -127,7 +123,7 @@ export const GET = factory.createHandlers(
       includeEnded: requestQuery.include_ended,
       ...(ids.length === 0 ? {} : { ids }),
       ...(employeeIds.length === 0 ? {} : { employmentEmployeeIds: employeeIds }),
-      ...(effectiveOn === undefined ? {} : { effectiveOn: restoreCalendarDate(effectiveOn) }),
+      ...(effectiveOn === undefined ? {} : { effectiveOn: CalendarDateValue.restore(effectiveOn) }),
     }
     if (
       !ResourceRevisionValue.isIdentifier(query.organizationId) ||
@@ -144,7 +140,7 @@ export const GET = factory.createHandlers(
           query.employmentEmployeeIds.length > 100 ||
           new Set(query.employmentEmployeeIds).size !== query.employmentEmployeeIds.length ||
           !query.employmentEmployeeIds.every((id) => ResourceRevisionValue.isIdentifier(id)))) ||
-      (query.effectiveOn !== undefined && !isCalendarDate(query.effectiveOn))
+      (query.effectiveOn !== undefined && !CalendarDateValue.isValid(query.effectiveOn))
     ) {
       throw new CompanyQueryInvalidError(new CompanyResourceValidationError("invalid_query"))
     }
@@ -156,7 +152,11 @@ export const GET = factory.createHandlers(
       throw new CompanyAccessDeniedError()
     }
 
-    const result = await openCompanyResources({ database }).findMany(query)
+    const openCompanyResources = new ReadCompanyResources({
+      env: { ...context.env, DB: database },
+      var: context.var,
+    })
+    const result = await openCompanyResources.findMany(query)
     if (!result.ok) {
       if (result.cause instanceof CompanySnapshotRevisionError)
         throw new CompanyQueryInvalidError(result.cause)
@@ -177,7 +177,7 @@ export const GET = factory.createHandlers(
 )
 
 // @authorization service
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
@@ -258,6 +258,7 @@ export const POST = factory.createHandlers(
     if (database === undefined) {
       throw new CompanyDatabaseUnavailableError()
     }
+    const c = { env: { ...context.env, DB: database }, var: context.var }
 
     const headers = context.req.valid("header")
     const body = context.req.valid("json")
@@ -273,34 +274,34 @@ export const POST = factory.createHandlers(
       recordedAt: resolveCompanyRecordedAt(context.var.companyClock),
       resources: body.resources.map((resource) => ({
         ...resource,
-        effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+        effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
-          resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+          resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
         attributes: resource.attributes as CompanyJsonObject,
       })),
     }
+    const employmentChangeRepository = new EmploymentChangeRepository(c)
+    const companyRevisionRepository = new OpenCompanyRevisions(c, {
+      writeGuard: context.var.companyResourceWriteGuard,
+    })
     const applicationContext = {
       actor,
-      repository: new EmploymentChangeRepository({
-        append: openCompanyRevisions({
-          database,
-          writeGuard: context.var.companyResourceWriteGuard,
-        }),
-      }),
+      employmentChangeRepository,
+      companyRevisionRepository,
     }
     let operation: CreateEmployments | UpdateEmployments | DeleteEmployments | null = null
     if (
       body.resources.every((resource) => resource.revision === 1 && resource.state === "active")
     ) {
-      operation = new CreateEmployments(applicationContext)
+      operation = new CreateEmployments(c, applicationContext)
     } else if (
       body.resources.every((resource) => resource.revision > 1 && resource.state === "active")
     ) {
-      operation = new UpdateEmployments(applicationContext)
+      operation = new UpdateEmployments(c, applicationContext)
     } else if (
       body.resources.every((resource) => resource.revision > 1 && resource.state === "void")
     ) {
-      operation = new DeleteEmployments(applicationContext)
+      operation = new DeleteEmployments(c, applicationContext)
     } else {
       throw new CompanyInvariantValidationError("invalid_change")
     }

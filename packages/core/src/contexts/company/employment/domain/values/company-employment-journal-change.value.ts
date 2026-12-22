@@ -9,12 +9,11 @@ import { CompanyResourceValidationError } from "@open-base/core/company/kernel/d
 import type {
   EmploymentPeriod,
   EmployeeStatusPeriod,
-} from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+} from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 
-type Props = Readonly<{
+type CreateProps = Readonly<{
   organizationId: string
   history: ReadonlyArray<ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>>
   employment: EmploymentPeriod
@@ -22,29 +21,33 @@ type Props = Readonly<{
   initialAttributes: CompanyJsonObject
   correctingStartRevision?: number
 }>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionValue>
+}>
 
 /** 訂正後の期間と既存の発効境界を突き合わせ、公開雇用の変更点だけを追記する。 */
 export class CompanyEmploymentJournalChangeValue {
   readonly resources: ReadonlyArray<ResourceRevisionValue>
 
-  private constructor(resources: ReadonlyArray<ResourceRevisionValue>) {
-    this.resources = Object.freeze([...resources])
+  private constructor(props: Props) {
+    this.resources = Object.freeze([...props.resources])
     Object.freeze(this)
   }
 
   static create(
-    props: Props,
+    props: CreateProps,
   ): CompanyEmploymentJournalChangeValue | CompanyResourceValidationError {
     const employment = props.employment
     if (
-      !isCalendarDate(employment.startsOn) ||
+      !CalendarDateValue.isValid(employment.startsOn) ||
       (employment.endsOn !== null &&
-        (!isCalendarDate(employment.endsOn) || employment.endsOn <= employment.startsOn)) ||
+        (!CalendarDateValue.isValid(employment.endsOn) ||
+          employment.endsOn <= employment.startsOn)) ||
       props.statuses.some(
         (period) =>
-          !isCalendarDate(period.startsOn) ||
+          !CalendarDateValue.isValid(period.startsOn) ||
           (period.endsOn !== null &&
-            (!isCalendarDate(period.endsOn) || period.endsOn <= period.startsOn)),
+            (!CalendarDateValue.isValid(period.endsOn) || period.endsOn <= period.startsOn)),
       )
     )
       return new CompanyResourceValidationError("invalid_period")
@@ -101,21 +104,21 @@ export class CompanyEmploymentJournalChangeValue {
     ].sort()
     const changes: ResourceRevisionValue[] = []
     let revision = history.length
-    for (const [index, date] of boundaries.entries()) {
+    for (const entry of boundaries.entries()) {
       const current = currentHistory
-        .filter((resource) => resource.effectiveFrom <= date)
+        .filter((resource) => resource.effectiveFrom <= entry[1])
         .toSorted(
           (left, right) =>
             right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
         )[0]
       const attributes =
         current?.attributes ?? currentHistory[0]?.attributes ?? props.initialAttributes
-      const containsEmployment = !employment.isVoid && periodContainsDate(employment, date)
-      const currentStatuses = statuses.filter((period) => periodContainsDate(period, date))
+      const containsEmployment = !employment.isVoid && periodContainsDate(employment, entry[1])
+      const currentStatuses = statuses.filter((period) => periodContainsDate(period, entry[1]))
       if (containsEmployment && currentStatuses.length !== 1)
         return new CompanyResourceValidationError("invalid_period")
-      const isVoid = employment.isVoid || date < employment.startsOn
-      const next = boundaries[index + 1] ?? null
+      const isVoid = employment.isVoid || entry[1] < employment.startsOn
+      const next = boundaries[entry[0] + 1] ?? null
       const state = isVoid ? "void" : "active"
       const nextAttributes = {
         ...attributes,
@@ -131,7 +134,7 @@ export class CompanyEmploymentJournalChangeValue {
       if (beforeJson instanceof Error || afterJson instanceof Error)
         return new CompanyResourceValidationError("invalid_resource")
       if (
-        current?.effectiveFrom === date &&
+        current?.effectiveFrom === entry[1] &&
         current.revision !== props.correctingStartRevision &&
         current.effectiveTo === next &&
         current.state === state &&
@@ -144,13 +147,13 @@ export class CompanyEmploymentJournalChangeValue {
         id: employment.employmentId,
         revision: ++revision,
         state,
-        effectiveFrom: restoreCalendarDate(date),
-        effectiveTo: next === null ? null : restoreCalendarDate(next),
+        effectiveFrom: CalendarDateValue.restore(entry[1]),
+        effectiveTo: next === null ? null : CalendarDateValue.restore(next),
         attributes: nextAttributes,
       })
       if (resource instanceof Error) return resource
       changes.push(resource)
     }
-    return new CompanyEmploymentJournalChangeValue(changes)
+    return new CompanyEmploymentJournalChangeValue({ resources: changes })
   }
 }

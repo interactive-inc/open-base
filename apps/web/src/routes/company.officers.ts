@@ -3,8 +3,8 @@ import { OfficerChangeRepository } from "@open-base/core/company/officer/infrast
 import { CreateOfficerTerms } from "@open-base/core/company/officer/application/create-officer-terms"
 import { UpdateOfficerTerms } from "@open-base/core/company/officer/application/update-officer-terms"
 import { DeleteOfficerTerms } from "@open-base/core/company/officer/application/delete-officer-terms"
-import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
 import {
@@ -14,10 +14,10 @@ import {
 import {
   COMPANY_OFFICER_END_REASONS,
   COMPANY_OFFICER_KINDS,
-} from "@open-base/core/company/kernel/domain/definitions/company-officer-attributes.definition"
+} from "@open-base/core/company/kernel/lib/company-officer-attributes"
 import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -34,12 +34,10 @@ import {
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
 
-const factory = createFactory<CompanyHttpEnvironment>()
 const identifier = z.string().regex(/^\S{1,255}$/)
 
 /**
@@ -47,7 +45,7 @@ const identifier = z.string().regex(/^\S{1,255}$/)
  * `/company/people` で従業員名簿の閲覧資格を持つ人だけが読む。
  */
 // @authorization service
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator("header", z.object({ "x-company-organization-id": identifier }), (validation) => {
     if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
   }),
@@ -88,12 +86,16 @@ export const GET = factory.createHandlers(
     if (!actor.canAccessOrganization(organizationId) || !canReadCompanyResource(actor, "officer"))
       throw new CompanyAccessDeniedError()
     const effectiveOn = query.effective_on ?? query.as_of
-    const result = await openCompanyResources({ database }).findMany({
+    const openCompanyResources = new ReadCompanyResources({
+      env: { ...context.env, DB: database },
+      var: context.var,
+    })
+    const result = await openCompanyResources.findMany({
       organizationId,
       organizationRevision: query.organization_revision,
       types: ["officer"],
       ...(ids.length === 0 ? {} : { ids }),
-      ...(effectiveOn === undefined ? {} : { effectiveOn: restoreCalendarDate(effectiveOn) }),
+      ...(effectiveOn === undefined ? {} : { effectiveOn: CalendarDateValue.restore(effectiveOn) }),
     })
     if (!result.ok) {
       if (result.cause instanceof CompanySnapshotRevisionError)
@@ -122,7 +124,7 @@ const date = z.string().date()
  * 冪等キーを `idempotency-key` で受け取る。訂正は訂正する版と証拠を添える。
  */
 // @authorization permission
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
@@ -204,28 +206,32 @@ export const POST = factory.createHandlers(
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     const database = context.env.DB
     if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: database }, var: context.var }
     const headers = context.req.valid("header")
     const body = context.req.valid("json")
     const organizationId = headers["x-company-organization-id"]
     if (body.resources.some((resource) => resource.organizationId !== organizationId))
       throw new CompanyResourceOrganizationMismatchError()
+    const officerChangeRepository = new OfficerChangeRepository(c)
+    const companyRevisionRepository = new OpenCompanyRevisions(c)
     const applicationContext = {
       actor,
-      repository: new OfficerChangeRepository({ append: openCompanyRevisions({ database }) }),
+      officerChangeRepository,
+      companyRevisionRepository,
     }
     let operation: CreateOfficerTerms | UpdateOfficerTerms | DeleteOfficerTerms
     if (
       body.resources.every((resource) => resource.revision === 1 && resource.state === "active")
     ) {
-      operation = new CreateOfficerTerms(applicationContext)
+      operation = new CreateOfficerTerms(c, applicationContext)
     } else if (
       body.resources.every((resource) => resource.revision > 1 && resource.state === "active")
     ) {
-      operation = new UpdateOfficerTerms(applicationContext)
+      operation = new UpdateOfficerTerms(c, applicationContext)
     } else if (
       body.resources.every((resource) => resource.revision > 1 && resource.state === "void")
     ) {
-      operation = new DeleteOfficerTerms(applicationContext)
+      operation = new DeleteOfficerTerms(c, applicationContext)
     } else {
       throw new CompanyInvariantValidationError("invalid_change")
     }
@@ -238,9 +244,9 @@ export const POST = factory.createHandlers(
       recordedAt: resolveCompanyRecordedAt(context.var.companyClock),
       resources: body.resources.map((resource) => ({
         ...resource,
-        effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+        effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
-          resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+          resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
         attributes: resource.attributes as CompanyJsonObject,
       })),
     })

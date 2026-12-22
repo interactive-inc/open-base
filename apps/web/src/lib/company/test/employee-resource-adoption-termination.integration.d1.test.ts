@@ -1,12 +1,12 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createEmployeeAdoptionBatchFixture } from "@/lib/company/test/employee-resource-adoption-batch.test-support"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function fixture(hasInitialAction = true, lifecycleRevision = 1) {
   const context = await createEmployeeAdoptionBatchFixture(1)
-  const employeeId = restoreWorkforceId("employee", "9db8f3c5-71a8-4a73-855b-87678fa6a32b")
+  const employeeId = restoreOpaqueWorkforceId("employee", "9db8f3c5-71a8-4a73-855b-87678fa6a32b")
   await execSql(
     context.database,
     `

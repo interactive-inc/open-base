@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
@@ -10,9 +11,7 @@ import {
   CompanyUnavailableError,
   type CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-type Context = D1Database
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 export type WorkforceConnectionCompletion = Readonly<{
   commandId: string
@@ -71,15 +70,14 @@ export class WorkforceConnectionCompletionRepository {
     const existing = toCompletion(row)
     if (existing !== null) return this.replay(existing, command)
     if (row.unconnected_employees > 0 || row.unconnected_employments > 0) return this.incomplete()
-    const input = command.props
     try {
       // 件数と未接続の不在は、保存時にDBのtriggerが同じ条件で再検査する。
       await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`INSERT INTO ${companyWorkforceConnectionCompletions}
           (organization_id, command_id, actor_account_id, reason, employee_count, employment_count, completed_at)
-          VALUES (${input.organizationId}, ${input.commandId}, ${input.actorAccountId}, ${input.reason}, (SELECT count(*) FROM ${employees}),
-            (SELECT count(*) FROM company_employments), ${input.recordedAt})`,
+          VALUES (${command.organizationId}, ${command.commandId}, ${command.actorAccountId}, ${command.reason}, (SELECT count(*) FROM ${employees}),
+            (SELECT count(*) FROM company_employments), ${command.recordedAt})`,
       ).run()
     } catch (cause) {
       if (String(cause).includes("company_workforce_connection_incomplete"))
@@ -107,7 +105,7 @@ export class WorkforceConnectionCompletionRepository {
   private async read() {
     try {
       const row = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT completion.command_id, completion.actor_account_id, completion.reason,
             completion.employee_count, completion.employment_count, completion.completed_at,
             (${UNCONNECTED_EMPLOYEES}) AS unconnected_employees,
@@ -130,7 +128,7 @@ export class WorkforceConnectionCompletionRepository {
     existing: WorkforceConnectionCompletion,
     command: WorkforceConnectionCompletionEntity,
   ) {
-    if (existing.commandId !== command.props.commandId || existing.reason !== command.props.reason)
+    if (existing.commandId !== command.commandId || existing.reason !== command.reason)
       return new CompanyConflictError(
         "接続の完了は既に記録されています",
         "workforce_connection_already_completed",

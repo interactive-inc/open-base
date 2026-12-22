@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
 import { CompanyEmploymentMovementsValue } from "@open-base/core/company/employment/domain/values/company-employment-movements.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 function employment(id: string, startsOn: string, endsOn: string | null): ResourceRevisionInput {
   return {
@@ -11,8 +11,8 @@ function employment(id: string, startsOn: string, endsOn: string | null): Resour
     id,
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate(startsOn),
-    effectiveTo: endsOn === null ? null : restoreCalendarDate(endsOn),
+    effectiveFrom: CalendarDateValue.restore(startsOn),
+    effectiveTo: endsOn === null ? null : CalendarDateValue.restore(endsOn),
     attributes: {
       employeeId: "9e174baf-3240-4253-9cba-16bc3e431cca",
       employmentType: "FULL_TIME",
@@ -65,10 +65,10 @@ test("休職・復職を入退社として数えない", () => {
         {
           ...initial,
           revision: 2,
-          effectiveFrom: restoreCalendarDate("2026-06-01"),
+          effectiveFrom: CalendarDateValue.restore("2026-06-01"),
           attributes: { ...initial.attributes, status: "ON_LEAVE" },
         },
-        { ...initial, revision: 3, effectiveFrom: restoreCalendarDate("2026-06-10") },
+        { ...initial, revision: 3, effectiveFrom: CalendarDateValue.restore("2026-06-10") },
       ],
     ]),
   ).toEqual({ joinCount: 0, retireCount: 0 })
@@ -77,7 +77,9 @@ test("休職・復職を入退社として数えない", () => {
 test("遡及訂正と取消は最新の確定期間へ反映する", () => {
   const initial = employment("one", "2026-05-16", "2026-06-01")
   expect(
-    count([[initial, { ...initial, revision: 2, effectiveTo: restoreCalendarDate("2026-06-20") }]]),
+    count([
+      [initial, { ...initial, revision: 2, effectiveTo: CalendarDateValue.restore("2026-06-20") }],
+    ]),
   ).toEqual({ joinCount: 1, retireCount: 0 })
   expect(count([[initial, { ...initial, revision: 2, state: "void" }]])).toEqual({
     joinCount: 0,

@@ -1,4 +1,3 @@
-/** /company/employee-directory */
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import {
@@ -8,15 +7,12 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
 
-const factory = createFactory<CompanyHttpEnvironment>()
-
 // @authorization permission - employee:read または company:admin で従業員名簿を読む
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "query",
     z.object({
@@ -35,9 +31,11 @@ export const GET = factory.createHandlers(
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     if (!canReadCompanyResource(actor, "employee")) throw new CompanyReadForbiddenError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
 
     const query = context.req.valid("query")
-    const page = await new CompanyEmployeeDirectoryReadAdapter({
+    const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectoryReadAdapter({
+      ...c,
       env: {
         DB: context.env.DB,
         COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
@@ -45,7 +43,8 @@ export const GET = factory.createHandlers(
           ? {}
           : { NOW: context.var.companyClock().toISOString() }),
       },
-    }).list({
+    })
+    const page = await companyEmployeeDirectoryReadAdapter.list({
       query: query.q ?? null,
       organizationUnit: query.organization_unit ?? null,
       status: query.status ?? null,

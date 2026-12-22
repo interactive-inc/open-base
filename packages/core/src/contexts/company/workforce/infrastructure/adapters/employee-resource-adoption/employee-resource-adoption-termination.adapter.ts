@@ -1,9 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { employmentChanges } from "@open-base/core/database/statements/company/employment/employment-changes"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/personnel/lifecycle-changes"
-
-type Context = D1Database
 
 /** 確認済みの初期期間の補正を、人事発令と新しい期間版として接続と同時に保存する。 */
 export class EmployeeResourceAdoptionTerminationAdapter {
@@ -14,7 +13,7 @@ export class EmployeeResourceAdoptionTerminationAdapter {
   prepare(payload: string): ReadonlyArray<D1PreparedStatement> {
     return [
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT CASE WHEN NOT EXISTS (
         SELECT 1 FROM json_each(${payload}) AS employee
         WHERE json_type(employee.value, '$.termination') = 'object' AND NOT EXISTS (
@@ -25,12 +24,12 @@ export class EmployeeResourceAdoptionTerminationAdapter {
         )
       ) THEN 1 ELSE json_extract('', '$') END`,
       ),
-      toD1Statement(this.c, lifecycleChanges.recordTermination(payload)),
-      toD1Statement(this.c, employmentChanges.endEmploymentPeriod(payload)),
-      toD1Statement(this.c, lifecycleChanges.endEmployeeStatus(payload)),
-      toD1Statement(this.c, lifecycleChanges.advanceTerminationRevision(payload)),
+      toD1Statement(this.c.env.DB, lifecycleChanges.recordTermination(payload)),
+      toD1Statement(this.c.env.DB, employmentChanges.endEmploymentPeriod(payload)),
+      toD1Statement(this.c.env.DB, lifecycleChanges.endEmployeeStatus(payload)),
+      toD1Statement(this.c.env.DB, lifecycleChanges.advanceTerminationRevision(payload)),
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT CASE WHEN changes() = (
         SELECT count(*) FROM json_each(${payload}) WHERE json_type(value, '$.termination') = 'object'
       ) THEN 1 ELSE json_extract('', '$') END`,

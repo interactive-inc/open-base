@@ -1,14 +1,14 @@
 import { expect, test } from "vitest"
 import { EmployeeResourceAdoptionBatchEntity } from "@open-base/core/company/workforce/domain/entities/employee-resource-adoption-batch.entity"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const input = {
   commandId: "confirmed-batch",
   expectedRevision: 2,
-  observedOn: restoreCalendarDate("2026-09-07"),
+  observedOn: CalendarDateValue.restore("2026-09-07"),
   reason: "Confirmed history",
   actorAccountId: "9938f3c8-f3b4-4398-b2f6-6553cdee26df",
   recordedAt: Date.parse("2026-09-07T00:00:00Z"),
@@ -24,9 +24,9 @@ test("呼出元が配列や確認値を変更しても確認対象が変わら�
   if (command instanceof Error) throw command
   employees[0]!.snapshotDigest = "c".repeat(64)
   employees.length = 0
-  expect(command.props.employees).toEqual(input.employees.toReversed())
-  expect(Object.isFrozen(command.props.employees)).toBe(true)
-  expect(Object.isFrozen(command.props.employees[0])).toBe(true)
+  expect(command.employees).toEqual(input.employees.toReversed())
+  expect(Object.isFrozen(command.employees)).toBe(true)
+  expect(Object.isFrozen(command.employees[0])).toBe(true)
 })
 
 test("HTTPを通らない呼出しでも重複・不正な確認値・版のoverflow・不正な主体を拒否する", () => {
@@ -57,7 +57,7 @@ test("確認した訂正内容と終了日の補正値を呼出元の変更か�
     id: "person:first",
     revision: 2,
     state: "active",
-    effectiveFrom: restoreCalendarDate("2020-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2020-01-01"),
     effectiveTo: null,
     attributes,
   }
@@ -75,11 +75,11 @@ test("確認した訂正内容と終了日の補正値を呼出元の変更か�
   if (command instanceof Error) throw command
   attributes.officialName = "Changed Person"
   termination.endsOn = "2026-09-01"
-  expect(command.props.employees[0]?.corrections?.[0]?.attributes["officialName"]).toBe(
+  expect(command.employees[0]?.corrections?.[0]?.attributes["officialName"]).toBe(
     "Confirmed Person",
   )
-  expect(command.props.employees[0]?.terminationBoundaryCorrection?.endsOn).toBe("2026-08-17")
-  expect(Object.isFrozen(command.props.employees[0]?.corrections?.[0]?.attributes)).toBe(true)
+  expect(command.employees[0]?.terminationBoundaryCorrection?.endsOn).toBe("2026-08-17")
+  expect(Object.isFrozen(command.employees[0]?.corrections?.[0]?.attributes)).toBe(true)
   for (const corrections of [[], Array.from({ length: 21 }, () => correction)])
     expect(
       EmployeeResourceAdoptionBatchEntity.create({

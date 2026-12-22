@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmploymentStatus } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { EmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
 import { readCompanyEmploymentsByAccounts } from "@/lib/company/operations/read-company-employments-by-accounts"
 
 export type CompanyEmploymentsByAccount = Readonly<{

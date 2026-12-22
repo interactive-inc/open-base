@@ -30,7 +30,13 @@ type Props = Readonly<{
 
 /** 上書き型の旧定義を、作成日時も含む確認時点の証跡として固定する。 */
 export class DefinitionResourceAdoptionSnapshotValue {
-  private constructor(readonly props: Props) {
+  readonly value
+  readonly digest
+  readonly sourceJson
+  private constructor(props: Props) {
+    this.value = props.value
+    this.digest = props.digest
+    this.sourceJson = props.sourceJson
     Object.freeze(this)
   }
 

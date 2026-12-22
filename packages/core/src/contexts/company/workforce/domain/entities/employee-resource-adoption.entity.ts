@@ -12,10 +12,10 @@ import type {
   EmployeeResourceAdoptionSnapshotValue,
 } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 export type EmployeeResourceAdoptionInput = Readonly<{
   commandId: string
@@ -38,7 +38,28 @@ type Props = Omit<EmployeeResourceAdoptionInput, "resources"> &
 
 /** 確認された人物履歴と保存済みの雇用期間が一致する従業員を公開正本へ接続する。 */
 export class EmployeeResourceAdoptionEntity {
-  private constructor(readonly props: Props) {
+  readonly reason
+  readonly commandId
+  readonly employeeId
+  readonly expectedRevision
+  readonly snapshotDigest
+  readonly observedOn
+  readonly reuseExistingHistory
+  readonly actorAccountId
+  readonly recordedAt
+  readonly resources
+
+  private constructor(props: Props) {
+    this.reason = props.reason
+    this.commandId = props.commandId
+    this.employeeId = props.employeeId
+    this.expectedRevision = props.expectedRevision
+    this.snapshotDigest = props.snapshotDigest
+    this.observedOn = props.observedOn
+    this.reuseExistingHistory = props.reuseExistingHistory
+    this.actorAccountId = props.actorAccountId
+    this.recordedAt = props.recordedAt
+    this.resources = props.resources
     Object.freeze(this)
   }
 
@@ -52,7 +73,7 @@ export class EmployeeResourceAdoptionEntity {
       input.expectedRevision < 0 ||
       input.expectedRevision > Number.MAX_SAFE_INTEGER - 100 ||
       !/^[a-f0-9]{64}$/.test(input.snapshotDigest) ||
-      !isCalendarDate(input.observedOn) ||
+      !CalendarDateValue.isValid(input.observedOn) ||
       !/^\S{1,255}$/.test(input.actorAccountId) ||
       !Number.isSafeInteger(input.recordedAt) ||
       input.recordedAt < 0 ||
@@ -100,19 +121,19 @@ export class EmployeeResourceAdoptionEntity {
   ): null | CompanyConflictError | CompanyValidationError {
     const identity = this.validateSnapshotIdentity(snapshot)
     if (identity !== null) return identity
-    if (this.props.reuseExistingHistory && !this.matchesExistingHistory(snapshot))
+    if (this.reuseExistingHistory && !this.matchesExistingHistory(snapshot))
       return EmployeeResourceAdoptionEntity.invalid()
-    return this.validateFacts(snapshot.props.value)
+    return this.validateFacts(snapshot.value)
   }
 
   validateSnapshotIdentity(
     snapshot: EmployeeResourceAdoptionSnapshotValue,
   ): CompanyConflictError | null {
-    const source = snapshot.props.value
+    const source = snapshot.value
     if (
-      snapshot.props.digest !== this.props.snapshotDigest ||
-      (source.organizationRevision ?? 0) !== this.props.expectedRevision ||
-      source.employee.id !== this.props.employeeId ||
+      snapshot.digest !== this.snapshotDigest ||
+      (source.organizationRevision ?? 0) !== this.expectedRevision ||
+      source.employee.id !== this.employeeId ||
       source.bindings.length > 0
     )
       return new CompanyConflictError(
@@ -126,12 +147,12 @@ export class EmployeeResourceAdoptionEntity {
     if (source.lifecycleRevision === null) return EmployeeResourceAdoptionEntity.invalid()
     if (source.accounts.some((account) => account.displayName !== source.employee.officialName))
       return EmployeeResourceAdoptionEntity.invalid()
-    const employee = this.effective("employee", this.props.employeeId, this.props.observedOn)
+    const employee = this.effective("employee", this.employeeId, this.observedOn)
     const personId = employee?.readText("personId")
     const person =
       personId === null || personId === undefined
         ? null
-        : this.effective("person", personId, this.props.observedOn)
+        : this.effective("person", personId, this.observedOn)
     if (
       employee === null ||
       person === null ||
@@ -160,13 +181,13 @@ export class EmployeeResourceAdoptionEntity {
     )
       return EmployeeResourceAdoptionEntity.invalid()
     const declaredIds = new Set(
-      this.props.resources.filter((r) => r.type === "employment").map((r) => r.id),
+      this.resources.filter((r) => r.type === "employment").map((r) => r.id),
     )
     if (declaredIds.size !== ids.size || [...declaredIds].some((id) => !ids.has(id)))
       return EmployeeResourceAdoptionEntity.invalid()
     for (const employment of source.employments) {
       const period = periods.get(employment.id)
-      const history = this.props.resources.filter(
+      const history = this.resources.filter(
         (r) => r.type === "employment" && r.id === employment.id,
       )
       const timeline = CompanyEmploymentResourceTimelineValue.create(history)
@@ -194,21 +215,21 @@ export class EmployeeResourceAdoptionEntity {
         !this.covers("employee", source.employee.id, period.startsOn, period.endsOn)
       )
         return EmployeeResourceAdoptionEntity.invalid()
-      for (const [index, row] of expected.entries()) {
-        const actual = timeline.periods[index]
+      for (const entry of expected.entries()) {
+        const actual = timeline.periods[entry[0]]
         if (
-          actual?.startsOn !== row.startsOn ||
-          actual.endsOn !== row.endsOn ||
-          actual.status !== row.status
+          actual?.startsOn !== entry[1].startsOn ||
+          actual.endsOn !== entry[1].endsOn ||
+          actual.status !== entry[1].status
         )
           return EmployeeResourceAdoptionEntity.invalid()
       }
     }
-    for (const row of this.props.resources.filter(
+    for (const row of this.resources.filter(
       (r) =>
         r.type === "employee" &&
         r.state === "active" &&
-        !this.props.resources.some(
+        !this.resources.some(
           (newer) =>
             newer.type === r.type &&
             newer.id === r.id &&
@@ -216,7 +237,7 @@ export class EmployeeResourceAdoptionEntity {
             newer.revision > r.revision,
         ),
     )) {
-      const starts = this.props.resources
+      const starts = this.resources
         .filter((r) => r.type === "employee" && r.effectiveFrom > row.effectiveFrom)
         .map((r) => r.effectiveFrom)
         .sort()
@@ -232,16 +253,16 @@ export class EmployeeResourceAdoptionEntity {
   }
 
   toChanges(): ReadonlyArray<CompanyChangeValue> | Error {
-    const maximum = Math.max(...this.props.resources.map((r) => r.revision))
+    const maximum = Math.max(...this.resources.map((r) => r.revision))
     const changes: CompanyChangeValue[] = []
     for (let index = 0; index < maximum; index += 1) {
       const change = CompanyChangeValue.create({
-        commandId: `employee-adoption:${this.props.commandId}:${index + 1}`,
-        expectedRevision: this.props.expectedRevision + index,
-        actorAccountId: this.props.actorAccountId,
-        reason: `employee_adoption: ${this.props.reason}`,
-        recordedAt: this.props.recordedAt,
-        resources: this.props.resources.filter((r) => r.revision === index + 1),
+        commandId: `employee-adoption:${this.commandId}:${index + 1}`,
+        expectedRevision: this.expectedRevision + index,
+        actorAccountId: this.actorAccountId,
+        reason: `employee_adoption: ${this.reason}`,
+        recordedAt: this.recordedAt,
+        resources: this.resources.filter((r) => r.revision === index + 1),
       })
       if (change instanceof Error) return change
       changes.push(change)
@@ -250,7 +271,7 @@ export class EmployeeResourceAdoptionEntity {
   }
 
   private matchesExistingHistory(snapshot: EmployeeResourceAdoptionSnapshotValue): boolean {
-    const resources = this.props.resources
+    const resources = this.resources
     const heads = resources.filter(
       (resource) =>
         !resources.some(
@@ -261,9 +282,9 @@ export class EmployeeResourceAdoptionEntity {
         ),
     )
     const confirmedHistory = this.canonicalResources(resources)
-    const storedHistory = this.canonicalResources(snapshot.props.value.publicResources)
+    const storedHistory = this.canonicalResources(snapshot.value.publicResources)
     const confirmedHeads = this.canonicalResources(heads)
-    const storedHeads = this.canonicalResources(snapshot.props.value.publicHeads)
+    const storedHeads = this.canonicalResources(snapshot.value.publicHeads)
     return (
       !(confirmedHistory instanceof Error) &&
       !(storedHistory instanceof Error) &&
@@ -299,7 +320,7 @@ export class EmployeeResourceAdoptionEntity {
     id: string,
     on: string,
   ): ResourceRevisionValue | null {
-    const row = this.props.resources
+    const row = this.resources
       .filter((r) => r.type === type && r.id === id && r.effectiveFrom <= on)
       .toSorted(
         (a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.revision - a.revision,
@@ -320,7 +341,7 @@ export class EmployeeResourceAdoptionEntity {
     endsOn: string | null,
   ): boolean {
     const points = new Set([startsOn])
-    for (const row of this.props.resources.filter((r) => r.type === type && r.id === id)) {
+    for (const row of this.resources.filter((r) => r.type === type && r.id === id)) {
       for (const on of [row.effectiveFrom, row.effectiveTo]) {
         if (on !== null && on >= startsOn && (endsOn === null || on < endsOn)) points.add(on)
       }

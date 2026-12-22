@@ -1,4 +1,5 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 export type CompanyEmploymentResourceChain = Readonly<{
@@ -26,7 +27,7 @@ export async function readCompanyEmploymentResourceChain(
     return new Error("Invalid Company employment resource query")
   }
 
-  const repository = openCompanyResources({ database: input.database })
+  const repository = new ReadCompanyResources(createContext(input.database))
   const employments = await repository.findMany({
     organizationId: input.organizationId,
     types: ["employment"],

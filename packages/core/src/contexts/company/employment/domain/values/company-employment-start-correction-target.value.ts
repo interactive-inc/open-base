@@ -4,6 +4,11 @@ import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 
 type HistoricalEmployment = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
+type Props = Readonly<{
+  startsOn: string
+  correctsRevision: number
+  latestRevision: number
+}>
 
 /** 有効な雇用開始境界と、それを記録した訂正元revisionを履歴から特定する。 */
 export class CompanyEmploymentStartCorrectionTargetValue {
@@ -11,10 +16,10 @@ export class CompanyEmploymentStartCorrectionTargetValue {
   readonly correctsRevision: number
   readonly latestRevision: number
 
-  private constructor(startsOn: string, correctsRevision: number, latestRevision: number) {
-    this.startsOn = startsOn
-    this.correctsRevision = correctsRevision
-    this.latestRevision = latestRevision
+  private constructor(props: Props) {
+    this.startsOn = props.startsOn
+    this.correctsRevision = props.correctsRevision
+    this.latestRevision = props.latestRevision
     Object.freeze(this)
   }
 
@@ -30,10 +35,10 @@ export class CompanyEmploymentStartCorrectionTargetValue {
       .toSorted((left, right) => left.effectiveFrom.localeCompare(right.effectiveFrom))[0]
     if (firstActive === undefined || firstActive.effectiveFrom !== timeline.startsOn)
       return new CompanyResourceValidationError("invalid_resource")
-    return new CompanyEmploymentStartCorrectionTargetValue(
-      timeline.startsOn,
-      firstActive.revision,
-      timeline.revision,
-    )
+    return new CompanyEmploymentStartCorrectionTargetValue({
+      startsOn: timeline.startsOn,
+      correctsRevision: firstActive.revision,
+      latestRevision: timeline.revision,
+    })
   }
 }

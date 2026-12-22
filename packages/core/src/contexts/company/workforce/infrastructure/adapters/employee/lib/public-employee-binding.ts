@@ -1,12 +1,11 @@
-import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
+import type { DrizzleD1Database } from "drizzle-orm/d1"
 import { sql } from "drizzle-orm"
 
 /** 旧従業員行を公開履歴の代わりに読まず、未接続を明示的な読取失敗にする。 */
 export async function assertPublicEmployeeBindings(
-  source: D1Database | Pick<DrizzleD1Database, "select">,
+  database: Pick<DrizzleD1Database, "select">,
 ): Promise<Error | null> {
   try {
-    const database = "prepare" in source ? drizzle(source) : source
     const rows = await database
       .select({ present: sql<number>`1` })
       .from(sql`company_employees AS employee`)

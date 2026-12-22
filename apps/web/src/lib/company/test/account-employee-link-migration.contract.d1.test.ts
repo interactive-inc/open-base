@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 import { describe, expect, test } from "vitest"
@@ -9,9 +10,9 @@ import { createExternalIdentityImportTestContext } from "@/lib/company/test/exte
 import { prepareHistoricalCompanyResourceRevisionFixture } from "@/lib/company/test/historical-company-resource-revision.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { CompanyAccountEmployeeLinksReadAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { alignHistoricalMigrationSql } from "@/lib/company/test/align-historical-organization-identity.test-support"
 
 async function fixture() {
@@ -149,8 +150,11 @@ describe("Account対応の履歴接続migration", () => {
       ).results.map(({ id: _surrogateId, ...row }) => row),
     ).toEqual(history)
     expect(
-      await new CompanyAccountEmployeeLinksReadAdapter({ env: { DB: c.database } }).findMany({
-        asOf: restoreCalendarDate("2030-01-01"),
+      await new ReadCompanyAccountEmployeeLinks({
+        ...createContext(c.database),
+        env: { DB: c.database },
+      }).findMany({
+        asOf: CalendarDateValue.restore("2030-01-01"),
       }),
     ).toEqual([])
     expect(

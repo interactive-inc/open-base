@@ -1,5 +1,7 @@
-import { EmploymentChangeEntity } from "@open-base/core/company/employment/domain/entities/employment-change.entity"
+import type { OpenCompanyRevisionRepository } from "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
 import type { EmploymentChangeRepository } from "@open-base/core/company/employment/infrastructure/repositories/employment-change.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { EmploymentChangeEntity } from "@open-base/core/company/employment/domain/entities/employment-change.entity"
 import { type CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { EmploymentActor } from "@open-base/core/company/employment/interface/ports/employment-actor"
@@ -10,23 +12,40 @@ type Result =
   | Readonly<{ kind: "forbidden" }>
   | Readonly<{ kind: "invalid"; error: CompanyResourceValidationError }>
 
-type Context = Readonly<{
+type Deps = Readonly<{
   actor: EmploymentActor
-  repository: Pick<EmploymentChangeRepository, "save">
+  employmentChangeRepository: EmploymentChangeRepository
+  companyRevisionRepository: OpenCompanyRevisionRepository
+}>
+
+type Props = Readonly<{
+  reason: string
+  commandId: string
+  expectedRevision: number
+  recordedAt: number
+  evidenceReferences?: CompanyChangeInput["evidenceReferences"]
+  corrections?: CompanyChangeInput["corrections"]
+  resources: CompanyChangeInput["resources"]
 }>
 
 /** 雇用契約を登録する。 */
 export class CreateEmployments {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async execute(change: Omit<CompanyChangeInput, "actorAccountId">): Promise<Result> {
-    const aggregate = EmploymentChangeEntity.plan("create", this.c.actor, change)
+  async execute(props: Props): Promise<Result> {
+    const aggregate = EmploymentChangeEntity.plan("create", this.deps.actor, props)
     if (aggregate === "forbidden") return { kind: "forbidden" }
     if (aggregate instanceof Error) return { kind: "invalid", error: aggregate }
     try {
-      return await this.c.repository.save(aggregate)
+      return await this.deps.employmentChangeRepository.save(
+        this.deps.companyRevisionRepository.append,
+        aggregate,
+      )
     } catch (cause) {
       return { kind: "unavailable", cause }
     }

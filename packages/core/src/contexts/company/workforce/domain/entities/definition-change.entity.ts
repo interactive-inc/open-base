@@ -1,5 +1,5 @@
-import { canWriteCompanyDefinitions } from "@open-base/core/company/workforce/domain/policies/can-write-company-definitions.policy"
-import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { canWriteCompanyDefinition } from "@open-base/core/company/workforce/lib/company-definition-access"
+import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import {
   CompanyChangeValue,
   type CompanyChangeInput,
@@ -19,15 +19,17 @@ const resourceTypes: ReadonlyArray<CompanyResourceType> = [
   "collective-body",
 ]
 
+type Props = Readonly<{ entry: CompanyChangeValue }>
+
 export class DefinitionChangeEntity {
   readonly #entry: CompanyChangeValue
   readonly commandId: string
   readonly organizationId: string
 
-  private constructor(entry: CompanyChangeValue) {
-    this.#entry = entry
-    this.commandId = entry.commandId
-    this.organizationId = entry.organizationId
+  private constructor(props: Props) {
+    this.#entry = props.entry
+    this.commandId = props.entry.commandId
+    this.organizationId = props.entry.organizationId
     Object.freeze(this)
   }
 
@@ -47,7 +49,7 @@ export class DefinitionChangeEntity {
     const organizationId = change.resources[0]?.organizationId ?? ""
     if (
       !actor.canAccessOrganization(organizationId) ||
-      !canWriteCompanyDefinitions(
+      !canWriteCompanyDefinition(
         actor,
         change.resources.map((resource) => resource.type),
       )
@@ -65,6 +67,6 @@ export class DefinitionChangeEntity {
 
     if (!command.matches(action, resourceTypes))
       return new CompanyResourceValidationError("invalid_change")
-    return new DefinitionChangeEntity(command)
+    return new DefinitionChangeEntity({ entry: command })
   }
 }

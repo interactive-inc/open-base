@@ -1,17 +1,16 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
 import { profileChanges } from "@open-base/core/database/statements/company/profile/profile-changes"
-import { openCompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-projection"
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/domain/definitions/is-canonical-employee-text.definition"
+import { OpenCompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-projection"
+import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-type Context = D1Database
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 公開Company resourceと業務の人・雇用を、同じcommandのtransactionへ接続する。 */
 export class CompanyWorkforceResourceProjectionAdapter {
@@ -56,7 +55,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
       if (resource === undefined) return new CompanyResourceValidationError("invalid_resource")
       const employeeId = resource.readText("employeeId")
       if (employeeId === null) return new CompanyResourceValidationError("invalid_resource")
-      const prepared = await openCompanyEmploymentResourceProjection(this.c).prepare({
+      const prepared = await new OpenCompanyEmploymentResourceProjection(this.c).prepare({
         resource,
         stagedHistory: history,
         change,
@@ -74,7 +73,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
     for (const employeeId of revisions.keys()) {
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`UPDATE ${companyWorkforceResourceBindings}
         SET lifecycle_revision = (SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ${employeeId})
         WHERE employee_id = ${employeeId}`,
@@ -168,7 +167,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
       const historical = resource.state === "void" || resource.effectiveTo !== null
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT CASE WHEN EXISTS (
           SELECT 1 FROM system_accounts WHERE id = ${accountId} AND closed_at IS NULL
         ) OR (${Number(historical)} = 1 AND EXISTS (
@@ -178,9 +177,9 @@ export class CompanyWorkforceResourceProjectionAdapter {
       )
       if (historical) continue
       statements.push(
-        toD1Statement(this.c, profileChanges.linkEmployee({ accountId, employeeId })),
+        toD1Statement(this.c.env.DB, profileChanges.linkEmployee({ accountId, employeeId })),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT CASE WHEN EXISTS (
           SELECT 1 FROM company_account_employee_links WHERE account_id = ${accountId} AND employee_id = ${employeeId})
           THEN 1 ELSE json_extract('', '$') END AS ok`,
@@ -220,7 +219,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
     if (resource.state === "void") return []
     return [
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`UPDATE ${employees}
       SET official_name = ${resource.readText("officialName")}, email = ${resource.readNullableText("email") ?? null}, phone = ${resource.readNullableText("phone") ?? null}, updated_at = max(updated_at, ${recordedAt})
       WHERE id IN (
@@ -232,7 +231,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
       )`,
       ),
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         profileChanges.renameAccountProfile({
           displayName: resource.readText("officialName"),
           updatedAt: recordedAt,
@@ -249,7 +248,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
     recordedAt: number,
   ): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
     const binding = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT organization_id, resource_revision FROM ${companyWorkforceResourceBindings}
       WHERE resource_type = 'employee' AND resource_id = ${resource.id}`,
     ).first<{ organization_id: string; resource_revision: number }>()
@@ -264,7 +263,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
     if (resource.state === "void") {
       return [
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`UPDATE ${companyWorkforceResourceBindings} SET resource_revision = ${resource.revision}
           WHERE resource_type = 'employee' AND resource_id = ${resource.id} AND organization_id = ${resource.organizationId}`,
         ),
@@ -274,7 +273,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
     if (binding === null) {
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`INSERT INTO ${employees}
         (id, official_name, employee_code, email, phone, created_at, updated_at)
         SELECT ${resource.id}, json_extract(person.attributes_json, '$.officialName'), ${resource.readNullableText("employeeCode") ?? null},
@@ -284,10 +283,10 @@ export class CompanyWorkforceResourceProjectionAdapter {
           AND person.resource_id = ${resource.readText("personId")} AND person.state = 'active'`,
         ),
       )
-      statements.push(abortWhenPreviousStatementChangedNoRows(this.c))
+      statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`INSERT INTO ${companyWorkforceResourceBindings}
         (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
         VALUES ('employee', ${resource.id}, ${resource.organizationId}, ${resource.id}, ${resource.revision}, 0, NULL)`,
@@ -297,15 +296,15 @@ export class CompanyWorkforceResourceProjectionAdapter {
     }
     statements.push(
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`UPDATE ${employees} SET employee_code = ${resource.readNullableText("employeeCode") ?? null}, updated_at = max(updated_at, ${recordedAt})
       WHERE id = ${resource.id}`,
       ),
     )
-    statements.push(abortWhenPreviousStatementChangedNoRows(this.c))
+    statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
     statements.push(
       toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`UPDATE ${companyWorkforceResourceBindings} SET resource_revision = ${resource.revision}
       WHERE resource_type = 'employee' AND resource_id = ${resource.id} AND organization_id = ${resource.organizationId}`,
       ),

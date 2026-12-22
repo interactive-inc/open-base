@@ -1,4 +1,4 @@
-import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import {
   CompanyChangeValue,
   type CompanyChangeInput,
@@ -8,15 +8,17 @@ import type { CompanyActorValue } from "@open-base/core/company/workforce/domain
 
 const resourceTypes: ReadonlyArray<CompanyResourceType> = ["legal-entity", "company-profile"]
 
+type Props = Readonly<{ entry: CompanyChangeValue }>
+
 export class CompanyProfileChangeEntity {
   readonly #entry: CompanyChangeValue
   readonly commandId: string
   readonly organizationId: string
 
-  private constructor(entry: CompanyChangeValue) {
-    this.#entry = entry
-    this.commandId = entry.commandId
-    this.organizationId = entry.organizationId
+  private constructor(props: Props) {
+    this.#entry = props.entry
+    this.commandId = props.entry.commandId
+    this.organizationId = props.entry.organizationId
     Object.freeze(this)
   }
 
@@ -48,6 +50,6 @@ export class CompanyProfileChangeEntity {
 
     if (!command.matches(action, resourceTypes))
       return new CompanyResourceValidationError("invalid_change")
-    return new CompanyProfileChangeEntity(command)
+    return new CompanyProfileChangeEntity({ entry: command })
   }
 }

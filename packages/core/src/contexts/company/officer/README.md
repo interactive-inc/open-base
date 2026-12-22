@@ -5,7 +5,7 @@
 ## 版と記録
 
 - 任期はCompanyの資源 `officer` として `company_resource_revisions` に追記する。会社版、冪等キー（`command_id`）、操作した主体、理由、証拠、訂正する版（`corrects_revision`）は他のCompanyの資源と同じ列で持ち、会社版の楽観的な排他、同じキーの再送、資源の版の競合も同じ保存の仕組みで扱う。
-- 属性の形は `company/kernel/domain/definitions/company-officer-attributes.definition` に置き、Companyの資源の属性の検査と、この所有者の規則の両方から使う。
+- 属性の形は `company/kernel/lib/company-officer-attributes` に置き、Companyの資源の属性の検査と、この所有者の規則の両方から使う。
 - 区分、就任した人の種類（人物か法人）、人物の識別子は最初の版から変えない。間違えたときは任期を取り消して登録し直す。
 
 ## 期間
@@ -25,7 +25,7 @@
 ## 書き込みと読み取り
 
 - 書き込みは `application` の `create-officer-terms`、`update-officer-terms`、`delete-officer-terms` が `officer:write` を確かめてから保存する。会社の変更資格（company:write）や従業員の編集資格からは導かない。
-- 読み取りはCompanyの資源の公開操作で行い、`domain/values/officer-term.value` が有効な版を読み取りの形にする。会議の出席者などに使う合成側の読み取りは `apps/web/src/lib/company/operations/read-company-officers.ts` に置く。
+- 読み取りはCompanyの資源の公開操作で行い、`domain/values/officer-term.value` が有効な版を読み取りの形にする。会議の出席者などに使う合成側の読み取りは `interface/queries/read-company-officers.ts` に置く。
 
 ## データベースの保護
 

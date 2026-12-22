@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { companyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
+import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { expect, test } from "vitest"
 
 async function profile(database: D1Database, employeeId: string) {
   return toD1Statement(
     database,
-    sql`${companyEmployeeProfileSql("2030-06-01")}
+    sql`${new CompanyEmployeeProfileSql().execute("2030-06-01")}
        SELECT official_name, employee_code, email, phone FROM employee_profiles WHERE id = ${employeeId}`,
   ).first<Record<string, string | null>>()
 }

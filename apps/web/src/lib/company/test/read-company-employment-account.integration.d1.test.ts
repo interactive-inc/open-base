@@ -1,18 +1,18 @@
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { readCompanyEmploymentAccount } from "@/lib/company/operations/read-company-employment-account"
 import { readCompanyEmploymentDirectory } from "@/lib/company/operations/read-company-employment-directory"
 import { readCompanyEmploymentsByAccount } from "@/lib/company/operations/read-company-employments-by-account"
 import { readCompanyEmploymentsByAccounts } from "@/lib/company/operations/read-company-employments-by-accounts"
 import { readCompanyEmploymentsByEmployee } from "@/lib/company/operations/read-company-employments-by-employee"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("雇用と Account 対応を同じ Company 版で読み、存在しない雇用を補完しない", async () => {
   const fixture = await createGovernanceTaskTestContext()
   const person = fixture.people[1]!
-  const effectiveOn = resolveCompanyBusinessDate({
+  const effectiveOn = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.at.toISOString(),
     timeZone: "Asia/Tokyo",
   })
@@ -129,7 +129,7 @@ test("雇用と Account 対応を同じ Company 版で読み、存在しない�
     database: fixture.database,
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     employmentId,
-    effectiveOn: restoreCalendarDate("1900-01-01"),
+    effectiveOn: CalendarDateValue.restore("1900-01-01"),
     organizationRevision: found.organizationRevision,
   })
   expect(beforeHire).toEqual({

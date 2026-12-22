@@ -1,16 +1,16 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
-import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
-import { openCompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-projection"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmploymentType } from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
-import { initialWorkforceResources } from "@open-base/core/company/workforce/domain/definitions/initial-workforce-resources.definition"
+import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { OpenCompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-projection"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
+import { InitialWorkforceResourcesService } from "@open-base/core/company/workforce/domain/services/initial-workforce-resources.service"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { CompanyWorkforceResourceProjectionAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/company-workforce-resource-projection.adapter"
-import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Props = Readonly<{
   employeeId: string
@@ -45,8 +45,6 @@ export type PublishedInitialWorkforce = Readonly<{
   organizationRevision: number
 }>
 
-type Context = D1Database
-
 /**
  * 新しい従業員と最初の雇用を、公開 resource を正本として作る。
  *
@@ -65,13 +63,10 @@ export class PublishedInitialWorkforceAdapter {
       expectedRevision: props.expectedOrganizationRevision,
       reason: props.reason,
       recordedAt: props.recordedAt,
-      resources: [...initialWorkforceResources(props)],
+      resources: [...new InitialWorkforceResourcesService().initialWorkforceResources(props)],
     })
     if (change instanceof Error) return change
-    const journal = await openCompanyResourceJournal({
-      database: drizzle(this.c),
-      d1: this.c,
-    }).prepare(change)
+    const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
     if (journal instanceof Error) return journal
     const identity = await new CompanyWorkforceResourceProjectionAdapter(this.c).prepareIdentity(
       change,
@@ -79,7 +74,7 @@ export class PublishedInitialWorkforceAdapter {
     if (identity instanceof Error) return identity
     const employment = change.resources.find((resource) => resource.type === "employment")
     if (employment === undefined) return new Error("initial employment resource is missing")
-    const employmentStatements = await openCompanyEmploymentResourceProjection(this.c).prepare({
+    const employmentStatements = await new OpenCompanyEmploymentResourceProjection(this.c).prepare({
       resource: employment,
       stagedHistory: [employment],
       change,
@@ -94,14 +89,14 @@ export class PublishedInitialWorkforceAdapter {
       employmentStatements,
       commitStatements: [
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`UPDATE ${companyWorkforceResourceBindings}
           SET lifecycle_revision = ${props.lifecycleRevision}, last_action_id = ${props.actionId}
           WHERE resource_type = 'employee' AND resource_id = ${props.employeeId}`,
         ),
-        abortWhenPreviousStatementChangedNoRows(this.c),
+        abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`INSERT INTO ${companyWorkforceResourceBindings}
           (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
           VALUES ('employment', ${props.employmentId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${props.employeeId}, 1, ${props.lifecycleRevision}, ${props.actionId})`,

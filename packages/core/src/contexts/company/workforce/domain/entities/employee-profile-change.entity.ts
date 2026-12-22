@@ -1,15 +1,15 @@
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/domain/definitions/is-canonical-employee-text.definition"
+import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
 import {
-  employeeProfileVersionSchema,
   type EmployeeProfileVersion,
-} from "@open-base/core/company/workforce/domain/definitions/employee-profile-version.definition"
+  employeeProfileVersionSchema,
+} from "@open-base/core/company/workforce/lib/employee-profile-version"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 export type EmployeeProfileSnapshot = Readonly<{
   version: EmployeeProfileVersion
@@ -32,7 +32,24 @@ type Props = EmployeeProfileUpdateInput &
 
 /** 閲覧した人物の版へ、氏名または本人の電話番号の変更を記録する。 */
 export class EmployeeProfileChangeEntity {
-  private constructor(readonly props: Props) {
+  readonly commandId
+  readonly profile
+  readonly reason
+  readonly actorAccountId
+  readonly recordedAt
+  readonly field
+  readonly value
+  readonly employeeCode
+
+  private constructor(props: Props) {
+    this.commandId = props.commandId
+    this.profile = props.profile
+    this.reason = props.reason
+    this.actorAccountId = props.actorAccountId
+    this.recordedAt = props.recordedAt
+    this.field = props.field
+    this.value = props.value
+    this.employeeCode = props.employeeCode
     Object.freeze(this)
   }
 
@@ -60,12 +77,12 @@ export class EmployeeProfileChangeEntity {
   }
 
   toResourceChange(snapshot: EmployeeProfileSnapshot) {
-    const profile = this.props.profile
+    const profile = this.profile
     if (
       snapshot.version.employeeId !== profile.employeeId ||
       snapshot.version.organizationRevision !== profile.organizationRevision ||
       snapshot.version.personRevision !== profile.personRevision ||
-      (this.props.employeeCode !== null && snapshot.employeeCode !== this.props.employeeCode)
+      (this.employeeCode !== null && snapshot.employeeCode !== this.employeeCode)
     ) {
       return new CompanyConflictError(
         "人物情報が変更されています。再読み込みしてください",
@@ -74,11 +91,11 @@ export class EmployeeProfileChangeEntity {
     }
     const person = snapshot.person
     return CompanyChangeValue.create({
-      commandId: `employee-profile:${this.props.commandId}`,
+      commandId: `employee-profile:${this.commandId}`,
       expectedRevision: profile.organizationRevision,
-      actorAccountId: this.props.actorAccountId,
-      recordedAt: this.props.recordedAt,
-      reason: `${this.props.field}: ${this.props.reason}`,
+      actorAccountId: this.actorAccountId,
+      recordedAt: this.recordedAt,
+      reason: `${this.field}: ${this.reason}`,
       resources: [
         {
           organizationId: person.organizationId,
@@ -86,9 +103,9 @@ export class EmployeeProfileChangeEntity {
           id: person.id,
           revision: profile.personRevision + 1,
           state: "active",
-          effectiveFrom: restoreCalendarDate(profile.effectiveOn),
+          effectiveFrom: CalendarDateValue.restore(profile.effectiveOn),
           effectiveTo: person.effectiveTo,
-          attributes: { ...person.attributes, [this.props.field]: this.props.value },
+          attributes: { ...person.attributes, [this.field]: this.value },
         },
       ],
     })

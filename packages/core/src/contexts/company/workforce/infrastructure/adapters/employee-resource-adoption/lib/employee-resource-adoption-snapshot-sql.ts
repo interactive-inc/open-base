@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Scope = Readonly<
   | { scope: "one"; employeeId: string }

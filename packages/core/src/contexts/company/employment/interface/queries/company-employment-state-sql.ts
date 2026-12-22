@@ -1,12 +1,13 @@
 import { sql, type SQL } from "drizzle-orm"
-import { companyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
+import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 /**
  * businessDate の会社営業日に有効な雇用と状態を、各期間の最新訂正から組み合わせる。
  * 人物と従業員の版は正本の時点参照と同じ規則で選び、訂正された版を氏名や連絡先に使わない。
  */
-export function companyEmploymentStateSql(businessDate: string): SQL {
-  return sql`WITH ranked_workforce_resources AS (
+export class CompanyEmploymentStateSql {
+  execute(businessDate: string): SQL {
+    return sql`WITH ranked_workforce_resources AS (
     SELECT resource.*,
       row_number() OVER (PARTITION BY organization_id, resource_type, resource_id
         ORDER BY effective_from DESC, revision DESC) AS effective_rank
@@ -14,7 +15,7 @@ export function companyEmploymentStateSql(businessDate: string): SQL {
     WHERE resource_type IN ('person', 'employee') AND effective_from <= ${businessDate}
       AND ${
         // 版の選び方は別名だけを埋め込む固定の条件。値を含まない。
-        sql.raw(companyEffectiveResourceRevisionSql("resource"))
+        sql.raw(new CompanyEffectiveResourceRevisionSql().execute("resource"))
       }
   ),
   current_workforce_resources AS (
@@ -67,4 +68,5 @@ export function companyEmploymentStateSql(businessDate: string): SQL {
       AND employment.starts_on <= ${businessDate}
       AND (employment.ends_on IS NULL OR ${businessDate} < employment.ends_on)
   )`
+  }
 }

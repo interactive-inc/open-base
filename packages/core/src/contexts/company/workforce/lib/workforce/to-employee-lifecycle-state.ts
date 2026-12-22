@@ -1,13 +1,13 @@
 import { resolveLifecycleAssignment } from "@open-base/core/company/workforce/lib/workforce/resolve-lifecycle-assignment"
 import { toLifecycleStatus } from "@open-base/core/company/workforce/lib/workforce/to-lifecycle-status"
-import type { WorkforceStateAt } from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
+import type { WorkforceStateProps } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import type {
   EmployeeLifecycleState,
   LifecycleAssignmentState,
-} from "@open-base/core/company/workforce/domain/definitions/employee-lifecycle-state.definition"
+} from "@open-base/core/company/workforce/domain/values/employee-lifecycle-state.value"
 
 type Props = Readonly<{
-  workforce: WorkforceStateAt
+  workforce: WorkforceStateProps
   projection: EmployeeLifecycleState
 }>
 

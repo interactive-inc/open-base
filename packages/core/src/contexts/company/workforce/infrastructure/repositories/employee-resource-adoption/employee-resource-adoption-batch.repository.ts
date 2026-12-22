@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyEmployeeResourceAdoptions,
@@ -5,7 +6,7 @@ import {
 } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
 import { journalChanges } from "@open-base/core/database/statements/company/revision/journal-changes"
-import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@open-base/core/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
+import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@open-base/core/company/workforce/lib/employee-resource-adoption-batch-limit"
 import type { EmployeeResourceAdoptionBatchEntity } from "@open-base/core/company/workforce/domain/entities/employee-resource-adoption-batch.entity"
 import type { EmployeeResourceAdoptionConfirmation } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-correction.value"
 import { EmployeeResourceAdoptionTerminationAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-termination.adapter"
@@ -18,14 +19,13 @@ import {
   CompanyValidationError,
   type CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 export type EmployeeResourceAdoptionBatchResult = Readonly<{
   employeeIds: ReadonlyArray<string>
   organizationRevision: number
@@ -45,24 +45,29 @@ export class EmployeeResourceAdoptionBatchRepository {
   ): Promise<EmployeeResourceAdoptionBatchResult | CompanyOperationError> {
     const canonical = CanonicalSystemJsonValue.create({
       operation: "employee-resource-adoption-batch",
-      ...command.props,
+      commandId: command.commandId,
+      expectedRevision: command.expectedRevision,
+      observedOn: command.observedOn,
+      reason: command.reason,
+      employees: command.employees,
+      actorAccountId: command.actorAccountId,
       recordedAt: null,
     })
     if (canonical instanceof Error) return this.unavailable(canonical)
     const digest = await ProposalDigestValue.create(canonical)
     if (digest instanceof Error) return this.unavailable(digest)
     const fingerprint = digest.toString()
-    const snapshots = new EmployeeResourceAdoptionSnapshotAdapter(this.c.env.DB)
-    const employeeIds = command.props.employees.map((employee) => employee.employeeId)
+    const snapshots = new EmployeeResourceAdoptionSnapshotAdapter(this.c)
+    const employeeIds = command.employees.map((employee) => employee.employeeId)
     try {
       const replay = await this.replay(command, fingerprint)
       if (replay !== null) return replay
-      const today = resolveCompanyBusinessDate({
-        now: new Date(command.props.recordedAt).toISOString(),
+      const today = new ResolveCompanyBusinessDateService().resolve({
+        now: new Date(command.recordedAt).toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
       if (today instanceof Error) return this.unavailable(today)
-      if (today !== command.props.observedOn) return this.conflict()
+      if (today !== command.observedOn) return this.conflict()
       const sources = await snapshots.findMany(employeeIds)
       if (sources instanceof CompanyValidationError) return sources
       if (sources instanceof Error) return this.unavailable(sources)
@@ -70,35 +75,33 @@ export class EmployeeResourceAdoptionBatchRepository {
         return new CompanyNotFoundError("従業員が見つかりません", "employee_not_found")
 
       const confirmed: Confirmed[] = []
-      for (const [index, snapshot] of sources.entries()) {
+      for (const entry of sources.entries()) {
         const employee = command.confirm(
-          snapshot,
-          `employee-adoption-batch:${fingerprint}:${index}`,
+          entry[1],
+          `employee-adoption-batch:${fingerprint}:${entry[0]}`,
         )
         if (employee instanceof CompanyValidationError || employee instanceof CompanyConflictError)
           return employee
         if (employee instanceof Error) return this.unavailable(employee)
-        confirmed.push({ ...employee, snapshot })
+        confirmed.push({ ...employee, snapshot: entry[1] })
       }
       const payloads = this.preparePayloads(
         confirmed,
         fingerprint,
-        command.props.expectedRevision + command.revisionCount,
+        command.expectedRevision + command.revisionCount,
       )
       if (payloads instanceof Error) return payloads
-      const organizationRevision = command.props.expectedRevision + command.revisionCount
-      const correctionStatements = new EmployeeResourceAdoptionCorrectionAdapter(
-        this.c.env.DB,
-      ).prepare({
+      const organizationRevision = command.expectedRevision + command.revisionCount
+      const correctionStatements = new EmployeeResourceAdoptionCorrectionAdapter(this.c).prepare({
         confirmed,
-        commandId: `employee-adoption-batch:${command.props.commandId}`,
+        commandId: `employee-adoption-batch:${command.commandId}`,
         partCommandPrefix: `employee-adoption-batch-part:${fingerprint}`,
-        organizationRevision: command.props.expectedRevision + 1,
+        organizationRevision: command.expectedRevision + 1,
       })
       if (correctionStatements instanceof Error) return correctionStatements
       const terminationStatements = confirmed.some((entry) => entry.termination !== null)
         ? payloads.flatMap((payload) =>
-            new EmployeeResourceAdoptionTerminationAdapter(this.c.env.DB).prepare(payload),
+            new EmployeeResourceAdoptionTerminationAdapter(this.c).prepare(payload),
           )
         : []
       const statements: D1PreparedStatement[] = [
@@ -106,11 +109,11 @@ export class EmployeeResourceAdoptionBatchRepository {
         toD1Statement(
           this.c.env.DB,
           journalChanges.recordAdoptionReceipt({
-            commandId: `employee-adoption-batch:${command.props.commandId}`,
+            commandId: `employee-adoption-batch:${command.commandId}`,
             fingerprint,
-            expectedRevision: command.props.expectedRevision,
-            organizationRevision: command.props.expectedRevision + 1,
-            recordedAt: command.props.recordedAt,
+            expectedRevision: command.expectedRevision,
+            organizationRevision: command.expectedRevision + 1,
+            recordedAt: command.recordedAt,
           }),
         ),
         ...terminationStatements,
@@ -132,9 +135,9 @@ export class EmployeeResourceAdoptionBatchRepository {
           (current.length !== employeeIds.length ||
             current.some(
               (snapshot) =>
-                command.props.employees.find(
-                  (employee) => employee.employeeId === snapshot.props.value.employee.id,
-                )?.snapshotDigest !== snapshot.props.digest,
+                command.employees.find(
+                  (employee) => employee.employeeId === snapshot.value.employee.id,
+                )?.snapshotDigest !== snapshot.digest,
             ))
         )
           return this.conflict()
@@ -158,32 +161,31 @@ export class EmployeeResourceAdoptionBatchRepository {
         if (resource.type !== "person") latest.set(`${resource.type}:${resource.id}`, resource)
       }
       const row = JSON.stringify({
-        commandId: entry.command.props.commandId,
-        employeeId: entry.command.props.employeeId,
+        commandId: entry.command.commandId,
+        employeeId: entry.command.employeeId,
         fingerprint,
-        actorAccountId: entry.command.props.actorAccountId,
-        reason: entry.command.props.reason,
-        expectedRevision: entry.command.props.expectedRevision,
+        actorAccountId: entry.command.actorAccountId,
+        reason: entry.command.reason,
+        expectedRevision: entry.command.expectedRevision,
         organizationRevision,
-        observedOn: entry.command.props.observedOn,
-        snapshotDigest: entry.snapshot.props.digest,
-        sourceJson: entry.snapshot.props.sourceJson,
-        recordedAt: entry.command.props.recordedAt,
+        observedOn: entry.command.observedOn,
+        snapshotDigest: entry.snapshot.digest,
+        sourceJson: entry.snapshot.sourceJson,
+        recordedAt: entry.command.recordedAt,
         lifecycleRevision:
-          entry.termination?.props.source.lifecycleRevision ??
-          entry.snapshot.props.value.lifecycleRevision,
+          entry.termination?.source.lifecycleRevision ?? entry.snapshot.value.lifecycleRevision,
         termination:
           entry.termination === null
             ? null
             : {
-                employment: entry.termination.props.employment,
-                status: entry.termination.props.status,
-                previousActionId: entry.termination.props.previousActionId,
-                actionId: crypto.randomUUID(),
+                employment: entry.termination.employment,
+                status: entry.termination.status,
+                previousActionId: entry.termination.previousActionId,
+                actionId: this.c.var.uuid(),
                 resource: entry.heads.find(
                   (resource) =>
                     resource.type === "employment" &&
-                    resource.id === entry.termination?.props.employment.periodId,
+                    resource.id === entry.termination?.employment.periodId,
                 ),
               },
         corrections: entry.corrections,
@@ -219,7 +221,7 @@ export class EmployeeResourceAdoptionBatchRepository {
   ): ReadonlyArray<D1PreparedStatement> {
     const statements: D1PreparedStatement[] = []
     for (const index of Array.from({ length: command.revisionCount }, (_, offset) => offset)) {
-      const expectedRevision = command.props.expectedRevision + index
+      const expectedRevision = command.expectedRevision + index
       if (index > 0)
         statements.push(
           toD1Statement(
@@ -229,7 +231,7 @@ export class EmployeeResourceAdoptionBatchRepository {
               fingerprint,
               expectedRevision,
               organizationRevision: expectedRevision + 1,
-              recordedAt: command.props.recordedAt,
+              recordedAt: command.recordedAt,
             }),
           ),
         )
@@ -238,7 +240,7 @@ export class EmployeeResourceAdoptionBatchRepository {
           this.c.env.DB,
           journalChanges.advanceAdoptionRevision({
             revision: expectedRevision + 1,
-            updatedAt: command.props.recordedAt,
+            updatedAt: command.recordedAt,
             expectedRevision,
           }),
         ),
@@ -287,7 +289,7 @@ export class EmployeeResourceAdoptionBatchRepository {
     const row = await toD1Statement(
       this.c.env.DB,
       sql`SELECT fingerprint, organization_revision FROM company_command_receipts
-      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${`employee-adoption-batch:${command.props.commandId}`}`,
+      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${`employee-adoption-batch:${command.commandId}`}`,
     ).first()
     if (row === null) return null
     const receipt = z
@@ -295,12 +297,12 @@ export class EmployeeResourceAdoptionBatchRepository {
       .parse(row)
     if (
       receipt.fingerprint !== fingerprint ||
-      receipt.organization_revision !== command.props.expectedRevision + 1
+      receipt.organization_revision !== command.expectedRevision + 1
     )
       return this.conflict()
     return {
-      employeeIds: command.props.employees.map((employee) => employee.employeeId),
-      organizationRevision: command.props.expectedRevision + command.revisionCount,
+      employeeIds: command.employees.map((employee) => employee.employeeId),
+      organizationRevision: command.expectedRevision + command.revisionCount,
       replayed: true,
     }
   }

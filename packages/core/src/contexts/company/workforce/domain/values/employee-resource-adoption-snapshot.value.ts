@@ -108,7 +108,13 @@ type Props = Readonly<{
 
 /** 移行対象の人物・雇用・期間履歴を、保存直前にも照合できる形で固定する。 */
 export class EmployeeResourceAdoptionSnapshotValue {
-  private constructor(readonly props: Props) {
+  readonly value
+  readonly digest
+  readonly sourceJson
+  private constructor(props: Props) {
+    this.value = props.value
+    this.digest = props.digest
+    this.sourceJson = props.sourceJson
     Object.freeze(this)
   }
 

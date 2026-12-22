@@ -1,10 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { journalChanges } from "@open-base/core/database/statements/company/revision/journal-changes"
 import type { EmployeeResourceAdoptionConfirmation } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-correction.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-
-type Context = D1Database
 
 /** 各対象の訂正版を順番に追記し、元の版を更新せず公開headを進める。 */
 export class EmployeeResourceAdoptionCorrectionAdapter {
@@ -38,9 +37,9 @@ export class EmployeeResourceAdoptionCorrectionAdapter {
             effectiveFrom: resource.effectiveFrom,
             effectiveTo: resource.effectiveTo,
             attributesJson: attributes.toString(),
-            actorAccountId: entry.command.props.actorAccountId,
-            reason: entry.command.props.reason,
-            recordedAt: entry.command.props.recordedAt,
+            actorAccountId: entry.command.actorAccountId,
+            reason: entry.command.reason,
+            recordedAt: entry.command.recordedAt,
           }),
         )
       }
@@ -48,7 +47,7 @@ export class EmployeeResourceAdoptionCorrectionAdapter {
       if (new TextEncoder().encode(payload).length > 1_750_000) return this.invalid()
       statements.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           journalChanges.appendCorrection({
             payload,
             organizationRevision: props.organizationRevision + index,
@@ -56,7 +55,7 @@ export class EmployeeResourceAdoptionCorrectionAdapter {
           }),
         ),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           journalChanges.advanceCorrectionHead({
             payload,
             organizationRevision: props.organizationRevision + index,

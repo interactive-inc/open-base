@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
@@ -5,11 +6,11 @@ import { join } from "node:path"
 import { AdditionalEmploymentPersistenceAdapter } from "./additional-employment-persistence.adapter"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // 両製品の全migrationを適用するfixtureを使うため、各caseの上限は20秒とする。
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
@@ -24,7 +25,7 @@ const person: ResourceRevisionInput = {
   id: "person:one",
   revision: 1,
   state: "active",
-  effectiveFrom: restoreCalendarDate("2026-01-01"),
+  effectiveFrom: CalendarDateValue.restore("2026-01-01"),
   effectiveTo: null,
   attributes: { officialName: "Confirmed Person", email: "you@example.com", phone: "000-0000" },
 }
@@ -38,7 +39,7 @@ const employment: ResourceRevisionInput = {
   ...person,
   type: "employment",
   id: "7c2e4b1a-5d3f-4e6a-9b8c-1d2e3f4a5b6c",
-  effectiveTo: restoreCalendarDate("2026-08-01"),
+  effectiveTo: CalendarDateValue.restore("2026-08-01"),
   attributes: { employeeId: employee.id, employmentType: "FULL_TIME", status: "ACTIVE" },
 }
 
@@ -70,7 +71,7 @@ function input(effectiveOn = "2026-09-01") {
     employmentId: "f9fa16ba-b4c2-4359-af81-c3e56ab539c0",
     employmentType: "PART_TIME" as const,
     status: "ON_LEAVE" as const,
-    effectiveOn: restoreCalendarDate(effectiveOn),
+    effectiveOn: CalendarDateValue.restore(effectiveOn),
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
     occurredAt: new Date("2026-09-08T00:00:00Z"),
     operationId: "0f00974f-d2d8-4dad-987b-4bc9dd09bca8",
@@ -78,10 +79,9 @@ function input(effectiveOn = "2026-09-01") {
   }
 }
 async function prepare(database: D1Database, effectiveOn = "2026-09-01") {
-  const result = await new AdditionalEmploymentPersistenceAdapter(database).prepareMany(
-    [input(effectiveOn)],
-    1,
-  )
+  const result = await new AdditionalEmploymentPersistenceAdapter(
+    createContext(database),
+  ).prepareMany([input(effectiveOn)], 1)
   if (result instanceof Error) throw result
   return [...result]
 }
@@ -155,7 +155,7 @@ test("既存の人物・従業員・旧雇用を保ち、追加雇用の公開�
     const result = await new RevisionFixture({ database }).findMany({
       organizationId,
       types: ["employment"],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!result.ok) throw result.cause
     expect(result.resources.map((resource) => resource.id)).toEqual([...ids])
@@ -190,7 +190,10 @@ test("未接続の従業員を雇用追加で暗黙に移行しない", async ()
     )
     .run()
   expect(
-    await new AdditionalEmploymentPersistenceAdapter(database).prepareMany([input()], 0),
+    await new AdditionalEmploymentPersistenceAdapter(createContext(database)).prepareMany(
+      [input()],
+      0,
+    ),
   ).toBeInstanceOf(Error)
   expect(await counts(database)).toEqual([0, 0, 0, 0, 0, 0])
 }, 20_000)

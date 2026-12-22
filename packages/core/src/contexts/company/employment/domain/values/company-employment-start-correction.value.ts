@@ -1,6 +1,6 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
@@ -9,18 +9,19 @@ import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/
 import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
 
 type HistoricalEmployment = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
+type Props = Readonly<{
+  resources: ReadonlyArray<ResourceRevisionInput>
+  corrections: ReadonlyArray<CompanyResourceCorrection>
+}>
 
 /** 確認済みの開始revisionと全雇用履歴から、追記する訂正だけを計画する。 */
 export class CompanyEmploymentStartCorrectionValue {
   readonly resources: ReadonlyArray<ResourceRevisionInput>
   readonly corrections: ReadonlyArray<CompanyResourceCorrection>
 
-  private constructor(
-    resources: ReadonlyArray<ResourceRevisionInput>,
-    corrections: ReadonlyArray<CompanyResourceCorrection>,
-  ) {
-    this.resources = Object.freeze([...resources])
-    this.corrections = Object.freeze([...corrections])
+  private constructor(props: Props) {
+    this.resources = Object.freeze([...props.resources])
+    this.corrections = Object.freeze([...props.corrections])
     Object.freeze(this)
   }
 
@@ -33,7 +34,7 @@ export class CompanyEmploymentStartCorrectionValue {
       recordedAt: number
     }>,
   ): CompanyEmploymentStartCorrectionValue | CompanyResourceValidationError {
-    if (!isCalendarDate(input.startsOn) || !Number.isSafeInteger(input.correctsRevision))
+    if (!CalendarDateValue.isValid(input.startsOn) || !Number.isSafeInteger(input.correctsRevision))
       return new CompanyResourceValidationError("invalid_period")
     const timeline = CompanyEmploymentResourceTimelineValue.create(input.history)
     if (timeline instanceof Error) return timeline
@@ -59,8 +60,8 @@ export class CompanyEmploymentStartCorrectionValue {
     )
     if (firstActive === undefined) return new CompanyResourceValidationError("invalid_resource")
 
-    const employeeId = restoreWorkforceId("employee", timeline.employeeId)
-    const employmentId = restoreWorkforceId("employment", timeline.employmentId)
+    const employeeId = restoreOpaqueWorkforceId("employee", timeline.employeeId)
+    const employmentId = restoreOpaqueWorkforceId("employment", timeline.employmentId)
     const expectedPeriods = timeline.periods.map((period, index) => ({
       startsOn: index === 0 ? input.startsOn : period.startsOn,
       endsOn: period.endsOn,
@@ -134,6 +135,6 @@ export class CompanyEmploymentStartCorrectionValue {
       JSON.stringify(after.periods) !== JSON.stringify(expectedPeriods)
     )
       return new CompanyResourceValidationError("invalid_period")
-    return new CompanyEmploymentStartCorrectionValue(resources, corrections)
+    return new CompanyEmploymentStartCorrectionValue({ resources, corrections })
   }
 }

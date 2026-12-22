@@ -1,24 +1,21 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import type { EmployeeProfileChangeEntity } from "@open-base/core/company/workforce/domain/entities/employee-profile-change.entity"
-import type { EmployeeProfileVersion } from "@open-base/core/company/workforce/domain/definitions/employee-profile-version.definition"
+import type { EmployeeProfileVersion } from "@open-base/core/company/workforce/lib/employee-profile-version"
 import {
   CompanyConflictError,
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-type Context = Readonly<{
-  env: CompanyContext["env"]
-  append: (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>
-}>
+type AppendChange = (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>
 export type EmployeeProfileUpdateResult = Readonly<{
   employeeId: string
   employeeCode: string | null
@@ -35,14 +32,14 @@ export class EmployeeProfileRepository {
   }
 
   async update(
+    append: AppendChange,
     command: EmployeeProfileChangeEntity,
   ): Promise<EmployeeProfileUpdateResult | CompanyOperationError> {
     try {
-      const input = command.props
-      const snapshot = await new EmployeeProfileSnapshotAdapter(this.c.env.DB).find({
-        employeeId: input.profile.employeeId,
-        effectiveOn: input.profile.effectiveOn,
-        organizationRevision: input.profile.organizationRevision,
+      const snapshot = await new EmployeeProfileSnapshotAdapter(this.c).find({
+        employeeId: command.profile.employeeId,
+        effectiveOn: command.profile.effectiveOn,
+        organizationRevision: command.profile.organizationRevision,
       })
       if (snapshot instanceof Error)
         return new CompanyUnexpectedError("人物情報を読み込めません", { cause: snapshot })
@@ -59,13 +56,13 @@ export class EmployeeProfileRepository {
           "invalid_employee_profile",
           { cause: change },
         )
-      const today = resolveCompanyBusinessDate({
-        now: new Date(input.recordedAt).toISOString(),
+      const today = new ResolveCompanyBusinessDateService().resolve({
+        now: new Date(command.recordedAt).toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
       if (today instanceof Error)
         return new CompanyUnexpectedError("会社の日付を確認できません", { cause: today })
-      if (today !== input.profile.effectiveOn) {
+      if (today !== command.profile.effectiveOn) {
         const receipt = await toD1Statement(
           this.c.env.DB,
           sql`SELECT 1 AS present FROM company_command_receipts WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${change.commandId}`,
@@ -76,7 +73,7 @@ export class EmployeeProfileRepository {
             "employee_profile_date_changed",
           )
       }
-      const saved = await this.c.append(change)
+      const saved = await append(change)
       if (saved.kind === "unavailable")
         return new CompanyUnexpectedError("人物情報を保存できません", { cause: saved.cause })
       if (saved.kind === "invalid")
@@ -95,13 +92,13 @@ export class EmployeeProfileRepository {
       if (person === undefined || officialName === null || officialName === undefined)
         return new CompanyUnexpectedError("人物情報の保存結果が不正です")
       return {
-        employeeId: input.profile.employeeId,
+        employeeId: command.profile.employeeId,
         employeeCode: snapshot.employeeCode,
         officialName,
         phone: person.readNullableText("phone") ?? null,
         replayed: saved.replayed,
         profile: {
-          ...input.profile,
+          ...command.profile,
           organizationRevision: saved.organizationRevision,
           personRevision: person.revision,
         },

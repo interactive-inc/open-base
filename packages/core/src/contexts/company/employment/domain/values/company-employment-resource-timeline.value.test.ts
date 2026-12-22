@@ -4,8 +4,8 @@ import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
 } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 function resource(
   revision: number,
@@ -18,7 +18,7 @@ function resource(
     id: "employment:1",
     revision,
     state: "active",
-    effectiveFrom: restoreCalendarDate(startsOn),
+    effectiveFrom: CalendarDateValue.restore(startsOn),
     effectiveTo: null,
     attributes: {
       employeeId: "b4b9edaa-1e08-46d5-b0bc-1798cc369fd1",
@@ -55,7 +55,7 @@ describe("版付き雇用と業務の期間履歴", () => {
     expect(
       CompanyEmploymentResourceTimelineValue.create([
         old,
-        resource(2, "2026-01-01", { effectiveTo: restoreCalendarDate("2026-08-17") }),
+        resource(2, "2026-01-01", { effectiveTo: CalendarDateValue.restore("2026-08-17") }),
       ]),
     ).toMatchObject({
       revision: 2,
@@ -113,8 +113,8 @@ describe("版付き雇用と業務の期間履歴", () => {
   test("同じ発効日の訂正は最新revisionを使う", () => {
     expect(
       CompanyEmploymentResourceTimelineValue.create([
-        resource(1, "2026-01-01", { effectiveTo: restoreCalendarDate("2026-10-01") }),
-        resource(2, "2026-01-01", { effectiveTo: restoreCalendarDate("2026-11-01") }),
+        resource(1, "2026-01-01", { effectiveTo: CalendarDateValue.restore("2026-10-01") }),
+        resource(2, "2026-01-01", { effectiveTo: CalendarDateValue.restore("2026-11-01") }),
       ]),
     ).toMatchObject({
       periods: [{ startsOn: "2026-01-01", endsOn: "2026-11-01", status: "active" }],
@@ -144,7 +144,7 @@ describe("版付き雇用と業務の期間履歴", () => {
   test("契約内の空白期間を在籍と推測しない", () => {
     expect(
       CompanyEmploymentResourceTimelineValue.create([
-        resource(1, "2026-01-01", { effectiveTo: restoreCalendarDate("2026-04-01") }),
+        resource(1, "2026-01-01", { effectiveTo: CalendarDateValue.restore("2026-04-01") }),
         resource(2, "2026-05-01"),
       ]),
     ).toMatchObject({ code: "invalid_period" })

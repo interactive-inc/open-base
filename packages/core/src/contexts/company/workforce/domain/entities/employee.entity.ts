@@ -1,9 +1,17 @@
 import {
-  employeeSnapshot,
   type EmployeeProps,
-} from "@open-base/core/company/workforce/domain/definitions/employee-snapshot.definition"
+  EmployeeSnapshotValue,
+} from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
 import { InvalidEmployeeError } from "@open-base/core/company/workforce/domain/errors"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+
+type Props = Readonly<{
+  id: EmployeeId
+  officialName: string
+  employeeCode: string | null
+  email: string | null
+  phone: string | null
+}>
 
 /** Companyで働く人の安定した識別子と正規プロフィールを所有するEntity。 */
 export class EmployeeEntity {
@@ -13,7 +21,7 @@ export class EmployeeEntity {
   readonly email: string | null
   readonly phone: string | null
 
-  private constructor(props: EmployeeProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.officialName = props.officialName
     this.employeeCode = props.employeeCode
@@ -23,7 +31,7 @@ export class EmployeeEntity {
   }
 
   static restore(props: EmployeeProps): EmployeeEntity | InvalidEmployeeError {
-    const snapshot = employeeSnapshot(props)
+    const snapshot = EmployeeSnapshotValue.create(props)
     if (snapshot instanceof Error) return snapshot
     return new EmployeeEntity(snapshot)
   }

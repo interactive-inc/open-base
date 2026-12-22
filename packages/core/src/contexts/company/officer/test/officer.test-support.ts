@@ -1,8 +1,8 @@
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { CompanyOfficerAttributes } from "@open-base/core/company/kernel/domain/definitions/company-officer-attributes.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CompanyOfficerAttributes } from "@open-base/core/company/kernel/lib/company-officer-attributes"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/iam/company-permission-key"
 
 export const officerOrganizationId = "01900060-0000-7000-8000-e53d7d4223a9"
 
@@ -19,7 +19,7 @@ export function officerResource(
     id: "officer:director-1",
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate("2026-06-26"),
+    effectiveFrom: CalendarDateValue.restore("2026-06-26"),
     effectiveTo: null,
     ...resource,
     attributes: {

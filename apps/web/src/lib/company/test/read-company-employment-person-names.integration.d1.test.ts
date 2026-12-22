@@ -1,6 +1,6 @@
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -9,10 +9,10 @@ import { readCompanyEmploymentDirectory } from "@/lib/company/operations/read-co
 import { readCompanyEmploymentStartDates } from "@/lib/company/operations/read-company-employment-start-dates"
 import { readCompanyEmploymentsByEmployee } from "@/lib/company/operations/read-company-employments-by-employee"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
-const effectiveOn = restoreCalendarDate("2030-06-01")
+const effectiveOn = CalendarDateValue.restore("2030-06-01")
 
 test("雇用から人物氏名を同じ会社版で引き、改名後も旧版を再現する", async () => {
   const database = await createLocalD1Database({
@@ -23,7 +23,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     organizationId,
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate("2030-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-01-01"),
     effectiveTo: null,
   } as const
   const resources: ResourceRevisionInput[] = [
@@ -78,7 +78,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     database,
     organizationId,
     employmentIds: ["e7173538-06d6-4031-9c04-9915e8eaebbc"],
-    effectiveOn: restoreCalendarDate("2029-12-31"),
+    effectiveOn: CalendarDateValue.restore("2029-12-31"),
     organizationRevision: previous.organizationRevision,
   })
   if (beforeHire instanceof Error) throw beforeHire
@@ -88,7 +88,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     database,
     organizationId,
     employmentIds: ["e7173538-06d6-4031-9c04-9915e8eaebbc"],
-    effectiveOn: restoreCalendarDate("2029-12-31"),
+    effectiveOn: CalendarDateValue.restore("2029-12-31"),
     includeEndedEmployments: true,
     organizationRevision: previous.organizationRevision,
   })
@@ -155,7 +155,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
       {
         ...resources[2]!,
         revision: 2,
-        effectiveTo: restoreCalendarDate("2030-05-01"),
+        effectiveTo: CalendarDateValue.restore("2030-05-01"),
       },
     ],
   })
@@ -288,7 +288,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
       {
         ...resources[2]!,
         id: "f1a2b3c4-d5e6-4f70-8a9b-0c1d2e3f4a5b",
-        effectiveFrom: restoreCalendarDate("2030-05-01"),
+        effectiveFrom: CalendarDateValue.restore("2030-05-01"),
       },
     ],
   })
@@ -330,7 +330,7 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
     organizationId,
     revision: 1,
     state: "active",
-    effectiveFrom: restoreCalendarDate("2030-01-01"),
+    effectiveFrom: CalendarDateValue.restore("2030-01-01"),
     effectiveTo: null,
   } as const
   const employment: ResourceRevisionInput = {
@@ -376,7 +376,7 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
       {
         ...employment,
         revision: 2,
-        effectiveFrom: restoreCalendarDate("2030-03-01"),
+        effectiveFrom: CalendarDateValue.restore("2030-03-01"),
         attributes: { ...employment.attributes, status: "ON_LEAVE" },
       },
     ],

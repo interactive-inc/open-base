@@ -1,4 +1,5 @@
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -7,8 +8,8 @@ import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-state
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function fixture(type: "responsibility-assignment" | "collective-body-membership") {
   const f = await createCompanyAssignmentResourceTestContext()
@@ -49,25 +50,30 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
   ).toBe(201)
   const repository = new RevisionFixture({ database: f.database })
   const resolve = async (date: string) => {
-    const resolved = await new CompanyGovernanceAuthorityResolutionAdapter({
-      repository,
-      readActiveAccountIds: async (accountIds) =>
-        new Set(
-          accountIds.filter((accountId) =>
-            f.people.some((person) => person.accountId === accountId),
+    const resolved = await new CompanyGovernanceAuthorityResolutionAdapter(
+      createContext(f.database),
+    ).resolve(
+      {
+        repository,
+        readActiveAccountIds: async (accountIds) =>
+          new Set(
+            accountIds.filter((accountId) =>
+              f.people.some((person) => person.accountId === accountId),
+            ),
           ),
-        ),
-    }).resolve({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-      asOf: restoreCalendarDate(date),
-      subjectEmployeeId: null,
-      criteria: [
-        {
-          responsibilityCode: "APPROVE",
-          scope: { scopeType: "amount", currencyCode: "JPY", amount: 500 },
-        },
-      ],
-    })
+      },
+      {
+        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        asOf: CalendarDateValue.restore(date),
+        subjectEmployeeId: null,
+        criteria: [
+          {
+            responsibilityCode: "APPROVE",
+            scope: { scopeType: "amount", currencyCode: "JPY", amount: 500 },
+          },
+        ],
+      },
+    )
     if (resolved.kind === "invalid") throw resolved.error
     if (resolved.kind === "unavailable") throw resolved.cause
     return resolved.resolution.candidates.some(
@@ -79,7 +85,7 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: [type],
       ids: [resource.id],
-      effectiveOn: restoreCalendarDate(date),
+      effectiveOn: CalendarDateValue.restore(date),
     })
     if (!snapshot.ok) throw snapshot.cause
     return snapshot.resources
@@ -132,7 +138,7 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
         {
           kind: "retired",
           employeeCode: "EMPLOYEE-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         "personal:retire",
       ),
@@ -143,7 +149,7 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
         {
           kind: "rehire",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-09-01"),
+          eventOn: CalendarDateValue.restore("2030-09-01"),
           employmentType: "FULL_TIME",
         },
         "personal:rehire",
@@ -152,9 +158,9 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     expect(await f.resolve("2030-09-01")).toBe(false)
     expect(await f.read("2030-06-30")).toHaveLength(1)
     expect(await f.read("2030-07-01")).toEqual([])
-    const history = await openCompanyResources({
-      database: f.database,
-    }).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
+    const history = await new ReadCompanyResources(
+      createContext(f.database),
+    ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
     if (history instanceof Error) throw history
     const head = history
       .filter((resource) => resource.type === type && resource.id === f.resource.id)
@@ -221,7 +227,7 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     const retirement = {
       kind: "retired" as const,
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     }
     const before = await f.persisted()
     await execSql(
@@ -241,9 +247,12 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
         {
           kind: "corrected",
           correctsActionId: retired.action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Confirm corrected retirement",
-          replacementAction: { ...retirement, retirementOn: restoreCalendarDate("2030-07-31") },
+          replacementAction: {
+            ...retirement,
+            retirementOn: CalendarDateValue.restore("2030-07-31"),
+          },
         },
         "personal:correct",
       ),
@@ -260,13 +269,13 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     const retirement = {
       kind: "retired" as const,
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     }
     const retired = await f.personnel(retirement, "personal:exit")
     if (retired instanceof Error) throw retired
-    const history = await openCompanyResources({
-      database: f.database,
-    }).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
+    const history = await new ReadCompanyResources(
+      createContext(f.database),
+    ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
     if (history instanceof Error) throw history
     const last = history
       .filter((resource) => resource.type === type && resource.id === f.resource.id)
@@ -296,9 +305,12 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
         {
           kind: "corrected",
           correctsActionId: retired.action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Correct retirement after manual change",
-          replacementAction: { ...retirement, retirementOn: restoreCalendarDate("2030-07-31") },
+          replacementAction: {
+            ...retirement,
+            retirementOn: CalendarDateValue.restore("2030-07-31"),
+          },
         },
         "personal:stale-correction",
       ),

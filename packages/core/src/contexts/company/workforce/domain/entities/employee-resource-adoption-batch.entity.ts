@@ -9,9 +9,8 @@ import {
 import { EmployeeResourceAdoptionEntity } from "@open-base/core/company/workforce/domain/entities/employee-resource-adoption.entity"
 import type { EmployeeResourceAdoptionTerminationInput } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-termination.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { EmployeeResourceAdoptionSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 
 export type EmployeeResourceAdoptionBatchInput = Readonly<{
@@ -33,7 +32,22 @@ type Props = EmployeeResourceAdoptionBatchInput &
 
 /** 確認した従業員集合を固定し、全員に同じ履歴照合条件を適用する。 */
 export class EmployeeResourceAdoptionBatchEntity {
-  private constructor(readonly props: Props) {
+  readonly commandId
+  readonly expectedRevision
+  readonly observedOn
+  readonly reason
+  readonly employees
+  readonly actorAccountId
+  readonly recordedAt
+
+  private constructor(props: Props) {
+    this.commandId = props.commandId
+    this.expectedRevision = props.expectedRevision
+    this.observedOn = props.observedOn
+    this.reason = props.reason
+    this.employees = props.employees
+    this.actorAccountId = props.actorAccountId
+    this.recordedAt = props.recordedAt
     Object.freeze(this)
   }
 
@@ -43,7 +57,7 @@ export class EmployeeResourceAdoptionBatchEntity {
       !Number.isSafeInteger(input.expectedRevision) ||
       input.expectedRevision < 0 ||
       input.expectedRevision > Number.MAX_SAFE_INTEGER - 100 ||
-      !isCalendarDate(input.observedOn) ||
+      !CalendarDateValue.isValid(input.observedOn) ||
       !/^\S{1,255}$/.test(input.actorAccountId) ||
       !Number.isSafeInteger(input.recordedAt) ||
       input.recordedAt < 0 ||
@@ -112,16 +126,14 @@ export class EmployeeResourceAdoptionBatchEntity {
   }
 
   get revisionCount(): number {
-    return Math.max(1, ...this.props.employees.map((employee) => employee.corrections?.length ?? 0))
+    return Math.max(1, ...this.employees.map((employee) => employee.corrections?.length ?? 0))
   }
 
   confirm(
     snapshot: EmployeeResourceAdoptionSnapshotValue,
     commandId: string,
   ): EmployeeResourceAdoptionConfirmation | Error {
-    const employee = this.props.employees.find(
-      (entry) => entry.employeeId === snapshot.props.value.employee.id,
-    )
+    const employee = this.employees.find((entry) => entry.employeeId === snapshot.value.employee.id)
     if (employee === undefined)
       return new CompanyValidationError(
         "確認対象に含まれない従業員です",
@@ -134,36 +146,36 @@ export class EmployeeResourceAdoptionBatchEntity {
           commandId,
           employeeId: employee.employeeId,
           snapshotDigest: employee.snapshotDigest,
-          expectedRevision: this.props.expectedRevision,
-          observedOn: this.props.observedOn,
-          reason: this.props.reason,
-          actorAccountId: this.props.actorAccountId,
-          recordedAt: this.props.recordedAt,
+          expectedRevision: this.expectedRevision,
+          observedOn: this.observedOn,
+          reason: this.reason,
+          actorAccountId: this.actorAccountId,
+          recordedAt: this.recordedAt,
         },
         corrections: employee.corrections,
         terminationBoundaryCorrection: employee.terminationBoundaryCorrection,
       })
       if (corrected instanceof Error) return corrected
-      return corrected.props
+      return corrected
     }
     const command = EmployeeResourceAdoptionEntity.create({
       commandId,
       ...employee,
-      expectedRevision: this.props.expectedRevision,
-      observedOn: this.props.observedOn,
-      reason: this.props.reason,
-      actorAccountId: this.props.actorAccountId,
-      recordedAt: this.props.recordedAt,
+      expectedRevision: this.expectedRevision,
+      observedOn: this.observedOn,
+      reason: this.reason,
+      actorAccountId: this.actorAccountId,
+      recordedAt: this.recordedAt,
       reuseExistingHistory: true,
-      resources: snapshot.props.value.publicResources.map((resource) => ({
+      resources: snapshot.value.publicResources.map((resource) => ({
         organizationId: resource.organizationId,
         type: resource.type,
         id: resource.id,
         revision: resource.revision,
         state: resource.state,
-        effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+        effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
-          resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+          resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
         attributes: resource.attributes,
       })),
     })
@@ -174,11 +186,11 @@ export class EmployeeResourceAdoptionBatchEntity {
       command,
       termination: null,
       corrections: [],
-      heads: snapshot.props.value.publicHeads.map((resource) => ({
+      heads: snapshot.value.publicHeads.map((resource) => ({
         ...resource,
-        effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+        effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
-          resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+          resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
       })),
     }
   }

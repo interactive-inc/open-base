@@ -1,8 +1,9 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { InitialEmploymentActionAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/initial-employment-action.adapter"
 import { PublishedInitialWorkforceAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/published-initial-workforce.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
@@ -14,15 +15,15 @@ const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .map((file) => readFileSync(join(COMPANY_TEST_MIGRATIONS_DIR, file), "utf8"))
   .join("\n")
 const item = {
-  employeeId: restoreWorkforceId("employee", "8d0f7b9e-3c4a-4f1b-9e2d-6a5b4c3d2e10"),
-  employmentId: restoreWorkforceId("employment", "3e7a1c5d-9b2f-4d6e-8a1c-0f9e8d7c6b52"),
+  employeeId: restoreOpaqueWorkforceId("employee", "8d0f7b9e-3c4a-4f1b-9e2d-6a5b4c3d2e10"),
+  employmentId: restoreOpaqueWorkforceId("employment", "3e7a1c5d-9b2f-4d6e-8a1c-0f9e8d7c6b52"),
   officialName: "Example Person",
   employeeCode: "one",
   email: "you@example.com",
   phone: null,
   employmentType: "PART_TIME" as const,
   status: "leave" as const,
-  effectiveOn: restoreCalendarDate("2026-09-01"),
+  effectiveOn: CalendarDateValue.restore("2026-09-01"),
   occurredAt: new Date("2026-08-01T00:00:00Z"),
   actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
   operationId: "83db9b6a-0a4a-4d6f-8188-437800b466a1",
@@ -59,9 +60,9 @@ async function rows(database: D1Database) {
 
 async function published() {
   const database = await createLocalD1Database({ schema: schemaSql })
-  const action = await new InitialEmploymentActionAdapter(database).prepare(item)
+  const action = await new InitialEmploymentActionAdapter(createContext(database)).prepare(item)
   if (action instanceof Error) throw action
-  const workforce = await new PublishedInitialWorkforceAdapter(database).prepare({
+  const workforce = await new PublishedInitialWorkforceAdapter(createContext(database)).prepare({
     ...item,
     commandId: `initial-workforce:${item.operationId}`,
     recordedAt: item.occurredAt.getTime(),
@@ -87,7 +88,7 @@ test("公開 resource を正本とする初回雇用が書く行を固定する"
 
 test("同じ従業員の 2 回目の初回雇用は、発令を重ねず全体を中断する", async () => {
   const { database, rows: first } = await published()
-  const action = await new InitialEmploymentActionAdapter(database).prepare(item)
+  const action = await new InitialEmploymentActionAdapter(createContext(database)).prepare(item)
   if (action instanceof Error) throw action
 
   await expect(database.batch([...action.statements])).rejects.toThrow()

@@ -1,14 +1,14 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import type { EmployeeProfileSnapshot } from "@open-base/core/company/workforce/domain/entities/employee-profile-change.entity"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { companyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 
-type Context = D1Database
 const rowSchema = z.object({
   organization_revision: z.number().int().nonnegative(),
   person_revision: z.number().int().positive(),
@@ -47,10 +47,10 @@ export class EmployeeProfileSnapshotAdapter {
       const at = input.organizationRevision
       // 版の選び方は別名と会社版の列だけを埋め込む固定の条件。値を含まない。
       const effective = sql.raw(
-        companyEffectiveResourceRevisionSql("resource", "snapshot.revision"),
+        new CompanyEffectiveResourceRevisionSql().execute("resource", "snapshot.revision"),
       )
       const row = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`WITH snapshot AS (
         SELECT ${at === undefined ? sql`revision` : sql`${at}`} AS revision FROM company_organizations
         WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}${at === undefined ? sql`` : sql` AND revision >= ${at}`}
@@ -86,7 +86,7 @@ export class EmployeeProfileSnapshotAdapter {
       if (row === null) {
         if (input.organizationRevision === undefined) {
           const binding = await toD1Statement(
-            this.c,
+            this.c.env.DB,
             sql`SELECT 1 AS present FROM ${companyWorkforceResourceBindings} WHERE employee_id = ${input.employeeId} AND resource_type = 'employee'`,
           ).first<unknown>()
           if (binding !== null) return new Error("bound employee has no effective public profile")
@@ -104,8 +104,9 @@ export class EmployeeProfileSnapshotAdapter {
         id: values.person_id,
         revision: values.effective_revision,
         state: "active",
-        effectiveFrom: restoreCalendarDate(values.effective_from),
-        effectiveTo: values.effective_to === null ? null : restoreCalendarDate(values.effective_to),
+        effectiveFrom: CalendarDateValue.restore(values.effective_from),
+        effectiveTo:
+          values.effective_to === null ? null : CalendarDateValue.restore(values.effective_to),
         attributes: {
           officialName: attributes.data.officialName,
           ...(attributes.data.email === undefined ? {} : { email: attributes.data.email }),

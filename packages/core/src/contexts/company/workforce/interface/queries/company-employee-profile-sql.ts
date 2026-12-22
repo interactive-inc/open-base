@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { companyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
+import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 /**
  * businessDate の会社営業日に、従業員ごとの正本から氏名、従業員 code、連絡先を読む CTE を返す。
@@ -12,8 +12,9 @@ import { companyEffectiveResourceRevisionSql } from "@open-base/core/company/rev
  *
  * 利用側は最後の CTE `employee_profiles` に対して SELECT を続ける。
  */
-export function companyEmployeeProfileSql(businessDate: string): SQL {
-  return sql`WITH ranked_profiles AS (
+export class CompanyEmployeeProfileSql {
+  execute(businessDate: string): SQL {
+    return sql`WITH ranked_profiles AS (
     SELECT resource.*, row_number() OVER (
       PARTITION BY organization_id, resource_type, resource_id
       ORDER BY CASE WHEN effective_from <= ${businessDate} AND (effective_to IS NULL OR ${businessDate} < effective_to)
@@ -23,7 +24,7 @@ export function companyEmployeeProfileSql(businessDate: string): SQL {
     WHERE resource_type IN ('person', 'employee')
       AND ${
         // 版の選び方は別名だけを埋め込む固定の条件。値を含まない。
-        sql.raw(companyEffectiveResourceRevisionSql("resource"))
+        sql.raw(new CompanyEffectiveResourceRevisionSql().execute("resource"))
       }
   ),
   profiles AS (SELECT * FROM ranked_profiles WHERE profile_rank = 1 AND state = 'active'),
@@ -66,4 +67,5 @@ export function companyEmployeeProfileSql(businessDate: string): SQL {
     LEFT JOIN voided_employees AS voided ON voided.employee_id = employee.id
     WHERE voided.employee_id IS NULL
   )`
+  }
 }

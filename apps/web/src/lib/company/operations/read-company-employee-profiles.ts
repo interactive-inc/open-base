@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { companyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 
 export type CompanyEmployeeProfile = Readonly<{
   officialName: string | null
@@ -31,7 +31,7 @@ export async function readCompanyEmployeeProfiles(
   if (ids.length === 0) return new Map()
   const effectiveOn =
     input.asOf ??
-    resolveCompanyBusinessDate({
+    new ResolveCompanyBusinessDateService().resolve({
       now: input.now ?? new Date().toISOString(),
       timeZone: input.timeZone,
     })
@@ -39,13 +39,13 @@ export async function readCompanyEmployeeProfiles(
   try {
     const rows = await toD1Statement(
       input.database,
-      sql`${companyEmployeeProfileSql(effectiveOn)}
+      sql`${new CompanyEmployeeProfileSql().execute(effectiveOn)}
          SELECT id, official_name, employee_code FROM employee_profiles
          WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
     ).all<{ id: string; official_name: string | null; employee_code: string | null }>()
     return new Map(
       rows.results.map((row) => [
-        restoreWorkforceId("employee", row.id),
+        restoreOpaqueWorkforceId("employee", row.id),
         { officialName: row.official_name, employeeCode: row.employee_code },
       ]),
     )

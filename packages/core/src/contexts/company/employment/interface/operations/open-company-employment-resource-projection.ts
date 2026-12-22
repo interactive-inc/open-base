@@ -1,15 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyEmploymentResourceProjectionAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/company-employment-resource-projection.adapter"
 
-export type CompanyEmploymentResourceProjectionPort = Pick<
-  CompanyEmploymentResourceProjectionAdapter,
-  "prepare"
->
+export type CompanyEmploymentResourceProjectionPort = Readonly<{
+  prepare: CompanyEmploymentResourceProjectionAdapter["prepare"]
+}>
 
-export function openCompanyEmploymentResourceProjection(
-  ...args: ConstructorParameters<typeof CompanyEmploymentResourceProjectionAdapter>
-): CompanyEmploymentResourceProjectionPort {
-  const target = new CompanyEmploymentResourceProjectionAdapter(...args)
-  return Object.freeze({
-    prepare: target.prepare.bind(target),
-  })
-}
+export const OpenCompanyEmploymentResourceProjection: new (
+  c: Context,
+) => CompanyEmploymentResourceProjectionPort = CompanyEmploymentResourceProjectionAdapter

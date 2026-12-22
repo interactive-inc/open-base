@@ -1,7 +1,7 @@
-import { employmentTypes } from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
-import { persistedEmploymentStatuses } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
+import { employmentTypes } from "@open-base/core/company/employment/lib/employment-type"
+import { persistedEmploymentStatuses } from "@open-base/core/company/employment/lib/employment-status"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
@@ -18,7 +18,9 @@ export const employments = sqliteTable(
       .references(() => employees.id, { onDelete: "restrict" }),
     /** 契約締結時の氏名スナップショット。現在氏名の正本はEmployee.officialName。 */
     contractName: text("contract_name").notNull(),
-    employmentType: text("employment_type", { enum: employmentTypes }).notNull(),
+    employmentType: text("employment_type", {
+      enum: employmentTypes,
+    }).notNull(),
     hireDate: text("hire_date").notNull(),
     status: text("status", { enum: persistedEmploymentStatuses }).notNull(),
     /** 雇用終了日（inclusive）。継続中はnull。 */

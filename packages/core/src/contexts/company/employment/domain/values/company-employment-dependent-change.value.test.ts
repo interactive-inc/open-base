@@ -1,13 +1,13 @@
 import { expect, test } from "vitest"
 import { CompanyEmploymentDependentChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-dependent-change.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const employeeId = restoreWorkforceId("employee", "employee:one")
-const employmentId = restoreWorkforceId("employment", "employment:one")
+const employeeId = restoreOpaqueWorkforceId("employee", "employee:one")
+const employmentId = restoreOpaqueWorkforceId("employment", "employment:one")
 
 function schedule(
   endsOn: string | null = "2030-07-01",
@@ -30,7 +30,7 @@ function schedule(
         endsOn: assignmentEndsOn,
         employeeId,
         employmentPeriodId: employmentId,
-        organizationUnitId: restoreWorkforceId(
+        organizationUnitId: restoreOpaqueWorkforceId(
           "organization_unit",
           "0190005f-0000-7000-8000-c9ae95875c9c",
         ),
@@ -57,7 +57,7 @@ function version(
     id: "appointment:one",
     revision,
     state: "active",
-    effectiveFrom: restoreCalendarDate(start),
+    effectiveFrom: CalendarDateValue.restore(start),
     effectiveTo: null,
     attributes:
       type === "office-assignment"
@@ -92,7 +92,7 @@ function change(
 test("退職は対象者の予約だけを閉じ、将来の別任用を維持する", () => {
   const history = [
     version(1),
-    version(2, "2030-09-01", restoreWorkforceId("employee", "employee:two")),
+    version(2, "2030-09-01", restoreOpaqueWorkforceId("employee", "employee:two")),
     version(3, "2030-11-01"),
   ]
   expect(
@@ -132,7 +132,7 @@ test("再入社で終了済みの任用を復活させない", () => {
         ...periods.employments,
         {
           ...previous,
-          employmentId: restoreWorkforceId("employment", "employment:two"),
+          employmentId: restoreOpaqueWorkforceId("employment", "employment:two"),
           startsOn: "2030-09-01",
           endsOn: null,
         },

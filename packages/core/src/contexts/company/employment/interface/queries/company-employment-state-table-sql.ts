@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { companyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
+import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
 
 /**
  * businessDate の会社営業日について、雇用1件につき1行の氏名・在籍状態・雇用区分の材料を返す。
@@ -7,8 +7,9 @@ import { companyEmploymentStateSql } from "@open-base/core/company/employment/in
  * 在籍状態は従業員単位の曖昧さ（現行の雇用や状態期間が複数）をそのまま NULL にする。
  * 雇用区分は未接続の判定を呼び出し側の行ごとの式へ残すため、件数と候補値だけを返す。
  */
-export function companyEmploymentStateTableSql(businessDate: string): SQL {
-  return sql`${companyEmploymentStateSql(businessDate)},
+export class CompanyEmploymentStateTableSql {
+  execute(businessDate: string): SQL {
+    return sql`${new CompanyEmploymentStateSql().execute(businessDate)},
   employee_names AS (
     SELECT id AS employee_id, count(*) AS employee_count,
       CASE WHEN count(*) = 1 AND typeof(min(official_name)) = 'text'
@@ -96,4 +97,5 @@ export function companyEmploymentStateTableSql(businessDate: string): SQL {
   LEFT JOIN employment_bindings AS binding ON binding.resource_id = employment.id
   LEFT JOIN employment_types AS employment_type ON employment_type.period_id = employment.id
     AND employment_type.employee_id = employment.employee_id`
+  }
 }

@@ -1,23 +1,25 @@
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { Hono } from "hono"
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { prepareUnpublishedEmployment } from "@/lib/company/test/unpublished-employment.test-support"
-import { DirectPersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
 import { companyAuthenticatedRoutes, companyAuditedRoutes } from "@/routes/company"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))
@@ -34,11 +36,11 @@ export type AdoptionResource = {
   effectiveTo: string | null
   attributes: Record<string, string | null>
 }
-export const adoptionEmployeeId = restoreWorkforceId(
+export const adoptionEmployeeId = restoreOpaqueWorkforceId(
   "employee",
   "50737555-5956-4b7d-8755-4e3b9660f143",
 )
-const employmentId = restoreWorkforceId("employment", "decda03c-f38d-4899-9a9d-30a36ca6fc5e")
+const employmentId = restoreOpaqueWorkforceId("employment", "decda03c-f38d-4899-9a9d-30a36ca6fc5e")
 const actor = CompanyActorValue.restore({
   accountId: "7a0b75ec-d7b9-4f49-b023-432c8f109a40",
   employeeId: adoptionEmployeeId,
@@ -77,7 +79,7 @@ export async function createEmployeeAdoptionFixture(
   const initial = await prepareUnpublishedEmployment(database, {
     employeeId: adoptionEmployeeId,
     employmentId,
-    effectiveOn: restoreCalendarDate("2020-01-01"),
+    effectiveOn: CalendarDateValue.restore("2020-01-01"),
     status: "active",
     occurredAt: new Date("2020-01-01T00:00:00Z"),
     actorAccountId: actor.accountId,
@@ -95,10 +97,13 @@ export async function createEmployeeAdoptionFixture(
       .first<number>("revision")
     if (employeeRevision === null || organizationRevision === null)
       throw new Error("missing lifecycle revision")
-    return new DirectPersonnelActionAdapter({
-      env: { ...environment, NOW: clock.now.toISOString() },
-      var: { database: drizzle(database), auditContext: audit },
-    }).apply({
+    return createDirectPersonnelAction(
+      {
+        env: { ...environment, NOW: clock.now.toISOString() },
+        var: { ...createContext(database, () => clock.now).var, auditContext: audit },
+      },
+      [],
+    ).execute({
       session: {
         accountId: zAccountId.parse(actor.accountId),
         employeeId: adoptionEmployeeId,
@@ -108,14 +113,14 @@ export async function createEmployeeAdoptionFixture(
       idempotencyKey: key,
       expectedEmployeeRevision: employeeRevision,
       expectedOrganizationRevision: organizationRevision,
-      input,
+      ...input,
     })
   }
   const leave = await personnel(
     {
       kind: "leave_started",
       employeeCode: "ADOPT-001",
-      eventOn: restoreCalendarDate("2026-08-01"),
+      eventOn: CalendarDateValue.restore("2026-08-01"),
     },
     "legacy-leave",
   )
@@ -172,7 +177,11 @@ export async function createEmployeeAdoptionFixture(
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (c, next) => {
     c.set("companyActor", actors.current)
-    c.set("companyClock", () => clock.now)
+    c.set("now", () => clock.now)
+    c.set("wallTime", () => Date.now())
+    c.set("uuid", () => crypto.randomUUID())
+    c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+    c.set("companyClock", c.var.now)
     c.set("database", drizzle(database))
     c.set("auditContext", audit)
     await next()
