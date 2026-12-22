@@ -4,7 +4,7 @@ import {
   EMPTY_DASHBOARD_BUSINESS_METRICS,
   type DashboardBusinessMetrics,
 } from "@/api/http/dashboard/dashboard-business-metrics"
-import type { Context } from "@/bindings"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { countPendingSystemCases } from "@/lib/system/operations/count-pending-system-cases"
 import { listSystemCaseMonthlyCounts } from "@/lib/system/operations/list-system-case-monthly-counts"
 
@@ -20,13 +20,8 @@ export async function readDashboard(context: Context, now: string) {
 
   const [pendingApplicationCount, applicationTrendRows, companySnapshot, providerMetrics] =
     await Promise.all([
-      countPendingSystemCases({ env: { DB: context.env.DB } }),
-      listSystemCaseMonthlyCounts(
-        {
-          env: { DB: context.env.DB },
-        },
-        windowStartDate,
-      ),
+      countPendingSystemCases(context),
+      listSystemCaseMonthlyCounts(context, windowStartDate),
       readCompanyCanonicalOrganizationState(context),
       Promise.resolve([] as Partial<DashboardBusinessMetrics>[]),
     ])

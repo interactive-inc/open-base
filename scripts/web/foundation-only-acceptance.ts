@@ -4,7 +4,7 @@ import { z } from "zod"
 import { app as productApp } from "@/api/app"
 import { Hono } from "hono"
 import type { HonoEnv } from "@/bindings"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { completeSystemPasskeyEnrollment } from "@/lib/system/operations/complete-system-passkey-enrollment"
 import { readSystemAccountTokenVersion } from "@/lib/system/operations/read-system-account-token-version"
 import {

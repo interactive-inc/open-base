@@ -1,7 +1,7 @@
 import { appOperation } from "@/lib/http/operation-log"
 import { CompanyHTTPException, type CompanyHTTPExceptionStatus } from "@/lib/company/errors"
 import { SystemHTTPException } from "@/lib/system/errors"
-import { ApplicationError } from "@open-base/core/lib/errors"
+import { ApplicationError, ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context, Env } from "hono"
 import { HTTPException } from "hono/http-exception"
 
@@ -25,6 +25,12 @@ const companyProblemTitleByStatus: Readonly<Record<CompanyHTTPExceptionStatus, s
  * API 全体の例外を外部向け JSON に変換し、内部情報を応答へ漏らさない。
  */
 export function handleApiError<E extends Env>(error: Error, context: Context<E>): Response {
+  if (error instanceof UnavailableError && error.code === "routine_audit_unavailable")
+    return context.json({ error: new HTTPException(503).message }, 503)
+  if (error instanceof ForbiddenError && error.code === "collection_forbidden")
+    return context.json({ error: error.message }, 403)
+  if (error instanceof UnavailableError && error.code === "collection_unavailable")
+    return context.json({ error: error.message }, 503)
   const report = (kind: "expected" | "unhandled") => {
     const variables: unknown = context.var
     const audit =
@@ -47,6 +53,28 @@ export function handleApiError<E extends Env>(error: Error, context: Context<E>)
       }),
     )
   }
+  if (
+    error instanceof ForbiddenError &&
+    [
+      "human_session_required",
+      "permission_required",
+      "active_employment_required",
+      "authorization_changed",
+    ].includes(error.code)
+  )
+    return context.json({ error: error.code }, 403)
+  if (
+    error instanceof UnavailableError &&
+    [
+      "employee_directory_unavailable",
+      "organization_unavailable",
+      "authorization_unavailable",
+      "employment_unavailable",
+      "audit_unavailable",
+      "disclosure_unavailable",
+    ].includes(error.code)
+  )
+    return context.json({ error: error.code }, 503)
   if (error instanceof SystemHTTPException) {
     if (error.status >= 500) report("expected")
 

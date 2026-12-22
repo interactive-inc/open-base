@@ -1,3 +1,8 @@
+import { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
+import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
+import { verifyApproval } from "@/api/http/verify-approval"
+import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { guardBootstrapSignInMethod } from "@/api/http/auth/guard-bootstrap-sign-in-method"
 import { authenticateSystemBearer } from "@/api/http/authenticate-system-bearer"
 import { HTTPException } from "hono/http-exception"
@@ -21,7 +26,7 @@ import {
 } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants"
 import { controlHandlers } from "@/api/http/risk/control-operation"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** CORS_ORIGIN 未設定時に許可するローカル開発用 Origin。 */
 const defaultAllowedOrigins = [
@@ -68,7 +73,31 @@ const nowProductionGuardMiddleware = factory.createMiddleware(async (c, next) =>
 
 const systemContextMiddleware = factory.createMiddleware(async (c, next) => {
   c.set("now", () => new Date(c.env.NOW ?? Date.now()))
-  c.set("companyClock", () => new Date(c.env.NOW ?? Date.now()))
+  c.set("verifyApproval", (input) => verifyApproval(c, input))
+  c.set("companyClock", c.var.now)
+  c.set("employees", new EmployeeDirectory(c))
+  c.set("businessDateOf", (instant) => {
+    const date = c.var.companyBusinessDate.resolve({
+      timeZone: c.env.COMPANY_TIME_ZONE,
+      now: instant,
+    })
+    if (date instanceof Error)
+      throw new HTTPException(503, { message: "company_time_zone_unavailable" })
+    return date
+  })
+  c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
+  const authorizeEmployedActor = new EmployedActorAuthorization(c)
+  c.set("requireEmployedActor", (permission, ...requiredPermissions) => {
+    c.header("Cache-Control", "no-store")
+    return authorizeEmployedActor.execute({
+      permission,
+      requiredPermissions,
+      session: c.var.session,
+      authentication: c.var.bearerReadAuthentication,
+      requestId: c.var.auditContext.requestId,
+    })
+  })
+  c.set("resolveOperationPrincipal", () => resolveOperationPrincipal(c))
   await next()
 })
 

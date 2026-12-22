@@ -2,25 +2,25 @@ import { readOnly, destructive, segment } from "@/mcp/lib/api-tool"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-client"
-import { responseCommandSchema } from "@open-base/core/talent/survey/domain/response-command"
-import { surveyCommandSchema } from "@open-base/core/talent/survey/domain/survey-command"
-import { meetingCommandSchema } from "@open-base/core/talent/meeting/domain/meeting-command"
-import { developmentCommandSchema } from "@open-base/core/talent/development/domain/development-command"
-import { articleCommandSchema } from "@open-base/core/knowledge/document/domain/article-command"
-import { leaveCommandSchema } from "@open-base/core/attendance/leave/domain/leave-command"
-import { scheduleCommandSchema } from "@open-base/core/attendance/schedule/domain/schedule-command"
-import { shiftCommandSchema } from "@open-base/core/attendance/shift/domain/shift-command"
-import { assetCommandSchema } from "@open-base/core/asset/equipment/domain/asset-command"
-import { bookingCommandSchema } from "@open-base/core/asset/booking/domain/booking-command"
-import { recognitionCommandSchema } from "@open-base/core/talent/recognition/domain/recognition-command"
-import { orderCommandSchema } from "@open-base/core/commerce/order/domain/order-command"
-import { contractCommandSchema } from "@open-base/core/commerce/contract/domain/contract-command"
-import { purchaseCommandSchema } from "@open-base/core/commerce/purchase/domain/purchase-command"
-import { quotationCommandSchema } from "@open-base/core/commerce/quotation/domain/quotation-command"
-import { activityCommandSchema } from "@open-base/core/commerce/activity/domain/activity-command"
-import { opportunityCommandSchema } from "@open-base/core/commerce/opportunity/domain/opportunity-command"
-import { customerCommandSchema } from "@open-base/core/external/counterparty/domain/customer-command"
-import { offeringCommandSchema } from "@open-base/core/catalog/offering/domain/offering-command"
+import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
+import { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
+import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
+import { DevelopmentChangeValue } from "@open-base/core/talent/development/domain/values/development-change.value"
+import { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
+import { leaveInputSchema } from "@open-base/core/attendance/leave/interface/leave-input"
+import { scheduleInputSchema } from "@open-base/core/attendance/schedule/interface/schedule-input"
+import { shiftInputSchema } from "@open-base/core/attendance/shift/interface/shift-input"
+import { assetInputSchema } from "@open-base/core/asset/equipment/interface/asset-input"
+import { bookingInputSchema } from "@open-base/core/asset/booking/interface/booking-input"
+import { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
+import { orderInputSchema } from "@open-base/core/commerce/order/interface/order-input"
+import { contractInputSchema } from "@open-base/core/commerce/contract/interface/contract-input"
+import { purchaseInputSchema } from "@open-base/core/commerce/purchase/interface/purchase-input"
+import { quotationInputSchema } from "@open-base/core/commerce/quotation/interface/quotation-input"
+import { activityFields } from "@open-base/core/commerce/activity/lib/activity-fields"
+import { opportunityInputSchema } from "@open-base/core/commerce/opportunity/interface/opportunity-input"
+import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
+import { offeringInputSchema } from "@open-base/core/catalog/offering/interface/offering-input"
 
 /** 全ての版ごと消せる台帳と、消せる人と記録。 */
 const deletable: Partial<Record<string, string>> = {
@@ -53,97 +53,97 @@ export function registerCatalogTools(server: McpServer) {
   for (const [catalog, schema, description] of [
     [
       "opportunity",
-      opportunityCommandSchema,
+      opportunityInputSchema,
       "leads and opportunities. Start at lead, qualify before negotiation. A lost deal may be reopened as qualified. amount_yen is the expected amount in whole yen that sales targets weight by stage, or null while unknown",
     ],
     [
       "activity",
-      activityCommandSchema,
+      z.strictObject(activityFields),
       "sales activities tied to an open lead or opportunity. Void an activity to keep it, or delete a mistaken one",
     ],
     [
       "quotation",
-      quotationCommandSchema,
+      quotationInputSchema,
       "sales quotations with versioned items. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote.",
     ],
     [
       "order",
-      orderCommandSchema,
+      orderInputSchema,
       "sales orders backed by an approved quotation and a customer confirmation reference. Confirm or cancel an order without modifying its accepted terms.",
     ],
     [
       "contract",
-      contractCommandSchema,
+      contractInputSchema,
       "contracts with counterparties. Each change is a new version: conclude once, then amend, renew, correct, terminate or void. Renewals are never created automatically. Attach originals you uploaded as unused attachments.",
     ],
     [
       "purchase",
-      purchaseCommandSchema,
+      purchaseInputSchema,
       "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. Payment due dates within the legal limit; promissory notes are not accepted. This tool never pays.",
     ],
     [
       "recognition",
-      recognitionCommandSchema,
+      RecognitionChangeValue.schema,
       "peer recognition points. Give up to 100 points per UTC month to other active employees. Only sender and recipient see messages. Sender may cancel.",
     ],
     [
       "booking",
-      bookingCommandSchema,
+      bookingInputSchema,
       "facility reservations in UTC. Book a future interval for yourself, then change, cancel or re-reserve your own reservation, even after it started. The reason is optional",
     ],
     [
       "equipment",
-      assetCommandSchema,
+      assetInputSchema,
       "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. The reason is optional",
     ],
     [
       "shift",
-      shiftCommandSchema,
+      shiftInputSchema,
       "your shifts with server clock punches, breaks and exact corrections. Close or correct using a separately approved request.",
     ],
     [
       "schedule",
-      scheduleCommandSchema,
+      scheduleInputSchema,
       "your planned shifts and overtime requests. Approval never replaces actual punches.",
     ],
     [
       "leave",
-      leaveCommandSchema,
+      leaveInputSchema,
       "your leave notices, rescheduling, actual use and cancellation. No legal balance calculation.",
     ],
     [
       "document",
-      articleCommandSchema,
+      ArticleChangeValue.schema,
       "company documents, minutes, decisions and sourced notes. Draft before publishing. Source permissions apply to derived notes. Verification concerns accuracy only. The reason is optional except for decision records. A withdrawn document other than a decision record can be drafted again by its owner; a decision record stays a decision and its withdrawal is final.",
     ],
     [
       "development",
-      developmentCommandSchema,
+      DevelopmentChangeValue.schema,
       "your skills, qualifications and training history. Evidence does not grant authority.",
     ],
     [
       "meeting",
-      meetingCommandSchema,
+      MeetingChangeValue.schema,
       "one-on-one meetings. All notes are shared with the other participant. Only the creator can change it. The reason is optional.",
     ],
     [
       "survey",
-      surveyCommandSchema,
+      SurveyChangeValue.schema,
       "named employee surveys. Only the author can change or close a survey. The reason is optional.",
     ],
     [
       "survey_response",
-      responseCommandSchema,
+      ResponseChangeValue.schema,
       "named survey responses. The survey author can read submitted answers. The reason is optional.",
     ],
     [
       "counterparty",
-      customerCommandSchema,
+      CustomerChangeValue.schema,
       "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only",
     ],
     [
       "offering",
-      offeringCommandSchema,
+      offeringInputSchema,
       "products and services (search by name or code). The reason is optional",
     ],
   ] as const) {

@@ -4,14 +4,14 @@ import {
   EMPTY_MANAGEMENT_DASHBOARD_BUSINESS_METRICS,
   type ManagementDashboardBusinessMetrics,
 } from "@/api/http/dashboard/management/management-dashboard-business-metrics"
-import type { Context } from "@/bindings"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { Variables } from "@/bindings"
 import { UnexpectedError } from "@open-base/core/lib/errors"
 import type { ApplicationError } from "@open-base/core/lib/errors"
 import { toManagementDashboardRanges } from "@/api/http/dashboard/management/to-management-dashboard-ranges"
 import type { AppManagementDashboard } from "@/api/http/company/response-schemas"
 import { countPendingSystemCases } from "@/lib/system/operations/count-pending-system-cases"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /**
  * 経営ダッシュボードの横断集計。予測・計算は持たず、在籍・入退社・申請の件数と、業務contextごとの
@@ -19,12 +19,14 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
  * 基準時刻は c.env.NOW(テスト固定)か実時計。
  */
 export class GetManagementDashboard {
-  constructor(private readonly c: Context) {}
+  constructor(
+    private readonly c: Context & { readonly var: Pick<Variables, "companyBusinessDate"> },
+  ) {}
 
   async run(): Promise<AppManagementDashboard | ApplicationError> {
     const nowIso = this.c.env.NOW ?? new Date().toISOString()
 
-    const businessDate = resolveCompanyBusinessDate({
+    const businessDate = this.c.var.companyBusinessDate.resolve({
       now: nowIso,
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
@@ -33,9 +35,7 @@ export class GetManagementDashboard {
     const employmentRanges = toManagementDashboardRanges(`${businessDate}T00:00:00.000Z`)
 
     try {
-      const pendingApplicationCount = await countPendingSystemCases({
-        env: { DB: this.c.env.DB },
-      })
+      const pendingApplicationCount = await countPendingSystemCases(this.c)
       if (pendingApplicationCount instanceof Error) {
         return new UnexpectedError("failed to aggregate management dashboard", {
           cause: pendingApplicationCount,
