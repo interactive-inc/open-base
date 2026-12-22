@@ -37,10 +37,13 @@ export type CatalogHeadTable = SQLiteTableWithColumns<{
   columns: Record<"recordId" | "revision", SQLiteColumn>
 }>
 
-/** 台帳の版の表と監査の対象。`head` を持つ台帳は最新の版をその表で引き、持たない台帳は版の最大を求める。 */
+/**
+ * 台帳の版の表と監査の対象。`target` が null の台帳は、保存、閲覧、削除を監査に残さない。訂正すれば済む業務の記録に使う
+ * （`.docs/decisions/015-work-records-leave-no-log.md`）。`head` を持つ台帳は最新の版をその表で引き、持たない台帳は版の最大を求める。
+ */
 export type CatalogStorage = Readonly<{
   table: CatalogRevisionTable
-  target: string
+  target: string | null
   head?: CatalogHeadTable
 }>
 

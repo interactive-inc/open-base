@@ -449,15 +449,13 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
     error: "opportunity_referenced",
   })
 
-  // 読んだ商談と受注の版は監査に残る。
+  // 読んだ受注の版は監査に残り、商談と目標は残らない。
   const audited = await db
     .prepare(
       "SELECT action FROM system_audit_events WHERE action IN ('opportunity.records.read','order.records.read','target.records.read')",
     )
     .all<{ action: string }>()
-  expect(new Set(audited.results.map((row) => row.action))).toEqual(
-    new Set(["opportunity.records.read", "order.records.read", "target.records.read"]),
-  )
+  expect(new Set(audited.results.map((row) => row.action))).toEqual(new Set(["order.records.read"]))
 
   // 組織と担当者の目標は、商談と受注に担当が無いため見通しを出さない。
   const personal = target(period, owner.employeeId, {
@@ -469,7 +467,7 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
   expect((await call(outlookPath, undefined, undefined, "target,opportunity")).status).toBe(404)
 })
 
-test("目標、確度、見込みの写しは理由を省いて書けて、管理する人だけが消せ、目標を消すと写しも消える", async () => {
+test("目標、確度、見込みの写しは理由を省いて書けて、閲覧できる人なら消せ、目標を消すと写しも消える", async () => {
   const { as, call, read, db, period, owner, member } = await setup(["target:read", "target:write"])
   const remove = (who: Person, path: string, revision: number) =>
     deleteRecord(call, path, revision, who as never)
@@ -483,12 +481,16 @@ test("目標、確度、見込みの写しは理由を省いて書けて、管�
   const first = snapshotOf()
   expect((await as(owner, snapshots, first)).status).toBe(200)
 
-  // 閲覧者は目標も写しも消せず、無い記録として扱う。
-  expect(await remove(member, `${targets}/${goal.id}`, 1)).toMatchObject({
+  // 閲覧できない目標は、無い目標として扱う。
+  const hidden = target(period, owner.employeeId, {
+    scope: { kind: "employee", employee_id: owner.employeeId },
+    visibility: { viewer_ids: [] },
+  })
+  expect((await as(owner, targets, hidden)).status).toBe(200)
+  expect(await remove(member, `${targets}/${hidden.id}`, 1)).toMatchObject({
     status: 404,
     error: "target_unavailable",
   })
-  expect((await remove(member, `${snapshots}/${first.id}`, 1)).status).toBe(404)
   expect(await remove(owner, `${probabilities}/${rates.id}`, 1)).toMatchObject({
     status: 409,
     error: "target_probability_referenced",
@@ -497,7 +499,7 @@ test("目標、確度、見込みの写しは理由を省いて書けて、管�
     status: 409,
     error: "target_snapshot_revision_conflict",
   })
-  expect(await remove(owner, `${snapshots}/${first.id}`, 1)).toMatchObject({
+  expect(await remove(member, `${snapshots}/${first.id}`, 1)).toMatchObject({
     status: 200,
     body: { id: first.id, deleted_revisions: 1 },
   })
@@ -507,15 +509,15 @@ test("目標、確度、見込みの写しは理由を省いて書けて、管�
     status: 409,
     error: "target_revision_conflict",
   })
-  expect(await remove(owner, `${targets}/${goal.id}`, 1)).toMatchObject({
+  expect(await remove(member, `${targets}/${goal.id}`, 1)).toMatchObject({
     status: 200,
     body: { id: goal.id, deleted_revisions: 1 },
   })
   expect(await read(owner, `${snapshots}?target_id=${goal.id}`)).toEqual([])
   expect((await remove(owner, `${probabilities}/${rates.id}`, 1)).status).toBe(200)
-  expect(await countAuditEvents(db, "target.record.deleted", goal.id)).toBe(1)
-  expect(await countAuditEvents(db, "target_snapshot.record.deleted", first.id)).toBe(1)
-  expect(await countAuditEvents(db, "target_probability.record.deleted", rates.id)).toBe(1)
+  expect(await countAuditEvents(db, "target.record.deleted", goal.id)).toBe(0)
+  expect(await countAuditEvents(db, "target_snapshot.record.deleted", first.id)).toBe(0)
+  expect(await countAuditEvents(db, "target_probability.record.deleted", rates.id)).toBe(0)
 })
 
 test("目標を消す権限が無ければ断る", async () => {

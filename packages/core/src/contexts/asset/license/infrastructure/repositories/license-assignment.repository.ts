@@ -15,7 +15,7 @@ import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-t
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: assignments, target: "license_assignment" }
+const storage = { table: assignments, target: null }
 const parse = (row: { snapshot_json: string }) =>
   licenseAssignmentSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -143,7 +143,7 @@ export class LicenseAssignmentRepository {
       references,
     })
   }
-  /** 割当を回収の版も含めて全ての版ごと消し、消したことを同じバッチで監査に残す。消した割当の席は空く。 */
+  /** 割当を回収の版も含めて全ての版ごと消す。消した割当の席は空く。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
   }

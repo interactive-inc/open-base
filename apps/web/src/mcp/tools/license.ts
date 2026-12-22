@@ -71,7 +71,7 @@ export function registerLicenseTools(server: McpServer) {
   )
   server.tool(
     "license_delete",
-    "Delete a software subscription with all its versions only with explicit user intent, including an ended one. A subscription that any assignment, revoked or not, still refers to is refused: delete those assignments first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log. This tool never touches accounts in the external service.",
+    "Delete a software subscription with all its versions only with explicit user intent, including an ended one. A subscription that any assignment, revoked or not, still refers to is refused: delete those assignments first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. This tool never touches accounts in the external service.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>
@@ -84,7 +84,7 @@ export function registerLicenseTools(server: McpServer) {
   )
   server.tool(
     "license_assignment_delete",
-    "Delete a seat assignment with all its versions only with explicit user intent, including a revoked one. Deleting an unrevoked assignment frees its seat. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log. This tool never touches accounts in the external service.",
+    "Delete a seat assignment with all its versions only with explicit user intent, including a revoked one. Deleting an unrevoked assignment frees its seat. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. This tool never touches accounts in the external service.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>

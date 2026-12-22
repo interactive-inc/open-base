@@ -121,10 +121,9 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
   },
   {
     tool: "tasks_delete",
-    args: { id: ids.a, expected_revision: 3, step_up_token: stepUp },
+    args: { id: ids.a, expected_revision: 3 },
     method: "DELETE",
     path: item,
     query: { expected_revision: "3" },
-    headers: { "x-system-step-up": stepUp },
   },
 ]

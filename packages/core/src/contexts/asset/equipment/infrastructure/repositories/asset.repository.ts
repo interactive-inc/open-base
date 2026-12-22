@@ -9,7 +9,7 @@ import {
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: equipmentCatalogRevisions, target: "asset" }
+const storage = { table: equipmentCatalogRevisions, target: null }
 export class AssetRepository {
   static revisionOf(entity: AssetEntity) {
     return {
@@ -63,7 +63,7 @@ export class AssetRepository {
     })
   }
   /**
-   * 備品か施設を全ての版ごと消し、消したことを同じバッチで監査に残す。施設の予約など他の業務からの参照は
+   * 備品か施設を全ての版ごと消す。施設の予約など他の業務からの参照は
    * `references` で、削除と同じバッチで確かめる。
    */
   delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {

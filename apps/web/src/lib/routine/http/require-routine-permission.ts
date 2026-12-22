@@ -15,7 +15,6 @@ export function requireRoutinePermission(
     const access = await authorizeRoutine.execute({
       permission,
       authentication,
-      requestId: c.var.auditContext.requestId,
     })
     // 権限を確かめられない失敗は、理由の文字列を応答の error に出さない。
     if (access instanceof ApplicationError)

@@ -11,7 +11,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const storage = { table: snapshots, target: "target_snapshot" }
+const storage = { table: snapshots, target: null }
 const parse = (row: { snapshot_json: string }) =>
   targetSnapshotRecordSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -90,14 +90,14 @@ export class TargetSnapshotRepository {
   }
 
   /**
-   * 見込みの写しを消し、消したことを同じバッチで監査に残す。写した目標の最新の版の登録した人か今の責任者だけが消せ、他の
-   * 人の写しは無いものとして扱う。
+   * 見込みの写しを消す。写した目標を閲覧できる人なら消せ、閲覧できない
+   * 目標の写しは無いものとして扱う。
    */
   delete(command: RevisionToDelete, employeeId: string) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: TargetScopeSql.managed(
+      owner: TargetScopeSql.visible(
         sql`json_extract(${snapshots.snapshotJson}, '$.target_id')`,
         employeeId,
       ),

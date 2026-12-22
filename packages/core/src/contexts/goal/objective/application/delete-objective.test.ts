@@ -40,8 +40,8 @@ function fake(
     objectivesRepository: repositoryFake(ObjectiveRepository, {
       latest: async (id: string) =>
         id === objective.id ? { revision: 2, snapshot: objective } : null,
-      delete: async (command: unknown, employeeId: string, references: readonly object[]) => {
-        deleted.push({ command, employeeId, references })
+      delete: async (command: unknown, reader: unknown, references: readonly object[]) => {
+        deleted.push({ command, reader, references })
         return result
       },
     }),
@@ -53,19 +53,25 @@ function fake(
   return { context, preparation, deleted }
 }
 
-test("登録した人か責任者が、閉じた目標も他の業務の参照が無いことを同じバッチで確かめて消せる", async () => {
+test("登録した人でなくても、閲覧できる人は閉じた目標も他の業務の参照が無いことを同じバッチで確かめて消せる", async () => {
   const { context, preparation, deleted } = fake()
   const command = { id: objective.id, expected_revision: 2 }
   expect(
-    await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute(command),
+    await new DeleteObjective(unitContext, { ...context, ...preparation(viewer) }).execute(command),
   ).toEqual({
     id: objective.id,
     deleted_revisions: 2,
   })
-  expect(deleted).toEqual([{ command, employeeId: owner, references: [unreferenced] }])
+  expect(deleted).toEqual([
+    {
+      command,
+      reader: { employeeId: viewer, organizationUnitId: null },
+      references: [unreferenced],
+    },
+  ])
 })
 
-test("閲覧できない人には無い目標、閲覧者には管理者が要ると返し、古い版では消さない", async () => {
+test("閲覧できない人には無い目標と返し、古い版では消さない", async () => {
   const { context, preparation, deleted } = fake()
   const command = { id: objective.id, expected_revision: 2 }
   expect(
@@ -74,12 +80,6 @@ test("閲覧できない人には無い目標、閲覧者には管理者が要�
       ...preparation(crypto.randomUUID()),
     }).execute(command),
   ).toMatchObject({ constructor: NotFoundError, code: "objective_unavailable" })
-  expect(
-    await new DeleteObjective(unitContext, {
-      ...context,
-      ...preparation(viewer),
-    }).execute(command),
-  ).toMatchObject({ constructor: ConflictError, code: "objective_manager_required" })
   expect(
     await new DeleteObjective(unitContext, { ...context, ...preparation(owner) }).execute({
       ...command,

@@ -18,7 +18,7 @@ const querySchema = catalogQuerySchema.safeExtend({
   active_on: z.iso.date().optional(),
 })
 
-// @authorization permission - 在籍と目標の参照権限を検査し、登録した人、責任者、明示した閲覧者、範囲に含めた担当の組織を主務とする人の目標だけを返し、読んだ版を監査に残す
+// @authorization permission - 在籍と目標の参照権限を検査し、登録した人、責任者、明示した閲覧者、範囲に含めた担当の組織を主務とする人の目標だけを返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),

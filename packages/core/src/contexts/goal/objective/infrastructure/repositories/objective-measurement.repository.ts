@@ -11,13 +11,12 @@ import {
   type ObjectiveMeasurementSnapshot,
 } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { managedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/managed-objective-sql"
 import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: measurements, target: "objective_measurement" }
+const storage = { table: measurements, target: null }
 const parse = (row: { snapshot_json: string }) =>
   objectiveMeasurementSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -71,7 +70,7 @@ export class ObjectiveMeasurementRepository {
     }))
   }
 
-  /** 指標の版を一度に読み、開示した版を監査に残す。 */
+  /** 指標の版を一度に読む。 */
   private async definitions(pairs: ReadonlyArray<{ id: string; revision: number }>) {
     const unique = [...new Map(pairs.map((pair) => [`${pair.id}:${pair.revision}`, pair])).values()]
     if (unique.length === 0) return new Map<string, Definition>()
@@ -89,10 +88,6 @@ export class ObjectiveMeasurementRepository {
       ])
     )[0]
     const rows = result?.results ?? []
-    await this.c.var.revisions.access.disclose(
-      "objective_indicator",
-      rows.map((row) => ({ id: row.record_id, revision: row.revision })),
-    )
     return new Map<string, Definition>(
       rows.map((row) => {
         const indicator = objectiveIndicatorSnapshotSchema.parse(JSON.parse(row.snapshot_json))
@@ -170,15 +165,16 @@ export class ObjectiveMeasurementRepository {
   }
 
   /**
-   * 実績値を全ての版ごと消し、消したことを同じバッチで監査に残す。最新の版を記録した人か、測る目標の登録した人か今の
-   * 責任者だけが消せる。
+   * 実績値を全ての版ごと消す。測る目標を閲覧できる人なら消せる。
    */
-  delete(command: RevisionToDelete, employeeId: string) {
+  delete(command: RevisionToDelete, viewer: ObjectiveViewer) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: sql`(json_extract(${measurements.snapshotJson}, '$.recorded_by') = ${employeeId}
-        OR ${managedObjectiveSql(sql`json_extract(${measurements.snapshotJson}, '$.objective_id')`, employeeId)})`,
+      owner: visibleObjectiveSql(
+        sql`json_extract(${measurements.snapshotJson}, '$.objective_id')`,
+        viewer,
+      ),
     })
   }
 }

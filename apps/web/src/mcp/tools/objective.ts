@@ -97,7 +97,7 @@ export function registerObjectiveTools(server: McpServer) {
   )
   server.tool(
     "objective_delete",
-    "Delete a company or organization objective with all its versions only with explicit user intent, including a closed or cancelled one. Only the registrant or the current owner can delete it. An objective that is still the parent of another objective, has indicators or measurements, or is referenced by a client project or a sales target is refused: delete or re-point those first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a company or organization objective with all its versions only with explicit user intent, including a closed or cancelled one. Anyone who can view the objective and change objectives can delete it. An objective that is still the parent of another objective, has indicators or measurements, or is referenced by a client project or a sales target is refused: delete or re-point those first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>
@@ -110,7 +110,7 @@ export function registerObjectiveTools(server: McpServer) {
   )
   server.tool(
     "objective_indicator_delete",
-    "Delete an indicator with all its versions only with explicit user intent, including a retired one. Only the objective's registrant or current owner can delete it. An indicator that still has measured values is refused: delete those first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete an indicator with all its versions only with explicit user intent, including a retired one. Anyone who can view the objective and change objectives can delete it. An indicator that still has measured values is refused: delete those first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>
@@ -123,7 +123,7 @@ export function registerObjectiveTools(server: McpServer) {
   )
   server.tool(
     "objective_measurement_delete",
-    "Delete a measured value with all its versions only with explicit user intent, including a voided one. The person who recorded its latest version, or the objective's registrant or current owner, can delete it. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a measured value with all its versions only with explicit user intent, including a voided one. Anyone who can view the objective and record measurements can delete it. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>

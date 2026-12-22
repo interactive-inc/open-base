@@ -14,7 +14,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と商品・サービス台帳の変更権限を検査し、商品・サービスを読んだ最新の版で全ての版ごと消す。在庫の品目、見積、受注、案件のどれかの版が指していれば断り、版と参照を削除と同じバッチで照合して、消したことを監査に残す
+// @authorization permission - 在籍と商品・サービス台帳の変更権限を検査し、商品・サービスを読んだ最新の版で全ての版ごと消す。在庫の品目、見積、受注、案件のどれかの版が指していれば断り、版と参照を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

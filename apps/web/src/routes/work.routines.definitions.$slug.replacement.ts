@@ -11,7 +11,7 @@ import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastruc
 
 const revision = z.number().int().positive().max(2147483647)
 
-// @authorization permission - 人の管理権限を要求し、定義の実行履歴を全て別の利用中の定義の最新の版へ移してから定義を消す。移した件数と移す先を監査に残す
+// @authorization permission - 人の管理権限を要求し、定義の実行履歴を全て別の利用中の定義の最新の版へ移してから定義を消す
 export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("param", z.strictObject({ slug: workSlug })),

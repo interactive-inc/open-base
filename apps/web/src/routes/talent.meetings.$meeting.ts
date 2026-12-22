@@ -13,7 +13,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と面談台帳の変更権限を検査し、作成した人の面談だけを読んだ最新の版で全ての版ごと消す。版を削除と同じバッチで照合し、消したことを監査に残す
+// @authorization permission - 在籍と面談台帳の変更権限を検査し、作成した人の面談だけを読んだ最新の版で全ての版ごと消す。版を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

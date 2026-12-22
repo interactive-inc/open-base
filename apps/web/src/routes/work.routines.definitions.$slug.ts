@@ -9,7 +9,7 @@ import { workSlug } from "@open-base/core/work/routine/interface/work-input"
 import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
-// @authorization permission - 人の管理権限を要求し、実行履歴のない定義を消す。with_runs を指定したときだけ実行履歴ごと消し、消した件数を監査に残す
+// @authorization permission - 人の管理権限を要求し、実行履歴のない定義を消す。with_runs を指定したときだけ実行履歴ごと消す
 export const DELETE = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("param", z.strictObject({ slug: workSlug })),

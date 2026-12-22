@@ -99,7 +99,7 @@ export function registerTargetTools(server: McpServer) {
   )
   server.tool(
     "target_delete",
-    "Delete a sales target with all its versions, including a cancelled one, together with its outlook snapshots. Only the registrant or the current owner can delete it; other targets are not found. The same scope and period can then take a new target. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a sales target with all its versions, including a cancelled one, together with its outlook snapshots. Anyone who can view the target and change targets can delete it; targets outside your view are not found. The same scope and period can then take a new target. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>
@@ -112,7 +112,7 @@ export function registerTargetTools(server: McpServer) {
   )
   server.tool(
     "target_probability_delete",
-    "Delete a period's stage probabilities with all their versions. Probabilities used by an outlook snapshot are refused: delete the snapshot first. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a period's stage probabilities with all their versions. Probabilities used by an outlook snapshot are refused: delete the snapshot first. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>
@@ -125,7 +125,7 @@ export function registerTargetTools(server: McpServer) {
   )
   server.tool(
     "target_snapshot_delete",
-    "Delete an outlook snapshot. A snapshot has one version, so expected_revision is 1. Only the target's registrant or current owner can delete it; others are not found. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete an outlook snapshot. A snapshot has one version, so expected_revision is 1. Anyone who can view the target and change targets can delete it; others are not found. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>

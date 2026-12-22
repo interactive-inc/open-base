@@ -6,7 +6,7 @@ import type { OfferingEntity } from "@open-base/core/catalog/offering/domain/ent
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: offeringCatalogRevisions, target: "offering" }
+const storage = { table: offeringCatalogRevisions, target: null }
 export class OfferingRepository {
   static revisionOf(entity: OfferingEntity) {
     return {
@@ -51,7 +51,7 @@ export class OfferingRepository {
     })
   }
   /**
-   * 商品・サービスを全ての版ごと消し、消したことを同じバッチで監査に残す。在庫、見積、受注、案件からの参照は
+   * 商品・サービスを全ての版ごと消す。在庫、見積、受注、案件からの参照は
    * `references` で、削除と同じバッチで確かめる。
    */
   delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {

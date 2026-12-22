@@ -30,31 +30,21 @@ async function setup() {
     )
     .bind(accountId)
     .run()
-  const disclosed: string[] = []
-  await db.prepare("CREATE TABLE audited (action TEXT NOT NULL)").run()
-  /** 監査の文は保存と同じバッチに入るので、取り消されたバッチの監査は残らない。 */
-  const audited = async () =>
-    (await db.prepare("SELECT action FROM audited").all<{ action: string }>()).results.map(
-      (row) => row.action,
-    )
   const context = {
     db,
     guards: [],
     accountId,
     requestId: "request-1",
     now: new Date("2027-04-10T01:00:00Z"),
-    disclose: async (target: string) => {
-      disclosed.push(target)
-    },
-    audit: (_target: string, _id: string, _revision: number, action?: string) =>
-      action ? [db.prepare("INSERT INTO audited (action) VALUES (?)").bind(action)] : [],
+    disclose: async () => {},
+    audit: () => [],
   }
   const vehicles = new VehicleRepository(withRevisionAccess(createContext(context.db), context))
-  return { db, vehicles, disclosed, audited, context }
+  return { db, vehicles, context }
 }
 
-test("車両を版で残し、再送は同じ版を返し、登録番号で検索して読み取りを監査に渡す", async () => {
-  const { vehicles, disclosed } = await setup()
+test("車両を版で残し、再送は同じ版を返し、登録番号で検索する", async () => {
+  const { vehicles } = await setup()
   const key = crypto.randomUUID()
   expect(
     await new RecordVehicle(unitContext, { vehicleRepository: vehicles }).execute({
@@ -87,7 +77,6 @@ test("車両を版で残し、再送は同じ版を返し、登録番号で検�
   expect(listed).toEqual([
     expect.objectContaining({ id: vehicleId, registration_number: "SAMPLE 000 X 00-01" }),
   ])
-  expect(disclosed).toEqual(["vehicle"])
 })
 
 test("手放していない車両どうしで登録番号を重ねず、手放した後は同じ番号を使える", async () => {
@@ -180,7 +169,7 @@ test("triggerは種類の変更、手放した車両への版、更新を拒否�
 })
 
 test("理由を省いて版を足し、運転の記録が指さない車両だけを読んだ最新の版で全ての版ごと消す", async () => {
-  const { db, vehicles, audited, context } = await setup()
+  const { db, vehicles, context } = await setup()
   const preparation = {
     unreferenced: (id: string) => [new RequireVehicleUnreferenced(createContext(db)).execute(id)],
   }
@@ -222,7 +211,6 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
       ...preparation,
     }).execute(command),
   ).toMatchObject({ constructor: NotFoundError, code: "vehicle_unavailable" })
-  expect(await audited()).toEqual(["vehicle.record.deleted"])
 
   const driving = {
     checksRepository: new AlcoholCheckRepository(
@@ -274,5 +262,4 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
       }),
     ).toMatchObject({ constructor: ConflictError, code: "vehicle_referenced" })
   expect(await vehicles.readState(logged.id)).not.toBeNull()
-  expect(await audited()).toEqual(["vehicle.record.deleted"])
 })

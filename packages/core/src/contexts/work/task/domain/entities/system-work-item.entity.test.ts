@@ -345,19 +345,8 @@ describe("System work responsibility and result acceptance", () => {
 })
 
 describe("System work deletion", () => {
-  test("only the accountable human with step-up deletes an item that has not been approved", async () => {
-    const item = await create()
-    expect(item.canBeDeletedBy(owner, authentication(owner))).toBe(true)
-    expect(item.canBeDeletedBy(owner, authentication(owner, false))).toMatchObject({
-      kind: "forbidden",
-    })
-    expect(item.canBeDeletedBy(worker, authentication(worker))).toMatchObject({
-      kind: "forbidden",
-    })
-    expect(item.canBeDeletedBy(receiver, authentication(receiver))).toMatchObject({
-      kind: "forbidden",
-    })
-    const audit = item.deletionAudit(owner, authentication(owner), now, auditEventId)
-    expect(audit).toMatchObject({ eventId: auditEventId, action: "system.work.delete" })
+  test("an item can be deleted until its result is approved", async () => {
+    expect((await create()).isDeletable).toBe(true)
+    expect((await submitted()).isDeletable).toBe(true)
   })
 })

@@ -2,6 +2,8 @@
 
 状態は採用。[[features/work/project-plans|工程と依存]]と[[features/work/work-execution|AI業務実行台帳]]の「版は追記だけで、データベースも削除を拒否する」規則を改める。
 
+監査への記録と、消せる人の範囲は、後に[[decisions/015-work-records-leave-no-log|業務の記録のログの判断]]で改めた。
+
 ## 状況
 
 工程と節目（`work/plan` の `plan_phase_revisions`）、担当者の日々の作業報告（`plan_report_revisions`）、業務の定義と実行履歴（`work/routine` の `routine_definitions` と `routine_runs`）は、他の台帳と同じく版を追記するだけの表として作り、更新と削除をtriggerで拒否してきた。誤って作った工程も、違う工程に付けた報告も、試しに流した実行も、取消の版を足して残すしかなかった。

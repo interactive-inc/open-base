@@ -41,7 +41,7 @@ reviewed: 2026-12-19
 - 将来の面談を予定し、日時を変更する。実施済みの面談から記録を始めることもできる。
 - 実施後に共有メモと次回の確認日を記録し、訂正する。
 - 面談を取り消す。取り消した後も以前のメモは二人の履歴に残る。
-- 作成者は面談を全ての版ごと消せる（`DELETE /api/talent/meetings/:meeting`、CLIの `base meeting delete`、MCPの `meeting_delete`）。読んだ最新の版を `expected_revision` に渡し、消したことは同じバッチで監査イベント（`meeting.record.deleted`）に残す。
+- 作成者は面談を全ての版ごと消せる（`DELETE /api/talent/meetings/:meeting`、CLIの `base meeting delete`、MCPの `meeting_delete`）。読んだ最新の版を `expected_revision` に渡す。ログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
 
 ## 業務の規則
 

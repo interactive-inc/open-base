@@ -53,7 +53,7 @@ export function registerProjectTools(server: McpServer) {
   )
   server.tool(
     "project_delete",
-    "Delete a client project or an effort record with all its versions only with explicit user intent, including a completed or cancelled project and a voided effort. Effort can be deleted only by the person who recorded it; other people's effort is not found. A project that still has effort, plan phases or daily reports is refused: delete those first. Pass the kind and the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a client project or an effort record with all its versions only with explicit user intent, including a completed or cancelled project and a voided effort. Anyone who can record effort can delete any effort record. A project that still has effort, plan phases or daily reports is refused: delete those first. Pass the kind and the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     {
       kind: z.enum(ClientProjectChangeValue.recordKinds),
       id: z.uuid(),

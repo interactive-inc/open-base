@@ -161,7 +161,7 @@ const facilityOf = () => ({
   due_on: null,
 })
 
-test("予約した本人は始まった後も理由を省いて予約を直せ、読んだ版で全ての版ごと消せ、消したことを監査に残す", async () => {
+test("予約した本人は始まった後も理由を省いて予約を直せ、他の人も読んだ版で全ての版ごと消せる", async () => {
   const { call, db, other, remove } = await deletion()
   const room = facilityOf()
   expect((await call("asset/equipment", room)).status).toBe(200)
@@ -197,18 +197,17 @@ test("予約した本人は始まった後も理由を省いて予約を直せ�
   ).toBe(409)
 
   const path = `${bookings}/${slot.id}`
-  expect((await remove(path, 3, other)).status).toBe(404)
   const stale = await remove(path, 2)
   expect(stale.status).toBe(409)
   expect(await stale.text()).toContain("booking_revision_conflict")
-  const removed = await remove(path, 3)
+  const removed = await remove(path, 3, other)
   expect(removed.status).toBe(200)
   expect(await removed.json()).toEqual({ id: slot.id, deleted_revisions: 3 })
   expect(await (await call(`${bookings}?id=${slot.id}&history=true`)).json()).toMatchObject({
     data: [],
   })
   expect((await remove(path, 3)).status).toBe(404)
-  expect(await countAuditEvents(db, "booking.record.deleted", slot.id)).toBe(1)
+  expect(await countAuditEvents(db, "booking.record.deleted", slot.id)).toBe(0)
 })
 
 test("備品は理由を省いて直せ、予約が指す施設は消さず、指さなくなれば読んだ版で消して管理番号を使い直せる", async () => {
@@ -250,7 +249,7 @@ test("備品は理由を省いて直せ、予約が指す施設は消さず、�
   expect(removed.status).toBe(200)
   expect(await removed.json()).toEqual({ id: room.id, deleted_revisions: 2 })
   expect((await remove(path, 2)).status).toBe(404)
-  expect(await countAuditEvents(db, "asset.record.deleted", room.id)).toBe(1)
+  expect(await countAuditEvents(db, "asset.record.deleted", room.id)).toBe(0)
   expect((await call("asset/equipment", { ...room, id: crypto.randomUUID() })).status).toBe(200)
 })
 

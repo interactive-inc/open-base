@@ -157,7 +157,7 @@ test("公開後の設問、招待者と回答の閲覧範囲を固定し、締�
   expect(await read(history, 1)).toHaveLength(3)
 })
 
-test("本人だけが読んだ版で育成の記録を消せ、理由は省け、消したことを監査に残す", async () => {
+test("本人だけが読んだ版で育成の記録を消せ、理由は省ける", async () => {
   const { read, save, remove, db } = await team()
   const { reason: _reason, ...withoutReason } = first
   const skill = {
@@ -181,7 +181,7 @@ test("本人だけが読んだ版で育成の記録を消せ、理由は省け�
   expect(await remove(path, 2)).toBe(200)
   expect(await read(`development?id=${skill.id}&history=true`)).toEqual([])
   expect(await remove(path, 2)).toBe(404)
-  expect(await countAuditEvents(db, "development.record.deleted", skill.id)).toBe(1)
+  expect(await countAuditEvents(db, "development.record.deleted", skill.id)).toBe(0)
 })
 
 test("育成台帳の変更権限が無い人は消せない", async () => {
@@ -200,7 +200,7 @@ test("育成台帳の変更権限が無い人は消せない", async () => {
   expect(response.status).toBe(403)
 })
 
-test("作成した人だけが読んだ版で面談を消せ、相手には無い面談とし、理由は省け、消したことを監査に残す", async () => {
+test("作成した人だけが読んだ版で面談を消せ、相手には無い面談とし、理由は省ける", async () => {
   const { read, save, remove, db, people } = await team()
   const { reason: _reason, ...withoutReason } = first
   const meeting = {
@@ -225,10 +225,10 @@ test("作成した人だけが読んだ版で面談を消せ、相手には無�
   expect(await read(`meetings?id=${meeting.id}&history=true`)).toEqual([])
   expect(await read(`meetings?id=${meeting.id}&history=true`, 1)).toEqual([])
   expect(await remove(path, 2)).toBe(404)
-  expect(await countAuditEvents(db, "meeting.record.deleted", meeting.id)).toBe(1)
+  expect(await countAuditEvents(db, "meeting.record.deleted", meeting.id)).toBe(0)
 })
 
-test("調査は回答と一緒に消え、回答は本人だけが消せ、理由は省け、消したことを監査に残す", async () => {
+test("調査は回答と一緒に消え、回答は本人だけが消せ、理由は省ける", async () => {
   const { read, save, remove, db, people } = await team()
   const { reason: _reason, ...withoutReason } = first
   const draft = {
@@ -258,7 +258,7 @@ test("調査は回答と一緒に消え、回答は本人だけが消せ、理�
   expect(await remove(`responses/${answer.id}`, 1, 2)).toBe(404)
   expect(await remove(`responses/${answer.id}`, 2, 1)).toBe(409)
   expect(await remove(`responses/${answer.id}`, 1, 1)).toBe(200)
-  expect(await countAuditEvents(db, "response.record.deleted", answer.id)).toBe(1)
+  expect(await countAuditEvents(db, "response.record.deleted", answer.id)).toBe(0)
   expect(await read(`responses?id=${answer.id}&history=true`, 1)).toEqual([])
   // 調査は作成した人だけが消せ、残る回答も同じバッチで消える。
   expect(await remove(`surveys/${draft.id}`, 2, 1)).toBe(404)
@@ -275,7 +275,7 @@ test("調査は回答と一緒に消え、回答は本人だけが消せ、理�
       .first<number>("count"),
   ).toBe(0)
   expect(await remove(`surveys/${draft.id}`, 2)).toBe(404)
-  expect(await countAuditEvents(db, "survey.record.deleted", draft.id)).toBe(1)
+  expect(await countAuditEvents(db, "survey.record.deleted", draft.id)).toBe(0)
 })
 
 test("面談、調査、回答の変更権限が無い人は消せない", async () => {

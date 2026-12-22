@@ -5,7 +5,6 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
@@ -183,14 +182,13 @@ export class SystemWorkItemRepository {
   }
 
   /**
-   * 作業を全ての版、証拠の記録、依頼の行ごと消し、消したことを同じバッチで監査に残す。読んだ最新の版が今も最新で、成果を
+   * 作業を全ての版、証拠の記録、依頼の行ごと消す。読んだ最新の版が今も最新で、成果を
    * 承認した版が無く、読む人がまだ参加者であることを同じバッチで確かめる。後の作業が前の版として指す作業は、外部キーが
    * 削除を拒否する。証拠の添付そのものはSystemの添付として残る。
    */
   async delete(
     authorization: SystemWorkAuthorization,
     entity: SystemWorkItemEntity,
-    audit: SystemAuditEventProps,
   ): Promise<void | SystemWorkItemError> {
     const value = entity
     const assertions = authorization.assertions()
@@ -217,7 +215,6 @@ export class SystemWorkItemRepository {
       ),
       toD1Statement(db, sql`DELETE FROM ${tasks} WHERE ${tasks.id}=${value.id}`),
       abortWhenPreviousStatementChangedNoRows(db),
-      ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ...assertions,
     ]
     try {

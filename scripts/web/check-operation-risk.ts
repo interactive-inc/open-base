@@ -14,6 +14,7 @@
  * - 申請番号でSystemの承認を確かめる業務の処理（application で `application_number` を
  *   `authorize` または `VerifyApprovedSubmission` へ渡すもの）を呼ぶ handler だけが承認を宣言する。`requireBrowserDecision` を使う
  *   handler だけが人の判断を宣言する。
+ * - 監査に残さない台帳（`target: null`）は、機能文書の危険度が低い業務だけが持つ。
  *
  * 宣言と実際の統制の一致は静的な検査で、実行時の強制の代わりではない。強制は
  * `apps/web/src/api/http/risk/control-operation.ts` が担い、その試験が確かめる。
@@ -155,6 +156,42 @@ function readFeatures(): Map<string, RiskLevel> {
   return features
 }
 
+/** 監査に残さない台帳を持つファイルのうち、危険度が低いと宣言していない業務のものを返す。 */
+export function inspectUnloggedStorages(
+  storages: ReadonlyMap<string, string>,
+  lowRiskContexts: ReadonlySet<string>,
+): OperationRiskViolation[] {
+  return [...storages]
+    .filter(
+      ([file, source]) =>
+        /\btarget:\s*null\b/.test(source) &&
+        !lowRiskContexts.has(file.split("/").slice(0, 2).join("/")),
+    )
+    .map(([file]) => ({
+      operation: file,
+      reason: "監査に残さない台帳は、危険度が低い業務だけが持てます",
+    }))
+}
+
+function readLowRiskContexts(): Set<string> {
+  const contexts = new Set<string>()
+  for (const file of globSync("*/*.md", { cwd: FEATURES })) {
+    const source = readFileSync(resolve(FEATURES, file), "utf8")
+    if (source.match(/^risk:\s*(\S+)$/m)?.[1] !== RISK_LEVEL_LABELS.low) continue
+    for (const context of (source.match(/^context:\s*(.+)$/m)?.[1] ?? "").split(","))
+      contexts.add(context.trim())
+  }
+  return contexts
+}
+
+function readStorages(): Map<string, string> {
+  return new Map(
+    globSync("*/*/infrastructure/**/*.ts", { cwd: CONTEXTS })
+      .filter((file) => !file.endsWith(".test.ts"))
+      .map((file) => [file, readFileSync(resolve(CONTEXTS, file), "utf8")]),
+  )
+}
+
 function readHandlers(): Map<string, string> {
   const handlers = new Map<string, string>()
   for (const file of routeFiles(ROUTES)) {
@@ -234,7 +271,7 @@ function readApprovalApplications(): string[] {
 }
 
 export function collectOperationRiskViolations(): OperationRiskViolation[] {
-  return inspectOperationRisk({
+  const operations = inspectOperationRisk({
     catalog: operationRiskCatalog,
     operations: routeOperations,
     featureSlugs: FEATURE_SLUGS,
@@ -242,6 +279,7 @@ export function collectOperationRiskViolations(): OperationRiskViolation[] {
     handlers: readHandlers(),
     approvalApplications: readApprovalApplications(),
   })
+  return [...operations, ...inspectUnloggedStorages(readStorages(), readLowRiskContexts())]
 }
 
 if (import.meta.main) {

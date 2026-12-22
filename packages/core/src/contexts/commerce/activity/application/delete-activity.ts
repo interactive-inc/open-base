@@ -11,7 +11,7 @@ type Props = Readonly<{ id: string; expected_revision: number }>
 
 /**
  * 営業活動を全ての版ごと消す。活動は危険度の低い記録なので、取り消した活動も誤って記録した活動も消せる。他の記録から
- * 指されることは無い。読んだ最新の版を前提にし、消したことは監査に残す。再送は無い活動として返す。
+ * 指されることは無い。読んだ最新の版を前提にする。再送は無い活動として返す。
  */
 export class DeleteActivity {
   constructor(

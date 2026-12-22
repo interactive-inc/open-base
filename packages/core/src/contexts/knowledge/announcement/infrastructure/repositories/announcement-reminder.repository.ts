@@ -165,11 +165,6 @@ export class AnnouncementReminderRepository {
         unchanged,
         ...input.notifications,
         insert,
-        ...this.c.var.revisions.access.audit(
-          "announcement_reminder",
-          reminder.id,
-          reminder.revision,
-        ),
       ])
       return { ...reminder, sent_at: sentAt }
     } catch (error) {

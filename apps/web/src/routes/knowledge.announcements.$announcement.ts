@@ -15,7 +15,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と告知の管理権限を検査し、読んだ最新の版を前提に告知を全ての版ごと消す。確認と通知の記録も同じバッチで消し、消したことを監査に残す
+// @authorization permission - 在籍と告知の管理権限を検査し、読んだ最新の版を前提に告知を全ての版ごと消す。確認と通知の記録も同じバッチで消す
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

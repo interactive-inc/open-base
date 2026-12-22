@@ -15,7 +15,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const storage = { table: announcementRevisions, target: "announcement" }
+const storage = { table: announcementRevisions, target: null }
 const parse = (row: { snapshot_json: string }) =>
   announcementSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -186,7 +186,7 @@ export class AnnouncementRepository {
   }
 
   /**
-   * 告知を全ての版ごと消し、消したことを同じバッチで監査に残す。読んだ版が今も最新であることを同じバッチで確かめる。
+   * 告知を全ての版ごと消す。読んだ版が今も最新であることを同じバッチで確かめる。
    * `dependents` は版より先に消す確認と通知の記録の文。
    */
   delete(command: RevisionToDelete, dependents: readonly D1PreparedStatement[]) {

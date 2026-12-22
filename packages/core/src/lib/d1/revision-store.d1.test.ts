@@ -83,6 +83,22 @@ test("最新の版を前提に全ての版を消し、同じバッチで監査�
   expect(await audits()).toHaveLength(1)
 })
 
+test("監査の対象を持たない台帳は、保存も削除も監査に残さない", async () => {
+  const { revisions, count, audits, storage } = await setup()
+  const id = crypto.randomUUID()
+  const unlogged = { ...storage, target: null }
+  const command = { id, expected_revision: 0 }
+  expect(await revisions.save(unlogged, { command, key: crypto.randomUUID() })).toEqual({
+    id,
+    revision: 1,
+  })
+  expect(await count(id)).toBe(1)
+  expect(await revisions.delete(unlogged, { id, expected_revision: 1 })).toMatchObject({
+    deleted_revisions: 1,
+  })
+  expect(await audits()).toEqual([])
+})
+
 test("読んだ後に版が足されていれば消さない", async () => {
   const { revisions, write, count, audits, storage } = await setup()
   const id = crypto.randomUUID()

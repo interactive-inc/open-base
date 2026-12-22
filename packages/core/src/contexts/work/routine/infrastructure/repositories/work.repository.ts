@@ -21,13 +21,6 @@ export type RoutineAccess = Readonly<{
   machine: boolean
   now: Date
   guards: ReadonlyArray<D1PreparedStatement>
-  audit: (
-    target: string,
-    id: string,
-    revision: number,
-    action?: string,
-    details?: Readonly<Record<string, unknown>>,
-  ) => ReadonlyArray<D1PreparedStatement>
 }>
 
 export class WorkExecutionRepository {
@@ -97,7 +90,6 @@ export class WorkExecutionRepository {
       write,
       replay,
       snapshot,
-      audit: access.audit("work_definition", input.slug, revision),
     })
   }
 
@@ -139,14 +131,13 @@ export class WorkExecutionRepository {
       write,
       replay,
       snapshot,
-      audit: access.audit("work_execution", input.id, input.definition_revision),
     })
   }
 
   /**
    * 業務定義を全revisionごと削除する。最新revisionが一致しないときは消さない。実行履歴のある定義は、`withRuns` を指定した
    * ときだけ実行履歴ごと消す。読んだ時の最新revisionと実行履歴の件数を削除と同じバッチで確かめ、間に版か実行が足されて
-   * いれば消さない。消した実行履歴の件数は監査に残す。
+   * いれば消さない。
    */
   async deleteDefinition(
     access: RoutineAccess,
@@ -192,13 +183,6 @@ export class WorkExecutionRepository {
       const results = await db.batch([
         ...head,
         toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${slug}`),
-        ...access.audit(
-          "work_definition",
-          slug,
-          expectedRevision,
-          "work_execution.definition_deleted",
-          { deleted_runs: current.runs },
-        ),
       ])
       return {
         slug,
@@ -216,7 +200,7 @@ export class WorkExecutionRepository {
    * 業務定義 `slug` を別の定義 `targetSlug` に置き換える。`slug` の実行履歴を全て `targetSlug` の最新の版へ付け替え、
    * `slug` を全revisionごと消す。同じ定義どうし、移す先が無いか利用停止の定義は断る。読んだ時の両方の最新revisionと
    * `slug` の実行履歴の件数を、付け替えと削除と同じバッチで確かめ、間に版か実行が足されていれば何もしない。実行履歴が
-   * 報告した内容（`slug` と `definition_revision`）は変えず、移した件数と移す先の版は監査に残す。
+   * 報告した内容（`slug` と `definition_revision`）は変えない。
    */
   async replaceDefinition(
     props: Readonly<{
@@ -285,17 +269,6 @@ export class WorkExecutionRepository {
       const results = await db.batch([
         ...head,
         toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${props.slug}`),
-        ...props.access.audit(
-          "work_definition",
-          props.slug,
-          props.expected_revision,
-          "work_execution.definition_replaced",
-          {
-            replaced_by: props.target_slug,
-            replaced_by_revision: props.target_expected_revision,
-            moved_runs: current.runs,
-          },
-        ),
       ])
       return {
         slug: props.slug,
@@ -354,13 +327,6 @@ export class WorkExecutionRepository {
           db,
           sql`DELETE FROM ${routineRuns} WHERE reporter_account_id = ${reporterAccountId} AND id = ${id}`,
         ),
-        ...access.audit(
-          "work_execution",
-          id,
-          current.definition_revision,
-          "work_execution.run_deleted",
-          { reporter_account_id: reporterAccountId },
-        ),
       ])
       return {
         id,
@@ -380,17 +346,12 @@ export class WorkExecutionRepository {
       write: D1PreparedStatement
       replay: D1PreparedStatement
       snapshot: string
-      audit: ReadonlyArray<D1PreparedStatement>
     },
   ) {
     const db = this.c.env.DB
     try {
       const result = (
-        await db.batch<{ id: string; revision: number }>([
-          ...access.guards,
-          input.write,
-          ...input.audit,
-        ])
+        await db.batch<{ id: string; revision: number }>([...access.guards, input.write])
       )[0]
       if (!result?.success) throw new Error("write failed")
     } catch (error) {

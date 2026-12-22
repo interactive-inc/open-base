@@ -13,7 +13,7 @@ import { TargetProbabilityRepository } from "@open-base/core/commerce/target/inf
 
 const querySchema = catalogQuerySchema.safeExtend({ active_on: z.iso.date().optional() })
 
-// @authorization permission - 在籍と営業目標の参照権限を検査し、期間ごとの段階の確度を返し、読んだ版を監査に残す
+// @authorization permission - 在籍と営業目標の参照権限を検査し、期間ごとの段階の確度を返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),

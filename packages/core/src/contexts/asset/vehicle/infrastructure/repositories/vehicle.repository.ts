@@ -7,10 +7,10 @@ import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-const storage = { table: vehicles, target: "vehicle" }
+const storage = { table: vehicles, target: null }
 const parse = (row: { snapshot_json: string }) => vehicleChange.parse(JSON.parse(row.snapshot_json))
 
-/** 社用車の台帳の版。読んだ識別子と版をSystemの監査に残す。 */
+/** 社用車の台帳の版。 */
 export class VehicleRepository {
   static revisionOf(entity: VehicleEntity) {
     return {
@@ -97,7 +97,7 @@ export class VehicleRepository {
   }
 
   /**
-   * 車両を全ての版ごと消し、消したことを同じバッチで監査に残す。運転の記録など他の業務からの参照は `references` で、
+   * 車両を全ての版ごと消す。運転の記録など他の業務からの参照は `references` で、
    * 削除と同じバッチで確かめる。
    */
   delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {

@@ -554,36 +554,29 @@ test("開示監査が保存されない場合と証拠が壊れている場合�
   ).toEqual({ total: 0 })
 })
 
-test("確認を終えていない手続きだけを、責任を持つ人が再認証して読んだ版で消せる", async () => {
+test("確認を終えていない手続きは、関わる人なら責任者でなくても再認証なしで読んだ版を消せる", async () => {
   const f = await fixture()
-  const owner = "45712a13-6a79-4dff-b2b0-d518052d6101"
-  const remove = (revision: number, account = owner, headers = f.headers.get(account)) =>
-    f.request(`/work/tasks/${f.command.id}?expected_revision=${revision}`, {
+  const assignee = "caf47224-b967-45fd-85b2-8d67e7bdd8c9"
+  const outsider = "28689052-c77f-42e5-8f85-1b461d9f5514"
+  const remove = (revision: number, account: string) => {
+    const headers = { ...f.headers.get(account) }
+    delete headers["x-system-step-up"]
+    return f.request(`/work/tasks/${f.command.id}?expected_revision=${revision}`, {
       method: "DELETE",
       headers,
     })
-  const deletions = () =>
-    f.db
-      .prepare(
-        "SELECT count(*) AS total FROM system_audit_events WHERE action = 'system.work.delete'",
-      )
-      .first<number>("total")
+  }
   await f.submit()
-  // AI の担当者と、責任の無い人と、再認証の無い要求は消せない。
-  expect((await remove(3, "caf47224-b967-45fd-85b2-8d67e7bdd8c9")).status).toBe(403)
-  expect([403, 404]).toContain((await remove(3, "28689052-c77f-42e5-8f85-1b461d9f5514")).status)
-  const plain = { ...f.headers.get(owner) }
-  delete plain["x-system-step-up"]
-  expect((await remove(3, owner, plain)).status).toBe(403)
-  expect((await remove(2)).status).toBe(409)
-  const removed = await remove(3)
+  // 関わりの無い人には無い手続きとして扱う。
+  expect([403, 404]).toContain((await remove(3, outsider)).status)
+  expect((await remove(2, assignee)).status).toBe(409)
+  const removed = await remove(3, assignee)
   expect(removed.status).toBe(200)
   expect(await removed.json()).toEqual({ id: f.command.id, deleted_revisions: 3 })
-  expect((await remove(3)).status).toBe(404)
+  expect((await remove(3, assignee)).status).toBe(404)
   expect(
     await f.db.prepare("SELECT count(*) AS total FROM task_revisions").first<number>("total"),
   ).toBe(0)
-  expect(await deletions()).toBe(1)
 })
 
 test("確認を終えた手続きは消せず、データベースも版の削除を拒否する", async () => {

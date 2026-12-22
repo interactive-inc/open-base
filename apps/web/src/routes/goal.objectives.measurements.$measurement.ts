@@ -14,7 +14,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と実績値の記録権限を検査し、最新の版を記録した人か測る目標の登録した人か今の責任者だけが、読んだ最新の版で実績値を全ての版ごと消す。版と消せる人を削除と同じバッチで照合し、消したことを監査に残す
+// @authorization permission - 在籍と実績値の記録権限を検査し、測る目標を閲覧できる人が、読んだ最新の版で実績値を全ての版ごと消す。版と閲覧の範囲を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

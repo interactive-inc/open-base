@@ -17,7 +17,7 @@ const querySchema = catalogQuerySchema.safeExtend({
   parent_id: z.uuid().lowercase().optional(),
 })
 
-// @authorization permission - 在籍と工程の参照権限を検査し、工程と節目の版を当初の予定との差とともに返し、読んだ版を監査に残す
+// @authorization permission - 在籍と工程の参照権限を検査し、工程と節目の版を当初の予定との差とともに返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),

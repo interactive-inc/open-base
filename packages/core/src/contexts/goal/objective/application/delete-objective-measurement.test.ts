@@ -46,8 +46,8 @@ function fake() {
   const context = {
     measurementsRepository: repositoryFake(ObjectiveMeasurementRepository, {
       latest: async () => ({ revision: 1, snapshot: measurement }),
-      delete: async (_command: unknown, employeeId: string) => {
-        deleted.push(employeeId)
+      delete: async (_command: unknown, reader: { employeeId: string }) => {
+        deleted.push(reader.employeeId)
         return { id: measurement.id, deleted_revisions: 1 }
       },
     }),
@@ -60,10 +60,10 @@ function fake() {
 
 const as = (employeeId: string) => ({ employeeId, organizationUnitId: null })
 
-test("記録した人と目標の管理者は実績値を消せ、他の閲覧者は消せない", async () => {
+test("目標を閲覧できる人は誰でも実績値を消せ、閲覧できない人には無い実績値と返す", async () => {
   const { context, deleted } = fake()
   const command = { id: measurement.id, expected_revision: 1 }
-  for (const employee of [recorder, owner])
+  for (const employee of [recorder, owner, viewer])
     expect(
       await new DeleteObjectiveMeasurement(unitContext, context).execute({
         ...command,
@@ -73,12 +73,6 @@ test("記録した人と目標の管理者は実績値を消せ、他の閲覧�
       id: measurement.id,
       deleted_revisions: 1,
     })
-  expect(
-    await new DeleteObjectiveMeasurement(unitContext, context).execute({
-      ...command,
-      viewer: as(viewer),
-    }),
-  ).toMatchObject({ constructor: ConflictError, code: "objective_manager_required" })
   expect(
     await new DeleteObjectiveMeasurement(unitContext, context).execute({
       ...command,
@@ -92,5 +86,5 @@ test("記録した人と目標の管理者は実績値を消せ、他の閲覧�
       viewer: as(owner),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_measurement_revision_conflict" })
-  expect(deleted).toEqual([recorder, owner])
+  expect(deleted).toEqual([recorder, owner, viewer])
 })

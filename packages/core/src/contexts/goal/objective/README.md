@@ -9,7 +9,7 @@
 - `objective_measurement_revisions` に実績値の版を追記する。記録（record）、訂正（correct）、取消（void）を区別し、記録した時点の指標の版（`indicator_revision`）と測る目標を版を足しても変えない。版ごとに記録した人（`recorded_by`）を持つ。
 - 目標値と実績値は十進の文字列で持ち、小数部の桁数を指標の `scale` と一致させる。浮動小数点に変えて保存も比較もしない。
 - 理由は省ける。書いたときは版に残す。
-- 版の上書きはtriggerが拒否する。目標、指標、実績値は全ての版ごと消せる（`.docs/decisions/013-low-value-records-are-loose.md`）。削除は読んだ最新の版を前提にし、消したことを同じバッチで監査に残す。最新の版で上位に置く目標、指標、実績値が残る目標と、実績値が残る指標は、triggerも削除を拒否する。
+- 版の上書きはtriggerが拒否する。目標、指標、実績値は全ての版ごと消せる（`.docs/decisions/013-low-value-records-are-loose.md`）。削除は読んだ最新の版を前提にする。保存、閲覧、削除のログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。権限を持ち、目標の閲覧の範囲に入る人なら誰でも消せる。最新の版で上位に置く目標、指標、実績値が残る目標と、実績値が残る指標は、triggerも削除を拒否する。
 
 ## 閲覧と管理
 

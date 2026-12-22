@@ -129,16 +129,7 @@ export class AnnouncementAcknowledgmentRepository {
         VALUES (${input.id}, ${input.revision}, ${input.employeeId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${acknowledgedAt})`,
     )
     try {
-      await this.c.env.DB.batch([
-        ...this.c.var.revisions.access.guards,
-        onDisplay,
-        insert,
-        ...this.c.var.revisions.access.audit(
-          "announcement_acknowledgment",
-          input.id,
-          input.revision,
-        ),
-      ])
+      await this.c.env.DB.batch([...this.c.var.revisions.access.guards, onDisplay, insert])
       return {
         announcement_id: input.id,
         revision: input.revision,

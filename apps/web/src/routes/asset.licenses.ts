@@ -13,7 +13,7 @@ import { RecordLicense } from "@open-base/core/asset/license/application/record-
 import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 
-// @authorization permission - 在籍とソフトウェアの契約の参照権限を検査し、読んだ版を監査に残す
+// @authorization permission - 在籍とソフトウェアの契約の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator(

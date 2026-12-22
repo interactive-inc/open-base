@@ -37,9 +37,4 @@ export class TargetScopeSql {
         AND ${TargetScopeSql.manages(employeeId)}`,
     )
   }
-
-  /** 目標の最新の版で、記録する人が登録した人か今の責任者か。状態は問わない。写しを消せる人の条件。 */
-  static managed(targetId: SQL, employeeId: string) {
-    return TargetScopeSql.latest(targetId, TargetScopeSql.manages(employeeId))
-  }
 }

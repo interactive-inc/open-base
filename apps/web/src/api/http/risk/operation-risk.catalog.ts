@@ -912,7 +912,7 @@ export const operationRiskCatalog = {
   "GET /work/tasks": { feature: "tasks", level: "low" },
   "POST /work/tasks": { feature: "tasks", level: "low" },
   "GET /work/tasks/:task": { feature: "tasks", level: "low" },
-  "DELETE /work/tasks/:task": { feature: "tasks", level: "low", stepUp: true },
+  "DELETE /work/tasks/:task": { feature: "tasks", level: "low" },
   "POST /work/tasks/:task/accept": { feature: "tasks", level: "low" },
   "POST /work/tasks/:task/approve": { feature: "tasks", level: "low", stepUp: true },
   "POST /work/tasks/:task/cancel": { feature: "tasks", level: "low", stepUp: true },

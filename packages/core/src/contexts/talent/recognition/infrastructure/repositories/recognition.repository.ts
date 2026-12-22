@@ -9,7 +9,7 @@ import {
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: recognitionCatalogRevisions, target: "recognition" }
+const storage = { table: recognitionCatalogRevisions, target: null }
 export class RecognitionRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
@@ -54,7 +54,7 @@ export class RecognitionRepository {
     }
     return this.c.var.revisions.save(storage, { command, key })
   }
-  /** 送った人の称賛を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の称賛は無いものとして扱う。 */
+  /** 送った人の称賛を全ての版ごと消す。他の人の称賛は無いものとして扱う。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,

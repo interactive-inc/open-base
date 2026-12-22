@@ -24,9 +24,9 @@ type Deps = Readonly<{
 type Props = Readonly<{ id: string; expected_revision: number }>
 
 /**
- * 目標を全ての版ごと消す。目標は危険度の低い記録なので、閉じた目標も取り消した目標も消せる。消せるのは登録した人か今の
- * 責任者で、閲覧できない目標は無い目標と区別しない。最新の版で上位に置く目標、指標、実績値、他の業務からの参照が残る
- * 目標は消さない。読んだ最新の版を前提にし、消したことは監査に残す。再送は無い目標として返す。
+ * 目標を全ての版ごと消す。目標は危険度の低い記録なので、閉じた目標も取り消した目標も消せる。閲覧できる人なら
+ * 消せ、閲覧できない目標は無い目標と区別しない。最新の版で上位に置く目標、指標、実績値、他の業務からの参照が残る
+ * 目標は消さない。読んだ最新の版を前提にする。再送は無い目標として返す。
  */
 export class DeleteObjective {
   constructor(
@@ -42,13 +42,11 @@ export class DeleteObjective {
     const objective = await this.deps.objectivesRepository.latest(command.id)
     if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer))
       return new NotFoundError("objective_unavailable")
-    if (!objectiveVisibilityService.canManageObjective(objective.snapshot, viewer.employeeId))
-      return new ConflictError("objective_manager_required")
     if (objective.revision !== command.expected_revision)
       return new ConflictError("objective_revision_conflict")
     const result = await this.deps.objectivesRepository.delete(
       command,
-      viewer.employeeId,
+      viewer,
       this.deps.unreferenced(command.id),
     )
     if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")

@@ -281,7 +281,7 @@ test("権限と機能の有効化を確かめ、版と確認の記録はデー�
   ).rejects.toThrow(/announcement_published_fixed/)
 })
 
-test("告知は確認と通知の記録ごと読んだ版で消せ、理由は省け、消したことを監査に残す", async () => {
+test("告知は確認と通知の記録ごと読んだ版で消せ、理由は省ける", async () => {
   const { call, db, readers, today, as } = await setup()
   const reader = readers[0]!
   const { reason: _reason, ...draft } = announcement(today, {
@@ -321,7 +321,7 @@ test("告知は確認と通知の記録ごと読んだ版で消せ、理由は�
     "announcement_reminders",
   ])
     expect(await db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n")).toBe(0)
-  expect(await countAuditEvents(db, "announcement.record.deleted", draft.id)).toBe(1)
+  expect(await countAuditEvents(db, "announcement.record.deleted", draft.id)).toBe(0)
   // 断った削除は記録を残さない。
   const kept = announcement(today, { id: crypto.randomUUID() })
   expect((await call(root, kept)).status).toBe(200)

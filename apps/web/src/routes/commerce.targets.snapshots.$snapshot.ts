@@ -13,7 +13,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と営業目標の変更権限を検査し、写した目標の登録した人か今の責任者だけが見込みの写しを消す。版を削除と同じバッチで照合し、消したことを監査に残す
+// @authorization permission - 在籍と営業目標の変更権限を検査し、写した目標を閲覧できる人が見込みの写しを消す。版を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

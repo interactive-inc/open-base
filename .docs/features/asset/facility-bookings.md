@@ -30,7 +30,7 @@ reviewed: 2026-12-21
 
 - 施設、開始時刻、終了時刻を指定して予約する。理由は省ける。書いたときは版に残す。
 - 予約した本人は、始まった後も施設と時刻を版で直し、取り消し、取り消した予約を予約し直せる。予約は危険度の低い記録なので訂正すれば済む（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- 予約した本人は、取り消した予約も、始まった予約や終わった予約も全ての版ごと消せる。APIは `/api/asset/bookings` と `/api/asset/bookings/:booking`（削除）、CLIは `base booking`、MCPは `booking_records`、`booking_save`、`booking_delete`。
+- 予約の変更の権限を持つ人は、誰の予約でも、取り消した予約、始まった予約、終わった予約を含めて全ての版ごと消せる。APIは `/api/asset/bookings` と `/api/asset/bookings/:booking`（削除）、CLIは `base booking`、MCPは `booking_records`、`booking_save`、`booking_delete`。
 
 ## 業務の規則
 
@@ -38,7 +38,7 @@ reviewed: 2026-12-21
 - 予約中の版を足すたびに、同じ施設の他の予約の最新の版が予約中のものと重ならないことを、データベースのtriggerが版の追記と同じ文で確かめる。
 - 終了と次の開始が同じ時刻の予約は重ならないとみなす。
 - 予約と施設の利用停止が同時に起きても、片方だけを確定する。
-- 削除は読んだ最新の版を前提にし、消したことを同じバッチで監査に残す。予約した本人のほかには、無い予約として返す。
+- 削除は読んだ最新の版を前提にする。ログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
 
 ## 法令と保守
 

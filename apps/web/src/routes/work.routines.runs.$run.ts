@@ -8,12 +8,12 @@ import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenti
 import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
-// @authorization permission - 人の管理権限を要求し、訂正として参照されていない実行履歴を一件消し、消したことを監査に残す
+// @authorization permission - 実行の記録権限を要求し、訂正として参照されていない実行履歴を、誰の報告でも一件消す
 export const DELETE = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("param", z.strictObject({ run: z.uuid() })),
   zValidator("query", z.strictObject({ reporter_account_id: z.uuid() })),
-  requireRoutinePermission("routine:manage"),
+  requireRoutinePermission("routine:record"),
   async (c) => {
     const access = c.var.routineAccess
     const run = c.req.valid("param").run

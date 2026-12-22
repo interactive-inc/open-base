@@ -24,7 +24,7 @@ const querySchema = catalogQuerySchema
   })
   .refine((query) => !query.history || query.as_of === undefined)
 
-// @authorization permission - 在籍とソフトウェアの契約の参照権限を検査し、回収していない割当に指定の日の在籍の有無だけを付け、休職と退職を区別せず、読んだ版を監査に残す
+// @authorization permission - 在籍とソフトウェアの契約の参照権限を検査し、回収していない割当に指定の日の在籍の有無だけを付け、休職と退職を区別しない
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),

@@ -3,6 +3,7 @@ import {
   type CheckedOperationRiskEntry,
   collectOperationRiskViolations,
   inspectOperationRisk,
+  inspectUnloggedStorages,
   type OperationRiskInput,
 } from "./check-operation-risk"
 
@@ -138,4 +139,15 @@ describe("操作の危険度の宣言", () => {
       "POST /example/items: 認証の前に到達する重大の書き込みは資格を検証する操作に限ります",
     ])
   })
+})
+
+test("監査に残さない台帳は、危険度が低い業務だけに許す", () => {
+  const source = "const storage = { table: rows, target: null }"
+  const storages = new Map([
+    ["asset/booking/infrastructure/repositories/booking.repository.ts", source],
+    ["accounting/invoice/infrastructure/repositories/invoice.repository.ts", source],
+  ])
+  expect(inspectUnloggedStorages(storages, new Set(["asset/booking"]))).toMatchObject([
+    { operation: "accounting/invoice/infrastructure/repositories/invoice.repository.ts" },
+  ])
 })

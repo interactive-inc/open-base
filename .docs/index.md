@@ -64,6 +64,7 @@
 - [[decisions/012-work-records-are-correctable|工程と作業報告、業務の実行履歴は改善のための記録として消せるようにする]]
 - [[decisions/013-low-value-records-are-loose|危険度の低い記録は、理由を省いて直せ、消せるようにする]]
 - [[decisions/014-catalog-heads|版を追記する台帳に、記録ごとの最新の版を一行で持つ表を置く]]
+- [[decisions/015-work-records-leave-no-log|業務の記録はログを残さず、見られる人なら誰でも消せるようにする]]
 
 ## 機能の候補
 

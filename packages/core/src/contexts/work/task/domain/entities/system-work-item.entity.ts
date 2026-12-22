@@ -470,49 +470,9 @@ export class SystemWorkItemEntity {
     return digest instanceof SystemWorkDigestValue && digest.toString() === this.result.digest
   }
 
-  /**
-   * 消せる作業か。成果を承認した作業は、承認の記録を残すため消さない。消せるのは今の責任者だけで、人が直前の再認証を
-   * 受けて行う。
-   */
-  canBeDeletedBy(actor: SystemWorkActor, authentication: SystemWorkAuthentication) {
-    if (this.state === "completed") return new SystemWorkItemError("approved")
-    if (
-      actor.kind !== "human" ||
-      authentication.stepUpGrantId === null ||
-      !sameActor(actor, this.accountable)
-    )
-      return new SystemWorkItemError("forbidden")
-    return true
-  }
-
-  /** 消したことの監査。消す前の最新の版を残し、消した後の版は無い。 */
-  deletionAudit(
-    actor: SystemWorkActor,
-    authentication: SystemWorkAuthentication,
-    now: Date,
-    auditEventId: string,
-  ): SystemAuditEventProps | Error {
-    return restoreAuditEvent({
-      eventId: auditEventId,
-      actorAccountId: actor.accountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemWorkDelete,
-      targetType: "system:work-item",
-      targetId: this.id,
-      outcome: "succeeded",
-      reasonCode: null,
-      authorizationJson: JSON.stringify({
-        principal_id: actor.principalId,
-        principal_kind: actor.kind,
-        token_version: authentication.tokenVersion,
-        credential_id: authentication.credentialId,
-        step_up_grant_id: authentication.stepUpGrantId,
-        recovery: false,
-      }),
-      beforeJson: JSON.stringify({ id: this.id, revision: this.revision }),
-      afterJson: null,
-      metadataJson: null,
-      occurredAtEpochMilliseconds: now.getTime(),
-    })
+  /** 消せる作業か。成果を承認した作業は、承認の記録を残すため消さない。 */
+  get isDeletable(): boolean {
+    return this.state !== "completed"
   }
 
   audit(before: SystemWorkItemEntity | null): SystemAuditEventProps | Error {

@@ -11,7 +11,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const storage = { table: probabilities, target: "target_probability" }
+const storage = { table: probabilities, target: null }
 const parse = (row: { snapshot_json: string }) =>
   targetProbabilityRecordSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -103,7 +103,7 @@ export class TargetProbabilityRepository {
     })
   }
 
-  /** 確度を全ての版ごと消し、消したことを同じバッチで監査に残す。見込みの写しが指す確度は trigger が拒否する。 */
+  /** 確度を全ての版ごと消す。見込みの写しが指す確度は trigger が拒否する。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
   }

@@ -11,7 +11,7 @@ type Props = Readonly<{ id: string; expected_revision: number }>
 
 /**
  * 割当を回収の版も含めて全ての版ごと消す。割当は危険度の低い記録なので、誤った割当も回収した割当も消せる。回収して
- * いない割当を消すと、その席は空く。読んだ最新の版を前提にし、消したことは監査に残す。再送は無い割当として返す。
+ * いない割当を消すと、その席は空く。読んだ最新の版を前提にする。再送は無い割当として返す。
  */
 export class DeleteLicenseAssignment {
   constructor(

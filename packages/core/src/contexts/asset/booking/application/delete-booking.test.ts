@@ -11,8 +11,8 @@ function fake(result: Result) {
   return {
     calls,
     repository: {
-      delete: async (command: unknown, employeeId: string) => {
-        calls.push({ command, employeeId })
+      delete: async (command: unknown) => {
+        calls.push(command)
         return result
       },
     },
@@ -21,21 +21,19 @@ function fake(result: Result) {
 
 const command = { id: crypto.randomUUID(), expected_revision: 2 }
 
-test("本人の予約を読んだ版で消し、本人のほかには無い予約として返す", async () => {
-  const employee = crypto.randomUUID()
+test("予約を読んだ版で消し、無い予約と古い版を断る", async () => {
   const deleted = fake({ id: command.id, deleted_revisions: 2 })
   expect(
     await new DeleteBooking(unitContext, {
       bookingRepository: repositoryFake(BookingRepository, deleted.repository),
     }).execute({
       ...command,
-      employeeId: employee,
     }),
   ).toEqual({
     id: command.id,
     deleted_revisions: 2,
   })
-  expect(deleted.calls).toEqual([{ command, employeeId: employee }])
+  expect(deleted.calls).toEqual([command])
   expect(
     await new DeleteBooking(unitContext, {
       bookingRepository: repositoryFake(
@@ -44,7 +42,6 @@ test("本人の予約を読んだ版で消し、本人のほかには無い予�
       ),
     }).execute({
       ...command,
-      employeeId: employee,
     }),
   ).toMatchObject({ constructor: NotFoundError, code: "booking_unavailable" })
   expect(
@@ -55,7 +52,6 @@ test("本人の予約を読んだ版で消し、本人のほかには無い予�
       ),
     }).execute({
       ...command,
-      employeeId: employee,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "booking_revision_conflict" })
   await expect(
@@ -64,7 +60,6 @@ test("本人の予約を読んだ版で消し、本人のほかには無い予�
     }).execute({
       ...command,
       expected_revision: 0,
-      employeeId: employee,
     }),
   ).rejects.toThrow()
 })

@@ -16,7 +16,7 @@ import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infras
 
 const querySchema = catalogQuerySchema.safeExtend({ target_id: z.uuid().lowercase().optional() })
 
-// @authorization permission - 在籍と営業目標の参照権限を検査し、閲覧の範囲に入る目標の見込みの写しだけを返し、読んだ版を監査に残す
+// @authorization permission - 在籍と営業目標の参照権限を検査し、閲覧の範囲に入る目標の見込みの写しだけを返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),

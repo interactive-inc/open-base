@@ -14,7 +14,7 @@ import { AnnouncementReminderRepository } from "@open-base/core/knowledge/announ
 
 const params = z.strictObject({ announcement: z.uuid() })
 
-// @authorization permission - 告知の管理権限を検査し、掲載した版の対象者ごとの確認と、未確認の人に知らせた記録を返し、読んだ版を監査に残す
+// @authorization permission - 告知の管理権限を検査し、掲載した版の対象者ごとの確認と、未確認の人に知らせた記録を返す
 export const GET = factory.createHandlers(verifyBearer, zValidator("param", params), async (c) => {
   const actor = await c.var.requireEmployedActor("announcement:write", "announcement:read")
   const context = withRevisionAccess(c, actor)
@@ -27,7 +27,6 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   const acknowledgments = await announcementAcknowledgmentRepository.list(id)
   const announcementReminderRepository = new AnnouncementReminderRepository(context)
   const reminders = await announcementReminderRepository.list(id)
-  await actor.disclose("announcement_acknowledgment", [{ id, revision }])
   const recipients = (snapshot.recipients ?? []).map((recipient) => {
     const own = acknowledgments.filter((item) => item.employee_id === recipient.employee_id)
     return {

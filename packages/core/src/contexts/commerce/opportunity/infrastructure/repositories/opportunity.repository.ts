@@ -9,7 +9,7 @@ import type { OpportunityEntity } from "@open-base/core/commerce/opportunity/dom
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const storage = { table: opportunityCatalogRevisions, target: "opportunity" }
+const storage = { table: opportunityCatalogRevisions, target: null }
 export class OpportunityRepository {
   static revisionOf(entity: OpportunityEntity) {
     return {
@@ -48,7 +48,7 @@ export class OpportunityRepository {
     })
   }
 
-  /** 商談を全ての版ごと消し、消したことを同じバッチで監査に残す。他の業務からの参照は `references` で確かめる。 */
+  /** 商談を全ての版ごと消す。他の業務からの参照は `references` で確かめる。 */
   delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,

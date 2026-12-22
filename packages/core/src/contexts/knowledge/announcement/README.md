@@ -9,7 +9,7 @@
 - 掲載した後の訂正は題名、本文、終了日だけを変える。題名か本文を変えると `content_revision` がその版になり、確認をやり直してもらう。終了日だけの訂正は確認の版を変えない。
 - `announcement_acknowledgments` は対象者が本文の版を確認した記録。追記だけで、同じ人が同じ版を二度は記録しない。最新の版が掲載中で確認が要り、その人が対象者で、本文の版が最新のときだけtriggerが受け付ける。掲載の期間の判定は会社の暦日を束縛した検査を同じバッチに並べて行う。
 - `announcement_reminders` は未確認の人に知らせた記録。知らせた相手と本文の版と、書いたときは理由を残す。
-- 告知は全ての版ごと消せる（`.docs/decisions/013-low-value-records-are-loose.md`）。読んだ最新の版を前提にし、確認と知らせた記録を同じバッチで先に消して、消したことを監査に残す。権限は告知の管理（`announcement:write`）。
+- 告知は全ての版ごと消せる（`.docs/decisions/013-low-value-records-are-loose.md`）。読んだ最新の版を前提にし、確認と知らせた記録を同じバッチで先に消す。ログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。権限は告知の管理（`announcement:write`）。
 
 ## 他のcontextとの連携
 

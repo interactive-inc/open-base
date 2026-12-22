@@ -9,7 +9,7 @@ import {
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: bookingCatalogRevisions, target: "booking" }
+const storage = { table: bookingCatalogRevisions, target: null }
 export class BookingRepository {
   static revisionOf(entity: BookingEntity) {
     return {
@@ -56,12 +56,11 @@ export class BookingRepository {
       references,
     })
   }
-  /** 本人の予約を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の予約は無いものとして扱う。 */
-  delete(command: RevisionToDelete, employeeId: string) {
+  /** 予約を全ての版ごと消す。誰の予約でも消せる。 */
+  delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: sql`json_extract(${bookingCatalogRevisions.snapshotJson},'$.reserved_by')=${employeeId}`,
     })
   }
 }

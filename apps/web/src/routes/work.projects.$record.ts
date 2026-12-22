@@ -16,7 +16,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と操作権限（案件は案件の管理、工数は工数の記録）を検査し、工数は記録した本人のものだけを、読んだ最新の版で全ての版ごと消す。工数、工程、作業報告が指す案件は断り、版と参照を削除と同じバッチで照合して、消したことを監査に残す
+// @authorization permission - 在籍と操作権限（案件は案件の管理、工数は工数の記録）を検査し、誰の工数でも、読んだ最新の版で全ての版ごと消す。工数、工程、作業報告が指す案件は断り、版と参照を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

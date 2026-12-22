@@ -22,7 +22,7 @@ const querySchema = catalogQuerySchema
   })
   .refine((query) => query.from === undefined || query.to === undefined || query.from <= query.to)
 
-// @authorization permission - 在籍と目標の参照権限を検査し、閲覧の範囲に入る目標の実績値だけを記録した時点の指標の定義と返し、読んだ版を監査に残す
+// @authorization permission - 在籍と目標の参照権限を検査し、閲覧の範囲に入る目標の実績値だけを記録した時点の指標の定義と返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),

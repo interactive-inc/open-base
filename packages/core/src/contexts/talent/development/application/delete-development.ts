@@ -11,7 +11,7 @@ type Props = Readonly<{ id: string; expected_revision: number }>
 
 /**
  * 本人の技能、資格、研修の記録を全ての版ごと消す。育成の記録は危険度の低い記録なので、取り下げた記録も誤った記録も
- * 消せる。他の人の記録は無いものとして扱う。読んだ最新の版を前提にし、消したことは監査に残す。再送は無い記録として返す。
+ * 消せる。他の人の記録は無いものとして扱う。読んだ最新の版を前提にする。再送は無い記録として返す。
  */
 export class DeleteDevelopment {
   constructor(

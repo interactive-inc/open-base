@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 互換性のない変更。危険度が低い業務の記録（予約、備品、契約の席、商品、商談、営業活動、営業目標、会社目標、告知、面談、称賛、技能、アンケート、案件、工数、工程、作業報告、業務の実行履歴）は、保存、閲覧、削除の監査を残さなくなった。予約、目標、営業目標、工数、作業報告、実行履歴、作業の依頼は、見られる人で書き込みの権限があれば本人でなくても消せる。締めた案件の工程と作業報告も消せる。作業の依頼の削除は再認証を求めず、CLI の `tasks delete` の `--step-up` と MCP の `tasks_delete` の `step_up_token` をなくした。
 - 互換性のない変更。Core の受注は、確定、取消、再送の判定を `OrderEntity` に、承認済みの見積との照合を `ApprovedQuotationValue` に、承認の手続きを `ApprovalProcedureValue` にまとめた。`OrderCommand` と `domain/services/approval.service` をなくした。
 - 互換性のない変更。発令の行、従業員の改訂番号、在籍状態の期間の表の定義を、Core の `database/schema/company/personnel` から `database/schema/company/employment` へ移した。表とデータは変わらず、migration は無い。`PersonnelActionKind` は `company/employment/lib/personnel-action-kind` から読み込む。従業員の投影 `OpenCompanyWorkforceResourceProjection` は Account との対応と表示名を書かなくなった。人か Account との対応を含む変更では `OpenCompanyAccountResourceProjection` の文を後ろに並べる。使われていなかった `InitialEmploymentActionAdapter` をなくした。
 - 互換性のない変更。Core のユースケース、ドメイン、Repository と公開操作は、失敗を文字列ではなく `@open-base/core/lib/errors` の派生で返す。識別子は `code` に入る。回数の上限のための `TooManyRequestsError` を加えた。HTTP の状態番号と `error` の文字列は変えず、応答に `code` を加えた。

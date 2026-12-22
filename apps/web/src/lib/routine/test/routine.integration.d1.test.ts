@@ -8,8 +8,6 @@ import {
   WorkExecutionRepository,
   type RoutineAccess,
 } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 
 test("records only assigned agent executions and retains idempotent history after retirement", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
@@ -41,7 +39,6 @@ test("records only assigned agent executions and retains idempotent history afte
     machine,
     now: new Date(),
     guards: [],
-    audit: () => [],
   })
   const definitions = accessFor(owner.accountId, false)
   const definition = definitionInput.parse({
@@ -141,7 +138,6 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
     machine: false,
     now: new Date(),
     guards: [],
-    audit: () => [],
   }
   const define = (slug: string) =>
     definitionInput.parse({
@@ -212,7 +208,7 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
   expect(await repository.executions(access, { slug: used.slug, limit: 10, offset: 0 })).toEqual([])
 }, 60_000)
 
-test("実行履歴は訂正として参照されていなければ一件ずつ消せ、消したことを監査に残す", async () => {
+test("実行履歴は訂正として参照されていなければ一件ずつ消せる", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
   const owner = fixture.people[0]
   if (!owner) throw new Error("owner fixture unavailable")
@@ -225,23 +221,6 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
     machine: false,
     now,
     guards: [],
-    audit: (targetType, targetId, revision, action = "work_execution.recorded", details = {}) => {
-      const event = createAuditEvent(crypto.randomUUID(), {
-        actorAccountId: owner.accountId,
-        action,
-        targetType,
-        targetId,
-        outcome: "succeeded",
-        reasonCode: null,
-        authorizationJson: JSON.stringify({ permission: "routine:manage" }),
-        beforeJson: null,
-        afterJson: null,
-        metadataJson: JSON.stringify({ ...details, revision }),
-        occurredAt: now,
-      })
-      if (event instanceof Error) throw event
-      return new OpenAuditWriter(execution).prepareAppend(event)
-    },
   }
   const definition = definitionInput.parse({
     slug: "example-daily",
@@ -298,17 +277,6 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
   expect(await repository.deleteDefinition(access, definition.slug, 1, true)).toMatchObject({
     deleted_runs: 1,
   })
-  const events = await database
-    .prepare(
-      "SELECT action, target_id, json_extract(metadata_json, '$.deleted_runs') AS runs FROM system_audit_events WHERE action LIKE 'work_execution.%deleted' ORDER BY action, target_id",
-    )
-    .all<{ action: string; target_id: string; runs: number | null }>()
-  expect(events.results).toEqual([
-    { action: "work_execution.definition_deleted", target_id: definition.slug, runs: 1 },
-    ...[original.id, correction.id]
-      .sort()
-      .map((id) => ({ action: "work_execution.run_deleted", target_id: id, runs: null })),
-  ])
 }, 60_000)
 
 test("業務定義を別の定義へ置き換えると、実行履歴を移す先の最新の版へ移して元の定義を消し、報告した内容は変えない", async () => {
@@ -316,17 +284,12 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
   const owner = fixture.people[0]
   if (!owner) throw new Error("owner fixture unavailable")
   const database = fixture.database
-  const audits: unknown[][] = []
   const repository = new WorkExecutionRepository(createContext(database))
   const access: RoutineAccess = {
     accountId: owner.accountId,
     machine: false,
     now: new Date(),
     guards: [],
-    audit: (...args) => {
-      audits.push(args)
-      return []
-    },
   }
   const define = (slug: string) =>
     definitionInput.parse({
@@ -378,7 +341,6 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
   const correction = run({ corrects_id: original.id, outcome: "succeeded", summary: "Fixed" })
   const first = await repository.record(access, original)
   await repository.record(access, correction)
-  const recorded = audits.length
 
   // 同じ定義どうし、移す先が無いか利用停止の定義、読んだ後に変わった版は断り、何も変えない。
   expect(
@@ -438,7 +400,6 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
   expect(
     await repository.executions(access, { slug: old.slug, limit: 10, offset: 0 }),
   ).toHaveLength(2)
-  expect(audits).toHaveLength(recorded)
 
   expect(
     await repository.replaceDefinition({
@@ -455,13 +416,6 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
     moved_runs: 2,
     deleted_revisions: 2,
   })
-  expect(audits.at(-1)).toEqual([
-    "work_definition",
-    old.slug,
-    2,
-    "work_execution.definition_replaced",
-    { replaced_by: target.slug, replaced_by_revision: 2, moved_runs: 2 },
-  ])
   expect(await repository.definitions(access, { slug: old.slug, limit: 10, offset: 0 })).toEqual([])
   const moved = await repository.executions(access, { slug: target.slug, limit: 10, offset: 0 })
   expect(moved).toHaveLength(2)

@@ -10,12 +10,11 @@ type Deps = Readonly<{
 type Props = Readonly<{
   readonly id: string
   readonly expected_revision: number
-  employeeId: string
 }>
 
 /**
- * 本人の予約を全ての版ごと消す。予約は危険度の低い記録なので、取り消した予約も、始まった予約や終わった予約も消せる。
- * 他の人の予約は無いものとして扱う。読んだ最新の版を前提にし、消したことは監査に残す。再送は無い予約として返す。
+ * 予約を全ての版ごと消す。取り消した予約、始まった予約、終わった予約も、予約した人でなくても消せる。読んだ最新の版を前提に
+ * する。再送は無い予約として返す。
  */
 export class DeleteBooking {
   constructor(
@@ -28,7 +27,6 @@ export class DeleteBooking {
   async execute(props: Props) {
     const result = await this.deps.bookingRepository.delete(
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
-      props.employeeId,
     )
     if (result instanceof NotFoundError)
       return new NotFoundError("booking_unavailable", undefined, { cause: result })

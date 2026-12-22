@@ -276,7 +276,7 @@ test("参照と変更の権限を分け、版の更新と、割当が指す契�
   ).rejects.toThrow(/license_seats_below_assigned/)
 })
 
-test("契約と割当は理由を省いて記録でき、割当を消すと席が空き、割当が残らなければ契約を読んだ版で消せ、消したことを監査に残す", async () => {
+test("契約と割当は理由を省いて記録でき、割当を消すと席が空き、割当が残らなければ契約を読んだ版で消せる", async () => {
   const { db, call, fixture } = await setup()
   const remove = (path: string, revision: number) =>
     call(
@@ -327,8 +327,8 @@ test("契約と割当は理由を省いて記録でき、割当を消すと席�
   expect(removed.status).toBe(200)
   expect(await removed.json()).toEqual({ id: license.id, deleted_revisions: 1 })
   expect((await remove(`${licenses}/${license.id}`, 1)).status).toBe(404)
-  expect(await countAuditEvents(db, "license.record.deleted", license.id)).toBe(1)
-  expect(await countAuditEvents(db, "license_assignment.record.deleted", held.id)).toBe(1)
+  expect(await countAuditEvents(db, "license.record.deleted", license.id)).toBe(0)
+  expect(await countAuditEvents(db, "license_assignment.record.deleted", held.id)).toBe(0)
 })
 
 test("ソフトウェアの契約の変更権限が無い人は契約も割当も消せない", async () => {

@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
-test("定義の置き換えは業務定義の管理の権限を求め、移した件数を監査に残す", async () => {
-  const { call, grant, fixture, db } = await employedApiFixture("/work/routines/", "routine", [
+test("定義の置き換えは業務定義の管理の権限を求め、移した件数を返す", async () => {
+  const { call, grant, fixture } = await employedApiFixture("/work/routines/", "routine", [
     "routine:read",
     "routine:record",
   ])
@@ -59,10 +59,4 @@ test("定義の置き換えは業務定義の管理の権限を求め、移し�
     },
   })
   expect((await send("definitions/example-old/replacement", replacement)).status).toBe(404)
-  const audit = await db
-    .prepare(
-      "SELECT target_id, json_extract(metadata_json, '$.moved_runs') AS moved FROM system_audit_events WHERE action = 'work_execution.definition_replaced'",
-    )
-    .all<{ target_id: string; moved: number }>()
-  expect(audit.results).toEqual([{ target_id: "example-old", moved: 1 }])
 })

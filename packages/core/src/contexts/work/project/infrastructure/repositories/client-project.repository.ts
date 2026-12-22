@@ -8,12 +8,10 @@ import {
 } from "@open-base/core/database/schema/work/project/projects"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import {
   ClientProjectChangeValue,
   type ClientProjectChange,
 } from "@open-base/core/work/project/domain/values/client-project-change.value"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Query = Readonly<{
@@ -69,12 +67,7 @@ export class ClientProjectRepository {
     `,
     )
     const result = (await db.batch<Row>([statement, ...this.c.var.revisions.access.guards]))[0]
-    const records = result!.results.map((row) => this.present(row))
-    await this.c.var.revisions.access.disclose(
-      "client_project_record",
-      records.map((item) => ({ id: item.id, revision: item.revision })),
-    )
-    return records
+    return result!.results.map((row) => this.present(row))
   }
 
   async load(command: ClientProjectChange) {
@@ -135,28 +128,8 @@ export class ClientProjectRepository {
     `,
     )
     const writes = command.expected_revision === 0 ? [create, append] : [append]
-    const event = createAuditEvent(this.c.var.uuid(), {
-      actorAccountId: this.c.var.revisions.access.accountId,
-      action: "client_project.record.saved",
-      targetType: "client_project_record",
-      targetId: command.id,
-      outcome: "succeeded",
-      reasonCode: null,
-      authorizationJson: null,
-      beforeJson: null,
-      afterJson: null,
-      metadataJson: JSON.stringify({
-        kind: command.kind,
-        revision,
-        request_id: this.c.var.revisions.access.requestId,
-      }),
-      occurredAt: this.c.var.revisions.access.now,
-    })
-    if (event instanceof Error)
-      return new UnavailableError("client_project_audit_unavailable", undefined, { cause: event })
-    const audit = new OpenAuditWriter(this.c).prepareAppend(event)
     try {
-      await db.batch([...this.c.var.revisions.access.guards, ...references, ...writes, ...audit])
+      await db.batch([...this.c.var.revisions.access.guards, ...references, ...writes])
       return { id: command.id, revision }
     } catch (error) {
       const replay = await this.replay(key, command)
@@ -175,8 +148,8 @@ export class ClientProjectRepository {
   }
 
   /**
-   * 案件か工数を全ての版ごと消し、記録の行も同じバッチで消して、消したことを監査に残す。工数は記録した本人のものだけを
-   * 消せ、他の人の工数と種類の違う記録は無いものとして扱う。工数が残る案件はtriggerが削除を拒否する。工程と作業報告など
+   * 案件か工数を全ての版ごと消し、記録の行も同じバッチで消す。誰の工数でも消せ、
+   * 種類の違う記録は無いものとして扱う。工数が残る案件はtriggerが削除を拒否する。工程と作業報告など
    * 他の業務からの参照は、合成側が用意した文（`references`）を同じバッチで先に流して確かめる。
    */
   delete(
@@ -186,12 +159,12 @@ export class ClientProjectRepository {
   ) {
     const db = this.c.env.DB
     return this.c.var.revisions.delete(
-      { table: projectRevisions, target: "client_project" },
+      { table: projectRevisions, target: null },
       {
         id: command.id,
         expected_revision: command.expected_revision,
         owner: sql`EXISTS (SELECT 1 FROM ${projectRecords} record WHERE record.id = ${projectRevisions.recordId}
-          AND record.kind = ${kind} AND (record.kind <> 'effort' OR record.employee_id = ${this.c.var.revisions.employeeId}))`,
+          AND record.kind = ${kind})`,
         references,
         trailing: [
           toD1Statement(

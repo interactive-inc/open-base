@@ -17,7 +17,7 @@ import { PlanScheduleVarianceService } from "@open-base/core/work/plan/domain/se
 
 const planScheduleVarianceService = new PlanScheduleVarianceService()
 
-const storage = { table: phases, target: "plan_phase" }
+const storage = { table: phases, target: null }
 const parse = (row: { snapshot_json: string }) =>
   planPhaseSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -38,7 +38,7 @@ export class PlanPhaseRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 工程と節目の版を一覧し、読んだ版を監査に残す。履歴でない一覧は、最初の版の予定を当初の予定として並べ、現在の予定との
+   * 工程と節目の版を一覧する。履歴でない一覧は、最初の版の予定を当初の予定として並べ、現在の予定との
    * 差を日数で返す。
    */
   async list(query: PlanPhaseQuery) {
@@ -94,10 +94,6 @@ export class PlanPhaseRepository {
       }>([statement, ...this.c.var.revisions.access.guards])
     )[0]
     if (!result) throw new Error("plan_phase_read_unavailable")
-    await this.c.var.revisions.access.disclose(
-      storage.target,
-      result.results.map((row) => ({ id: row.record_id, revision: row.revision })),
-    )
     return result.results.map((row) => {
       const record = omitKeys(parse(row), ["expected_revision"])
       const baseline = { starts_on: row.baseline_starts_on, ends_on: row.baseline_ends_on }
@@ -200,15 +196,14 @@ export class PlanPhaseRepository {
   }
 
   /**
-   * 工程を全ての版ごと消し、消したことを同じバッチで監査に残す。読んだ版が今も最新であることを同じバッチで確かめ、間に
+   * 工程を全ての版ごと消す。読んだ版が今も最新であることを同じバッチで確かめ、間に
    * 版が足されていれば `reference_unavailable` を返す。子、後の工程、作業報告が残れば trigger が拒否し
    * `plan_phase_referenced` を返す。
    */
-  async delete(phase: PlanPhaseVersion, references: readonly D1PreparedStatement[]) {
+  async delete(phase: PlanPhaseVersion) {
     const result = await this.c.var.revisions.delete(storage, {
       id: phase.snapshot.id,
       expected_revision: phase.revision,
-      references,
     })
     if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
       return new ConflictError("plan_phase_referenced", undefined, { cause: result })

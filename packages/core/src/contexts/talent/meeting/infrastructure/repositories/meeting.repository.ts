@@ -9,7 +9,7 @@ import {
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: meetingCatalogRevisions, target: "meeting" }
+const storage = { table: meetingCatalogRevisions, target: null }
 export class MeetingRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
@@ -60,7 +60,7 @@ export class MeetingRepository {
       references,
     })
   }
-  /** 作成した人の面談を全ての版ごと消し、消したことを同じバッチで監査に残す。相手と他の人の面談は無いものとして扱う。 */
+  /** 作成した人の面談を全ての版ごと消す。相手と他の人の面談は無いものとして扱う。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,

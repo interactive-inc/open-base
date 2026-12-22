@@ -30,7 +30,7 @@ const deletable: Partial<Record<string, string>> = {
   development:
     "Delete one of your own skill, qualification or training records with all its versions, including a withdrawn one. Records of other people are not found.",
   booking:
-    "Delete a facility reservation you made with all its versions, including a cancelled, started or past one. Records of other people are not found.",
+    "Delete a facility reservation, whoever made it, with all its versions, including a cancelled, started or past one.",
   equipment:
     "Delete an equipment unit or facility with all its versions, including loan, return, repair and retirement history. A facility that any reservation still refers to is refused: delete those reservations first. Its tag can then be reused.",
   offering:
@@ -42,12 +42,12 @@ const deletable: Partial<Record<string, string>> = {
   survey_response:
     "Delete your own survey response with all its versions, including a withdrawn one. Records of other people are not found.",
   document:
-    "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted.",
+    "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted. The deletion is kept in the audit log.",
   opportunity:
     "Delete a lead or opportunity with all its versions, including a lost or cancelled one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, is refused.",
   activity: "Delete a sales activity with all its versions, including a void one.",
   counterparty:
-    "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, expense, journal entry, tax profile, client project, license, inquiry or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty.",
+    "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, expense, journal entry, tax profile, client project, license, inquiry or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
 }
 
 export function registerCatalogTools(server: McpServer) {
@@ -239,7 +239,7 @@ export function registerCatalogTools(server: McpServer) {
     if (deletion)
       server.tool(
         `${catalog}_delete`,
-        `${deletion} Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.`,
+        `${deletion} Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.`,
         { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
         destructive,
         async ({ id, expected_revision }) => ({

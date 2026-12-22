@@ -156,8 +156,8 @@ test("商談、活動、取引先は理由を省いて書けて消せ、指す�
     status: 200,
     body: { id: party.id, deleted_revisions: 2 },
   })
-  expect(await countAuditEvents(db, "activity.record.deleted", activity.id)).toBe(1)
-  expect(await countAuditEvents(db, "opportunity.record.deleted", opportunity.id)).toBe(1)
+  expect(await countAuditEvents(db, "activity.record.deleted", activity.id)).toBe(0)
+  expect(await countAuditEvents(db, "opportunity.record.deleted", opportunity.id)).toBe(0)
   expect(await countAuditEvents(db, "customer.record.deleted", party.id)).toBe(1)
   // 消した取引先の主体は、別の取引先に使える。
   const again = { ...party, id: crypto.randomUUID() }

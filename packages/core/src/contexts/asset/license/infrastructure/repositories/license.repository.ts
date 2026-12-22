@@ -9,7 +9,7 @@ import {
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: licenseRevisions, target: "license" }
+const storage = { table: licenseRevisions, target: null }
 const parse = (row: { snapshot_json: string }) =>
   licenseSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -70,7 +70,7 @@ export class LicenseRepository {
     })
   }
   /**
-   * 契約を全ての版ごと消し、消したことを同じバッチで監査に残す。割当のどれかの版がこの契約を指している間は、trigger が
+   * 契約を全ての版ごと消す。割当のどれかの版がこの契約を指している間は、trigger が
    * 拒否する。
    */
   delete(command: RevisionToDelete) {

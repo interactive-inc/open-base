@@ -46,7 +46,7 @@ function productOf() {
   }
 }
 
-test("商品・サービスは理由を省いて直せ、読んだ版で全ての版ごと消せ、消したことを監査に残す", async () => {
+test("商品・サービスは理由を省いて直せ、読んだ版で全ての版ごと消せる", async () => {
   const { call, db, remove } = await setup()
   const product = productOf()
   expect((await call(offerings, product)).status).toBe(200)
@@ -63,7 +63,7 @@ test("商品・サービスは理由を省いて直せ、読んだ版で全て�
     data: [],
   })
   expect((await remove(product.id, 2)).status).toBe(404)
-  expect(await countAuditEvents(db, "offering.record.deleted", product.id)).toBe(1)
+  expect(await countAuditEvents(db, "offering.record.deleted", product.id)).toBe(0)
 })
 
 test("見積と受注のどれかの版の明細が指す商品・サービスは消さない", async () => {

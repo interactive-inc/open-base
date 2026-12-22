@@ -22,8 +22,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 実績値を全ての版ごと消す。消せるのは最新の版を記録した人か、測る目標の登録した人か今の責任者で、取り消した実績値も
- * 消せる。閲覧できない目標の実績値は無い実績値と区別しない。読んだ最新の版を前提にし、消したことは監査に残す。再送は
+ * 実績値を全ての版ごと消す。測る目標を閲覧できる人なら消せ、取り消した実績値も
+ * 消せる。閲覧できない目標の実績値は無い実績値と区別しない。読んだ最新の版を前提にする。再送は
  * 無い実績値として返す。
  */
 export class DeleteObjectiveMeasurement {
@@ -49,14 +49,9 @@ export class DeleteObjectiveMeasurement {
       !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
     )
       return new NotFoundError("objective_measurement_unavailable")
-    if (
-      measurement.snapshot.recorded_by !== props.viewer.employeeId &&
-      !objectiveVisibilityService.canManageObjective(objective.snapshot, props.viewer.employeeId)
-    )
-      return new ConflictError("objective_manager_required")
     if (measurement.revision !== command.expected_revision)
       return new ConflictError("objective_measurement_revision_conflict")
-    const result = await this.deps.measurementsRepository.delete(command, props.viewer.employeeId)
+    const result = await this.deps.measurementsRepository.delete(command, props.viewer)
     if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
       return new NotFoundError("objective_measurement_unavailable", undefined, { cause: result })
     if (result instanceof ApplicationError)

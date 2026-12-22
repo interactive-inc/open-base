@@ -12,7 +12,7 @@ import { RecordObjectiveIndicator } from "@open-base/core/goal/objective/applica
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 
-// @authorization permission - 在籍と目標の参照権限を検査し、閲覧の範囲に入る目標の指標だけを返し、読んだ版を監査に残す
+// @authorization permission - 在籍と目標の参照権限を検査し、閲覧の範囲に入る目標の指標だけを返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator(

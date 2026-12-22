@@ -12,7 +12,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: surveyCatalogRevisions, target: "survey" }
+const storage = { table: surveyCatalogRevisions, target: null }
 export class SurveyRepository {
   constructor(private readonly c: Context) {}
   async list(query: CatalogQuery) {
@@ -66,7 +66,7 @@ export class SurveyRepository {
     })
   }
   /**
-   * 作成した人の調査を全ての版ごと消し、消したことを同じバッチで監査に残す。調査に寄せられた回答は、その調査にしか意味を
+   * 作成した人の調査を全ての版ごと消す。調査に寄せられた回答は、その調査にしか意味を
    * 持たないので同じバッチで一緒に消す。他の人の調査は無いものとして扱う。
    */
   delete(command: RevisionToDelete) {

@@ -56,8 +56,8 @@ reviewed: 2026-12-21
 - 満了の日が過ぎていても記録でき、使用を止めない。検査や保険が有効かは判定しない。
 - 他のcontextには `interface/queries/require-registered-vehicle` で、車両が台帳にあることを確かめる文だけを渡す。手放した車両も通し、手放す前の運転を後から記録できるようにする。
 - 同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。版の競合は後の方を取り消す。版の更新はtriggerが拒否する。
-- 酒気帯びの確認と運転の日誌のどれかの版が指す車両は、取り消した記録でも消さない。運転の記録は法令が保存を求める記録なので、[[safe-driving|安全運転管理者の業務]]の側は厳しいまま変えない。合成側が `safety/driving` の `interface/queries/require-vehicle-unreferenced` の文を削除と同じバッチに並べる。削除は読んだ最新の版を前提にし、消したことを同じバッチで監査に残す。
-- 読み書きは `vehicle:read` と `vehicle:write` で行い、Systemの監査に識別子と版を残す。
+- 酒気帯びの確認と運転の日誌のどれかの版が指す車両は、取り消した記録でも消さない。運転の記録は法令が保存を求める記録なので、[[safe-driving|安全運転管理者の業務]]の側は厳しいまま変えない。合成側が `safety/driving` の `interface/queries/require-vehicle-unreferenced` の文を削除と同じバッチに並べる。削除は読んだ最新の版を前提にする。ログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
+- 読み書きは `vehicle:read` と `vehicle:write` で行う。
 
 ## 法令と保守
 

@@ -10,7 +10,7 @@ import {
   type PlanReportSnapshot,
 } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
 
-const storage = { table: reports, target: "plan_report" }
+const storage = { table: reports, target: null }
 const parse = (row: { snapshot_json: string }) =>
   planReportSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -44,7 +44,7 @@ const field = (name: keyof typeof fields) => fields[name]
 export class PlanReportRepository {
   constructor(private readonly c: Context) {}
 
-  /** 作業報告の版を一覧し、読んだ版を監査に残す。`from` と `to` は報告の日で絞る。 */
+  /** 作業報告の版を一覧する。`from` と `to` は報告の日で絞る。 */
   list(query: PlanReportQuery) {
     const conditions: SQL[] = []
     for (const name of ["project_id", "phase_id", "reporter_id"] as const) {
@@ -98,14 +98,14 @@ export class PlanReportRepository {
     return result?.results[0]?.found === 1
   }
 
-  /** 報告した本人の作業報告の最新の版。他の人の報告は無いものとして扱う。 */
-  async latest(id: string, employeeId: string): Promise<PlanReportVersion | null> {
+  /** 作業報告の最新の版。 */
+  async latest(id: string): Promise<PlanReportVersion | null> {
     const result = (
       await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
           sql`SELECT current.revision, current.snapshot_json FROM ${reports} current
-          WHERE current.record_id = ${id} AND ${latest} AND ${field("reporter_id")} = ${employeeId}`,
+          WHERE current.record_id = ${id} AND ${latest}`,
         ),
         ...this.c.var.revisions.access.guards,
       ])
@@ -147,16 +147,11 @@ export class PlanReportRepository {
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 
-  /**
-   * 作業報告を全ての版ごと消し、消したことを同じバッチで監査に残す。読んだ版が今も最新で、報告した人が変わっていない
-   * ことを同じバッチで確かめ、間に版が足されていれば `reference_unavailable` を返す。
-   */
-  async delete(report: PlanReportVersion, references: readonly D1PreparedStatement[]) {
+  /** 作業報告を全ての版ごと消す。読んだ後に版が足されていれば `reference_unavailable` を返す。 */
+  async delete(report: PlanReportVersion) {
     const result = await this.c.var.revisions.delete(storage, {
       id: report.snapshot.id,
       expected_revision: report.revision,
-      owner: sql`json_extract(${reports.snapshotJson}, '$.reporter_id') = ${report.snapshot.reporter_id}`,
-      references,
     })
     return result instanceof ApplicationError
       ? new ConflictError("reference_unavailable", undefined, { cause: result })

@@ -80,7 +80,7 @@ export function registerAnnouncementTools(server: McpServer) {
   )
   server.tool(
     "announcement_delete",
-    "Delete a company announcement with all its versions, its acknowledgments and its reminder records, only with explicit user intent. Drafts, announcements on display and withdrawn ones can be deleted. Notifications already delivered stay with their recipients. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a company announcement with all its versions, its acknowledgments and its reminder records, only with explicit user intent. Drafts, announcements on display and withdrawn ones can be deleted. Notifications already delivered stay with their recipients. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ id, expected_revision }) =>

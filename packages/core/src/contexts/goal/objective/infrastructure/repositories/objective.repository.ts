@@ -18,7 +18,7 @@ import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-t
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: objectives, target: "objective" }
+const storage = { table: objectives, target: null }
 const parse = (row: { snapshot_json: string }) =>
   objectiveSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -166,19 +166,18 @@ export class ObjectiveRepository {
   }
 
   /**
-   * 目標を全ての版ごと消し、消したことを同じバッチで監査に残す。最新の版の登録した人か今の責任者だけが消せる。最新の版で
+   * 目標を全ての版ごと消す。閲覧の範囲に入る人なら消せる。最新の版で
    * 上位に置く目標、指標、実績値が残る目標は trigger が拒否する。他の業務からの参照は `references` で確かめる。
    */
   delete(
     command: RevisionToDelete,
-    employeeId: string,
+    viewer: ObjectiveViewer,
     references: readonly D1PreparedStatement[],
   ) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: sql`(json_extract(${objectives.snapshotJson}, '$.created_by') = ${employeeId}
-        OR json_extract(${objectives.snapshotJson}, '$.owner_id') = ${employeeId})`,
+      owner: visibleObjectiveSql(sql`${objectives.recordId}`, viewer),
       references,
     })
   }

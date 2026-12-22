@@ -9,7 +9,7 @@ import {
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: developmentCatalogRevisions, target: "development" }
+const storage = { table: developmentCatalogRevisions, target: null }
 export class DevelopmentRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
@@ -60,7 +60,7 @@ export class DevelopmentRepository {
       references,
     })
   }
-  /** 本人の育成の記録を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の記録は無いものとして扱う。 */
+  /** 本人の育成の記録を全ての版ごと消す。他の人の記録は無いものとして扱う。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,

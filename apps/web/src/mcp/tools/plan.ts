@@ -48,7 +48,7 @@ export function registerPlanTools(server: McpServer) {
   )
   server.tool(
     "plan_phase_delete",
-    "Delete a phase or milestone with all its versions only with explicit user intent. Plans are working records for improving the work, so a phase that is no longer useful can be removed instead of cancelled. A phase that still has child phases (even cancelled ones), phases that depend on it, or reports on it is refused: delete or move those first and remove the dependency. The project must be planned or active. Pass the revision from a fresh read as expected_revision; after a 409 read again. The deletion is kept in the audit log.",
+    "Delete a phase or milestone with all its versions only with explicit user intent. Plans are working records for improving the work, so a phase that is no longer useful can be removed instead of cancelled. A phase that still has child phases (even cancelled ones), phases that depend on it, or reports on it is refused: delete or move those first and remove the dependency. A completed or cancelled project is allowed. Pass the revision from a fresh read as expected_revision; after a 409 read again.",
     { phase_id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ phase_id, expected_revision }) =>
@@ -89,7 +89,7 @@ export function registerPlanTools(server: McpServer) {
   )
   server.tool(
     "plan_report_delete",
-    "Delete the caller's own daily work report with all its versions only with explicit user intent, including a voided one. Reports of other people are not found. The project must be planned or active. Pass the revision from a fresh read as expected_revision; after a 409 read again. The deletion is kept in the audit log.",
+    "Delete a daily work report, whoever wrote it, with all its versions only with explicit user intent, including a voided one. A completed or cancelled project is allowed. Pass the revision from a fresh read as expected_revision; after a 409 read again.",
     { report_id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
     destructive,
     async ({ report_id, expected_revision }) =>

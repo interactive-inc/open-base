@@ -12,7 +12,7 @@ type Props = Readonly<{ id: string; expected_revision: number }>
 /**
  * 送った称賛を全ての版ごと消す。称賛は危険度の低い記録なので、取り消した称賛も、誤って送った称賛も消せる。消せるのは
  * 送った人だけで、他の人の称賛は無いものとして扱う。消した称賛の点はその月の上限に数えない。読んだ最新の版を前提にし、
- * 消したことは監査に残す。再送は無い称賛として返す。
+ * 再送は無い称賛として返す。
  */
 export class DeleteRecognition {
   constructor(

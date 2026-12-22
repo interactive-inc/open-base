@@ -15,7 +15,7 @@ base tasks accept <id> --data <command.json>
 base tasks submit <id> --data <command.json>
 base tasks approve|return|handover|receive|decline|cancel <id> --data <command.json> --step-up <token>
 base tasks evidence <id> --attachment-id <id> --output <file>
-base tasks delete <id> --expected-revision <n> --step-up <token>   成果を承認していない作業を全ての版ごと削除
+base tasks delete <id> --expected-revision <n>   成果を承認していない作業を全ての版ごと削除
 
 保存するJSONにcommandId・expectedRevision・reasonを指定します。
 承認・差戻しには表示されたresultId・resultDigestを指定します。
@@ -109,16 +109,15 @@ export default factory.createHandlers(
     }
     if (name === "delete") {
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
-      const { "expected-revision": expected, "step-up": stepUpToken, ...rest } = input
-      if (expected === undefined || stepUpToken === undefined)
-        throw new UsageError("削除は --expected-revision と --step-up を指定してください")
+      const { "expected-revision": expected, ...rest } = input
+      if (expected === undefined)
+        throw new UsageError("削除は --expected-revision を指定してください")
       if (Object.values(rest).some((value) => value !== undefined)) throw new UsageError(help)
       return c.text(
         JSON.stringify(
           await api(`${base}/${id}`, {
             method: "DELETE",
             query: { expected_revision: expected },
-            stepUpToken,
           }),
           null,
           2,

@@ -21,7 +21,7 @@ const querySchema = catalogQuerySchema.safeExtend({
     .transform((value) => value === "true"),
 })
 
-// @authorization permission - 在籍と告知の参照権限を検査し、管理の権限が無ければ自分が対象者の掲載中の告知の最新版に限り、対象者の一覧と対象の指定を返さず、読んだ版を監査に残す
+// @authorization permission - 在籍と告知の参照権限を検査し、管理の権限が無ければ自分が対象者の掲載中の告知の最新版に限り、対象者の一覧と対象の指定を返さない
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),

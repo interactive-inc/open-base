@@ -7,7 +7,7 @@ import { readJsonObjectFile } from "@/lib/input/read-json-file"
 
 const help = `base target list [--id <uuid> --search <text> --history true --scope company|organization|employee --organization_id <uuid> --employee_id <uuid> --active_on <date> --offset <n> --limit <n>]
 base target save --data <target.json> --idempotency-key <uuid>   営業目標の登録・変更・取消
-base target delete --id <uuid> --expected-revision <n>   目標を全ての版ごと見込みの写しと一緒に削除（登録した人か責任者だけ）
+base target delete --id <uuid> --expected-revision <n>   目標を全ての版ごと見込みの写しと一緒に削除
 base target outlook --target_id <uuid>   会社全体の目標の達成の見通しと写しとの比較
 base target probability list [--id <uuid> --search <text> --history true --active_on <date> --offset <n> --limit <n>]
 base target probability save --data <probability.json> --idempotency-key <uuid>   期間の段階ごとの確度の定義・改定

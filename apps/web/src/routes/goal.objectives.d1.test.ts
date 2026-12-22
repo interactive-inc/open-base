@@ -447,7 +447,7 @@ test("案件から上位の目標を参照するときは、目標の参照権�
   expect(await removed.text()).toContain("objective_referenced")
 })
 
-test("目標、指標、実績値は理由を省いて記録でき、参照が残らなければ読んだ版で消せ、消したことを監査に残す", async () => {
+test("目標、指標、実績値は理由を省いて記録でき、参照が残らなければ読んだ版で消せる", async () => {
   const { as, call, read, db, unit, owner, member, other } = await setup()
   const remove = (who: Person, path: string, revision: number) =>
     call(
@@ -479,12 +479,8 @@ test("目標、指標、実績値は理由を省いて記録でき、参照が�
   const { reason: _valueReason, ...value } = measurement(kpi.id, 1)
   expect((await as(member, measurements, value)).status).toBe(200)
 
-  // 閲覧できない人には無い記録、閲覧者には管理者が要ると返す。
+  // 閲覧できない人には無い記録と返す。
   expect((await remove(other, `${objectives}/${goal.id}`, 1)).status).toBe(404)
-  await expectRefused(
-    await remove(member, `${objectives}/${goal.id}`, 1),
-    "objective_manager_required",
-  )
   await expectRefused(
     await remove(owner, `${objectives}/${goal.id}`, 2),
     "objective_revision_conflict",
@@ -497,13 +493,13 @@ test("目標、指標、実績値は理由を省いて記録でき、参照が�
   )
   expect(await countAuditEvents(db, "objective.record.deleted", goal.id)).toBe(0)
 
-  // 記録した人は実績値を消せる。再送は無い記録として返す。
+  // 登録した人でなくても、閲覧できる人は消せる。再送は無い記録として返す。
   expect((await remove(other, `${measurements}/${value.id}`, 1)).status).toBe(404)
   expect((await remove(member, `${measurements}/${value.id}`, 1)).status).toBe(200)
   expect((await remove(member, `${measurements}/${value.id}`, 1)).status).toBe(404)
-  expect((await remove(owner, `${indicators}/${kpi.id}`, 1)).status).toBe(200)
+  expect((await remove(member, `${indicators}/${kpi.id}`, 1)).status).toBe(200)
   expect((await remove(owner, `${objectives}/${child.id}`, 1)).status).toBe(200)
-  const removed = await remove(owner, `${objectives}/${goal.id}`, 1)
+  const removed = await remove(member, `${objectives}/${goal.id}`, 1)
   expect(removed.status).toBe(200)
   expect(await removed.json()).toEqual({ id: goal.id, deleted_revisions: 1 })
   expect(await read(owner, `${objectives}?id=${goal.id}&history=true`)).toEqual([])
@@ -513,7 +509,7 @@ test("目標、指標、実績値は理由を省いて記録でき、参照が�
     ["objective.record.deleted", child.id],
     ["objective.record.deleted", goal.id],
   ] as const)
-    expect(await countAuditEvents(db, action, id)).toBe(1)
+    expect(await countAuditEvents(db, action, id)).toBe(0)
 })
 
 test("目標の変更権限が無い人は目標と指標を消せず、記録の権限が無い人は実績値を消せない", async () => {

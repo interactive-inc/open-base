@@ -59,7 +59,7 @@ test("称賛の枠は競合時も守られ、贈り手だけが取り消せる",
   expect((await call(path, { ...gift, id: crypto.randomUUID(), points: 1 })).status).toBe(409)
 })
 
-test("送った人だけが読んだ版で称賛を消せ、消した点は枠に戻り、消したことを監査に残す", async () => {
+test("送った人だけが読んだ版で称賛を消せ、消した点は枠に戻る", async () => {
   const { fixture, db, role, call } = await employedApiFixture(
     "/",
     "recognition",
@@ -101,7 +101,7 @@ test("送った人だけが読んだ版で称賛を消せ、消した点は枠�
   expect(removed.status).toBe(200)
   expect(await removed.json()).toEqual({ id: gift.id, deleted_revisions: 1 })
   expect((await remove(gift.id, 1)).status).toBe(404)
-  expect(await countAuditEvents(db, "recognition.record.deleted", gift.id)).toBe(1)
+  expect(await countAuditEvents(db, "recognition.record.deleted", gift.id)).toBe(0)
   expect((await call(path, { ...gift, id: crypto.randomUUID() })).status).toBe(200)
 })
 

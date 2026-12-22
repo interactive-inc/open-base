@@ -21,7 +21,7 @@ type Revision = Readonly<{
 
 const revisionSchema = z.strictObject(activityFields)
 
-const storage = { table: activityCatalogRevisions, target: "activity" }
+const storage = { table: activityCatalogRevisions, target: null }
 export class ActivityRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
@@ -68,7 +68,7 @@ export class ActivityRepository {
     })
   }
 
-  /** 営業活動を全ての版ごと消し、消したことを同じバッチで監査に残す。 */
+  /** 営業活動を全ての版ごと消す。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
   }

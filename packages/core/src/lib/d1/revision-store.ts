@@ -189,10 +189,11 @@ export class RevisionStore implements RevisionPort {
     }>([statement, ...access.guards])
     const result = batch[0]
     if (!result) throw new Error("catalog_read_unavailable")
-    await access.disclose(
-      source.target,
-      result.results.map((row) => ({ id: row.record_id, revision: row.revision })),
-    )
+    if (source.target !== null)
+      await access.disclose(
+        source.target,
+        result.results.map((row) => ({ id: row.record_id, revision: row.revision })),
+      )
     return result.results.map((row) => {
       const metadata = omitKeys(row, ["snapshot_json"])
       const record = omitKeys(JSON.parse(row.snapshot_json) as Record, ["expected_revision"])
@@ -228,7 +229,8 @@ export class RevisionStore implements RevisionPort {
     const key = input.key
     const snapshot = JSON.stringify(command)
     const revision = command.expected_revision + 1
-    const audit = access.audit(destination.target, command.id, revision)
+    const audit =
+      destination.target === null ? [] : access.audit(destination.target, command.id, revision)
     const columns = [
       table.recordId,
       table.revision,
@@ -292,11 +294,11 @@ export class RevisionStore implements RevisionPort {
 
   /**
    * 版を追記する台帳の一つの記録を、全ての版ごと消す。読んだ最新の版（`expected_revision`）が今も最新であることと、
-   * 呼び出し側の検査（参照が無いこと、案件が締められていないことなど）を、削除と同じバッチで確かめる。消したことは同じ
-   * バッチで監査イベント（`<target>.record.deleted`）に残す。消した記録の中身は残さない。
+   * 呼び出し側の検査（参照が無いこと、案件が締められていないことなど）を、削除と同じバッチで確かめる。監査の対象を
+   * 持つ台帳は、消したことを同じバッチで監査イベント（`<target>.record.deleted`）に残す。消した記録の中身は残さない。
    *
    * 削除は冪等キーを取らない。成功した後の再送は記録が無いので `catalog_record_unavailable` を返し、呼び出し側は無い記録
-   * として404で答える。消えたことは監査イベントで確かめる。
+   * として404で答える。
    *
    * 最新の版は、台帳が `head` を持てば最新の版の表で、持たなければ版の最大で確かめる。消した版の最新の版の表の行は、
    * 版の表の trigger が一緒に消す。
@@ -348,7 +350,7 @@ export class RevisionStore implements RevisionPort {
         ),
         toD1Statement(db, sql`DELETE FROM ${table} WHERE ${table.recordId} = ${id}`),
         ...(input.trailing ?? []),
-        ...access.audit(target, id, expected, `${target}.record.deleted`),
+        ...(target === null ? [] : access.audit(target, id, expected, `${target}.record.deleted`)),
       ])
       return { id, deleted_revisions: results[head.length]?.results[0]?.revisions ?? 0 }
     } catch (error) {

@@ -8,13 +8,12 @@ import {
 } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 import type { ObjectiveMeasurementDefinition } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { managedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/managed-objective-sql"
 import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
-const storage = { table: indicators, target: "objective_indicator" }
+const storage = { table: indicators, target: null }
 const parse = (row: { snapshot_json: string }) =>
   objectiveIndicatorSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -117,16 +116,16 @@ export class ObjectiveIndicatorRepository {
   }
 
   /**
-   * 指標を全ての版ごと消し、消したことを同じバッチで監査に残す。測る目標の登録した人か今の責任者だけが消せる。実績値が
+   * 指標を全ての版ごと消す。測る目標を閲覧できる人なら消せる。実績値が
    * 残る指標は trigger が拒否する。
    */
-  delete(command: RevisionToDelete, employeeId: string) {
+  delete(command: RevisionToDelete, viewer: ObjectiveViewer) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: managedObjectiveSql(
+      owner: visibleObjectiveSql(
         sql`json_extract(${indicators.snapshotJson}, '$.objective_id')`,
-        employeeId,
+        viewer,
       ),
     })
   }

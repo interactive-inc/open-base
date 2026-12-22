@@ -23,7 +23,7 @@ const midnight = (day: string, days: number) => {
 /**
  * 営業目標と予測の主体。在籍と権限をSystemとCompanyで確かめる。対象の組織はCompanyの組織の公開操作で、担当者、
  * 責任者、閲覧者の在籍はCompanyの名簿で今日の状態を確かめる。結び付ける会社目標は目標の公開操作で、見込みと実績は
- * 商談と受注の公開操作で読み、読んだ版を監査に残す。読んだ後に商談か受注が変われば、写しの保存のバッチを取り消す。
+ * 商談と受注の公開操作で読み、読んだ受注の版を監査に残す。読んだ後に商談か受注が変われば、写しの保存のバッチを取り消す。
  */
 export class TargetReferences {
   constructor(
@@ -70,10 +70,6 @@ export class TargetReferences {
       const confirmedOn = this.c.var.businessDateOf(order.confirmed_at)
       return { ...order, confirmed_on: confirmedOn }
     })
-    await this.actor.disclose(
-      "opportunity",
-      forecast.opportunities.map((item) => ({ id: item.id, revision: item.revision })),
-    )
     await this.actor.disclose(
       "order",
       orders.map((order) => ({ id: order.id, revision: 1 })),

@@ -22,9 +22,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 指標を全ての版ごと消す。消せるのは測る目標の登録した人か今の責任者で、閉じた目標の指標と廃止した指標も消せる。閲覧
- * できない目標の指標は無い指標と区別しない。実績値が残る指標は消さない。読んだ最新の版を前提にし、消したことは監査に
- * 残す。再送は無い指標として返す。
+ * 指標を全ての版ごと消す。測る目標を閲覧できる人なら消せ、閉じた目標の指標と廃止した指標も消せる。閲覧
+ * できない目標の指標は無い指標と区別しない。実績値が残る指標は消さない。読んだ最新の版を前提にする。再送は無い指標として返す。
  */
 export class DeleteObjectiveIndicator {
   constructor(
@@ -48,11 +47,9 @@ export class DeleteObjectiveIndicator {
       !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
     )
       return new NotFoundError("objective_indicator_unavailable")
-    if (!objectiveVisibilityService.canManageObjective(objective.snapshot, props.viewer.employeeId))
-      return new ConflictError("objective_manager_required")
     if (indicator.revision !== command.expected_revision)
       return new ConflictError("objective_indicator_revision_conflict")
-    const result = await this.deps.indicatorsRepository.delete(command, props.viewer.employeeId)
+    const result = await this.deps.indicatorsRepository.delete(command, props.viewer)
     if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
       return new NotFoundError("objective_indicator_unavailable", undefined, { cause: result })
     if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
