@@ -797,3 +797,63 @@ test("同じ版への同時の保存は後の方を取り消す", async () => {
   )
   expect(results.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
 })
+
+test("消去の再送と消去済みの答えは、引き上げた事案を今も読める人にだけ返す", async () => {
+  const {
+    status,
+    failure,
+    send,
+    at,
+    db,
+    later,
+    person: actor,
+  } = await setup(everything, {
+    INQUIRY_RETENTION_DAYS: "30",
+    INQUIRY_HARASSMENT_ROLE: "custom:example",
+  })
+  await db
+    .prepare(
+      "INSERT INTO system_iam_role_permissions(role_id,permission_key) SELECT id,'inquiry:escalated:read' FROM system_iam_roles WHERE key='custom:example'",
+    )
+    .run()
+  const inquiry = inquiryOf(at)
+  expect(await status(root, inquiry)).toBe(200)
+  const record = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    inquiry_id: inquiry.id,
+    raised_on: "2000-01-01",
+    raised_by_employee_id: actor.employeeId,
+    action: "flagged",
+    escalated_to: null,
+    reason: "Threats",
+  }
+  expect(await status(`${root}/${inquiry.id}/harassment`, record)).toBe(200)
+  expect(
+    await status(
+      `${root}/${inquiry.id}/harassment`,
+      next(record, 1, { action: "escalated", escalated_to: "custom:example" }),
+    ),
+  ).toBe(200)
+  expect(await status(root, next(inquiry, 1, { status: "closed" }))).toBe(200)
+  const erasure = `${root}/${inquiry.id}/erasure`
+  const expired = { inquiry_id: inquiry.id, basis: "retention_expired" }
+  const key = crypto.randomUUID()
+  const first = await send(erasure, expired, key, later(40))
+  expect(first.status).toBe(200)
+  const tombstone = (await first.json()) as Json
+  expect(await (await send(erasure, expired, key, later(41))).json()).toEqual(tombstone)
+  expect(await failure(erasure, expired, later(41))).toMatchObject({
+    status: 409,
+    message: "inquiry_erased",
+  })
+  await db
+    .prepare(
+      "DELETE FROM system_iam_role_permissions WHERE permission_key='inquiry:escalated:read'",
+    )
+    .run()
+  const resent = await send(erasure, expired, key, later(42))
+  expect(resent.status).toBe(404)
+  expect(await resent.text()).not.toContain(String(tombstone.erased_at))
+  expect(await failure(erasure, expired, later(42))).toMatchObject({ status: 404 })
+})

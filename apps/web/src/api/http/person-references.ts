@@ -1,3 +1,8 @@
+import { AccountHoldsEmailSql } from "@open-base/core/system/identity/interface/queries/account-holds-email-sql"
+import { EmployeeHoldsEmailSql } from "@open-base/core/company/workforce/interface/queries/employee-holds-email-sql"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HTTPException } from "hono/http-exception"
 import type { PersonDeletionReferences } from "@open-base/core/external/person/application/delete-person"
@@ -15,6 +20,24 @@ import { RequirePartyUnreferencedByShareholders } from "@open-base/core/governan
  */
 export class PersonReferences {
   constructor(private readonly c: Context) {}
+  /** 保存前と保存時の両方で、同じ営業日とメールアドレスで照合する。 */
+  async externalEmailGuard(
+    emails: readonly string[],
+    today: string,
+    guards: readonly D1PreparedStatement[],
+  ) {
+    const db = this.c.env.DB
+    const employee = new EmployeeHoldsEmailSql().execute(today, emails)
+    const account = new AccountHoldsEmailSql().execute(emails)
+    const internal = sql`(${employee} OR ${account})`
+    const statement = toD1Statement(db, sql`SELECT ${internal} AS internal`)
+    const results = await db.batch<{ internal: number }>([statement, ...guards])
+    const found = results[0]?.results[0]?.internal
+    if (found === 1) return null
+    if (found !== 0) throw new HTTPException(503, { message: "person_email_check_unavailable" })
+    return batchGuard(db, sql`NOT ${internal}`)
+  }
+
   get deletion(): PersonDeletionReferences<D1PreparedStatement> {
     return {
       unreferenced: (id) => {

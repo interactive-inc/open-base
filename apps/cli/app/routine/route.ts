@@ -8,6 +8,7 @@ import { readJsonObjectFile } from "@/lib/input/read-json-file"
 const help = `base routine definitions list [--slug <slug> --tag <tag> --revision <n>]
 base routine definitions save --data <definition.json>
 base routine definitions delete --slug <slug> --expected-revision <n> [--with-runs true]   定義を全revisionごと削除（実行履歴のある定義は --with-runs true のときだけ実行履歴ごと削除）
+base routine definitions replace --slug <slug> --expected-revision <n> --target-slug <slug> --target-expected-revision <n>   実行履歴を全て移す先の定義の最新revisionへ移し、元の定義を削除
 base routine runs record --data <run.json>
 base routine runs delete --id <uuid> --reporter-account-id <uuid>   訂正されていない実行履歴を一件削除
 base routine runs list [--slug <slug> --agent-id <uuid> --tag <tag> --since <utc>]
@@ -25,6 +26,8 @@ export default factory.createHandlers(
       revision: z.coerce.number().int().positive().optional(),
       "expected-revision": z.coerce.number().int().positive().optional(),
       "with-runs": z.enum(["true", "false"]).optional(),
+      "target-slug": z.string().optional(),
+      "target-expected-revision": z.coerce.number().int().positive().optional(),
       id: z.uuid().optional(),
       "reporter-account-id": z.uuid().optional(),
       since: z.string().optional(),
@@ -49,6 +52,8 @@ export default factory.createHandlers(
       "reference-id": reference_id,
       "expected-revision": expected_revision,
       "with-runs": with_runs,
+      "target-slug": target_slug,
+      "target-expected-revision": target_expected_revision,
       "reporter-account-id": reporter_account_id,
       id,
       ...rest
@@ -82,6 +87,28 @@ export default factory.createHandlers(
         ),
       )
     }
+    if (resource === "definitions" && operation === "replace") {
+      // 両方の定義の見ていた版を渡し、その間に変わっていればAPIが断る。
+      if (
+        flags.slug === undefined ||
+        expected_revision === undefined ||
+        target_slug === undefined ||
+        target_expected_revision === undefined ||
+        Object.keys(flags).length !== 4
+      ) {
+        throw new UsageError(help)
+      }
+      return c.text(
+        JSON.stringify(
+          await api(`${path}/${encodeURIComponent(flags.slug)}/replacement`, {
+            method: "POST",
+            json: { expected_revision, target_slug, target_expected_revision },
+          }),
+          null,
+          2,
+        ),
+      )
+    }
     if (resource === "runs" && operation === "delete") {
       if (id === undefined || reporter_account_id === undefined || Object.keys(flags).length !== 2)
         throw new UsageError(help)
@@ -101,6 +128,8 @@ export default factory.createHandlers(
       data !== undefined ||
       expected_revision !== undefined ||
       with_runs !== undefined ||
+      target_slug !== undefined ||
+      target_expected_revision !== undefined ||
       id !== undefined ||
       reporter_account_id !== undefined
     ) {

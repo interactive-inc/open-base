@@ -1,13 +1,17 @@
+import type { WriteEffect, Context } from "@open-base/core/lib/database/execution-context"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
-import type { Context } from "@open-base/core/lib/database/execution-context"
 import { receiptOf } from "@open-base/core/external/person/lib/registration/utils"
-import { type PersonRegistration } from "@open-base/core/external/person/domain/values/person-change.value"
+import {
+  type PersonChangeValue,
+  type PersonRegistration,
+} from "@open-base/core/external/person/domain/values/person-change.value"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 import { type PersonRegistrationOutcome } from "@open-base/core/external/person/domain/entities/person-registration.entity"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 
 type Deps = Readonly<{
+  externalEmailGuard: (emails: readonly string[]) => Promise<WriteEffect | null>
   peopleRepository: PersonRepository
   registrationsRepository: PersonRegistrationRepository
   newId: () => string
@@ -37,8 +41,9 @@ type Props = Readonly<{
 /**
  * 外部リンクで社外の人物を探し、無ければ作る。渡した外部リンクのどれかを最新の版に持つ人物が一人あれば、足りない外部
  * リンクと別名だけを足し、足すものが無ければ版を足さない。二人以上あれば選ばない。氏名や別名の一致では探さない。
- * メールアドレスは種類 `email` の外部リンクとして渡したときだけ照合し、連絡先の記録とは突き合わせない。同じ冪等キーの
- * 再送は受付に残した同じ結果を返し、依頼の内容が違えば拒否する。
+ * メールアドレスは種類 `email` の外部リンクとして渡したときだけ照合し、連絡先の記録とは突き合わせない。作るか足すときに
+ * 新しく持たせるメールアドレスが社内の人のものなら `person_internal_email` で拒否し、保存と同じバッチでも確かめる。同じ
+ * 冪等キーの再送は受付に残した同じ結果を返し、依頼の内容が違えば拒否する。
  */
 export class RegisterPerson {
   constructor(
@@ -91,10 +96,10 @@ export class RegisterPerson {
     const replay = (await this.deps.peopleRepository.load(id, request.key)).replay
     if (replay) return "idempotency_key_reused"
     if (!existing)
-      return this.save(request, PersonEntity.register(id, request.registration), "created")
+      return this.save(request, PersonEntity.register(id, request.registration), null, "created")
     const absorbed = PersonEntity.absorb(existing, request.registration)
     if (typeof absorbed === "string") return absorbed
-    if (absorbed) return this.save(request, absorbed, "updated")
+    if (absorbed) return this.save(request, absorbed, existing, "updated")
     const revision = existing.expected_revision + 1
     await this.deps.peopleRepository.disclose([{ id, revision }])
     return this.deps.registrationsRepository.save(receiptOf(request, id, revision, "unchanged"), [
@@ -102,16 +107,23 @@ export class RegisterPerson {
     ])
   }
 
-  private async save(request: Request, person: PersonEntity, outcome: PersonRegistrationOutcome) {
+  private async save(
+    request: Request,
+    candidate: PersonEntity,
+    previous: PersonChangeValue | null,
+    outcome: PersonRegistrationOutcome,
+  ) {
+    const emails = candidate.claimedEmails(previous)
+    const guard = emails.length > 0 ? await this.deps.externalEmailGuard(emails) : undefined
+    const person = candidate.refuseInternalEmail(guard === null)
+    if (typeof person === "string") return person
     const id = person.id
     const expected_revision = person.baseRevision
     const receipt = receiptOf(request, id, expected_revision + 1, outcome)
-    const saved = await this.deps.peopleRepository.save(
-      person,
-      request.key,
-      [],
-      [this.deps.registrationsRepository.prepareSave(receipt)],
-    )
+    const saved = await this.deps.peopleRepository.save(person, request.key, guard ? [guard] : [], [
+      this.deps.registrationsRepository.prepareSave(receipt),
+    ])
+    if (saved === "reference_unavailable") return "person_internal_email"
     if (saved === "idempotency_key_reused")
       return (
         (await this.deps.registrationsRepository.find(request.key))?.replay(request.digest) ?? saved

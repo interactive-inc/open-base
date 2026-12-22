@@ -79,7 +79,7 @@ export class ChangeReviewSheet {
       props.command,
     )
     if (replay !== null) {
-      const read = await this.deps.reviewAccessAdapter.read(this.deps.session, sheet)
+      const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, sheet)
       await this.deps.reviewSheetRepository.verify([
         ...read.guards,
         this.deps.reviewSheetRepository.guard(sheet.id, sheet.revision),
@@ -88,6 +88,14 @@ export class ChangeReviewSheet {
     }
     if (sheet.revision !== props.expected_revision)
       throw new ReviewError(409, "review_revision_conflict")
+    const reveal = async () => {
+      const current = await this.deps.reviewSheetRepository.find(props.id)
+      const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, current)
+      return [
+        ...read.guards,
+        this.deps.reviewSheetRepository.guard(read.sheet.id, read.sheet.revision),
+      ]
+    }
     const at = this.deps.session.now().toISOString()
     switch (props.operation) {
       case "revise_goals":
@@ -97,6 +105,7 @@ export class ChangeReviewSheet {
           props.expected_revision,
           props.command,
           access.guards,
+          reveal,
         )
       case "reopen_goals":
         return this.deps.reviewSheetRepository.save(
@@ -105,6 +114,7 @@ export class ChangeReviewSheet {
           props.expected_revision,
           props.command,
           access.guards,
+          reveal,
         )
       case "self_evaluate":
         return this.deps.reviewSheetRepository.save(
@@ -113,6 +123,7 @@ export class ChangeReviewSheet {
           props.expected_revision,
           props.command,
           access.guards,
+          reveal,
         )
       case "submit_goals":
         return this.deps.reviewWorkflowAdapter.submit(

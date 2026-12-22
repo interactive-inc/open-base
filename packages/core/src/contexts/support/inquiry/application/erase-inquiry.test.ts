@@ -131,3 +131,22 @@ test("同じ冪等キーの再送は記録済みの消去を返し、違う依�
   ).toBe("inquiry_not_found")
   expect([...replayed.saved, ...erased.saved, ...hidden.saved]).toEqual([])
 })
+
+test("再送と消去済みの答えも、現在の閲覧権限で判定する", async () => {
+  for (const replay of [true, false]) {
+    const state = fake({
+      ...(replay ? { replay: record } : { erased: record }),
+      current: { escalated: true },
+    })
+    const props = { ...command, key: replay ? "key" : "other" }
+    const denied = new EraseInquiry(unitContext, { ...state.context, ...state.preparation })
+    const allowed = new EraseInquiry(unitContext, {
+      ...state.context,
+      ...state.preparation,
+      canReadEscalated: true,
+    })
+    expect(await denied.execute(props)).toBe("inquiry_not_found")
+    expect(await allowed.execute(props)).toEqual(replay ? record : "inquiry_erased")
+    expect(state.saved).toEqual([])
+  }
+})

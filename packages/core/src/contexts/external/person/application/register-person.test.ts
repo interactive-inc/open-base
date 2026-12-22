@@ -35,17 +35,39 @@ const registrationOf = (extra: Partial<PersonRegistration> = {}): PersonRegistra
   ...extra,
 })
 
-function fake(state: { matches?: PersonChangeValue[]; receipt?: PersonRegistrationEntity } = {}) {
+function fake(
+  state: {
+    internal?: string[]
+    raced?: boolean
+    matches?: PersonChangeValue[]
+    receipt?: PersonRegistrationEntity
+  } = {},
+) {
+  const checked: string[][] = []
+  const guarded: string[][] = []
+  const guard = fakeWriteEffect({})
   const saved: PersonEntity[] = []
   const receipts: PersonRegistrationEntity[] = []
   const prepared: PersonRegistrationEntity[] = []
   const context = {
+    externalEmailGuard: async (emails: readonly string[]) => {
+      checked.push([...emails])
+      return emails.some((email) => state.internal?.includes(email)) ? null : guard
+    },
     peopleRepository: repositoryFake(PersonRepository, {
       findByLinks: async () => state.matches ?? [],
       load: async () => ({ replay: null, latest: null }),
       requireLatestRevision: () => fakeWriteEffect({}),
       disclose: async () => {},
-      save: async (entity: PersonEntity) => {
+      save: async (
+        entity: PersonEntity,
+        _key: string,
+        references: readonly D1PreparedStatement[],
+      ) => {
+        if (references.includes(guard)) {
+          guarded.push(checked[checked.length - 1]!)
+          if (state.raced) return "reference_unavailable" as const
+        }
         saved.push(entity)
         return { id: entity.id, revision: entity.baseRevision + 1 }
       },
@@ -63,7 +85,7 @@ function fake(state: { matches?: PersonChangeValue[]; receipt?: PersonRegistrati
     }),
     newId: () => newId,
   }
-  return { context, saved, receipts, prepared }
+  return { context, checked, guarded, saved, receipts, prepared }
 }
 
 test("外部リンクを持つ人物が無ければ、読みを含めて最初の版を作る", async () => {
@@ -152,4 +174,56 @@ test("同じ冪等キーの再送は受付の結果を返し、内容が違え�
       key: "key",
     }),
   ).toBe("idempotency_key_reused")
+})
+
+test("社内の人のメールアドレスで作るか足す登録は何も書かずに拒否し、通すときは同じバッチでも確かめる", async () => {
+  const staff = { kind: "email", id: "staff@example.com" }
+  const created = fake({ internal: [staff.id] })
+  expect(
+    await new RegisterPerson(unitContext, created.context).execute({
+      ...registrationOf({ links: [staff] }),
+      key: "key",
+    }),
+  ).toBe("person_internal_email")
+  expect(created.saved).toEqual([])
+  expect(created.prepared).toEqual([])
+  const current = { ...person, links: [crm] }
+  const absorbed = fake({ matches: [current], internal: [staff.id] })
+  expect(
+    await new RegisterPerson(unitContext, absorbed.context).execute({
+      ...registrationOf({ links: [crm, staff] }),
+      key: "key",
+    }),
+  ).toBe("person_internal_email")
+  expect(absorbed.saved).toEqual([])
+  // 社外のメールアドレスは通し、新しく持たせるものだけを保存と同じバッチで確かめる。
+  const allowed = fake({ matches: [current], internal: [staff.id] })
+  expect(
+    await new RegisterPerson(unitContext, allowed.context).execute({
+      ...registrationOf({ links: [crm, mail] }),
+      key: "key",
+    }),
+  ).toEqual({ id: person.id, revision: 2, outcome: "updated" })
+  expect(allowed.checked).toEqual([[mail.id]])
+  expect(allowed.guarded).toEqual([[mail.id]])
+  // 足すものが無い登録は版を足さないので確かめない。
+  const unchanged = fake({ matches: [{ ...person, links: [mail] }], internal: [mail.id] })
+  expect(
+    await new RegisterPerson(unitContext, unchanged.context).execute({
+      ...registrationOf(),
+      key: "key",
+    }),
+  ).toMatchObject({
+    outcome: "unchanged",
+  })
+  expect(unchanged.checked).toEqual([])
+  // 読んだ後に社内の人のものになれば、同じバッチの確かめが拒否する。
+  const raced = fake({ raced: true })
+
+  expect(
+    await new RegisterPerson(unitContext, raced.context).execute({
+      ...registrationOf(),
+      key: "key",
+    }),
+  ).toBe("person_internal_email")
 })

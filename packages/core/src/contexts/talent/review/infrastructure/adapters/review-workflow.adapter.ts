@@ -179,9 +179,8 @@ export class ReviewWorkflowAdapter {
       const replay = await repo.replay(session.actor.accountId, command)
       if (replay !== null) {
         const current = await repo.find(sheet.id)
-        if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(session, current)
-        await repo.verify([...read.guards, repo.guard(current.id, current.revision)])
+        const read = await new ReviewAccessAdapter(this.c).revealReplay(session, current)
+        await repo.verify([...read.guards, repo.guard(read.sheet.id, read.sheet.revision)])
         return replay
       }
       throw new ReviewError(409, "review_submission_conflict")
@@ -276,9 +275,8 @@ export class ReviewWorkflowAdapter {
       const replay = await repo.replay(session.actor.accountId, command)
       if (replay !== null) {
         const current = await repo.find(sheet.id)
-        if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(session, current)
-        await repo.verify([...read.guards, repo.guard(current.id, current.revision)])
+        const read = await new ReviewAccessAdapter(this.c).revealReplay(session, current)
+        await repo.verify([...read.guards, repo.guard(read.sheet.id, read.sheet.revision)])
         return replay
       }
       throw new ReviewError(409, "review_decision_conflict")
@@ -296,7 +294,11 @@ export class ReviewWorkflowAdapter {
     const next = sheet.cancel(session.now().toISOString()),
       repo = new ReviewSheetRepository(this.c)
     if (!["goals_pending", "evaluation_pending"].includes(sheet.status) || sheet.approval === null)
-      return repo.save(session.actor.accountId, next, sheet.revision, command, guards)
+      return repo.save(session.actor.accountId, next, sheet.revision, command, guards, async () => {
+        const current = await repo.find(sheet.id)
+        const read = await new ReviewAccessAdapter(this.c).revealReplay(session, current)
+        return [...read.guards, repo.guard(read.sheet.id, read.sheet.revision)]
+      })
     const writer = new OpenSystemWorkflow(this.c).withGuards({
       cancelGuards: [...guards, repo.guard(sheet.id, sheet.revision)],
       cancelEffects: repo.statements(session.actor.accountId, next, sheet.revision, command),
@@ -310,9 +312,8 @@ export class ReviewWorkflowAdapter {
       const replay = await repo.replay(session.actor.accountId, command)
       if (replay !== null) {
         const current = await repo.find(sheet.id)
-        if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(session, current)
-        await repo.verify([...read.guards, repo.guard(current.id, current.revision)])
+        const read = await new ReviewAccessAdapter(this.c).revealReplay(session, current)
+        await repo.verify([...read.guards, repo.guard(read.sheet.id, read.sheet.revision)])
         return replay
       }
       throw new ReviewError(409, "review_cancellation_conflict")

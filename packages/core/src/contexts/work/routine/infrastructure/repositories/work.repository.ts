@@ -127,10 +127,11 @@ export class WorkExecutionRepository {
         ${input.definition_revision}, ${snapshot}, ${access.now.toISOString()})
     `,
     )
+    // 再送には報告した版を返す。定義の置き換えで付け替えた実行も、報告した時の応答と同じになる。
     const replay = toD1Statement(
       db,
       sql`
-      SELECT run.id, run.definition_revision AS revision, run.snapshot_json FROM ${routineRuns} run
+      SELECT run.id, json_extract(run.snapshot_json, '$.definition_revision') AS revision, run.snapshot_json FROM ${routineRuns} run
       WHERE run.reporter_account_id = ${account} AND run.id = ${input.id}
     `,
     )
@@ -207,6 +208,105 @@ export class WorkExecutionRepository {
       }
     } catch (error) {
       if (error instanceof Error && /malformed JSON|retained/i.test(error.message))
+        throw new WorkExecutionConflict("work_execution_conflict")
+      throw error
+    }
+  }
+
+  /**
+   * 業務定義 `slug` を別の定義 `targetSlug` に置き換える。`slug` の実行履歴を全て `targetSlug` の最新の版へ付け替え、
+   * `slug` を全revisionごと消す。同じ定義どうし、移す先が無いか利用停止の定義は断る。読んだ時の両方の最新revisionと
+   * `slug` の実行履歴の件数を、付け替えと削除と同じバッチで確かめ、間に版か実行が足されていれば何もしない。実行履歴が
+   * 報告した内容（`slug` と `definition_revision`）は変えず、移した件数と移す先の版は監査に残す。
+   */
+  async replaceDefinition(
+    props: Readonly<{
+      access: RoutineAccess
+      slug: string
+      expected_revision: number
+      target_slug: string
+      target_expected_revision: number
+    }>,
+  ) {
+    if (props.slug === props.target_slug)
+      throw new WorkExecutionConflict("work_execution_replace_same_definition")
+    const db = this.c.env.DB
+    const latest = (value: string) =>
+      sql`(SELECT max(revision) FROM ${routineDefinitions} WHERE slug = ${value})`
+    const runs = sql`(SELECT count(*) FROM ${routineRuns} run WHERE run.definition_id IN
+      (SELECT id FROM ${routineDefinitions} WHERE slug = ${props.slug}))`
+    const state = await db.batch<{
+      revision: number | null
+      runs: number
+      target_id: string | null
+      target_revision: number | null
+      target_status: string | null
+    }>([
+      toD1Statement(
+        db,
+        sql`
+        SELECT ${latest(props.slug)} AS revision, ${runs} AS runs,
+          target.id AS target_id, target.revision AS target_revision, target.status AS target_status
+        FROM (SELECT 1) LEFT JOIN ${routineDefinitions} target
+          ON target.slug = ${props.target_slug} AND target.revision = ${latest(props.target_slug)}
+      `,
+      ),
+      ...props.access.guards,
+    ])
+    const current = state[0]?.results[0]
+    if (current?.revision == null) return null
+    if (current.target_id == null || current.target_revision == null)
+      throw new WorkExecutionConflict("work_execution_replace_target_not_found")
+    if (current.target_status !== "active")
+      throw new WorkExecutionConflict("work_execution_replace_target_retired")
+    if (
+      current.revision !== props.expected_revision ||
+      current.target_revision !== props.target_expected_revision
+    )
+      throw new WorkExecutionConflict("work_execution_conflict")
+    const unchanged = batchGuard(
+      db,
+      sql`${latest(props.slug)} = ${props.expected_revision} AND ${runs} = ${current.runs}
+        AND EXISTS (SELECT 1 FROM ${routineDefinitions} target
+          WHERE target.slug = ${props.target_slug} AND target.id = ${current.target_id}
+            AND target.revision = ${props.target_expected_revision} AND target.status = 'active'
+            AND ${latest(props.target_slug)} = ${props.target_expected_revision})`,
+    )
+    const head = [
+      ...props.access.guards,
+      unchanged,
+      toD1Statement(
+        db,
+        sql`UPDATE ${routineRuns} SET definition_id = ${current.target_id},
+          definition_revision = ${props.target_expected_revision}
+          WHERE definition_id IN (SELECT id FROM ${routineDefinitions} WHERE slug = ${props.slug})`,
+      ),
+    ]
+    try {
+      const results = await db.batch([
+        ...head,
+        toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${props.slug}`),
+        ...props.access.audit(
+          "work_definition",
+          props.slug,
+          props.expected_revision,
+          "work_execution.definition_replaced",
+          {
+            replaced_by: props.target_slug,
+            replaced_by_revision: props.target_expected_revision,
+            moved_runs: current.runs,
+          },
+        ),
+      ])
+      return {
+        slug: props.slug,
+        replaced_by: props.target_slug,
+        replaced_by_revision: props.target_expected_revision,
+        moved_runs: results[head.length - 1]?.meta.changes ?? 0,
+        deleted_revisions: results[head.length]?.meta.changes ?? 0,
+      }
+    } catch (error) {
+      if (error instanceof Error && /malformed JSON|retained|immutable/i.test(error.message))
         throw new WorkExecutionConflict("work_execution_conflict")
       throw error
     }

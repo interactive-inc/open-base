@@ -116,16 +116,21 @@ export class ReviewSheetRepository {
       ),
     ]
   }
+  /**
+   * `reveal` は同じ冪等キーの再送で前の結果を返す前に呼び、今もシートを読めることを確かめる文を返す。読めなければ
+   * 投げ、前の結果を返さない。
+   */
   async save(
     accountId: string,
     sheet: ReviewSheetEntity,
     expectedRevision: number,
     command: ReviewCommand,
     guards: ReadonlyArray<D1PreparedStatement>,
+    reveal: () => Promise<ReadonlyArray<D1PreparedStatement>>,
   ) {
     const replay = await this.replay(accountId, command)
     if (replay !== null) {
-      await this.verify(guards)
+      await this.verify([...guards, ...(await reveal())])
       return replay
     }
     try {
@@ -136,7 +141,7 @@ export class ReviewSheetRepository {
     } catch {
       const replay = await this.replay(accountId, command)
       if (replay !== null) {
-        await this.verify(guards)
+        await this.verify([...guards, ...(await reveal())])
         return replay
       }
       throw new ReviewError(409, "review_write_conflict")

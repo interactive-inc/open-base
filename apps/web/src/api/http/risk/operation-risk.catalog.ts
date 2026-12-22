@@ -902,6 +902,10 @@ export const operationRiskCatalog = {
   "GET /work/routines/definitions": { feature: "work-execution", level: "low" },
   "POST /work/routines/definitions": { feature: "work-execution", level: "low" },
   "DELETE /work/routines/definitions/:slug": { feature: "work-execution", level: "low" },
+  "POST /work/routines/definitions/:slug/replacement": {
+    feature: "work-execution",
+    level: "low",
+  },
   "GET /work/routines/runs": { feature: "work-execution", level: "low" },
   "POST /work/routines/runs": { feature: "work-execution", level: "low" },
   "DELETE /work/routines/runs/:run": { feature: "work-execution", level: "low" },

@@ -1,4 +1,8 @@
-import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
 import { expect, test } from "vitest"
@@ -31,20 +35,37 @@ const note: PersonNoteCommand = {
 function people(state: {
   latest?: Readonly<PersonChangeValue>
   replay?: { snapshot: Readonly<PersonChangeValue>; revision: number }
+  internal?: string[]
+  raced?: boolean
   holders?: PersonChangeValue[]
 }) {
+  const checked: string[][] = []
+  const guarded: string[][] = []
+  const guard = fakeWriteEffect({})
   const saved: PersonEntity[] = []
   const context = {
+    externalEmailGuard: async (emails: readonly string[]) => {
+      checked.push([...emails])
+      return emails.some((email) => state.internal?.includes(email)) ? null : guard
+    },
     peopleRepository: repositoryFake(PersonRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       findByLinks: async () => state.holders ?? [],
-      save: async (entity: PersonEntity) => {
+      save: async (
+        entity: PersonEntity,
+        _key: string,
+        references: readonly D1PreparedStatement[],
+      ) => {
+        if (references.includes(guard)) {
+          guarded.push(checked[checked.length - 1]!)
+          if (state.raced) return "reference_unavailable" as const
+        }
         saved.push(entity)
         return { id: entity.id, revision: entity.baseRevision + 1 }
       },
     }),
   }
-  return { context, saved }
+  return { context, checked, guarded, saved }
 }
 
 test("人物の版を足し、再送は保存済みの版を返し、内容が違えば拒否する", async () => {
@@ -141,4 +162,59 @@ test("別の人物の最新の版が持つ外部リンクは持てず、省い�
     key: "key",
   })
   expect(own.saved[0]).toMatchObject({ aliases: ["A. Example"], links: [mail] })
+})
+
+test("新しく持たせるメールアドレスが社内の人のものなら拒否し、通すときは保存と同じバッチでも確かめる", async () => {
+  const staff = { kind: "email", id: "staff@example.com" }
+  const crm = { kind: "crm-contact", id: "C-1" }
+  const refused = people({ internal: ["staff@example.com"] })
+  expect(
+    await new RecordPerson(unitContext, refused.context).execute({
+      ...person,
+      links: [staff],
+      key: "key",
+    }),
+  ).toBe("person_internal_email")
+  expect(refused.saved).toEqual([])
+  const allowed = people({ internal: ["staff@example.com"] })
+  const outside = { kind: "email", id: "you@example.com" }
+  expect(
+    await new RecordPerson(unitContext, allowed.context).execute({
+      ...person,
+      links: [outside, crm],
+      key: "key",
+    }),
+  ).toEqual({
+    id: person.id,
+    revision: 1,
+  })
+  expect(allowed.guarded).toEqual([["you@example.com"]])
+  // メールアドレスを持たせない版は確かめない。前の版が持つメールアドレスも確かめ直さない。
+  const plain = people({ internal: ["staff@example.com"] })
+  await new RecordPerson(unitContext, plain.context).execute({
+    ...person,
+    links: [crm],
+    key: "key",
+  })
+  expect(plain.guarded).toEqual([])
+  const held = people({ latest: { ...person, links: [staff] }, internal: ["staff@example.com"] })
+  expect(
+    await new RecordPerson(unitContext, held.context).execute({
+      ...person,
+      expected_revision: 1,
+      status: "inactive",
+      key: "key",
+    }),
+  ).toEqual({ id: person.id, revision: 2 })
+  expect(held.guarded).toEqual([])
+  // 読んだ後に社内の人のものになれば、同じバッチの確かめが拒否する。
+  const raced = people({ raced: true })
+
+  expect(
+    await new RecordPerson(unitContext, raced.context).execute({
+      ...person,
+      links: [outside],
+      key: "key",
+    }),
+  ).toBe("person_internal_email")
 })

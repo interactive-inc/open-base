@@ -17,6 +17,14 @@
 - `application/register-person` は外部リンクで人物を探し、無ければ作る。氏名、読み、別名では照合しない。メールアドレスは種類 `email` の外部リンクとして明示的に渡されたときだけ照合に使い、`external/contact` の連絡先とは突き合わせない。一人が見つかれば `PersonEntity.absorb` が足りない外部リンクと、渡した氏名を含む別名を足し、氏名、読み、状態は変えない。二人以上なら `person_ambiguous` と識別子を返し、何も書かない。方針の経緯は `.docs/decisions/011-external-links.md`。
 - `person_registration_receipts` に、依頼の要約と結果を冪等キーごとに残す。受付と再送の扱いは組織の登録と同じ。
 
+## 社内の人のメールアドレス
+
+社外の人物は社内の人とは別に持つので、社内の人のメールアドレスを社外の人物の外部リンクにしない。保存（`application/record-person`）と登録（`application/register-person`）は、新しく持たせる種類 `email` の外部リンクが社内の人のものなら `person_internal_email` で拒否し、何も書かない。
+
+- 社内の人は、会社営業日に在籍する従業員（休職を含む）と、閉じていないアカウントの取り消していない本人確認の連絡先で決める。従業員はCompanyの `interface/queries/employee-holds-email-sql`、アカウントはSystemの `interface/queries/account-holds-email-sql` が条件を出し、合成側（`apps/web/src/api/http/person-references.ts`）が保存前の照会と保存時の条件を組み立てる。大小は区別しない。退職した従業員、閉じたアカウント、取り消した本人確認のメールアドレスは社外の人物に持たせられる。
+- 保存の前に読んで拒否し、保存と同じバッチでも同じ条件を確かめる。読んだ後に社内の人のものになっていれば、バッチごと取り消して `person_internal_email` を返す。
+- 確かめるのは新しく持たせるメールアドレスだけで、前の版が持つものは確かめ直さない。後から社内の人のものになっても、人物の訂正、利用停止、外部リンクを外す版は足せる。登録が版を足さないとき（`unchanged`）も確かめない。
+
 ## 閲覧と監査
 
 人物とメモは個人情報として扱う。一覧は返す前に閲覧した識別子と版を監査に残し、氏名、読み、別名、検索語、外部リンクは残さない。登録で版を足さずに返した人物と、別々に見つかった人物も閲覧として残す。メモは `person:note:read` を持つ人だけが読め、本文は監査に入れない。保存の監査も識別子と版だけを持つ。
@@ -35,4 +43,4 @@
 
 ## 検証
 
-版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、版の競合、冪等な再送、同名の別の人物、メモの監査は `apps/web/src/routes/external.people.d1.test.ts` でローカルD1に対して確かめる。外部リンクの照合とメールの小文字、登録の作成、吸収、版を足さない受付、別々の人物、一意、監査に外部リンクを残さないことは `apps/web/src/routes/external.people.registrations.d1.test.ts` で確かめる。最新の版の表の埋め方と、進め方、戻らないこと、削除で消えることは `apps/web/src/api/http/catalog-heads-migration.d1.test.ts` で確かめる。
+版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、版の競合、冪等な再送、同名の別の人物、メモの監査は `apps/web/src/routes/external.people.d1.test.ts` でローカルD1に対して確かめる。外部リンクの照合とメールの小文字、登録の作成、吸収、版を足さない受付、別々の人物、一意、監査に外部リンクを残さないこと、社内の人のメールアドレスの拒否は `apps/web/src/routes/external.people.registrations.d1.test.ts` で確かめる。最新の版の表の埋め方と、進め方、戻らないこと、削除で消えることは `apps/web/src/api/http/catalog-heads-migration.d1.test.ts` で確かめる。

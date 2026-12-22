@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
-import { personFailure } from "@/api/http/person-references"
+import { personFailure, PersonReferences } from "@/api/http/person-references"
 import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 import { RecordPerson } from "@open-base/core/external/person/application/record-person"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
@@ -27,7 +27,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、同名でも統合せずに版を足す
+// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、同名でも統合せずに版を足す。社内の人のメールアドレスは持たせない
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", PersonChangeValue.schema),
@@ -37,9 +37,16 @@ export const POST = factory.createHandlers(
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await c.var.requireEmployedActor("person:write", "person:read")
     const context = withRevisionAccess(c, actor)
+    const references = new PersonReferences(context)
     const peopleRepository = new PersonRepository(context)
     const recordPerson = new RecordPerson(context, {
       peopleRepository,
+      externalEmailGuard: (emails) =>
+        references.externalEmailGuard(
+          emails,
+          c.var.businessDateOf(actor.now.toISOString()),
+          actor.guards,
+        ),
     })
     const result = await recordPerson.execute({
       ...command,

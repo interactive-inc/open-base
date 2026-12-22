@@ -96,6 +96,33 @@ export function registerRoutineTools(server: McpServer) {
     }),
   )
   server.registerTool(
+    "routine_replace_definition",
+    {
+      description:
+        "Replace one work definition with another and delete the replaced one. Every run of slug moves to the latest revision of target_slug, keeping the reported slug and revision in each run, and then slug is deleted with all its revisions. Refused when both are the same, or the target is missing or retired. Requires explicit user intent. Pass the revisions from a fresh read as expected_revision and target_expected_revision; after a 409 read again. The replacement and the number of moved runs are kept in the audit log.",
+      inputSchema: {
+        slug: workSlug,
+        expected_revision: z.number().int().positive().max(2147483647),
+        target_slug: workSlug,
+        target_expected_revision: z.number().int().positive().max(2147483647),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+    },
+    async ({ slug, ...json }) => ({
+      content: [
+        {
+          type: "text" as const,
+          text: JSON.stringify(
+            await apiRequest(`/work/routines/definitions/${encodeURIComponent(slug)}/replacement`, {
+              method: "POST",
+              json,
+            }),
+          ),
+        },
+      ],
+    }),
+  )
+  server.registerTool(
     "routine_delete_run",
     {
       description:

@@ -42,6 +42,7 @@ import { iamCases } from "@/mcp/tests/cases/iam"
 import { collectionCases } from "@/mcp/tests/cases/collection"
 import { notificationCases } from "@/mcp/tests/cases/notifications"
 import { workItemCases } from "@/mcp/tests/cases/tasks"
+import { routineCases } from "@/mcp/tests/cases/routine"
 import { createMcpTestClient } from "@/mcp/tests/support/mcp-test-client"
 
 /** 個別の試験を持つ既存のツール。 */
@@ -124,6 +125,7 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       developmentCases,
       notificationCases,
       workItemCases,
+      routineCases,
     ].flat()
     const tested = new Set(cases.map((item) => item.tool))
     expect(

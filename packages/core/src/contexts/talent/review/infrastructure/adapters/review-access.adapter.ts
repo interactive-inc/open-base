@@ -84,4 +84,19 @@ export class ReviewAccessAdapter {
     const authority = await new ReviewReadAuthorityAdapter(this.c).prepare(session, sheet)
     return { ...access, guards: [...guards, ...authority] }
   }
+  /**
+   * 同じ冪等キーの再送で前の結果を返す前に、呼んだ人が今もシートを読めるかを確かめる。読めなければ前の結果を返さず、
+   * シートが無いものとして答える。前に送ったときに読めても、権限、在籍、判断の資格、委任を失った後の再送では中身を
+   * 渡さない。返すのは読めたシートと、結果を返すのと同じ時点で確かめる文。
+   */
+  async revealReplay(session: ReviewSession, sheet: ReviewSheetEntity | null) {
+    if (sheet === null) throw new ReviewError(404, "sheet_not_found")
+    try {
+      return { sheet, guards: (await this.read(session, sheet)).guards }
+    } catch (error) {
+      if (error instanceof ReviewError && error.status === 403)
+        throw new ReviewError(404, "sheet_not_found", { cause: error })
+      throw error
+    }
+  }
 }

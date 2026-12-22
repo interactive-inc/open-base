@@ -47,6 +47,14 @@ export class CreateReviewSheet {
       0,
       props.command,
       access.guards,
+      async () => {
+        const current = await this.deps.reviewSheetRepository.find(props.id)
+        const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, current)
+        return [
+          ...read.guards,
+          this.deps.reviewSheetRepository.guard(read.sheet.id, read.sheet.revision),
+        ]
+      },
     )
   }
 }

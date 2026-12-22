@@ -1,5 +1,10 @@
+import { sql } from "drizzle-orm"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
+import { AccountHoldsEmailSql } from "@open-base/core/system/identity/interface/queries/account-holds-email-sql"
+import { EmployeeHoldsEmailSql } from "@open-base/core/company/workforce/interface/queries/employee-holds-email-sql"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Json = Record<string, unknown>
 
@@ -99,4 +104,107 @@ test("同名でもメールが違えば別の人物として作り、別々の�
     body: { error: "person_link_taken" },
   })
   expect((await send("people", { ...record, links: [crm] })).status).toBe(200)
+})
+
+test("在籍する従業員と閉じていないアカウントのメールアドレスは、社外の人物の登録にも訂正にも持たせない", async () => {
+  const { db, send, fixture } = await setup()
+  const count = async () =>
+    (await db.prepare("SELECT count(*) AS n FROM person_revisions").first<number>("n")) ?? 0
+  // 従業員のメールアドレスは大小を問わず拒否し、何も書かない。
+  const staff = { kind: "email", id: "Member-2@Example.com" }
+  expect(await send(registrations, registrationOf({ links: [staff] }))).toMatchObject({
+    status: 409,
+    body: { error: "person_internal_email" },
+  })
+  const record = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Sam Example",
+    kana: null,
+    links: [crm, staff],
+    status: "active",
+    reason: "Exchanged cards",
+  }
+  expect(await send("people", record)).toMatchObject({
+    status: 409,
+    body: { error: "person_internal_email" },
+  })
+  expect(await count()).toBe(0)
+  // 従業員でないアカウントでも、取り消していない本人確認の連絡先なら拒否する。取り消した本人確認と閉じたアカウントは
+  // 社内の人として扱わない。
+  const account = async (email: string, revoked: boolean, closed: boolean) => {
+    const accountId = crypto.randomUUID()
+    const identityId = crypto.randomUUID()
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO system_accounts(id,status,token_version,created_at,updated_at) VALUES (?,'active',0,100,100)",
+        )
+        .bind(accountId),
+      db
+        .prepare(
+          "INSERT INTO system_identity_bindings(id,account_id,provider,subject,created_at,activated_at,revoked_at) VALUES (?,?,'oidc',?,100,100,?)",
+        )
+        .bind(identityId, accountId, `subject-${identityId}`, revoked ? 100 : null),
+      db
+        .prepare(
+          "INSERT INTO system_identity_profiles(identity_id,email,email_verified,updated_at) VALUES (?,?,1,100)",
+        )
+        .bind(identityId, email),
+    ])
+    if (closed)
+      await db
+        .prepare(
+          "UPDATE system_accounts SET status = 'suspended', token_version = 1, closed_at = 200, updated_at = 200 WHERE id = ?",
+        )
+        .bind(accountId)
+        .run()
+  }
+  await account("Agent@example.com", false, false)
+  await account("revoked@example.com", true, false)
+  await account("closed@example.com", false, true)
+  expect(
+    await send(
+      registrations,
+      registrationOf({ links: [{ kind: "email", id: "agent@example.com" }] }),
+    ),
+  ).toMatchObject({ status: 409, body: { error: "person_internal_email" } })
+  for (const id of ["revoked@example.com", "closed@example.com"])
+    expect(
+      (await send(registrations, registrationOf({ name: id, links: [{ kind: "email", id }] })))
+        .status,
+    ).toBe(200)
+  // 社外の人物へ後から足すときも拒否し、版を足さない。
+  const outside = await send("people", { ...record, links: [crm] })
+  expect(outside.status).toBe(200)
+  expect(
+    await send("people", { ...record, expected_revision: 1, links: [crm, staff] }),
+  ).toMatchObject({ status: 409, body: { error: "person_internal_email" } })
+  expect(
+    await send(
+      registrations,
+      registrationOf({ links: [crm, { kind: "email", id: "agent@example.com" }] }),
+    ),
+  ).toMatchObject({ status: 409, body: { error: "person_internal_email" } })
+  expect(await count()).toBe(3)
+  // 保存と同じバッチの確かめは、社内の人のメールアドレスがあればバッチ全体を取り消す。
+  const guard = (emails: string[]) =>
+    batchGuard(
+      db,
+      sql`NOT (${new EmployeeHoldsEmailSql().execute("2026-01-01", emails)} OR ${new AccountHoldsEmailSql().execute(emails)})`,
+    )
+  await expect(db.batch([guard(["agent@example.com"])])).rejects.toThrow()
+  // 従業員のメールアドレスは、在籍する日にだけ社内の人のものとして扱う。
+  const employed = async (date: string) => {
+    const [result] = await db.batch<{ hit: number }>([
+      toD1Statement(
+        db,
+        sql`SELECT ${new EmployeeHoldsEmailSql().execute(date, ["member-2@example.com"])} AS hit`,
+      ),
+    ])
+    return result?.results[0]?.hit
+  }
+  expect(await employed(fixture.at.toISOString().slice(0, 10))).toBe(1)
+  expect(await employed("2000-01-01")).toBe(0)
+  await expect(db.batch([guard(["you@example.com", "closed@example.com"])])).resolves.toBeDefined()
 })
