@@ -17,7 +17,7 @@ const GROUPED = /(\d{4})[ -]?(\d{4})[ -]?(\d{4})(?!\d)/uy
  * 検査用数字以外の11桁を最下位から1桁目と数え、n桁目の数字にnが1から6ならn+1、7から11ならn-5を掛けて足す。
  * 和を11で割った余りが1以下なら検査用数字は0、それ以外は11から余りを引いた数。
  */
-export function hasIndividualNumberCheckDigit(digits: string) {
+function hasIndividualNumberCheckDigit(digits: string) {
   if (!/^\d{12}$/u.test(digits)) return false
   let sum = 0
   for (let n = 1; n <= 11; n += 1) {
@@ -35,7 +35,7 @@ export function hasIndividualNumberCheckDigit(digits: string) {
  * 数字が合うものを個人番号とみなす。数字が始まるすべての位置から確かめ、16桁のカード番号の一部のような並びも
  * 見逃さない側に倒す。検査用数字が合わない12桁は電話番号や注文番号の場合があるので拒否しない。
  */
-export function containsIndividualNumber(value: string) {
+function containsIndividualNumber(this: void, value: string) {
   const text = normalize(value)
   for (let index = 0; index < text.length; index += 1) {
     if (!/\d/u.test(text[index]!) || (index > 0 && /\d/u.test(text[index - 1]!))) continue
@@ -45,3 +45,7 @@ export function containsIndividualNumber(value: string) {
   }
   return false
 }
+export const individualNumberRules = Object.freeze({
+  hasIndividualNumberCheckDigit,
+  containsIndividualNumber,
+})

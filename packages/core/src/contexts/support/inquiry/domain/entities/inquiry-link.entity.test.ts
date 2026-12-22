@@ -6,7 +6,7 @@ import {
   linkOf,
   organizationId,
   personId,
-} from "@open-base/core/support/inquiry/domain/inquiry.test-support"
+} from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
 const inquiry = inquiryOf()
 const human = { confirmedByHuman: true, organizationCorporateNumber: null }

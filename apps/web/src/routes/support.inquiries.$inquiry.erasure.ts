@@ -1,36 +1,39 @@
+import { InquiryErasureValue } from "@open-base/core/support/inquiry/domain/values/inquiry-erasure.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { inquiryFailure, prepareInquiryActor } from "@/api/http/prepare-inquiry-actor"
-import { inquiryErasureCommandSchema } from "@open-base/core/support/inquiry/domain/inquiry-command"
-import { eraseInquiry } from "@open-base/core/support/inquiry/application/erase-inquiry"
+import { inquiryFailure, InquiryReferences } from "@/api/http/inquiry-references"
+import { EraseInquiry } from "@open-base/core/support/inquiry/application/erase-inquiry"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ inquiry: z.uuid().lowercase() })
 
 // @authorization permission - 在籍と問い合わせの参照と消去の権限を検査し、保存期間を過ぎた終了した問い合わせか個人番号の紛れ込みに限り、消した区分、人、日時を残して監査する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
-  zValidator("json", inquiryErasureCommandSchema),
+  zValidator("json", InquiryErasureValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.inquiry_id !== c.req.valid("param").inquiry)
       throw new HTTPException(400, { message: "inquiry_mismatch" })
-    const actor = await prepareInquiryActor(c, "inquiry:erase")
-    const result = await eraseInquiry(
-      { inquiries: new InquiryRepository(actor), erasures: new InquiryErasureRepository(actor) },
-      command,
-      key.data,
-      actor.erasure(),
-    )
+    const actor = await c.var.requireEmployedActor("inquiry:erase", "inquiry:read")
+    const references = new InquiryReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const inquiriesRepository = new InquiryRepository(context)
+    const erasuresRepository = new InquiryErasureRepository(context)
+    const eraseInquiry = new EraseInquiry(context, {
+      inquiriesRepository,
+      erasuresRepository,
+      ...references.erasure(),
+    })
+    const result = await eraseInquiry.execute({ ...command, key: key.data })
     if (typeof result === "string") inquiryFailure(result)
     return c.json(result)
   },

@@ -1,3 +1,6 @@
+import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql, type SQL } from "drizzle-orm"
 import {
   inquiryEntries as entries,
@@ -6,8 +9,6 @@ import {
   inquiryLinkRevisions as links,
   inquiryRevisions as inquiries,
 } from "@open-base/core/database/schema/support/inquiry/inquiries"
-import { MAX_INQUIRY_DISCLOSURE } from "@open-base/core/support/inquiry/domain/inquiry-command"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Row = Readonly<{
@@ -43,56 +44,61 @@ const latest = sql`current.revision = (SELECT max(v.revision) FROM ${inquiries} 
  * 返す前に監査に残す。
  */
 export class InquiryDisclosureAdapter {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   async export(query: InquiryDisclosureQuery, canReadEscalated: boolean) {
-    const { db, guards } = this.c
-    const limit = Math.min(query.limit, MAX_INQUIRY_DISCLOSURE)
+    const limit = Math.min(query.limit, inquiryFieldsRules.MAX_INQUIRY_DISCLOSURE)
     const visible: SQL = canReadEscalated ? sql`1` : sql`NOT ${escalated}`
-    const [ids, withheld] = await db.batch<{ record_id: string; total: number }>([
+    const batch3 = await this.c.env.DB.batch<{ record_id: string; total: number }>([
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT current.record_id AS record_id FROM ${inquiries} current
           WHERE ${latest} AND ${ofPerson(query.person_id)} AND ${visible}
           ORDER BY current.record_id LIMIT ${limit} OFFSET ${query.offset}`,
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT count(*) AS total FROM ${inquiries} current
           WHERE ${latest} AND ${ofPerson(query.person_id)}
             AND ${canReadEscalated ? sql`0` : escalated}`,
       ),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const ids = batch3[0]
+    const withheld = batch3[1]
     const inquiryIds = (ids?.results ?? []).map((row) => row.record_id)
     const selected = JSON.stringify(inquiryIds)
     const ofSelected = (table: SQL, path: string) =>
       sql`SELECT record_id, revision, actor_account_id, recorded_at, snapshot_json FROM ${table}
         WHERE json_extract(snapshot_json, ${path}) IN (SELECT value FROM json_each(${selected}))
         ORDER BY record_id, revision`
-    const [revisions, entryRows, linkRows, harassmentRows, erasureRows] = await db.batch<Row>([
-      toD1Statement(db, ofSelected(sql`${inquiries}`, "$.id")),
-      toD1Statement(db, ofSelected(sql`${entries}`, "$.inquiry_id")),
-      toD1Statement(db, ofSelected(sql`${links}`, "$.inquiry_id")),
-      toD1Statement(db, ofSelected(sql`${harassment}`, "$.inquiry_id")),
+    const batch2 = await this.c.env.DB.batch<Row>([
+      toD1Statement(this.c.env.DB, ofSelected(sql`${inquiries}`, "$.id")),
+      toD1Statement(this.c.env.DB, ofSelected(sql`${entries}`, "$.inquiry_id")),
+      toD1Statement(this.c.env.DB, ofSelected(sql`${links}`, "$.inquiry_id")),
+      toD1Statement(this.c.env.DB, ofSelected(sql`${harassment}`, "$.inquiry_id")),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT inquiry_id AS record_id, revision, actor_account_id, erased_at AS recorded_at,
             json_object('basis', basis) AS snapshot_json
           FROM ${erasures} WHERE inquiry_id IN (SELECT value FROM json_each(${selected}))`,
       ),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const revisions = batch2[0]
+    const entryRows = batch2[1]
+    const linkRows = batch2[2]
+    const harassmentRows = batch2[3]
+    const erasureRows = batch2[4]
     const read = (rows: typeof revisions) => rows?.results ?? []
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       "inquiry_disclosure",
       read(revisions).map((row) => ({ id: row.record_id, revision: row.revision })),
     )
     const record = (row: Row) => {
-      const { expected_revision: _, ...snapshot } = JSON.parse(row.snapshot_json) as Record<
-        string,
-        unknown
-      >
+      const snapshot = omitKeys(JSON.parse(row.snapshot_json) as Record<string, unknown>, [
+        "expected_revision",
+      ])
       return {
         ...snapshot,
         inquiry_id: (snapshot.inquiry_id ?? snapshot.id) as string,

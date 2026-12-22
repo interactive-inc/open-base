@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql, type SQLWrapper } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -9,7 +10,6 @@ import {
 } from "@open-base/core/database/schema/support/inquiry/inquiries"
 import type { InquiryErasureEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-erasure.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
 
@@ -36,26 +36,31 @@ const columns = {
  * 置き換えだけを許し、消した問い合わせに記録を足させない。
  */
 export class InquiryErasureRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 同じ冪等キーの消去と、問い合わせの消去の記録を一度に読む。 */
   async load(inquiryId: string, key: string) {
-    const [replay, erased] = await this.c.db.batch([
+    const batch2 = await this.c.env.DB.batch([
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         new QueryBuilder()
           .select(columns)
           .from(erasures)
           .where(
-            and(eq(erasures.actorAccountId, this.c.accountId), eq(erasures.idempotencyKey, key)),
+            and(
+              eq(erasures.actorAccountId, this.c.var.revisions.access.accountId),
+              eq(erasures.idempotencyKey, key),
+            ),
           ),
       ),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         new QueryBuilder().select(columns).from(erasures).where(eq(erasures.inquiryId, inquiryId)),
       ),
-      ...this.c.guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const replay = batch2[0]
+    const erased = batch2[1]
     const first = (value: typeof replay) => {
       const row = value?.results[0]
       return row ? erasureSchema.parse(row) : null
@@ -64,15 +69,14 @@ export class InquiryErasureRepository {
   }
 
   async save(erasure: InquiryErasureEntity, key: string) {
-    const { db, guards, accountId, requestId, now } = this.c
-    const inquiryId = erasure.command.inquiry_id
-    const erasedAt = now.toISOString()
+    const inquiryId = erasure.inquiryId
+    const erasedAt = this.c.var.revisions.access.now.toISOString()
     const unchanged = batchGuard(
-      db,
+      this.c.env.DB,
       sql`(SELECT max(${inquiries.revision}) FROM ${inquiries} WHERE ${inquiries.recordId} = ${inquiryId}) = ${erasure.target.revision}`,
     )
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${erasures} (${sql.join(
         [
           erasures.inquiryId,
@@ -84,53 +88,55 @@ export class InquiryErasureRepository {
           erasures.revision,
         ].map((column) => sql.identifier(column.name)),
         sql`, `,
-      )}) VALUES (${inquiryId}, ${accountId}, ${requestId}, ${key}, ${erasedAt}, ${erasure.command.basis}, ${erasure.target.revision})`,
+      )}) VALUES (${inquiryId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${erasure.target.revision})`,
     )
     const ofInquiry = (snapshot: SQLWrapper) =>
       sql`json_extract(${snapshot}, '$.inquiry_id') = ${inquiryId}`
     const statements = [
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`UPDATE ${inquiries} SET snapshot_json = json_replace(snapshot_json,
           '$.subject', NULL, '$.body', NULL, '$.reason', NULL,
           '$.requester.name', NULL, '$.requester.address', NULL)
           WHERE ${inquiries.recordId} = ${inquiryId}`,
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`UPDATE ${entries} SET snapshot_json = json_replace(snapshot_json, '$.body', NULL)
           WHERE ${ofInquiry(entries.snapshotJson)}`,
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`UPDATE ${links} SET snapshot_json = json_replace(snapshot_json, '$.reason', NULL)
           WHERE ${ofInquiry(links.snapshotJson)}`,
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`UPDATE ${harassment} SET snapshot_json = json_replace(snapshot_json, '$.reason', NULL)
           WHERE ${ofInquiry(harassment.snapshotJson)}`,
       ),
     ]
     try {
-      await db.batch([
-        ...guards,
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
         unchanged,
         insert,
         ...statements,
-        ...this.c.audit("inquiry_erasure", inquiryId, erasure.target.revision),
+        ...this.c.var.revisions.access.audit("inquiry_erasure", inquiryId, erasure.target.revision),
       ])
       return {
         inquiry_id: inquiryId,
-        basis: erasure.command.basis,
+        basis: erasure.basis,
         erased_at: erasedAt,
-        actor_account_id: accountId,
+        actor_account_id: this.c.var.revisions.access.accountId,
         revision: erasure.target.revision,
       } satisfies InquiryErasureRecord
     } catch (error) {
-      const { replay, erased } = await this.load(inquiryId, key)
+      const loaded = await this.load(inquiryId, key)
+      const replay = loaded.replay
+      const erased = loaded.erased
       if (replay)
-        return replay.inquiry_id === inquiryId && replay.basis === erasure.command.basis
+        return replay.inquiry_id === inquiryId && replay.basis === erasure.basis
           ? replay
           : ("idempotency_key_reused" as const)
       if (erased) return "inquiry_erased" as const

@@ -6,7 +6,7 @@ import {
   nextOf,
   now,
   principalId,
-} from "@open-base/core/support/inquiry/domain/inquiry.test-support"
+} from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
 test("最初の版は新規で受け付け、受け付けた日時を今より後にしない", () => {
   const inquiry = inquiryOf()

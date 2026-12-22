@@ -1,51 +1,55 @@
-import { expect, test } from "vitest"
-import { appendInquiryEntry } from "@open-base/core/support/inquiry/application/append-inquiry-entry"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
+import { InquiryEntryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-entry.repository"
+import { type InquiryEntryChange } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
 import {
-  guardOf,
-  stateOf,
-} from "@open-base/core/support/inquiry/application/application.test-support"
+  type StoredInquiry,
+  type InquiryChangeValue,
+} from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+import { expect, test } from "vitest"
+import { AppendInquiryEntry } from "@open-base/core/support/inquiry/application/append-inquiry-entry"
+import { guardOf, stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
 import type { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-entry.entity"
-import type {
-  InquiryCommand,
-  InquiryEntryCommand,
-} from "@open-base/core/support/inquiry/domain/inquiry-command"
-import { entryOf, inquiryOf } from "@open-base/core/support/inquiry/domain/inquiry.test-support"
-import type { InquiryState } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
+import { entryOf, inquiryOf } from "@open-base/core/support/inquiry/test/inquiry.test-support"
+
+type InquiryState = Readonly<{
+  inquiry: StoredInquiry
+  revision: number
+  recordedAt: string
+  escalated: boolean
+  erased: boolean
+}>
 
 const inquiry = inquiryOf({ expected_revision: 2, status: "in_progress" })
 
 function fake(
   state: {
-    inquiry?: InquiryCommand | null
+    inquiry?: Readonly<InquiryChangeValue> | null
     current?: Partial<Omit<InquiryState, "inquiry">>
-    replay?: { snapshot: InquiryEntryCommand; revision: number }
-    existing?: InquiryEntryCommand
-    corrected?: InquiryEntryCommand
+    replay?: { snapshot: InquiryEntryChange; revision: number }
+    existing?: InquiryEntryChange
+    corrected?: InquiryEntryChange
     alreadyCorrected?: boolean
   } = {},
 ) {
-  const saved: Array<{ entry: InquiryEntryEntity; references: readonly D1PreparedStatement[] }> = []
+  const saved: Array<{ entry: InquiryEntryEntity; references: readonly object[] }> = []
   const target = state.inquiry === undefined ? inquiry : state.inquiry
   const context = {
-    inquiries: {
+    inquiriesRepository: repositoryFake(InquiryRepository, {
       readState: async () => (target ? stateOf(target, state.current) : null),
       requireRevision: (id: string, revision: number) => guardOf(`${id}:${revision}`),
-    },
-    entries: {
+    }),
+    entriesRepository: repositoryFake(InquiryEntryRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
       readCorrected: async () => ({
         corrected: state.corrected,
         alreadyCorrected: state.alreadyCorrected ?? false,
       }),
-      save: async (
-        entry: InquiryEntryEntity,
-        _key: string,
-        references: readonly D1PreparedStatement[],
-      ) => {
+      save: async (entry: InquiryEntryEntity, _key: string, references: readonly object[]) => {
         saved.push({ entry, references })
-        return { id: entry.snapshot.id, revision: 1 }
+        return { id: entry.id, revision: 1 }
       },
-    },
+    }),
   }
   return { context, saved }
 }
@@ -53,7 +57,13 @@ function fake(
 test("経過は読んだ問い合わせの版が最新のままであることを同じバッチで確かめて足す", async () => {
   const entry = entryOf(inquiry.id)
   const { context, saved } = fake()
-  expect(await appendInquiryEntry(context, entry, "key", false)).toEqual({
+  expect(
+    await new AppendInquiryEntry(unitContext, context).execute({
+      ...entry,
+      key: "key",
+      canReadEscalated: false,
+    }),
+  ).toEqual({
     id: entry.id,
     revision: 1,
   })
@@ -62,17 +72,36 @@ test("経過は読んだ問い合わせの版が最新のままであること�
 
 test("記録済みの識別子、見えない問い合わせ、消去した問い合わせには足さない", async () => {
   const entry = entryOf(inquiry.id)
-  expect(await appendInquiryEntry(fake({ existing: entry }).context, entry, "key", false)).toBe(
-    "inquiry_entry_exists",
-  )
-  expect(await appendInquiryEntry(fake({ inquiry: null }).context, entry, "key", false)).toBe(
-    "inquiry_not_found",
-  )
   expect(
-    await appendInquiryEntry(fake({ current: { escalated: true } }).context, entry, "key", false),
+    await new AppendInquiryEntry(unitContext, fake({ existing: entry }).context).execute({
+      ...entry,
+      key: "key",
+      canReadEscalated: false,
+    }),
+  ).toBe("inquiry_entry_exists")
+  expect(
+    await new AppendInquiryEntry(unitContext, fake({ inquiry: null }).context).execute({
+      ...entry,
+      key: "key",
+      canReadEscalated: false,
+    }),
   ).toBe("inquiry_not_found")
   expect(
-    await appendInquiryEntry(fake({ current: { erased: true } }).context, entry, "key", true),
+    await new AppendInquiryEntry(
+      unitContext,
+      fake({ current: { escalated: true } }).context,
+    ).execute({
+      ...entry,
+      key: "key",
+      canReadEscalated: false,
+    }),
+  ).toBe("inquiry_not_found")
+  expect(
+    await new AppendInquiryEntry(unitContext, fake({ current: { erased: true } }).context).execute({
+      ...entry,
+      key: "key",
+      canReadEscalated: true,
+    }),
   ).toBe("inquiry_erased")
 })
 
@@ -80,20 +109,28 @@ test("訂正は元の記録を読んで確かめ、同じ冪等キーで違う�
   const original = entryOf(inquiry.id)
   const correction = entryOf(inquiry.id, { corrects_id: original.id })
   expect(
-    await appendInquiryEntry(
+    await new AppendInquiryEntry(
+      unitContext,
       fake({ corrected: original, alreadyCorrected: true }).context,
-      correction,
-      "key",
-      false,
-    ),
+    ).execute({ ...correction, key: "key", canReadEscalated: false }),
   ).toBe("inquiry_entry_already_corrected")
   const replayed = fake({ replay: { snapshot: original, revision: 1 } })
-  expect(await appendInquiryEntry(replayed.context, original, "key", false)).toEqual({
+  expect(
+    await new AppendInquiryEntry(unitContext, replayed.context).execute({
+      ...original,
+      key: "key",
+      canReadEscalated: false,
+    }),
+  ).toEqual({
     id: original.id,
     revision: 1,
   })
-  expect(await appendInquiryEntry(replayed.context, correction, "key", false)).toBe(
-    "idempotency_key_reused",
-  )
+  expect(
+    await new AppendInquiryEntry(unitContext, replayed.context).execute({
+      ...correction,
+      key: "key",
+      canReadEscalated: false,
+    }),
+  ).toBe("idempotency_key_reused")
   expect(replayed.saved).toEqual([])
 })

@@ -1,10 +1,10 @@
 import {
-  inquiryEntryCommandSchema,
-  type InquiryEntryCommand,
-  type InquiryStatus,
+  InquiryEntryValue,
+  type InquiryEntryChange,
   type StoredInquiryEntry,
-} from "@open-base/core/support/inquiry/domain/inquiry-command"
-import { containsIndividualNumber } from "@open-base/core/support/inquiry/domain/values/individual-number.value"
+} from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
+import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
+import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
 
 export type InquiryEntryFailure =
   | "inquiry_closed"
@@ -22,21 +22,44 @@ export type InquiryEntryContext = Readonly<{
   alreadyCorrected: boolean
 }>
 
+type Props = Readonly<{
+  id: string
+  inquiryId: string
+  kind: "response" | "note"
+  channel: "other" | "email" | "in_person" | "phone" | "form" | "chat" | null
+  correctsId: string | null
+  body: string
+}>
+
 /**
  * 対応の経過の一件。追記だけで版を足さない。終了した問い合わせには追記せず、再開してから続ける。訂正は同じ問い合わせ
  * の同じ種類の記録を一度だけ指し、元の記録は残す。本文に個人番号に見える並びがあれば受け付けない。
  */
 export class InquiryEntryEntity {
-  private constructor(readonly snapshot: Readonly<InquiryEntryCommand>) {
+  readonly id
+  readonly inquiryId
+  readonly kind
+  readonly channel
+  readonly correctsId
+  readonly body
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.inquiryId = props.inquiryId
+    this.kind = props.kind
+    this.channel = props.channel
+    this.correctsId = props.correctsId
+    this.body = props.body
     Object.freeze(this)
   }
 
   static append(
-    input: InquiryEntryCommand,
+    input: InquiryEntryChange,
     context: InquiryEntryContext,
   ): InquiryEntryEntity | InquiryEntryFailure {
-    const next = Object.freeze(inquiryEntryCommandSchema.parse(input))
-    if (containsIndividualNumber(next.body)) return "inquiry_individual_number_detected"
+    const next = new InquiryEntryValue(input)
+    if (individualNumberRules.containsIndividualNumber(next.body))
+      return "inquiry_individual_number_detected"
     if (context.status === "closed") return "inquiry_closed"
     if (next.corrects_id !== null) {
       const corrected = context.corrected
@@ -45,6 +68,13 @@ export class InquiryEntryEntity {
       if (corrected.kind !== next.kind) return "inquiry_entry_correction_kind_mismatch"
       if (context.alreadyCorrected) return "inquiry_entry_already_corrected"
     }
-    return new InquiryEntryEntity(next)
+    return new InquiryEntryEntity({
+      id: next.id,
+      inquiryId: next.inquiry_id,
+      kind: next.kind,
+      channel: next.channel,
+      correctsId: next.corrects_id,
+      body: next.body,
+    })
   }
 }

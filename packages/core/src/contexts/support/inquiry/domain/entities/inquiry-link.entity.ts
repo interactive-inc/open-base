@@ -1,11 +1,11 @@
 import {
-  inquiryLinkCommandSchema,
-  type InquiryLinkCommand,
+  InquiryLinkValue,
+  type InquiryLinkChange,
   type InquiryLinkStatus,
-  type StoredInquiry,
   type StoredInquiryLink,
-} from "@open-base/core/support/inquiry/domain/inquiry-command"
-import { containsIndividualNumber } from "@open-base/core/support/inquiry/domain/values/individual-number.value"
+} from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
+import { type StoredInquiry } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
 
 export type InquiryLinkFailure =
   | "inquiry_link_revision_conflict"
@@ -31,6 +31,20 @@ export type InquiryLinkEvidence = Readonly<{
   /** 結び付け先の組織の法人番号。組織でない、または法人番号の無い組織は null。 */
   organizationCorporateNumber: string | null
 }>
+type InquiryLinkTarget =
+  | { type: "person"; person_id: string }
+  | { type: "organization"; organization_id: string }
+
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  inquiryId: string
+  target: InquiryLinkTarget
+  basis: "human_confirmed" | "corporate_number_match"
+  evidence: "other" | "meeting" | "document" | "reply" | "call" | "corporate_number"
+  status: "proposed" | "withdrawn" | "confirmed" | "rejected"
+  reason: string
+}>
 
 /**
  * 台帳にいない相手の結び付け。最初の版は提案か確定で、提案は確定か却下へ、確定は取り下げだけへ進める。確定は、
@@ -38,20 +52,38 @@ export type InquiryLinkEvidence = Readonly<{
  * 限る。人の代理のAIは提案と却下と取り下げだけができる。問い合わせ、結び付け先、根拠は最初の版から変えない。
  */
 export class InquiryLinkEntity {
-  private constructor(readonly snapshot: Readonly<InquiryLinkCommand>) {
+  readonly id
+  readonly baseRevision
+  readonly inquiryId
+  readonly target
+  readonly basis
+  readonly evidence
+  readonly status
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.inquiryId = props.inquiryId
+    this.target = props.target
+    this.basis = props.basis
+    this.evidence = props.evidence
+    this.status = props.status
+    this.reason = props.reason
     Object.freeze(this)
   }
 
   static change(
     previous: StoredInquiryLink | null,
-    input: InquiryLinkCommand,
+    input: InquiryLinkChange,
     inquiry: StoredInquiry,
     evidence: InquiryLinkEvidence,
   ): InquiryLinkEntity | InquiryLinkFailure {
-    const next = Object.freeze(inquiryLinkCommandSchema.parse(input))
+    const next = new InquiryLinkValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "inquiry_link_revision_conflict"
-    if (containsIndividualNumber(next.reason)) return "inquiry_individual_number_detected"
+    if (individualNumberRules.containsIndividualNumber(next.reason))
+      return "inquiry_individual_number_detected"
     if (
       previous &&
       (previous.id !== next.id ||
@@ -79,6 +111,15 @@ export class InquiryLinkEntity {
           return "inquiry_link_corporate_number_mismatch"
       }
     }
-    return new InquiryLinkEntity(next)
+    return new InquiryLinkEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      inquiryId: next.inquiry_id,
+      target: next.target,
+      basis: next.basis,
+      evidence: next.evidence,
+      status: next.status,
+      reason: next.reason,
+    })
   }
 }

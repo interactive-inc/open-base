@@ -3,7 +3,7 @@ import {
   addDays,
   InquiryErasureEntity,
 } from "@open-base/core/support/inquiry/domain/entities/inquiry-erasure.entity"
-import { nextId } from "@open-base/core/support/inquiry/domain/inquiry.test-support"
+import { nextId } from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
 const inquiryId = nextId()
 const closed = { revision: 3, status: "closed" as const, recordedOn: "2027-01-01" }

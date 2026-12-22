@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
   inquiryLinkRevisions as links,
@@ -17,18 +18,20 @@ const target = { person: "$.target.person_id", organization: "$.target.organizat
  * 社外の人物、組織、連絡先、取引先を消すときに、削除と同じバッチで問い合わせの相手と結び付けの参照を検査する。問い合わ
  * せと結び付けのどの版も指していなければ通し、一つでも指していれば全体を取り消す。
  */
-export function requireExternalUnreferenced(
-  db: D1Database,
-  record: Readonly<{ type: keyof typeof requester; id: string }>,
-) {
-  const linked =
-    record.type === "person" || record.type === "organization"
-      ? sql` AND NOT EXISTS (SELECT 1 FROM ${links}
+export class RequireExternalUnreferencedByInquiries {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+  execute(record: Readonly<{ type: keyof typeof requester; id: string }>) {
+    const linked =
+      record.type === "person" || record.type === "organization"
+        ? sql` AND NOT EXISTS (SELECT 1 FROM ${links}
           WHERE json_extract(${links.snapshotJson}, ${target[record.type]}) = ${record.id})`
-      : sql``
-  return batchGuard(
-    db,
-    sql`NOT EXISTS (SELECT 1 FROM ${inquiries}
+        : sql``
+    return batchGuard(
+      this.c.env.DB,
+      sql`NOT EXISTS (SELECT 1 FROM ${inquiries}
       WHERE json_extract(${inquiries.snapshotJson}, ${requester[record.type]}) = ${record.id})${linked}`,
-  )
+    )
+  }
 }

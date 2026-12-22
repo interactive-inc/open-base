@@ -4,7 +4,7 @@ import {
   harassmentOf,
   nextId,
   today,
-} from "@open-base/core/support/inquiry/domain/inquiry.test-support"
+} from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
 const role = "custom:harassment-desk"
 const flag = harassmentOf(nextId())

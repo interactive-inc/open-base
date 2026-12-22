@@ -1,9 +1,7 @@
-import type {
-  InquiryCommand,
-  InquiryEntryCommand,
-  InquiryHarassmentCommand,
-  InquiryLinkCommand,
-} from "@open-base/core/support/inquiry/domain/inquiry-command"
+import { type InquiryHarassmentChange } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
+import { type InquiryLinkChange } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
+import { type InquiryEntryChange } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
+import { type InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 
 export const now = new Date("2027-04-10T01:00:00.000Z")
 export const today = "2027-04-10"
@@ -24,7 +22,7 @@ export function nextId() {
 }
 
 /** 台帳にいない相手からの、新規の問い合わせ。 */
-export function inquiryOf(extra: Partial<InquiryCommand> = {}): InquiryCommand {
+export function inquiryOf(extra: Partial<InquiryChangeValue> = {}): Readonly<InquiryChangeValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -47,7 +45,10 @@ export function inquiryOf(extra: Partial<InquiryCommand> = {}): InquiryCommand {
 }
 
 /** 前の版に続く版。 */
-export function nextOf(previous: InquiryCommand, extra: Partial<InquiryCommand>): InquiryCommand {
+export function nextOf(
+  previous: Readonly<InquiryChangeValue>,
+  extra: Partial<InquiryChangeValue>,
+): Readonly<InquiryChangeValue> {
   return {
     ...previous,
     expected_revision: previous.expected_revision + 1,
@@ -59,8 +60,8 @@ export function nextOf(previous: InquiryCommand, extra: Partial<InquiryCommand>)
 /** 社内のメモ。 */
 export function entryOf(
   inquiryId: string,
-  extra: Partial<InquiryEntryCommand> = {},
-): InquiryEntryCommand {
+  extra: Partial<InquiryEntryChange> = {},
+): InquiryEntryChange {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -76,8 +77,8 @@ export function entryOf(
 /** 人の確認による人物への結び付けの確定。 */
 export function linkOf(
   inquiryId: string,
-  extra: Partial<InquiryLinkCommand> = {},
-): InquiryLinkCommand {
+  extra: Partial<InquiryLinkChange> = {},
+): InquiryLinkChange {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -94,8 +95,8 @@ export function linkOf(
 /** カスタマーハラスメントの申し出。 */
 export function harassmentOf(
   inquiryId: string,
-  extra: Partial<InquiryHarassmentCommand> = {},
-): InquiryHarassmentCommand {
+  extra: Partial<InquiryHarassmentChange> = {},
+): InquiryHarassmentChange {
   return {
     id: nextId(),
     expected_revision: 0,

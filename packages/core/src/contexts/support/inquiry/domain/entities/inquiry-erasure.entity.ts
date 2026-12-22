@@ -1,8 +1,8 @@
 import {
-  inquiryErasureCommandSchema,
-  type InquiryErasureCommand,
-  type InquiryStatus,
-} from "@open-base/core/support/inquiry/domain/inquiry-command"
+  InquiryErasureValue,
+  type InquiryErasureChange,
+} from "@open-base/core/support/inquiry/domain/values/inquiry-erasure.value"
+import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 
 export type InquiryErasureFailure =
   | "inquiry_retention_unset"
@@ -24,30 +24,40 @@ export function addDays(date: string, days: number) {
   return value.toISOString().slice(0, 10)
 }
 
+type Props = Readonly<{
+  inquiryId: string
+  basis: "retention_expired" | "individual_number"
+  target: InquiryErasureTarget
+}>
+
 /**
  * 問い合わせの内容の消去。保存期間による消去は、終了した問い合わせで、終了した日から保存期間の日数を過ぎたものに
  * 限る。保存期間が設定されていなければ消さない。個人番号が紛れ込んだ問い合わせは、状態と期間によらず消せる。
  */
 export class InquiryErasureEntity {
-  private constructor(
-    readonly command: Readonly<InquiryErasureCommand>,
-    readonly target: InquiryErasureTarget,
-  ) {
+  readonly inquiryId
+  readonly basis
+  readonly target
+
+  private constructor(props: Props) {
+    this.inquiryId = props.inquiryId
+    this.basis = props.basis
+    this.target = props.target
     Object.freeze(this)
   }
 
   static plan(
-    input: InquiryErasureCommand,
+    input: InquiryErasureChange,
     target: InquiryErasureTarget,
     today: string,
     retentionDays: number | null,
   ): InquiryErasureEntity | InquiryErasureFailure {
-    const command = inquiryErasureCommandSchema.parse(input)
+    const command = new InquiryErasureValue(input)
     if (command.basis === "retention_expired") {
       if (retentionDays === null) return "inquiry_retention_unset"
       if (target.status !== "closed") return "inquiry_not_closed"
       if (addDays(target.recordedOn, retentionDays) > today) return "inquiry_retention_not_elapsed"
     }
-    return new InquiryErasureEntity(command, target)
+    return new InquiryErasureEntity({ inquiryId: command.inquiry_id, basis: command.basis, target })
   }
 }

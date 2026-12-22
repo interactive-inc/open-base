@@ -1,17 +1,19 @@
+import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
+import { InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { inquiryFailure, prepareInquiryActor } from "@/api/http/prepare-inquiry-actor"
-import { inquiryHarassmentCommandSchema } from "@open-base/core/support/inquiry/domain/inquiry-command"
-import { isInquiryVisible } from "@open-base/core/support/inquiry/domain/policies/is-inquiry-visible.policy"
-import { saveInquiryHarassment } from "@open-base/core/support/inquiry/application/save-inquiry-harassment"
+import { inquiryFailure, InquiryReferences } from "@/api/http/inquiry-references"
+import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
+import { RecordInquiryHarassment } from "@open-base/core/support/inquiry/application/record-inquiry-harassment"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryHarassmentRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-harassment.repository"
 
-const factory = createFactory<HonoEnv>()
+const isInquiryVisibleService = new IsInquiryVisibleService()
+
 const params = z.strictObject({ inquiry: z.uuid().lowercase() })
 const querySchema = z.strictObject({
   history: z
@@ -28,13 +30,17 @@ export const GET = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareInquiryActor(c, "inquiry:read")
+    const actor = await c.var.requireEmployedActor("inquiry:read")
+    const references = new InquiryReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
     const { inquiry } = c.req.valid("param")
     const query = c.req.valid("query")
-    const state = await new InquiryRepository(actor).readState(inquiry)
-    if (!isInquiryVisible(state, actor.canReadEscalated))
+    const inquiryRepository = new InquiryRepository(context)
+    const state = await inquiryRepository.readState(inquiry)
+    if (!isInquiryVisibleService.isInquiryVisible(state, references.canReadEscalated))
       throw new HTTPException(404, { message: "inquiry_not_found" })
-    const data = await new InquiryHarassmentRepository(actor).list(inquiry, query)
+    const inquiryHarassmentRepository = new InquiryHarassmentRepository(context)
+    const data = await inquiryHarassmentRepository.list(inquiry, query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -46,23 +52,26 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
-  zValidator("json", inquiryHarassmentCommandSchema),
+  zValidator("json", InquiryHarassmentValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.inquiry_id !== c.req.valid("param").inquiry)
       throw new HTTPException(400, { message: "inquiry_mismatch" })
-    const actor = await prepareInquiryActor(c, "inquiry:harassment")
-    const result = await saveInquiryHarassment(
-      {
-        inquiries: new InquiryRepository(actor),
-        harassment: new InquiryHarassmentRepository(actor),
-      },
-      command,
-      key.data,
-      actor.harassment,
-    )
+    const actor = await c.var.requireEmployedActor("inquiry:harassment", "inquiry:read")
+    const references = new InquiryReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const inquiriesRepository = new InquiryRepository(context)
+    const harassmentRepository = new InquiryHarassmentRepository(context)
+    const directory = new InquiryDirectoryAdapter(context)
+    const recordInquiryHarassment = new RecordInquiryHarassment(context, {
+      inquiriesRepository,
+      harassmentRepository,
+      directory,
+      ...references.harassment,
+    })
+    const result = await recordInquiryHarassment.execute({ ...command, key: key.data })
     if (typeof result === "string") inquiryFailure(result)
     return c.json(result)
   },
