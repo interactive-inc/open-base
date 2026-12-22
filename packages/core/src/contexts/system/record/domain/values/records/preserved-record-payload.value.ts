@@ -1,11 +1,11 @@
 import {
-  RECORD_BINARY_MAGIC,
-  RECORD_BINARY_PREFIX_SIZE,
   RECORD_BINARY_HEADER_MAX_SIZE,
+  RECORD_BINARY_MAGIC,
   RECORD_BINARY_MAX_SIZE,
-  RECORD_JSON_MAX_SIZE,
+  RECORD_BINARY_PREFIX_SIZE,
   RECORD_CONTENT_MAX_SIZE,
-} from "@open-base/core/system/attachment/domain/catalogs/records/record-payload-format.catalog"
+  RECORD_JSON_MAX_SIZE,
+} from "@open-base/core/system/attachment/lib/attachments/record-payload-format"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { PreservedRecordContentValue } from "@open-base/core/system/record/domain/values/records/preserved-record-content.value"
 import { z } from "zod"
@@ -20,12 +20,16 @@ const payloadSchema = z
   })
   .strict()
 
+type Props = Readonly<{ source: PreservedRecordSourceValue; content: PreservedRecordContentValue }>
+
 /** 保存形式・取得情報・本文digestを確認し、元のバイト列を復元する。 */
 export class PreservedRecordPayloadValue {
-  private constructor(
-    readonly source: PreservedRecordSourceValue,
-    readonly content: PreservedRecordContentValue,
-  ) {
+  readonly source: PreservedRecordSourceValue
+  readonly content: PreservedRecordContentValue
+  private constructor(props: Props) {
+    this.source = props.source
+    this.content = props.content
+
     Object.freeze(this)
   }
 
@@ -33,7 +37,7 @@ export class PreservedRecordPayloadValue {
     if (bytes.byteLength > RECORD_CONTENT_MAX_SIZE) return new Error("record content too large")
     const content = await PreservedRecordContentValue.create(source, bytes)
     if (content instanceof Error) return content
-    return new PreservedRecordPayloadValue(source, content)
+    return new PreservedRecordPayloadValue({ source, content })
   }
 
   toBinary(): Uint8Array<ArrayBuffer> | Error {
@@ -41,7 +45,7 @@ export class PreservedRecordPayloadValue {
     const header = new TextEncoder().encode(
       JSON.stringify({
         version: 2,
-        source: this.source.props,
+        source: this.source.fields(),
         contentByteLength: content.byteLength,
       }),
     )
@@ -126,7 +130,7 @@ export class PreservedRecordPayloadValue {
   ) {
     const source = PreservedRecordSourceValue.create(input)
     if (source instanceof Error) return source
-    if (!source.matchesSource(expected) || source.props.capturedAt !== expected.props.capturedAt)
+    if (!source.matchesSource(expected) || source.capturedAt !== expected.capturedAt)
       return new Error("preserved record source differs from expected snapshot")
     return this.create(source, bytes)
   }

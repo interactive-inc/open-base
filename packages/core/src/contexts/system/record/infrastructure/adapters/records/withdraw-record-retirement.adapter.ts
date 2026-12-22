@@ -1,18 +1,19 @@
-import { openSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
-import { openCancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/open-cancel-system-procedure"
-import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { RecordRetirementDecisionContext } from "@open-base/core/system/record/configuration/record-retirement-decision-context"
-import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
+import type { Context, SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
+import { OpenCancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/open-cancel-system-procedure"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import type { RecordRetirementDecisionContext } from "@open-base/core/system/record/interface/ports/record-retirement-decision-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { RecordRetirementWithdrawalError } from "@open-base/core/system/record/application/records/errors"
 import { RecordRetirementProposalValue } from "@open-base/core/system/record/domain/values/records/record-retirement-proposal.value"
 
-type Context = Pick<RecordRetirementDecisionContext, "env" | "var" | "source"> &
+type OperationOptions = Pick<RecordRetirementDecisionContext, "env" | "var" | "source"> &
   SystemDatabaseContext
 type Command = Readonly<{
   authentication: SystemReadAuthentication
@@ -26,22 +27,21 @@ export class WithdrawRecordRetirementAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(input: Command) {
+  async execute(options: OperationOptions, input: Command) {
     try {
-      return await this.withdraw(input)
+      return await this.withdraw(options, input)
     } catch (cause) {
       return cause instanceof RecordRetirementWithdrawalError
         ? cause
         : new RecordRetirementWithdrawalError("unavailable", { cause })
     }
   }
-  private async withdraw(input: Command) {
+  private async withdraw(options: OperationOptions, input: Command) {
     const authentication = input.authentication
     if (authentication.machineCredentialId !== null)
       return new RecordRetirementWithdrawalError("forbidden")
-    const at = this.c.var.now()
-    const proof = await prepareSystemReadAuthorization({
-      database: this.c.env.DB,
+    const at = options.var.now()
+    const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
@@ -49,8 +49,7 @@ export class WithdrawRecordRetirementAdapter {
     if (proof === null) return new RecordRetirementWithdrawalError("forbidden")
     const assertions = proof.assertions(at)
     if (assertions instanceof Error) return new RecordRetirementWithdrawalError("forbidden")
-    const reader = openSystemProposals({
-      env: this.c.env,
+    const reader = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.retire"],
     })
     const proposal = await reader.findByNumber(input.number)
@@ -61,15 +60,15 @@ export class WithdrawRecordRetirementAdapter {
     const value = await RecordRetirementProposalValue.restore(JSON.parse(proposal.bodyJson))
     if (
       value instanceof Error ||
-      value.props.digest.toString() !== proposal.digest ||
-      value.props.actorAccountId !== authentication.accountId
+      value.digest.toString() !== proposal.digest ||
+      value.actorAccountId !== authentication.accountId
     )
       return new RecordRetirementWithdrawalError("unavailable")
-    const source = value.props.plan.snapshot
+    const source = verificationPlanFields(value.plan)
     if (
-      source.ownerContext !== this.c.source.ownerContext ||
-      source.id !== this.c.source.planId ||
-      source.sourceNamespace !== this.c.source.sourceNamespace
+      source.ownerContext !== options.source.ownerContext ||
+      source.id !== options.source.planId ||
+      source.sourceNamespace !== options.source.sourceNamespace
     )
       return new RecordRetirementWithdrawalError("not_found")
     if (
@@ -78,7 +77,7 @@ export class WithdrawRecordRetirementAdapter {
       proposal.digest !== input.proposalDigest
     )
       return new RecordRetirementWithdrawalError("conflict")
-    const guard = await prepareSystemCaseReadGuard(this.c, {
+    const guard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proposal.caseId,
       accountId: authentication.accountId,
       at,
@@ -94,7 +93,7 @@ export class WithdrawRecordRetirementAdapter {
     )
       return new RecordRetirementWithdrawalError("conflict")
 
-    const audit = createAuditEvent({
+    const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemRecordRetirementWithdrawn,
       targetType: "system:case",
@@ -112,13 +111,12 @@ export class WithdrawRecordRetirementAdapter {
       occurredAt: at,
     })
     if (audit instanceof Error) return new RecordRetirementWithdrawalError("unavailable")
-    const cancelled = await openCancelSystemProcedure(
-      openSystemWorkflow({
-        env: this.c.env,
+    const cancelled = await new OpenCancelSystemProcedure(this.c, {
+      writer: new OpenSystemWorkflow(this.c).withGuards({
         cancelGuards: [...assertions, guard(at)],
-        cancelEffects: openAuditWriter(this.c).prepareAppend(audit),
+        cancelEffects: new OpenAuditWriter(this.c).prepareAppend(audit),
       }),
-    ).run({
+    }).execute({
       number: proposal.number,
       createdByAccountId: authentication.accountId,
       cancelledAt: at,

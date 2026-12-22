@@ -1,16 +1,17 @@
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
-import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { RecordProcedureDecisionContext } from "@open-base/core/system/record/configuration/record-procedure-decision-context"
-import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
+import type { Context, SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import type { RecordProcedureDecisionContext } from "@open-base/core/system/record/interface/ports/record-procedure-decision-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { RecordRetirementReviewError } from "@open-base/core/system/record/application/records/errors"
 import { RecordRetirementProposalValue } from "@open-base/core/system/record/domain/values/records/record-retirement-proposal.value"
 
-type Context = RecordProcedureDecisionContext &
+type OperationOptions = RecordProcedureDecisionContext &
   SystemDatabaseContext &
   Readonly<{
     source: Readonly<{ planId: string; sourceNamespace: string; ownerContext: string }>
@@ -23,33 +24,31 @@ export class ReviewRecordRetirementAdapter {
     Object.freeze(this)
   }
 
-  async execute(input: Command) {
+  async execute(options: OperationOptions, input: Command) {
     try {
-      return await this.review(input)
+      return await this.review(options, input)
     } catch (cause) {
       return new RecordRetirementReviewError("unavailable", { cause })
     }
   }
 
-  private async review(input: Command) {
+  private async review(options: OperationOptions, input: Command) {
     if (!Number.isSafeInteger(input.number) || input.number < 1)
       return new RecordRetirementReviewError("invalid")
-    if (!/^\S{1,255}$/.test(this.c.source.sourceNamespace))
+    if (!/^\S{1,255}$/.test(options.source.sourceNamespace))
       return new RecordRetirementReviewError("unavailable")
     const authentication = input.authentication
     if (authentication.machineCredentialId !== null)
       return new RecordRetirementReviewError("forbidden")
-    const at = this.c.var.now()
-    const proof = await prepareSystemReadAuthorization({
-      database: this.c.env.DB,
+    const at = options.var.now()
+    const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
     if (proof instanceof Error) return new RecordRetirementReviewError("unavailable")
     if (proof === null || !proof.permissionKeys.has("system:procedure:read"))
       return new RecordRetirementReviewError("forbidden")
-    const query = openSystemProposals({
-      env: this.c.env,
+    const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.retire"],
     })
     const proposal = await query.findByNumber(input.number)
@@ -58,15 +57,15 @@ export class ReviewRecordRetirementAdapter {
     const value = await RecordRetirementProposalValue.restore(JSON.parse(proposal.bodyJson))
     if (
       value instanceof Error ||
-      value.props.digest.toString() !== proposal.digest ||
-      value.props.actorAccountId !== proposal.createdByAccountId
+      value.digest.toString() !== proposal.digest ||
+      value.actorAccountId !== proposal.createdByAccountId
     )
       return new RecordRetirementReviewError("unavailable")
-    const plan = value.props.plan.snapshot
+    const plan = verificationPlanFields(value.plan)
     if (
-      plan.id !== this.c.source.planId ||
-      plan.ownerContext !== this.c.source.ownerContext ||
-      plan.sourceNamespace !== this.c.source.sourceNamespace
+      plan.id !== options.source.planId ||
+      plan.ownerContext !== options.source.ownerContext ||
+      plan.sourceNamespace !== options.source.sourceNamespace
     )
       return new RecordRetirementReviewError("not_found")
     if (
@@ -75,7 +74,7 @@ export class ReviewRecordRetirementAdapter {
       proposal.currentTaskRound === null
     )
       return new RecordRetirementReviewError("conflict")
-    const caseGuard = await prepareSystemCaseReadGuard(this.c, {
+    const caseGuard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proposal.caseId,
       accountId: authentication.accountId,
       at,
@@ -98,7 +97,7 @@ export class ReviewRecordRetirementAdapter {
       task_key: proposal.currentTaskKey,
       task_round: proposal.currentTaskRound,
     }
-    const decision = await this.c.prepareDecision({
+    const decision = await options.prepareDecision({
       proposal,
       decisionTarget: {
         proposalVersion: target.proposal_version,
@@ -122,10 +121,10 @@ export class ReviewRecordRetirementAdapter {
       decision.action !== "approve"
     )
       return new RecordRetirementReviewError("conflict")
-    const now = this.c.var.now()
+    const now = options.var.now()
     const technical = proof.assertions(now)
     if (technical instanceof Error) return new RecordRetirementReviewError("forbidden")
-    const audit = createAuditEvent({
+    const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemProposalReviewRead,
       targetType: "system:proposal",
@@ -139,13 +138,13 @@ export class ReviewRecordRetirementAdapter {
         number: proposal.number,
         digest: proposal.digest,
         plan_id: plan.id,
-        plan_digest: value.props.plan.digest,
+        plan_digest: value.plan.digest,
       }),
       occurredAt: now,
     })
     if (audit instanceof Error) return new RecordRetirementReviewError("unavailable")
     const guards = [...technical, ...decision.guards, caseGuard(now)]
-    const recorded = await openAuditWriter(this.c).append(audit, guards, guards)
+    const recorded = await new OpenAuditWriter(this.c).append(audit, guards, guards)
     if (recorded instanceof Error) return new RecordRetirementReviewError("conflict")
     return {
       number: proposal.number,

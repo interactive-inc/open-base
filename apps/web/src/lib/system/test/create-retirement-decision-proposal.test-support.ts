@@ -37,8 +37,8 @@ export async function createRetirementDecisionProposal() {
     auditEventId: crypto.randomUUID(),
     capability: { revision: 1, recordKinds: ["record", "attachment"] },
     coverage: pages.map((page) => ({
-      recordKind: page.snapshot.recordKind,
-      terminalPageId: page.snapshot.id,
+      recordKind: page.recordKind,
+      terminalPageId: page.id,
       terminalDigest: page.digest,
       pageCount: 1,
       recordCount: 0,
@@ -51,10 +51,10 @@ export async function createRetirementDecisionProposal() {
     const receipt = await RecordRetirementVerificationReceiptEntity.create(
       {
         id: crypto.randomUUID(),
-        planId: plan.snapshot.id,
+        planId: plan.id,
         planDigest: plan.digest,
         ordinal: receipts.length + 1,
-        coveragePageId: page.snapshot.id,
+        coveragePageId: page.id,
         coveragePageDigest: page.digest,
         previousReceiptDigest: previous?.digest ?? null,
         storageKeys: [],

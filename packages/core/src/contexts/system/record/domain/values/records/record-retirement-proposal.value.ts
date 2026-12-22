@@ -1,3 +1,5 @@
+import { verificationReceiptFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-receipt-fields"
+import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
 import { z } from "zod"
 import { RecordRetirementVerificationPlanEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-plan.entity"
 import { RecordRetirementVerificationReceiptEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-receipt.entity"
@@ -25,7 +27,20 @@ type Props = Readonly<{
 
 /** 撤去対象と検査終端を人の判断対象に固定する。承認、現在の保全条件、撤去実行は別途検査する。 */
 export class RecordRetirementProposalValue {
-  private constructor(readonly props: Props) {
+  readonly canonical
+  readonly digest
+  readonly plan
+  readonly terminalReceipt
+  readonly actorAccountId
+  readonly reason
+
+  private constructor(props: Props) {
+    this.canonical = props.canonical
+    this.digest = props.digest
+    this.plan = props.plan
+    this.terminalReceipt = props.terminalReceipt
+    this.actorAccountId = props.actorAccountId
+    this.reason = props.reason
     Object.freeze(this)
   }
 
@@ -41,15 +56,15 @@ export class RecordRetirementProposalValue {
     const receipt = input.terminalReceipt
     const target = plan.target(plan.totalPages)
     if (target instanceof Error) return target
-    const terminal = plan.snapshot.coverage.at(-1)
+    const terminal = plan.coverage.at(-1)
     if (
       terminal === undefined ||
-      receipt.snapshot.planId !== plan.snapshot.id ||
-      receipt.snapshot.planDigest !== plan.digest ||
-      receipt.snapshot.ordinal !== plan.totalPages ||
-      receipt.snapshot.coveragePageId !== terminal.terminalPageId ||
-      receipt.snapshot.coveragePageDigest !== terminal.terminalDigest ||
-      Date.parse(receipt.snapshot.checkedAt) < Date.parse(plan.snapshot.createdAt)
+      receipt.planId !== plan.id ||
+      receipt.planDigest !== plan.digest ||
+      receipt.ordinal !== plan.totalPages ||
+      receipt.coveragePageId !== terminal.terminalPageId ||
+      receipt.coveragePageDigest !== terminal.terminalDigest ||
+      Date.parse(receipt.checkedAt) < Date.parse(plan.createdAt)
     )
       return new Error("retirement proposal does not reference the plan terminal receipt")
     const parsed = intentSchema.safeParse({
@@ -57,9 +72,9 @@ export class RecordRetirementProposalValue {
       operation: "system.record.retire",
       actorAccountId: input.actorAccountId,
       reason: input.reason,
-      plan: plan.snapshot,
+      plan: verificationPlanFields(plan),
       planDigest: plan.digest,
-      terminalReceipt: receipt.snapshot,
+      terminalReceipt: verificationReceiptFields(receipt),
       terminalReceiptDigest: receipt.digest,
     })
     if (!parsed.success) return parsed.error
@@ -84,12 +99,12 @@ export class RecordRetirementProposalValue {
     return Object.freeze({
       version: 1,
       operation: "system.record.retire",
-      actorAccountId: this.props.actorAccountId,
-      reason: this.props.reason,
-      plan: this.props.plan.snapshot,
-      planDigest: this.props.plan.digest,
-      terminalReceipt: this.props.terminalReceipt.snapshot,
-      terminalReceiptDigest: this.props.terminalReceipt.digest,
+      actorAccountId: this.actorAccountId,
+      reason: this.reason,
+      plan: verificationPlanFields(this.plan),
+      planDigest: this.plan.digest,
+      terminalReceipt: verificationReceiptFields(this.terminalReceipt),
+      terminalReceiptDigest: this.terminalReceipt.digest,
     })
   }
 

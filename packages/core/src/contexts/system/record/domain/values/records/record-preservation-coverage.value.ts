@@ -1,8 +1,13 @@
 import type { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 
+type Props = Readonly<{ recordCount: number }>
+
 /** 確認した原記録の集合と保全先の集合を、順序に依存せず一対一で照合する。 */
 export class RecordPreservationCoverageValue {
-  private constructor(readonly recordCount: number) {
+  readonly recordCount: number
+  private constructor(props: Props) {
+    this.recordCount = props.recordCount
+
     Object.freeze(this)
   }
 
@@ -23,7 +28,7 @@ export class RecordPreservationCoverageValue {
         return new Error("preserved record is missing or differs from source snapshot")
       }
     }
-    return new RecordPreservationCoverageValue(originals.size)
+    return new RecordPreservationCoverageValue({ recordCount: originals.size })
   }
 
   private static index(
@@ -32,11 +37,11 @@ export class RecordPreservationCoverageValue {
     const indexed = new Map<string, PreservedRecordSourceValue>()
     for (const record of records) {
       const identity = JSON.stringify([
-        record.props.sourceNamespace,
-        record.props.ownerContext,
-        record.props.recordKind,
-        record.props.recordId,
-        record.props.sourceRevision,
+        record.sourceNamespace,
+        record.ownerContext,
+        record.recordKind,
+        record.recordId,
+        record.sourceRevision,
       ])
       if (indexed.has(identity)) return new Error("duplicate source record identity")
       indexed.set(identity, record)

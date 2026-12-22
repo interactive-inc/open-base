@@ -73,6 +73,6 @@ test("矛盾する期間・重複設定を拒否し、作成後の入力変更�
   mutableGrant.purposes.push("other-purpose")
   expect(policy.permits({ ...request, action: "export" })).toBe(false)
   expect(policy.permits({ ...request, purpose: "other-purpose" })).toBe(false)
-  expect(Object.isFrozen(policy.snapshot.grants)).toBe(true)
-  expect(Object.isFrozen(policy.snapshot.grants[0]?.actions)).toBe(true)
+  expect(Object.isFrozen(policy.grants)).toBe(true)
+  expect(Object.isFrozen(policy.grants[0]?.actions)).toBe(true)
 })

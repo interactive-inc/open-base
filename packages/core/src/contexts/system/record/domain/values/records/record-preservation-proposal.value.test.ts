@@ -103,7 +103,7 @@ test("approval digest binds source, preservation and disclosure intent", async (
   ]) {
     const different = await proposal(changed)
     if (different instanceof Error) throw different
-    expect(different.props.digest.equals(original.props.digest)).toBe(false)
+    expect(different.digest.equals(original.digest)).toBe(false)
   }
 })
 
@@ -115,8 +115,8 @@ test("execution-generated audit IDs and finalization time do not change approval
     hold: { ...hold, createdAt: later, auditEventId: crypto.randomUUID() },
   })
   if (original instanceof Error || executed instanceof Error) throw new Error("missing proposal")
-  expect(executed.props.digest.equals(original.props.digest)).toBe(true)
-  expect(JSON.parse(original.props.canonical.toString()).source.sourceRevision).toBeNull()
+  expect(executed.digest.equals(original.digest)).toBe(true)
+  expect(JSON.parse(original.canonical.toString()).source.sourceRevision).toBeNull()
 })
 
 test("proposal rejects disclosure that is not published by finalization", async () => {
@@ -126,10 +126,10 @@ test("proposal rejects disclosure that is not published by finalization", async 
 test("approved intent restores without fabricated execution metadata and rejects unexpected authority fields", async () => {
   const original = await proposal()
   if (original instanceof Error) throw original
-  const body = JSON.parse(original.props.canonical.toString())
+  const body = JSON.parse(original.canonical.toString())
   const restored = await RecordPreservationProposalValue.restore(body)
   if (restored instanceof Error) throw restored
-  expect(restored.props.digest.equals(original.props.digest)).toBe(true)
+  expect(restored.digest.equals(original.digest)).toBe(true)
   for (const invalid of [
     { ...body, auditEventId: crypto.randomUUID() },
     { ...body, finalizedAt: input.finalizedAt },
@@ -165,39 +165,53 @@ test("execution derives fresh audit metadata while preserving approved intent an
   const original = await proposal()
   if (original instanceof Error) throw original
   const at = new Date(input.finalizedAt)
-  const command = original.toFinalization({ actorAccountId: input.actorAccountId, at })
+  const command = original.toFinalization({
+    uuid: () => crypto.randomUUID(),
+    actorAccountId: input.actorAccountId,
+    at,
+  })
   const retry = original.toFinalization({
+    uuid: () => crypto.randomUUID(),
     actorAccountId: input.actorAccountId,
     at: new Date(at.getTime() + 1000),
   })
   if (command instanceof Error || retry instanceof Error) throw new Error("missing finalization")
-  expect(command.record.snapshot.finalizedAt).toBe(at.toISOString())
-  expect(command.record.snapshot.source).toEqual(input.source)
+  expect(command.record.finalizedAt).toBe(at.toISOString())
+  expect(command.record.source.fields()).toEqual(input.source)
   expect(
     new Set([
-      command.record.snapshot.auditEventId,
-      command.disclosure.snapshot.auditEventId,
-      command.preservation.snapshot.auditEventId,
-      retry.record.snapshot.auditEventId,
+      command.record.auditEventId,
+      command.disclosure.auditEventId,
+      command.preservation.auditEventId,
+      retry.record.auditEventId,
     ]).size,
   ).toBe(4)
   const reconstructed = await RecordPreservationProposalValue.create(retry)
   if (reconstructed instanceof Error) throw reconstructed
-  expect(reconstructed.props.digest.equals(original.props.digest)).toBe(true)
+  expect(reconstructed.digest.equals(original.digest)).toBe(true)
   expect(
-    original.toFinalization({ actorAccountId: "13174c44-fe69-4065-9e59-6319c84a1f8a", at }),
-  ).toBeInstanceOf(Error)
-  expect(
-    original.toFinalization({ actorAccountId: input.actorAccountId, at: new Date("invalid") }),
+    original.toFinalization({
+      uuid: () => crypto.randomUUID(),
+      actorAccountId: "13174c44-fe69-4065-9e59-6319c84a1f8a",
+      at,
+    }),
   ).toBeInstanceOf(Error)
   expect(
     original.toFinalization({
+      uuid: () => crypto.randomUUID(),
+      actorAccountId: input.actorAccountId,
+      at: new Date("invalid"),
+    }),
+  ).toBeInstanceOf(Error)
+  expect(
+    original.toFinalization({
+      uuid: () => crypto.randomUUID(),
       actorAccountId: input.actorAccountId,
       at: new Date(Date.parse(input.source.capturedAt) - 1),
     }),
   ).toBeInstanceOf(Error)
   const retention = await RecordPreservationProposalValue.restore({
-    ...JSON.parse(original.props.canonical.toString()),
+    ...JSON.parse(original.canonical.toString()),
     preservation: {
       id: hold.id,
       kind: "retention",
@@ -208,6 +222,7 @@ test("execution derives fresh audit metadata while preserving approved intent an
   if (retention instanceof Error) throw retention
   expect(
     retention.toFinalization({
+      uuid: () => crypto.randomUUID(),
       actorAccountId: input.actorAccountId,
       at: new Date("2026-09-14T00:00:00.000Z"),
     }),
@@ -237,7 +252,7 @@ test("request composition pins server source, storage and actor without acceptin
   }
   const composed = await RecordPreservationProposalValue.fromRequest(trusted)
   if (composed instanceof Error) throw composed
-  expect(composed.props.digest.equals(original.props.digest)).toBe(true)
+  expect(composed.digest.equals(original.digest)).toBe(true)
   expect(composed.matchesRequest(request)).toBe(true)
   expect(composed.matchesRequest({ ...request, reason: ` ${request.reason} ` })).toBe(true)
   expect(composed.matchesRequest({ ...request, reason: "Different purpose" })).toBe(false)
@@ -272,7 +287,7 @@ test("request composition pins server source, storage and actor without acceptin
   expect(composed.matchesRequest(null)).toBe(false)
   const replay = await RecordPreservationProposalValue.fromRequest(trusted)
   if (replay instanceof Error) throw replay
-  expect(replay.props.canonical.toString()).toBe(composed.props.canonical.toString())
+  expect(replay.canonical.toString()).toBe(composed.canonical.toString())
   for (const injected of [
     { actorAccountId: "b9a2c0c4-a088-4df7-8cf4-59447b86c1cf" },
     { source: { ...input.source, contentDigest: "c".repeat(64) } },
@@ -301,15 +316,19 @@ test("executed retention replay identity does not require a fresh finalization t
   })
   if (original instanceof Error) throw original
   const restored = await RecordPreservationProposalValue.restore(
-    JSON.parse(original.props.canonical.toString()),
+    JSON.parse(original.canonical.toString()),
   )
   if (restored instanceof Error) throw restored
   for (const at of ["2026-09-14T00:00:00.000Z", "2026-09-15T00:00:00.000Z"]) {
     expect(
-      restored.toFinalization({ actorAccountId: input.actorAccountId, at: new Date(at) }),
+      restored.toFinalization({
+        uuid: () => crypto.randomUUID(),
+        actorAccountId: input.actorAccountId,
+        at: new Date(at),
+      }),
     ).toBeInstanceOf(Error)
-    expect(restored.props.recordId).toBe(input.id)
-    expect(restored.props.actorAccountId).toBe(input.actorAccountId)
-    expect(restored.props.digest.equals(original.props.digest)).toBe(true)
+    expect(restored.recordId).toBe(input.id)
+    expect(restored.actorAccountId).toBe(input.actorAccountId)
+    expect(restored.digest.equals(original.digest)).toBe(true)
   }
 })

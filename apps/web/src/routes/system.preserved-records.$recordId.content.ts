@@ -1,13 +1,14 @@
+import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
+import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
 import { AttachmentRecordContentValue } from "@open-base/core/system/record/domain/values/records/attachment-record-content.value"
-import { ATTACHMENT_RECORD_FORMAT_ID } from "@open-base/core/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
+import { ATTACHMENT_RECORD_FORMAT_ID } from "@open-base/core/system/attachment/lib/attachments/attachment-record-format"
 import { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { preparePreservedRecordReadAuthorization } from "@/lib/system/authorization/prepare-preserved-record-read-authorization"
-import { DisclosePreservedRecordContent } from "@open-base/core/system/record/application/records/disclose-preserved-record-content"
+import { DisclosePreservedRecordContent } from "@open-base/core/system/record/interface/queries/disclose-preserved-record-content"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
 import {
   SystemForbiddenError,
@@ -37,7 +38,8 @@ export const GET = systemFactory.createHandlers(
     const authentication = context.var.bearerReadAuthentication
     if (authentication === undefined) throw new SystemForbiddenError()
     const query = context.req.valid("query")
-    const proof = await preparePreservedRecordReadAuthorization(context, {
+    const recordAuthorization = new PreservedRecordAuthorizationAdapter(context)
+    const proof = await recordAuthorization.authorize({
       authentication,
       action: query.action,
       at: context.var.now(),
@@ -48,17 +50,21 @@ export const GET = systemFactory.createHandlers(
     if (assertions instanceof Error) throw new SystemPreservedRecordUnavailableError()
     const first = assertions.at(0)
     if (first === undefined) throw new SystemPreservedRecordUnavailableError()
-    const persistence = new DisclosePreservedRecordPersistenceAdapter({
-      env: context.env,
+    const disclosePreservedRecordPersistenceAdapter = new DisclosePreservedRecordPersistenceAdapter(
+      context,
+    )
+    const persistence = disclosePreservedRecordPersistenceAdapter.withAuthorization({
       assertions: [first, ...assertions.slice(1)],
     })
-    const content = await new DisclosePreservedRecordContent({
-      env: context.env,
-      var: context.var,
-      accountId: authentication.accountId,
-      now: () => context.var.now(),
+    const verifier = new VerifyPreservedRecordContentAdapter(context)
+    const disclosePreservedRecordContent = new DisclosePreservedRecordContent(
+      context,
       persistence,
-    }).execute({
+      verifier,
+      context.env,
+    )
+    const content = await disclosePreservedRecordContent.execute({
+      accountId: authentication.accountId,
       recordId: context.req.valid("param").recordId,
       action: query.action,
       purpose: query.purpose,

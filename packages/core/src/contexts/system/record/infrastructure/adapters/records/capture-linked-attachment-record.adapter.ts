@@ -1,18 +1,19 @@
-import { openVerifyAttachmentContent } from "@open-base/core/system/attachment/interface/operations/open-verify-attachment-content"
-import { prepareAttachmentContentReadGuard } from "@open-base/core/system/attachment/interface/operations/prepare-attachment-content-read-guard"
-import { openAttachmentLookup } from "@open-base/core/system/attachment/interface/operations/open-attachment-lookup"
 import type {
+  Context,
   SystemD1Context,
   SystemDatabaseContext,
 } from "@open-base/core/lib/database/execution-context"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import { OpenVerifyAttachmentContent } from "@open-base/core/system/attachment/interface/operations/open-verify-attachment-content"
+import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
+import { OpenAttachmentLookup } from "@open-base/core/system/attachment/interface/operations/open-attachment-lookup"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import { AttachmentRecordContentValue } from "@open-base/core/system/record/domain/values/records/attachment-record-content.value"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { PreservedRecordContentValue } from "@open-base/core/system/record/domain/values/records/preserved-record-content.value"
-import { ATTACHMENT_RECORD_FORMAT_ID } from "@open-base/core/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
+import { ATTACHMENT_RECORD_FORMAT_ID } from "@open-base/core/system/attachment/lib/attachments/attachment-record-format"
 import { z } from "zod"
 
-type Context = SystemD1Context &
+type OperationOptions = SystemD1Context &
   SystemDatabaseContext &
   SystemAttachmentStorageContext &
   Readonly<{
@@ -26,7 +27,11 @@ export class CaptureLinkedAttachmentRecordAdapter {
     Object.freeze(this)
   }
 
-  async prepare(input: unknown) {
+  forOperation(options: OperationOptions) {
+    return Object.freeze({ prepare: this.prepare.bind(this, options) })
+  }
+
+  async prepare(options: OperationOptions, input: unknown) {
     const parsed = z
       .strictObject({
         attachmentId: z.string().min(1).max(64),
@@ -36,14 +41,15 @@ export class CaptureLinkedAttachmentRecordAdapter {
       })
       .safeParse(input)
     if (!parsed.success) return parsed.error
-    if (this.c.assertions.length === 0) return new Error("attachment source authorization required")
+    if (options.assertions.length === 0)
+      return new Error("attachment source authorization required")
     try {
-      const initial = await this.c.env.DB.batch([...this.c.assertions])
-      if (initial.length !== this.c.assertions.length || initial.some((result) => !result.success))
+      const initial = await this.c.env.DB.batch([...options.assertions])
+      if (initial.length !== options.assertions.length || initial.some((result) => !result.success))
         return new Error("attachment source authorization unavailable")
-      const row = await openAttachmentLookup(this.c).findById(parsed.data.attachmentId)
+      const row = await new OpenAttachmentLookup(this.c).findById(parsed.data.attachmentId)
       if (row instanceof Error) return row
-      const capturedAt = this.c.now()
+      const capturedAt = options.now()
       if (
         row === null ||
         row.linkedAt === null ||
@@ -51,7 +57,9 @@ export class CaptureLinkedAttachmentRecordAdapter {
         row.linkedAt > capturedAt
       )
         return new Error("linked attachment source unavailable")
-      const bytes = await openVerifyAttachmentContent(this.c).execute(row, "linked")
+      const bytes = await new OpenVerifyAttachmentContent(this.c)
+        .forStorage(options)
+        .execute(row, "linked")
       if (bytes instanceof Error) return bytes
       const attachment = await AttachmentRecordContentValue.create(
         {
@@ -88,8 +96,8 @@ export class CaptureLinkedAttachmentRecordAdapter {
       const content = await PreservedRecordContentValue.create(source, encoded)
       if (content instanceof Error) return content
       const assertions = [
-        ...this.c.assertions,
-        prepareAttachmentContentReadGuard(this.c, row, capturedAt),
+        ...options.assertions,
+        new RequireAttachmentContent(this.c).prepare(row, capturedAt),
       ]
       const verified = await this.c.env.DB.batch(assertions)
       if (verified.length !== assertions.length || verified.some((result) => !result.success))

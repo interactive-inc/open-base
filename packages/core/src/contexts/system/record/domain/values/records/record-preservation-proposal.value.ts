@@ -1,11 +1,12 @@
+import { preservedRecordFields } from "@open-base/core/system/record/lib/preservation/preserved-record-fields"
 import {
-  restoreAttachmentPreservationSnapshot,
   type AttachmentPreservationSnapshot,
-} from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
+  restoreAttachmentPreservationSnapshot,
+} from "@open-base/core/system/attachment/lib/attachments/attachment-preservation-snapshot"
 import {
   recordPreservationIntentSchema,
   recordPreservationRequestSchema,
-} from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
+} from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
 import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
@@ -21,7 +22,16 @@ type Props = Readonly<{
 
 /** 承認対象の原記録・保持条件・開示先を固定し、実行時の監査IDや確定日時から分離する。 */
 export class RecordPreservationProposalValue {
-  private constructor(readonly props: Props) {
+  readonly canonical
+  readonly digest
+  readonly recordId
+  readonly actorAccountId
+
+  private constructor(props: Props) {
+    this.canonical = props.canonical
+    this.digest = props.digest
+    this.recordId = props.recordId
+    this.actorAccountId = props.actorAccountId
     Object.freeze(this)
   }
 
@@ -45,7 +55,7 @@ export class RecordPreservationProposalValue {
       version: 1,
       operation: "system.record.preserve",
       recordId: input.recordId,
-      source: input.source.props,
+      source: input.source.fields(),
       actorAccountId: input.actorAccountId,
       attachmentId: input.attachmentId,
       attachmentDigest: input.attachmentDigest,
@@ -60,9 +70,7 @@ export class RecordPreservationProposalValue {
   matchesRequest(request: unknown): boolean {
     const parsed = recordPreservationRequestSchema.safeParse(request)
     if (!parsed.success) return false
-    const intent = recordPreservationIntentSchema.safeParse(
-      JSON.parse(this.props.canonical.toString()),
-    )
+    const intent = recordPreservationIntentSchema.safeParse(JSON.parse(this.canonical.toString()))
     if (!intent.success) return false
     const expected = CanonicalSystemJsonValue.create({
       reason: intent.data.reason,
@@ -84,9 +92,9 @@ export class RecordPreservationProposalValue {
       preservation: AttachmentPreservationSnapshot
     }>,
   ): Promise<RecordPreservationProposalValue | Error> {
-    const record = input.record.snapshot
-    const disclosure = input.disclosure.snapshot
-    const preservation = input.preservation.snapshot
+    const record = preservedRecordFields(input.record)
+    const disclosure = input.disclosure
+    const preservation = input.preservation
     if (
       !input.record.matchesPreservation(input.preservation) ||
       disclosure.recordId !== record.id ||
@@ -132,10 +140,10 @@ export class RecordPreservationProposalValue {
       (retention.kind === "hold" && retention.retainUntil !== null) ||
       (retention.kind === "retention" &&
         (retention.retainUntil === null ||
-          Date.parse(retention.retainUntil) <= Date.parse(source.props.capturedAt)))
+          Date.parse(retention.retainUntil) <= Date.parse(source.capturedAt)))
     )
       return new Error("invalid preservation intent period")
-    const canonical = CanonicalSystemJsonValue.create({ ...parsed.data, source: source.props })
+    const canonical = CanonicalSystemJsonValue.create({ ...parsed.data, source: source.fields() })
     if (canonical instanceof Error) return canonical
     const digest = await ProposalDigestValue.create(canonical)
     if (digest instanceof Error) return digest
@@ -149,7 +157,7 @@ export class RecordPreservationProposalValue {
     )
   }
   /** 検証済みの提案から保存内容を組み立てる。承認資格と実行許可は別途検査する。 */
-  toFinalization(input: Readonly<{ actorAccountId: string; at: Date }>):
+  toFinalization(input: Readonly<{ actorAccountId: string; at: Date; uuid: () => string }>):
     | Readonly<{
         record: PreservedRecordEntity
         disclosure: PreservedRecordDisclosurePolicyEntity
@@ -157,9 +165,7 @@ export class RecordPreservationProposalValue {
       }>
     | Error {
     if (!Number.isSafeInteger(input.at.getTime())) return new Error("invalid record execution time")
-    const parsed = recordPreservationIntentSchema.safeParse(
-      JSON.parse(this.props.canonical.toString()),
-    )
+    const parsed = recordPreservationIntentSchema.safeParse(JSON.parse(this.canonical.toString()))
     if (!parsed.success) return parsed.error
     const intent = parsed.data
     if (intent.actorAccountId !== input.actorAccountId)
@@ -177,7 +183,7 @@ export class RecordPreservationProposalValue {
       actorAccountId: input.actorAccountId,
       finalizedAt: at,
       reason: intent.reason,
-      auditEventId: crypto.randomUUID(),
+      auditEventId: input.uuid(),
     })
     if (record instanceof Error) return record
     const preservation = restoreAttachmentPreservationSnapshot({
@@ -186,7 +192,7 @@ export class RecordPreservationProposalValue {
       sha256: intent.attachmentDigest,
       actorAccountId: input.actorAccountId,
       createdAt: at,
-      auditEventId: crypto.randomUUID(),
+      auditEventId: input.uuid(),
       revision: 1,
       release: null,
     })
@@ -197,7 +203,7 @@ export class RecordPreservationProposalValue {
       status: "active",
       actorAccountId: input.actorAccountId,
       publishedAt: at,
-      auditEventId: crypto.randomUUID(),
+      auditEventId: input.uuid(),
     })
     if (disclosure instanceof Error) return disclosure
     return Object.freeze({ record, disclosure, preservation })

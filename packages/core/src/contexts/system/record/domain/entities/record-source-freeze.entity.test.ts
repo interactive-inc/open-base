@@ -23,13 +23,13 @@ const release = {
 test("停止の解除は元の世代を復活させず、開始と解除の主体・理由を保つ", () => {
   const frozen = RecordSourceFreezeEntity.create(initial)
   if (frozen instanceof Error) throw frozen
-  const released = frozen.release(release)
+  const released = frozen.lift(release)
   if (released instanceof Error) throw released
   expect(frozen.matchesActiveGeneration(initial)).toBe(true)
   expect(released.matchesActiveGeneration(initial)).toBe(false)
-  expect(released.snapshot).toEqual({ ...initial, revision: 2, release })
-  expect(frozen.snapshot.release).toBeNull()
-  expect(released.release(release)).toBeInstanceOf(Error)
+  expect(released).toEqual({ ...initial, revision: 2, release })
+  expect(frozen.release).toBeNull()
+  expect(released.lift(release)).toBeInstanceOf(Error)
 })
 
 test("別の世代・保存元・所有業務では停止中の同じ記録集合と扱わない", () => {

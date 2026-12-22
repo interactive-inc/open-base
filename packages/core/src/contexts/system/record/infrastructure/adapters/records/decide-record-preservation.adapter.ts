@@ -1,16 +1,17 @@
-import { decideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
-import { openSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
-import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
-import type { RecordPreservationDecisionContext } from "@open-base/core/system/record/configuration/record-preservation-decision-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { DecideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
+import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import type { RecordPreservationDecisionContext } from "@open-base/core/system/record/interface/ports/record-preservation-decision-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { RecordPreservationDecisionError } from "@open-base/core/system/record/application/records/errors"
 import { VerifyRecordProcedureReplayAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-record-procedure-replay.adapter"
-import { recordPreservationIntentSchema } from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
+import { recordPreservationIntentSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 
-type Context = RecordPreservationDecisionContext
+type OperationOptions = RecordPreservationDecisionContext
 type Command = Readonly<{
   authentication: SystemReadAuthentication
   number: number
@@ -30,20 +31,20 @@ export class DecideRecordPreservationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(input: Command) {
+  async execute(options: OperationOptions, input: Command) {
     try {
-      return await this.decide(input)
+      return await this.decide(options, input)
     } catch (cause) {
       return new RecordPreservationDecisionError("unavailable", { cause })
     }
   }
-  private async decide(input: Command) {
-    const { authentication, action } = input
+  private async decide(options: OperationOptions, input: Command) {
+    const authentication = input.authentication
+    const action = input.action
     if (authentication.machineCredentialId !== null)
       return new RecordPreservationDecisionError("forbidden")
-    const at = this.c.var.now()
-    const proof = await prepareSystemReadAuthorization({
-      database: this.c.env.DB,
+    const at = options.var.now()
+    const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
@@ -51,8 +52,7 @@ export class DecideRecordPreservationAdapter {
     if (proof === null) return new RecordPreservationDecisionError("forbidden")
     const technical = proof.assertions(at)
     if (technical instanceof Error) return new RecordPreservationDecisionError("forbidden")
-    const query = openSystemProposals({
-      env: this.c.env,
+    const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
     const proposal = await query.findByNumber(input.number)
@@ -63,10 +63,10 @@ export class DecideRecordPreservationAdapter {
     const source = PreservedRecordSourceValue.create(intent.data.source)
     if (source instanceof Error) return new RecordPreservationDecisionError("unavailable")
     if (
-      source.props.ownerContext !== this.c.source.ownerContext ||
-      source.props.recordKind !== this.c.source.recordKind ||
-      source.props.recordId !== this.c.source.recordId ||
-      source.props.sourceNamespace !== this.c.source.sourceNamespace
+      source.ownerContext !== options.source.ownerContext ||
+      source.recordKind !== options.source.recordKind ||
+      source.recordId !== options.source.recordId ||
+      source.sourceNamespace !== options.source.sourceNamespace
     )
       return new RecordPreservationDecisionError("not_found")
     const body = input.body
@@ -86,10 +86,10 @@ export class DecideRecordPreservationAdapter {
           attestation.comment === body.comment,
       )
       if (original !== undefined) {
-        const guard = await prepareSystemCaseReadGuard(this.c, {
+        const guard = await new RequireSystemCaseAccess(this.c).prepare({
           caseId: proposal.caseId,
           accountId: authentication.accountId,
-          at: this.c.var.now(),
+          at: options.var.now(),
         })
         if (guard instanceof Error) return new RecordPreservationDecisionError("unavailable")
         const current = await query.findByNumber(proposal.number)
@@ -102,7 +102,7 @@ export class DecideRecordPreservationAdapter {
           current.currentTaskRound !== proposal.currentTaskRound
         )
           return new RecordPreservationDecisionError("conflict")
-        const now = this.c.var.now()
+        const now = options.var.now()
         const assertions = proof.assertions(now)
         if (assertions instanceof Error) return new RecordPreservationDecisionError("forbidden")
         const verified = await new VerifyRecordProcedureReplayAdapter(this.c).execute([
@@ -114,7 +114,7 @@ export class DecideRecordPreservationAdapter {
       }
       if (proposal.status !== "pending") return new RecordPreservationDecisionError("forbidden")
     }
-    const decision = await this.c.prepareDecision({
+    const decision = await options.prepareDecision({
       proposal,
       decisionTarget: {
         proposalVersion: target.proposal_version,
@@ -140,15 +140,14 @@ export class DecideRecordPreservationAdapter {
         : !["reject", "return"].includes(decision.action))
     )
       return new RecordPreservationDecisionError("conflict")
-    const writer = openSystemWorkflow({
-      env: this.c.env,
+    const writer = new OpenSystemWorkflow(this.c).withGuards({
       decisionGuards: [...technical, ...decision.guards],
       approvalGuards: decision.approvalGuards,
     })
     const command = { ...decision, comment: body.comment, decidedAt: at }
     if (!["approve", "reject", "return"].includes(decision.action))
       return new RecordPreservationDecisionError("unavailable")
-    const approved = await decideWorkflowTask(decision.action, writer, command)
+    const approved = await new DecideWorkflowTask(this.c).execute(writer, decision.action, command)
     if (approved instanceof Error) return new RecordPreservationDecisionError("conflict")
     return { status: approved.caseStatus }
   }

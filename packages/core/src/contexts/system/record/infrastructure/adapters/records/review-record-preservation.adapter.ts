@@ -1,22 +1,22 @@
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
-import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { prepareAttachmentContentReadGuard } from "@open-base/core/system/attachment/interface/operations/prepare-attachment-content-read-guard"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { RecordPreservationDecisionContext } from "@open-base/core/system/record/configuration/record-preservation-decision-context"
-import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import type { Context, SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import type { RecordPreservationDecisionContext } from "@open-base/core/system/record/interface/ports/record-preservation-decision-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { RecordPreservationReviewError } from "@open-base/core/system/record/application/records/errors"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
-import { recordPreservationIntentSchema } from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
+import { recordPreservationIntentSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 
-type Context = RecordPreservationDecisionContext &
+type OperationOptions = RecordPreservationDecisionContext &
   SystemDatabaseContext &
   SystemAttachmentStorageContext
 type Command = Readonly<{
@@ -29,22 +29,21 @@ export class ReviewRecordPreservationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(input: Command) {
+  async execute(options: OperationOptions, input: Command) {
     try {
-      return await this.review(input)
+      return await this.review(options, input)
     } catch (cause) {
       return cause instanceof RecordPreservationReviewError
         ? cause
         : new RecordPreservationReviewError("unavailable", { cause })
     }
   }
-  private async review(input: Command) {
+  private async review(options: OperationOptions, input: Command) {
     const authentication = input.authentication
     if (authentication.machineCredentialId !== null)
       return new RecordPreservationReviewError("forbidden")
-    const at = this.c.var.now()
-    const proof = await prepareSystemReadAuthorization({
-      database: this.c.env.DB,
+    const at = options.var.now()
+    const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
@@ -53,14 +52,13 @@ export class ReviewRecordPreservationAdapter {
       throw new RecordPreservationReviewError("forbidden")
     const technical = proof.assertions(at)
     if (technical instanceof Error) throw new RecordPreservationReviewError("forbidden")
-    const query = openSystemProposals({
-      env: this.c.env,
+    const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
     const proposal = await query.findByNumber(input.number)
     if (proposal instanceof Error) throw new RecordPreservationReviewError("unavailable")
     if (proposal === null) throw new RecordPreservationReviewError("not_found")
-    const caseGuard = await prepareSystemCaseReadGuard(this.c, {
+    const caseGuard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proposal.caseId,
       accountId: authentication.accountId,
       at,
@@ -82,10 +80,10 @@ export class ReviewRecordPreservationAdapter {
     const source = PreservedRecordSourceValue.create(intent.data.source)
     if (source instanceof Error) throw new RecordPreservationReviewError("unavailable")
     if (
-      source.props.ownerContext !== this.c.source.ownerContext ||
-      source.props.recordKind !== this.c.source.recordKind ||
-      source.props.recordId !== this.c.source.recordId ||
-      source.props.sourceNamespace !== this.c.source.sourceNamespace
+      source.ownerContext !== options.source.ownerContext ||
+      source.recordKind !== options.source.recordKind ||
+      source.recordId !== options.source.recordId ||
+      source.sourceNamespace !== options.source.sourceNamespace
     )
       throw new RecordPreservationReviewError("not_found")
     if (
@@ -100,7 +98,7 @@ export class ReviewRecordPreservationAdapter {
       task_key: proposal.currentTaskKey,
       task_round: proposal.currentTaskRound,
     }
-    const decision = await this.c.prepareDecision({
+    const decision = await options.prepareDecision({
       proposal,
       decisionTarget: {
         proposalVersion: target.proposal_version,
@@ -127,34 +125,35 @@ export class ReviewRecordPreservationAdapter {
     const prepareOriginal = async () => {
       if (!input.includeOriginal) return null
       const value = await RecordPreservationProposalValue.restore(JSON.parse(proposal.bodyJson))
-      if (value instanceof Error || value.props.digest.toString() !== proposal.digest)
+      if (value instanceof Error || value.digest.toString() !== proposal.digest)
         throw new RecordPreservationReviewError("unavailable")
       const pending = value.toFinalization({
+        uuid: this.c.var.uuid,
         actorAccountId: proposal.createdByAccountId,
         at: proposal.createdAt,
       })
       if (pending instanceof Error) throw new RecordPreservationReviewError("unavailable")
       const verified = await new VerifyPreservedRecordContentAdapter(this.c).execute(
+        options,
         pending.record,
         "pending",
       )
       if (verified instanceof Error) throw new RecordPreservationReviewError("unavailable")
       return {
-        source: verified.payload.source.props,
+        source: verified.payload.source.fields(),
         contentBase64: toBase64(new Uint8Array(verified.payload.content.toBytes())),
-        guard: prepareAttachmentContentReadGuard(
-          this.c,
+        guard: new RequireAttachmentContent(this.c).prepare(
           verified.attachment,
-          this.c.var.now(),
+          options.var.now(),
           "pending",
         ),
       }
     }
     const original = await prepareOriginal()
-    const now = this.c.var.now()
+    const now = options.var.now()
     const assertions = proof.assertions(now)
     if (assertions instanceof Error) throw new RecordPreservationReviewError("forbidden")
-    const audit = createAuditEvent({
+    const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemProposalReviewRead,
       targetType: "system:proposal",
@@ -178,7 +177,7 @@ export class ReviewRecordPreservationAdapter {
       caseGuard(now),
       ...(original === null ? [] : [original.guard]),
     ]
-    const recorded = await openAuditWriter(this.c).append(audit, guards, guards)
+    const recorded = await new OpenAuditWriter(this.c).append(audit, guards, guards)
     if (recorded instanceof Error) throw new RecordPreservationReviewError("conflict")
     return {
       number: proposal.number,

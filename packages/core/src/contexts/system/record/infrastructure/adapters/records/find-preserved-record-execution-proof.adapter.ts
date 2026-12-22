@@ -1,25 +1,25 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { restoreSystemCaseSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-system-case-snapshot.policy"
-import { restoreProposalSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-proposal-snapshot.policy"
-import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { restoreAttachmentPreservationSnapshot } from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { restoreSystemCaseSnapshot } from "@open-base/core/system/workflow/lib/cases/system-case-snapshot"
+import { restoreProposalSnapshot } from "@open-base/core/system/workflow/lib/cases/proposal-snapshot"
+import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
+import { restoreAttachmentPreservationSnapshot } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation-snapshot"
 import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
 import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
 import { PreservedRecordExecutionProofValue } from "@open-base/core/system/record/domain/values/records/preserved-record-execution-proof.value"
 import {
   systemCaseIdSchema,
   systemCaseStatusSchema,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+} from "@open-base/core/system/workflow/lib/cases/system-case"
 import {
   proposalDigestSchema,
   systemCaseReferenceSchema,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { z } from "zod"
 
-type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
+type OperationOptions = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 type Row = Readonly<{
   record_json: string
   disclosure_json: string | null
@@ -57,11 +57,14 @@ export class FindPreservedRecordExecutionProofAdapter {
     Object.freeze(this)
   }
 
-  async find(recordId: string): Promise<PreservedRecordExecutionProofValue | null | Error> {
-    if (this.c.assertions.length === 0) return new Error("record proof authorization is required")
+  async find(
+    options: OperationOptions,
+    recordId: string,
+  ): Promise<PreservedRecordExecutionProofValue | null | Error> {
+    if (options.assertions.length === 0) return new Error("record proof authorization is required")
     try {
       const statements = [
-        ...this.c.assertions,
+        ...options.assertions,
         toD1Statement(
           this.c.env.DB,
           sql`SELECT r.snapshot_json AS record_json,

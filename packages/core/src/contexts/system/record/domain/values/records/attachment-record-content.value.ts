@@ -1,12 +1,12 @@
 import { z } from "zod"
-import { attachmentEvidenceSchema } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-evidence.definition"
-import { ATTACHMENT_MAX_BYTE_SIZE } from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
+import { attachmentEvidenceSchema } from "@open-base/core/system/attachment/lib/attachments/attachment-evidence"
+import { ATTACHMENT_MAX_BYTE_SIZE } from "@open-base/core/system/attachment/lib/attachments/attachment-content-constants"
 import {
-  ATTACHMENT_RECORD_MAGIC,
-  ATTACHMENT_RECORD_PREFIX_SIZE,
   ATTACHMENT_RECORD_HEADER_MAX_SIZE,
+  ATTACHMENT_RECORD_MAGIC,
   ATTACHMENT_RECORD_MAX_SIZE,
-} from "@open-base/core/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
+  ATTACHMENT_RECORD_PREFIX_SIZE,
+} from "@open-base/core/system/attachment/lib/attachments/attachment-record-format"
 
 const metadataSchema = attachmentEvidenceSchema
   .extend({
@@ -22,15 +22,17 @@ const metadataSchema = attachmentEvidenceSchema
 const headerSchema = z.strictObject({ version: z.literal(1), attachment: metadataSchema })
 type Metadata = z.output<typeof metadataSchema>
 
+type Props = Readonly<{ metadata: Readonly<Metadata>; content: Uint8Array<ArrayBuffer> }>
+
 /** 元添付の識別・名前・形式・所有者・日時と全バイトを、一つの保全本文へ固定する。 */
 export class AttachmentRecordContentValue {
   readonly #content: Uint8Array<ArrayBuffer>
 
-  private constructor(
-    readonly metadata: Readonly<Metadata>,
-    content: Uint8Array<ArrayBuffer>,
-  ) {
-    this.#content = content
+  readonly metadata: Readonly<Metadata>
+  private constructor(props: Props) {
+    this.metadata = props.metadata
+
+    this.#content = props.content
     Object.freeze(this)
   }
 
@@ -53,7 +55,7 @@ export class AttachmentRecordContentValue {
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("")
     if (digest !== metadata.sha256) return new Error("attachment record content differs")
-    return new AttachmentRecordContentValue(Object.freeze(metadata), content)
+    return new AttachmentRecordContentValue({ metadata: Object.freeze(metadata), content })
   }
 
   toBytes(): Uint8Array<ArrayBuffer> | Error {

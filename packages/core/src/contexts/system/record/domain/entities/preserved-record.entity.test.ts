@@ -76,7 +76,7 @@ test("取得前の確定や保持・開示・移管根拠の欠落を拒否す�
     expect(PreservedRecordEntity.create(invalid)).toBeInstanceOf(Error)
   const record = PreservedRecordEntity.create(input)
   if (record instanceof Error) throw record
-  expect(Object.isFrozen(record.snapshot.sourceAuthorizationRef)).toBe(true)
-  expect(record.snapshot.source.sourceRevision).toBeNull()
-  expect(record.snapshot.source.sourceRecordedAt).toBeNull()
+  expect(Object.isFrozen(record.sourceAuthorizationRef)).toBe(true)
+  expect(record.source.sourceRevision).toBeNull()
+  expect(record.source.sourceRecordedAt).toBeNull()
 })

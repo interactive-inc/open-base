@@ -23,11 +23,44 @@ type Props = z.output<typeof sourceSchema>
 
 /** 元記録の識別と来歴を、保全時の取得情報から区別する。 */
 export class PreservedRecordSourceValue {
-  readonly props: Readonly<Props>
+  readonly sourceNamespace
+  readonly ownerContext
+  readonly recordKind
+  readonly formatId
+  readonly formatVersion
+  readonly recordId
+  readonly sourceRevision
+  readonly sourceRecordedAt
+  readonly capturedAt
+  readonly contentDigest
 
   private constructor(props: Props) {
-    this.props = Object.freeze(props)
+    this.sourceNamespace = props.sourceNamespace
+    this.ownerContext = props.ownerContext
+    this.recordKind = props.recordKind
+    this.formatId = props.formatId
+    this.formatVersion = props.formatVersion
+    this.recordId = props.recordId
+    this.sourceRevision = props.sourceRevision
+    this.sourceRecordedAt = props.sourceRecordedAt
+    this.capturedAt = props.capturedAt
+    this.contentDigest = props.contentDigest
     Object.freeze(this)
+  }
+
+  fields(): Readonly<Props> {
+    return Object.freeze({
+      sourceNamespace: this.sourceNamespace,
+      ownerContext: this.ownerContext,
+      recordKind: this.recordKind,
+      formatId: this.formatId,
+      formatVersion: this.formatVersion,
+      recordId: this.recordId,
+      sourceRevision: this.sourceRevision,
+      sourceRecordedAt: this.sourceRecordedAt,
+      capturedAt: this.capturedAt,
+      contentDigest: this.contentDigest,
+    })
   }
 
   static create(input: unknown): PreservedRecordSourceValue | Error {
@@ -48,15 +81,15 @@ export class PreservedRecordSourceValue {
 
   matchesSource(other: PreservedRecordSourceValue): boolean {
     return (
-      this.props.sourceNamespace === other.props.sourceNamespace &&
-      this.props.ownerContext === other.props.ownerContext &&
-      this.props.recordKind === other.props.recordKind &&
-      this.props.formatId === other.props.formatId &&
-      this.props.formatVersion === other.props.formatVersion &&
-      this.props.recordId === other.props.recordId &&
-      this.props.sourceRevision === other.props.sourceRevision &&
-      this.props.sourceRecordedAt === other.props.sourceRecordedAt &&
-      this.props.contentDigest === other.props.contentDigest
+      this.sourceNamespace === other.sourceNamespace &&
+      this.ownerContext === other.ownerContext &&
+      this.recordKind === other.recordKind &&
+      this.formatId === other.formatId &&
+      this.formatVersion === other.formatVersion &&
+      this.recordId === other.recordId &&
+      this.sourceRevision === other.sourceRevision &&
+      this.sourceRecordedAt === other.sourceRecordedAt &&
+      this.contentDigest === other.contentDigest
     )
   }
 }

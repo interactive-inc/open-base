@@ -1,45 +1,70 @@
-import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
-import { recordSourceFreezeCommandSchema } from "@open-base/core/system/record/domain/schemas/records/record-source-freeze.schema"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import type { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
 
-type Context = Readonly<{ repository: RecordSourceFreezeRepository }>
+type Deps = Readonly<{
+  recordSourceFreezeRepository: RecordSourceFreezeRepository
+  authorization: Parameters<RecordSourceFreezeRepository["withAuthorization"]>[0]
+}>
 type Result =
   | Readonly<{ kind: "created" | "replayed"; freeze: RecordSourceFreezeEntity }>
   | "conflict"
   | Error
 
+type Props = Readonly<{
+  id: string
+  sourceNamespace: string
+  ownerContext: string
+  actorAccountId: string
+  reason: string
+
+  now: Date
+}>
+
 /** 同じIDの再送では元の停止世代を返し、解除済みの世代を復活させない。 */
 export class CreateRecordSourceFreeze {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async execute(input: unknown, now: Date): Promise<Result> {
-    const command = recordSourceFreezeCommandSchema.safeParse(input)
-    if (!command.success || !Number.isSafeInteger(now.getTime()))
-      return new Error("invalid source freeze command")
-    const matches = (freeze: RecordSourceFreezeEntity) =>
-      JSON.stringify(recordSourceFreezeCommandSchema.strip().parse(freeze.snapshot)) ===
-      JSON.stringify(command.data)
-    const existing = await this.c.repository.find(command.data.id)
+  async execute(props: Props): Promise<Result> {
+    const command = RecordSourceFreezeEntity.prepareChange(omitKeys(props, ["now"]), props.now)
+    if (command instanceof Error) return command
+    const existing = await this.deps.recordSourceFreezeRepository.find(
+      this.deps.authorization,
+      command.id,
+    )
     if (existing instanceof Error) return existing
     if (existing !== null)
-      return matches(existing) ? { kind: "replayed", freeze: existing } : "conflict"
+      return existing.matchesCreation(command) ? { kind: "replayed", freeze: existing } : "conflict"
     const freeze = RecordSourceFreezeEntity.create({
-      ...command.data,
-      createdAt: now.toISOString(),
-      auditEventId: crypto.randomUUID(),
+      ...command,
+      createdAt: props.now.toISOString(),
+      auditEventId: this.c.var.uuid(),
       revision: 1,
       release: null,
     })
     if (freeze instanceof Error) return freeze
     const audit = freeze.audit(null)
     if (audit instanceof Error) return audit
-    const result = await this.c.repository.write(freeze, audit)
+    const result = await this.deps.recordSourceFreezeRepository.write(
+      this.deps.authorization,
+      freeze,
+      audit,
+    )
     if (result === "written") return { kind: "created", freeze }
     if (result instanceof Error) return result
-    const raced = await this.c.repository.find(command.data.id)
+    const raced = await this.deps.recordSourceFreezeRepository.find(
+      this.deps.authorization,
+      command.id,
+    )
     if (raced instanceof Error) return raced
-    return raced !== null && matches(raced) ? { kind: "replayed", freeze: raced } : "conflict"
+    return raced !== null && raced.matchesCreation(command)
+      ? { kind: "replayed", freeze: raced }
+      : "conflict"
   }
 }

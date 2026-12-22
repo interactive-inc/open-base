@@ -1,21 +1,20 @@
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { prepareAttachmentContentReadGuard } from "@open-base/core/system/attachment/interface/operations/prepare-attachment-content-read-guard"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
-import { PreparePreservedRecordExportPeriodGuardAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-export-period-guard.adapter"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
+import { BuildPreservedRecordExportPeriodGuardAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/build-preserved-record-export-period-guard.adapter"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
-import { PreparePreservedRecordDossierAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-dossier-authorization.adapter"
-import { PreparePreservedRecordDossierAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-dossier.adapter"
+import { AuthorizePreservedRecordDossierAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/authorize-preserved-record-dossier.adapter"
+import { AssemblePreservedRecordDossierAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/assemble-preserved-record-dossier.adapter"
 import { PreservedRecordRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record.repository"
 import { PreservedRecordDisclosurePolicyRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 
-type Context = SystemD1Context &
-  Readonly<{
-    authentication: SystemReadAuthentication
-    purpose: string
-  }>
+type OperationOptions = Readonly<{
+  authentication: SystemReadAuthentication
+  purpose: string
+}>
 type Prepared = Exclude<
   Awaited<ReturnType<DisclosePreservedRecordDossierPersistenceAdapter["prepare"]>>,
   Error
@@ -27,33 +26,42 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
     Object.freeze(this)
   }
 
-  async prepare(recordId: string, at: Date) {
-    const authorization = await new PreparePreservedRecordDossierAuthorizationAdapter(
-      this.c,
-    ).prepare(at)
+  withAuthorization(options: OperationOptions) {
+    return Object.freeze({
+      prepare: this.prepare.bind(this, options),
+      write: this.write.bind(this, options),
+    })
+  }
+
+  async prepare(options: OperationOptions, recordId: string, at: Date) {
+    const authorization = await new AuthorizePreservedRecordDossierAdapter(this.c).authorize(
+      options,
+      at,
+    )
     if (authorization instanceof Error) return authorization
     const assertions = authorization.assertions(at)
     if (assertions instanceof Error) return assertions
-    const context = { env: this.c.env, assertions }
-    const record = await new PreservedRecordRepository(context).find(recordId)
+    const context = { assertions }
+    const record = await new PreservedRecordRepository(this.c).find(context, recordId)
     if (record instanceof Error) return record
     if (record === null) return new PreservedRecordDisclosureDeniedError()
-    const policy = await new PreservedRecordDisclosurePolicyRepository(context).findCurrent(
-      record.snapshot.disclosurePolicyId,
+    const policy = await new PreservedRecordDisclosurePolicyRepository(this.c).findCurrent(
+      context,
+      record.disclosurePolicyId,
     )
     if (policy instanceof Error) return policy
     const request = {
       recordId,
-      accountId: this.c.authentication.accountId,
+      accountId: options.authentication.accountId,
       action: "export",
-      purpose: this.c.purpose,
+      purpose: options.purpose,
       at,
     }
     if (policy === null || !policy.permits(request))
       return new PreservedRecordDisclosureDeniedError()
-    const dossier = await new PreparePreservedRecordDossierAdapter(context).prepare({
+    const dossier = await new AssemblePreservedRecordDossierAdapter(this.c).assemble(context, {
       record,
-      accountId: this.c.authentication.accountId,
+      accountId: options.authentication.accountId,
       permissionKeys: authorization.permissionKeys,
       at,
       auditDisclosure: authorization.auditDisclosure,
@@ -63,6 +71,7 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
   }
 
   async write(
+    options: OperationOptions,
     input: Readonly<{
       prepared: Prepared
       attachment: AttachmentProof
@@ -70,9 +79,10 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
       at: Date
     }>,
   ) {
-    const authorization = await new PreparePreservedRecordDossierAuthorizationAdapter(
-      this.c,
-    ).prepare(input.at)
+    const authorization = await new AuthorizePreservedRecordDossierAdapter(this.c).authorize(
+      options,
+      input.at,
+    )
     if (authorization instanceof Error) return authorization
     const current = authorization.assertions(input.at)
     const original = input.prepared.authorization.assertions(input.at)
@@ -80,12 +90,12 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
       return new Error("record dossier authorization changed")
     const request = { ...input.prepared.request, at: input.at }
     if (!input.prepared.policy.permits(request)) return new PreservedRecordDisclosureDeniedError()
-    const context = { env: this.c.env, assertions: [...original, ...current] }
+    const context = { assertions: [...original, ...current] }
     const policyGuards = new PreservedRecordDisclosurePolicyRepository(
-      context,
-    ).prepareDisclosureGuard(input.prepared.policy, request)
+      this.c,
+    ).prepareDisclosureGuard(context, input.prepared.policy, request)
     if (policyGuards instanceof Error) return policyGuards
-    const periodGuard = new PreparePreservedRecordExportPeriodGuardAdapter(this.c).prepare({
+    const periodGuard = new BuildPreservedRecordExportPeriodGuardAdapter(this.c).build({
       policy: input.prepared.policy,
       accountId: request.accountId,
       purpose: request.purpose,
@@ -95,8 +105,8 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
       ...policyGuards,
       periodGuard,
       ...input.prepared.dossier.guards(input.at),
-      prepareAttachmentContentReadGuard(this.c, input.attachment, input.at),
+      new RequireAttachmentContent(this.c).prepare(input.attachment, input.at),
     ]
-    return openAuditWriter(context).append(input.audit, guards, guards)
+    return new OpenAuditWriter(this.c).append(input.audit, guards, guards)
   }
 }

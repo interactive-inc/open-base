@@ -17,10 +17,10 @@ const source = {
 test("元版と元記録日時がない場合、取得情報から補完しない", () => {
   const result = PreservedRecordSourceValue.create(source)
   if (result instanceof Error) throw result
-  expect(result.props.sourceRevision).toBeNull()
-  expect(result.props.sourceRecordedAt).toBeNull()
-  expect(result.props.capturedAt).toBe(source.capturedAt)
-  expect(Object.isFrozen(result.props)).toBe(true)
+  expect(result.sourceRevision).toBeNull()
+  expect(result.sourceRecordedAt).toBeNull()
+  expect(result.capturedAt).toBe(source.capturedAt)
+  expect(Object.isFrozen(result.fields())).toBe(true)
   expect(Object.isFrozen(result)).toBe(true)
 })
 

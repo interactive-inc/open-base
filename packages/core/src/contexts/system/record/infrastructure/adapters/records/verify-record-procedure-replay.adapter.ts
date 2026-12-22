@@ -1,6 +1,4 @@
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-
-type Context = SystemD1Context
+import type { Context } from "@open-base/core/lib/database/execution-context"
 
 /** 再送を受理する直前に、現在の資格と判断対象の検査をまとめて実行する。 */
 export class VerifyRecordProcedureReplayAdapter {

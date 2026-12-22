@@ -1,3 +1,4 @@
+import { coveragePageFields } from "@open-base/core/system/record/lib/preservation/record-coverage-page-fields"
 import { z } from "zod"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
@@ -25,14 +26,41 @@ const pageSchema = z.strictObject({
     .readonly(),
 })
 
-type Snapshot = z.output<typeof pageSchema>
+type Props = z.output<typeof pageSchema> & Readonly<{ digest: string }>
 
 /** 照合済みページの順序・保存元・保全先を固定し、ページ飛ばしと同一ページ内の重複を拒否する。 */
 export class RecordCoveragePageEntity {
-  private constructor(
-    readonly snapshot: Readonly<Snapshot>,
-    readonly digest: string,
-  ) {
+  readonly id
+  readonly freezeId
+  readonly sourceNamespace
+  readonly ownerContext
+  readonly recordKind
+  readonly sequence
+  readonly previousDigest
+  readonly afterCursor
+  readonly nextCursor
+  readonly purpose
+  readonly checkedAt
+  readonly actorAccountId
+  readonly records
+
+  readonly digest
+
+  private constructor(props: Props) {
+    this.digest = props.digest
+    this.id = props.id
+    this.freezeId = props.freezeId
+    this.sourceNamespace = props.sourceNamespace
+    this.ownerContext = props.ownerContext
+    this.recordKind = props.recordKind
+    this.sequence = props.sequence
+    this.previousDigest = props.previousDigest
+    this.afterCursor = props.afterCursor
+    this.nextCursor = props.nextCursor
+    this.purpose = props.purpose
+    this.checkedAt = props.checkedAt
+    this.actorAccountId = props.actorAccountId
+    this.records = props.records
     Object.freeze(this)
   }
 
@@ -42,12 +70,12 @@ export class RecordCoveragePageEntity {
   ): Promise<RecordCoveragePageEntity | Error> {
     const entity = await this.restoreUnlinked(input)
     if (entity instanceof Error) return entity
-    const page = entity.snapshot
+    const page = coveragePageFields(entity)
     if (previous === null) {
       if (page.sequence !== 1 || page.previousDigest !== null || page.afterCursor !== null)
         return new Error("coverage must begin at the first page")
     } else {
-      const before = previous.snapshot
+      const before = coveragePageFields(previous)
       if (
         page.id === before.id ||
         before.nextCursor === null ||
@@ -102,18 +130,18 @@ export class RecordCoveragePageEntity {
       const source = PreservedRecordSourceValue.create(record.source)
       if (source instanceof Error) return source
       if (
-        source.props.sourceNamespace !== page.sourceNamespace ||
-        source.props.ownerContext !== page.ownerContext ||
-        source.props.recordKind !== page.recordKind ||
-        Date.parse(source.props.capturedAt) > Date.parse(page.checkedAt) ||
-        identities.has(source.props.recordId) ||
+        source.sourceNamespace !== page.sourceNamespace ||
+        source.ownerContext !== page.ownerContext ||
+        source.recordKind !== page.recordKind ||
+        Date.parse(source.capturedAt) > Date.parse(page.checkedAt) ||
+        identities.has(source.recordId) ||
         preservedIds.has(record.preservedRecordId)
       )
         return new Error("coverage source is duplicated or mismatched")
-      identities.add(source.props.recordId)
+      identities.add(source.recordId)
       preservedIds.add(record.preservedRecordId)
       records.push(
-        Object.freeze({ preservedRecordId: record.preservedRecordId, source: source.props }),
+        Object.freeze({ preservedRecordId: record.preservedRecordId, source: source.fields() }),
       )
     }
     const snapshot = Object.freeze({ ...page, records: Object.freeze(records) })
@@ -121,6 +149,6 @@ export class RecordCoveragePageEntity {
     if (canonical instanceof Error) return canonical
     const digest = await ProposalDigestValue.create(canonical)
     if (digest instanceof Error) return digest
-    return new RecordCoveragePageEntity(snapshot, digest.toString())
+    return new RecordCoveragePageEntity({ ...snapshot, digest: digest.toString() })
   }
 }

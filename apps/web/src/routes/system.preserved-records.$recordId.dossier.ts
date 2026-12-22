@@ -1,8 +1,9 @@
+import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { SystemForbiddenError, SystemPreservedRecordUnavailableError } from "@/lib/system/errors"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
-import { DisclosePreservedRecordDossier } from "@open-base/core/system/record/application/records/disclose-preserved-record-dossier"
+import { DisclosePreservedRecordDossier } from "@open-base/core/system/record/interface/queries/disclose-preserved-record-dossier"
 import { DisclosePreservedRecordDossierPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-dossier-persistence.adapter"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
@@ -17,18 +18,22 @@ export const GET = systemFactory.createHandlers(
     const authentication = context.var.bearerReadAuthentication
     if (authentication === undefined) throw new SystemForbiddenError()
     const purpose = context.req.valid("query").purpose
-    const dossier = await new DisclosePreservedRecordDossier({
-      env: context.env,
-      var: context.var,
-      accountId: authentication.accountId,
+    const verifier = new VerifyPreservedRecordContentAdapter(context)
+    const disclosePreservedRecordDossierPersistenceAdapter =
+      new DisclosePreservedRecordDossierPersistenceAdapter(context)
+    const persistence = disclosePreservedRecordDossierPersistenceAdapter.withAuthorization({
+      authentication,
       purpose,
-      now: () => context.var.now(),
-      persistence: new DisclosePreservedRecordDossierPersistenceAdapter({
-        env: context.env,
-        authentication,
-        purpose,
-      }),
-    }).execute(context.req.valid("param").recordId)
+    })
+    const disclosePreservedRecordDossier = new DisclosePreservedRecordDossier(
+      context,
+      persistence,
+      verifier,
+      context.env,
+    )
+    const dossier = await disclosePreservedRecordDossier.execute({
+      recordId: context.req.valid("param").recordId,
+    })
     if (dossier instanceof PreservedRecordDisclosureDeniedError) throw new SystemForbiddenError()
     if (dossier instanceof Error) throw new SystemPreservedRecordUnavailableError()
     context.header("Content-Type", "application/vnd.record-preservation-dossier+json")

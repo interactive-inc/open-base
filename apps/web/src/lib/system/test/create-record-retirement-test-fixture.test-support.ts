@@ -1,3 +1,5 @@
+import { coveragePageFields } from "@open-base/core/system/record/lib/preservation/record-coverage-page-fields"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
@@ -34,14 +36,18 @@ export async function createRecordRetirementTestFixture() {
   if (freeze instanceof Error) throw freeze
   const freezeAudit = freeze.audit(null)
   if (freezeAudit instanceof Error) throw freezeAudit
-  const frozen = await new RecordSourceFreezeRepository(context).write(freeze, freezeAudit)
+  const frozen = await new RecordSourceFreezeRepository(createContext(context)).write(
+    context,
+    freeze,
+    freezeAudit,
+  )
   if (frozen !== "written") throw new Error("fixture freeze failed", { cause: frozen })
   const pages = []
   for (const recordKind of ["record", "attachment"]) {
     const page = await RecordCoveragePageEntity.create(
       {
         id: crypto.randomUUID(),
-        freezeId: freeze.snapshot.id,
+        freezeId: freeze.id,
         sourceNamespace: "example-source",
         ownerContext: "example",
         recordKind,
@@ -62,30 +68,34 @@ export async function createRecordRetirementTestFixture() {
       actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
       action: "system.record.coverage.page.verified",
       targetType: "system:record-coverage-page",
-      targetId: page.snapshot.id,
+      targetId: page.id,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: null,
       beforeJson: null,
-      afterJson: JSON.stringify(page.snapshot),
+      afterJson: JSON.stringify(coveragePageFields(page)),
       metadataJson: null,
-      occurredAtEpochMilliseconds: Date.parse(page.snapshot.checkedAt),
+      occurredAtEpochMilliseconds: Date.parse(page.checkedAt),
     })
     if (audit instanceof Error) throw audit
-    const saved = await new RecordCoveragePageRepository(context).append(page, audit)
+    const saved = await new RecordCoveragePageRepository(createContext(context)).append(
+      context,
+      page,
+      audit,
+    )
     if (saved !== "written") throw new Error("fixture coverage failed", { cause: saved })
     pages.push(page)
   }
   const plan = await RecordRetirementVerificationPlanEntity.create({
     id: crypto.randomUUID(),
-    freezeId: freeze.snapshot.id,
+    freezeId: freeze.id,
     sourceNamespace: "example-source",
     ownerContext: "example",
     purpose: "archive",
     capability: { revision: 1, recordKinds: ["record", "attachment"] },
     coverage: pages.map((page) => ({
-      recordKind: page.snapshot.recordKind,
-      terminalPageId: page.snapshot.id,
+      recordKind: page.recordKind,
+      terminalPageId: page.id,
       terminalDigest: page.digest,
       pageCount: 1,
       recordCount: 0,
@@ -95,7 +105,9 @@ export async function createRecordRetirementTestFixture() {
     auditEventId: crypto.randomUUID(),
   })
   if (plan instanceof Error) throw plan
-  const planned = await new RecordRetirementVerificationPlanRepository(context).append(plan)
+  const planned = await new RecordRetirementVerificationPlanRepository(
+    createContext(context),
+  ).append(context, plan)
   if (planned !== "written") throw new Error("fixture plan failed", { cause: planned })
   return { db, context, freeze, plan, pages }
 }

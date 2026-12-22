@@ -1,4 +1,4 @@
-import { RECORD_CONTENT_MAX_SIZE } from "@open-base/core/system/attachment/domain/catalogs/records/record-payload-format.catalog"
+import { RECORD_CONTENT_MAX_SIZE } from "@open-base/core/system/attachment/lib/attachments/record-payload-format"
 import { PreservedRecordPayloadValue } from "@open-base/core/system/record/domain/values/records/preserved-record-payload.value"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { expect, test } from "vitest"
@@ -26,8 +26,8 @@ test("原記録のバイト列を復元し、元にない来歴はnullのまま�
   )
   if (restored instanceof Error) throw restored
   expect([...restored.content.toBytes()]).toEqual([97, 98, 99])
-  expect(restored.source.props.sourceRevision).toBeNull()
-  expect(restored.source.props.sourceRecordedAt).toBeNull()
+  expect(restored.source.sourceRevision).toBeNull()
+  expect(restored.source.sourceRecordedAt).toBeNull()
 })
 
 test("未知の保存形式・異なる出所・取得日時・不正な本文を復元成功と扱わない", async () => {

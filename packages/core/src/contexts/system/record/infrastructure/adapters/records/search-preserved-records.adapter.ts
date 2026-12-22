@@ -1,12 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { z } from "zod"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import type { preservedRecordSearchSchema } from "@open-base/core/system/record/domain/schemas/records/preserved-record-search.schema"
+import { preservedRecordSearchSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
 import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
 
-type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
+type OperationOptions = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 type Search = z.output<typeof preservedRecordSearchSchema> & Readonly<{ accountId: string }>
 
 /** 候補を小分けに取得し、期限を含む最終的な開示判定はDomainへ委ねる。 */
@@ -15,8 +15,8 @@ export class SearchPreservedRecordsAdapter {
     Object.freeze(this)
   }
 
-  async findCandidates(search: Search, after: string | null) {
-    if (this.c.assertions.length === 0) return new Error("record authorization is required")
+  async findCandidates(options: OperationOptions, search: Search, after: string | null) {
+    if (options.assertions.length === 0) return new Error("record authorization is required")
     const query = toD1Statement(
       this.c.env.DB,
       sql`
@@ -43,7 +43,7 @@ export class SearchPreservedRecordsAdapter {
     `,
     )
     try {
-      const statements = [...this.c.assertions, query]
+      const statements = [...options.assertions, query]
       const batch = await this.c.env.DB.batch<{
         id: string
         record_json: string
@@ -60,9 +60,9 @@ export class SearchPreservedRecordsAdapter {
         if (record instanceof Error || policy instanceof Error)
           return new Error("stored preserved record search result is invalid")
         if (
-          record.snapshot.id !== row.id ||
-          policy.snapshot.recordId !== row.id ||
-          policy.snapshot.id !== record.snapshot.disclosurePolicyId
+          record.id !== row.id ||
+          policy.recordId !== row.id ||
+          policy.id !== record.disclosurePolicyId
         )
           return new Error("stored preserved record disclosure does not match")
         candidates.push(Object.freeze({ record, policy }))

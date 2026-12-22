@@ -1,3 +1,6 @@
+import { disclosurePolicyFields } from "@open-base/core/system/record/lib/preservation/preserved-record-disclosure-policy-fields"
+import { preservedRecordFields } from "@open-base/core/system/record/lib/preservation/preserved-record-fields"
+import { attachmentPreservationFields } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
 import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { PreservedRecordExecutionProofValue } from "@open-base/core/system/record/domain/values/records/preserved-record-execution-proof.value"
@@ -8,9 +11,9 @@ import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/
 import { ExecutionAuthorizationEntity } from "@open-base/core/system/workflow/domain/entities/execution-authorization.entity"
 import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
-import { createProposalId } from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createProposalId } from "@open-base/core/system/workflow/lib/cases/proposal-id"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 const capturedAt = "2026-09-13T00:00:00.000Z"
 const proposedAt = new Date("2026-09-13T00:00:01.000Z")
@@ -55,9 +58,9 @@ async function fixture(
   })
   if (record instanceof Error) throw record
   const initialDisclosure = PreservedRecordDisclosurePolicyEntity.create({
-    id: record.snapshot.disclosurePolicyId,
+    id: record.disclosurePolicyId,
     revision: 1,
-    recordId: record.snapshot.id,
+    recordId: record.id,
     status: "active",
     publishedAt: finalizedAt,
     actorAccountId: testAccountId("operator"),
@@ -66,12 +69,12 @@ async function fixture(
     grants: [],
   })
   const initialPreservation = AttachmentPreservationEntity.create({
-    id: record.snapshot.preservationId,
-    attachmentId: record.snapshot.attachmentId,
-    sha256: record.snapshot.attachmentDigest,
+    id: record.preservationId,
+    attachmentId: record.attachmentId,
+    sha256: record.attachmentDigest,
     kind: "hold",
     retainUntil: null,
-    reason: record.snapshot.reason,
+    reason: record.reason,
     actorAccountId: testAccountId("operator"),
     createdAt: finalizedAt,
     auditEventId: crypto.randomUUID(),
@@ -87,12 +90,12 @@ async function fixture(
   })
   if (intent instanceof Error) throw intent
   const proposal = await ProposalEntity.create({
-    id: createProposalId(),
+    id: createProposalId(crypto.randomUUID()),
     seriesId: testLiteralId("series-1"),
     version: 1,
     procedureKey: "record-preservation",
     procedureRevision: 1,
-    body: JSON.parse(intent.props.canonical.toString()),
+    body: JSON.parse(intent.canonical.toString()),
     createdByAccountId: zAccountId.parse(testAccountId("operator")),
     supersedesProposalId: null,
     createdAt: proposedAt,
@@ -103,7 +106,7 @@ async function fixture(
     subject: {
       context: "system",
       kind: "record-preservation",
-      id: record.snapshot.id,
+      id: record.id,
       version: "1",
     },
     proposalDigest: proposal.digest,
@@ -133,15 +136,15 @@ test("原記録の版を補わず、実際に使用した許可と確定した�
   const f = await fixture()
   const proof = await PreservedRecordExecutionProofValue.create(f)
   if (proof instanceof Error) throw proof
-  expect(proof.props).toMatchObject({
-    recordId: f.record.snapshot.id,
+  expect(proof).toMatchObject({
+    recordId: f.record.id,
     caseId: testLiteralId("case-1"),
     proposalId: f.proposal.id,
     authorizationId: testLiteralId("authorization-1"),
     executedAt: finalizedAt,
   })
-  expect(f.record.source.props.sourceRevision).toBeNull()
-  expect(f.record.source.props.sourceRecordedAt).toBeNull()
+  expect(f.record.source.sourceRevision).toBeNull()
+  expect(f.record.source.sourceRecordedAt).toBeNull()
 })
 
 test.each([
@@ -189,15 +192,15 @@ test("未実行の案件や別の対象版を確定根拠にしない", async ()
 test("元IDが同じでも原文digestと当初の保持・開示条件を差し替えない", async () => {
   const f = await fixture()
   const changedRecord = PreservedRecordEntity.create({
-    ...f.record.snapshot,
-    source: { ...f.record.source.props, contentDigest: "c".repeat(64) },
+    ...preservedRecordFields(f.record),
+    source: { ...f.record.source.fields(), contentDigest: "c".repeat(64) },
   })
   const changedPolicy = PreservedRecordDisclosurePolicyEntity.create({
-    ...f.initialDisclosure.snapshot,
+    ...disclosurePolicyFields(f.initialDisclosure),
     reason: "Changed disclosure",
   })
   const changedPreservation = AttachmentPreservationEntity.create({
-    ...f.initialPreservation.snapshot,
+    ...attachmentPreservationFields(f.initialPreservation),
     reason: "Changed retention",
   })
   if (
@@ -219,7 +222,7 @@ test("元IDが同じでも原文digestと当初の保持・開示条件を差し
 
 test("保全後に解除された保持条件や後続の開示版を当初の確定根拠にしない", async () => {
   const f = await fixture()
-  const released = f.initialPreservation.release({
+  const released = f.initialPreservation.lift({
     operationId: crypto.randomUUID(),
     at: "2026-09-13T00:01:00.000Z",
     actorAccountId: testAccountId("operator"),
@@ -227,7 +230,7 @@ test("保全後に解除された保持条件や後続の開示版を当初の�
     auditEventId: crypto.randomUUID(),
   })
   const revised = PreservedRecordDisclosurePolicyEntity.create({
-    ...f.initialDisclosure.snapshot,
+    ...disclosurePolicyFields(f.initialDisclosure),
     revision: 2,
     publishedAt: "2026-09-13T00:01:00.000Z",
     auditEventId: crypto.randomUUID(),

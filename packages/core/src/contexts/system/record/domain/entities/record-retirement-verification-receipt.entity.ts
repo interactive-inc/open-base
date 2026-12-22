@@ -1,6 +1,8 @@
-import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { recordStorageKeyFingerprintsSchema } from "@open-base/core/system/record/domain/schemas/records/record-storage-key-fingerprint.schema"
+import { verificationReceiptFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-receipt-fields"
+import { coveragePageFields } from "@open-base/core/system/record/lib/preservation/record-coverage-page-fields"
+import { restoreAuditEvent } from "@open-base/core/system/audit/lib/events/restore-audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { recordStorageKeyFingerprintsSchema } from "@open-base/core/system/record/lib/preservation/record-storage-key-fingerprint"
 import { z } from "zod"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
@@ -23,7 +25,7 @@ const receiptSchema = z
     auditEventId: z.uuid(),
   })
   .readonly()
-type Snapshot = z.output<typeof receiptSchema>
+type Props = z.output<typeof receiptSchema> & Readonly<{ digest: string }>
 type VerifiedPosition = Readonly<{
   plan: RecordRetirementVerificationPlanEntity
   page: RecordCoveragePageEntity
@@ -32,20 +34,43 @@ type VerifiedPosition = Readonly<{
 
 /** 固定した計画の一ページを検査した時点と順序を残す。現在の撤去許可は表さない。 */
 export class RecordRetirementVerificationReceiptEntity {
-  private constructor(
-    readonly snapshot: Snapshot,
-    readonly digest: string,
-  ) {
+  readonly id
+  readonly planId
+  readonly planDigest
+  readonly ordinal
+  readonly coveragePageId
+  readonly coveragePageDigest
+  readonly previousReceiptDigest
+  readonly storageKeys
+  readonly actorAccountId
+  readonly checkedAt
+  readonly auditEventId
+
+  readonly digest
+
+  private constructor(props: Props) {
+    this.digest = props.digest
+    this.id = props.id
+    this.planId = props.planId
+    this.planDigest = props.planDigest
+    this.ordinal = props.ordinal
+    this.coveragePageId = props.coveragePageId
+    this.coveragePageDigest = props.coveragePageDigest
+    this.previousReceiptDigest = props.previousReceiptDigest
+    this.storageKeys = props.storageKeys
+    this.actorAccountId = props.actorAccountId
+    this.checkedAt = props.checkedAt
+    this.auditEventId = props.auditEventId
     Object.freeze(this)
   }
 
   static async create(input: unknown, position: VerifiedPosition) {
     const receipt = await this.parse(input)
     if (receipt instanceof Error) return receipt
-    const value = receipt.snapshot
+    const value = verificationReceiptFields(receipt)
     const target = position.plan.target(value.ordinal)
     if (target instanceof Error) return target
-    const page = position.page.snapshot
+    const page = coveragePageFields(position.page)
     if (
       value.planId !== target.planId ||
       value.planDigest !== target.planDigest ||
@@ -57,7 +82,7 @@ export class RecordRetirementVerificationReceiptEntity {
       target.purpose !== page.purpose ||
       target.recordKind !== page.recordKind ||
       target.sequence !== page.sequence ||
-      Date.parse(value.checkedAt) < Date.parse(position.plan.snapshot.createdAt) ||
+      Date.parse(value.checkedAt) < Date.parse(position.plan.createdAt) ||
       Date.parse(value.checkedAt) < Date.parse(page.checkedAt)
     )
       return new Error("retirement verification differs from plan position")
@@ -66,12 +91,12 @@ export class RecordRetirementVerificationReceiptEntity {
       if (value.ordinal !== 1 || value.previousReceiptDigest !== null)
         return new Error("retirement verification must start at first position")
     } else if (
-      value.id === previous.snapshot.id ||
-      value.planId !== previous.snapshot.planId ||
-      value.planDigest !== previous.snapshot.planDigest ||
-      value.ordinal !== previous.snapshot.ordinal + 1 ||
+      value.id === previous.id ||
+      value.planId !== previous.planId ||
+      value.planDigest !== previous.planDigest ||
+      value.ordinal !== previous.ordinal + 1 ||
       value.previousReceiptDigest !== previous.digest ||
-      Date.parse(value.checkedAt) < Date.parse(previous.snapshot.checkedAt)
+      Date.parse(value.checkedAt) < Date.parse(previous.checkedAt)
     )
       return new Error("retirement verification does not continue previous receipt")
     return receipt
@@ -87,11 +112,11 @@ export class RecordRetirementVerificationReceiptEntity {
 
   audit() {
     return restoreAuditEvent({
-      eventId: this.snapshot.auditEventId,
-      actorAccountId: this.snapshot.actorAccountId,
+      eventId: this.auditEventId,
+      actorAccountId: this.actorAccountId,
       action: SYSTEM_AUDIT_ACTIONS.systemRecordRetirementPageVerified,
       targetType: "system:record-retirement-receipt",
-      targetId: this.snapshot.id,
+      targetId: this.id,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: JSON.stringify({
@@ -100,9 +125,9 @@ export class RecordRetirementVerificationReceiptEntity {
         step_up: true,
       }),
       beforeJson: null,
-      afterJson: JSON.stringify(this.snapshot),
+      afterJson: JSON.stringify(verificationReceiptFields(this)),
       metadataJson: null,
-      occurredAtEpochMilliseconds: Date.parse(this.snapshot.checkedAt),
+      occurredAtEpochMilliseconds: Date.parse(this.checkedAt),
     })
   }
 
@@ -118,6 +143,6 @@ export class RecordRetirementVerificationReceiptEntity {
     if (canonical instanceof Error) return canonical
     const digest = await ProposalDigestValue.create(canonical)
     if (digest instanceof Error) return digest
-    return new RecordRetirementVerificationReceiptEntity(value, digest.toString())
+    return new RecordRetirementVerificationReceiptEntity({ ...value, digest: digest.toString() })
   }
 }

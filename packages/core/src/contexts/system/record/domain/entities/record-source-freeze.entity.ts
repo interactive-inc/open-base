@@ -1,21 +1,55 @@
-import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { recordSourceFreezeSnapshotSchema } from "@open-base/core/system/record/domain/schemas/records/record-source-freeze.schema"
+import { sourceFreezeFields } from "@open-base/core/system/record/lib/preservation/record-source-freeze-fields"
+import { restoreAuditEvent } from "@open-base/core/system/audit/lib/events/restore-audit-event"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import {
+  recordSourceFreezeCommandSchema,
+  recordSourceFreezeSnapshotSchema,
+} from "@open-base/core/system/record/lib/preservation/record-source-freeze"
 import type { z } from "zod"
 
-type Snapshot = z.output<typeof recordSourceFreezeSnapshotSchema>
+type Props = z.output<typeof recordSourceFreezeSnapshotSchema>
 
 /** 一回の書込み停止と解除を残す。再停止は別IDとし、旧世代を再利用しない。 */
 export class RecordSourceFreezeEntity {
-  readonly snapshot: Readonly<Snapshot>
+  readonly id
+  readonly sourceNamespace
+  readonly ownerContext
+  readonly actorAccountId
+  readonly reason
+  readonly createdAt
+  readonly auditEventId
+  readonly revision
+  readonly release
 
-  private constructor(snapshot: Snapshot) {
-    this.snapshot = Object.freeze({
-      ...snapshot,
-      release: snapshot.release === null ? null : Object.freeze({ ...snapshot.release }),
-    })
+  private constructor(props: Props) {
+    this.id = props.id
+    this.sourceNamespace = props.sourceNamespace
+    this.ownerContext = props.ownerContext
+    this.actorAccountId = props.actorAccountId
+    this.reason = props.reason
+    this.createdAt = props.createdAt
+    this.auditEventId = props.auditEventId
+    this.revision = props.revision
+    this.release = props.release === null ? null : Object.freeze(props.release)
     Object.freeze(this)
+  }
+
+  static prepareChange(input: unknown, now: Date) {
+    const command = recordSourceFreezeCommandSchema.safeParse(input)
+    if (!command.success || !Number.isSafeInteger(now.getTime()))
+      return new Error("invalid source freeze command")
+    return Object.freeze(command.data)
+  }
+
+  matchesCreation(command: z.output<typeof recordSourceFreezeCommandSchema>) {
+    return (
+      this.id === command.id &&
+      this.sourceNamespace === command.sourceNamespace &&
+      this.ownerContext === command.ownerContext &&
+      this.actorAccountId === command.actorAccountId &&
+      this.reason === command.reason
+    )
   }
 
   static create(input: unknown): RecordSourceFreezeEntity | Error {
@@ -36,23 +70,26 @@ export class RecordSourceFreezeEntity {
     return new RecordSourceFreezeEntity(value)
   }
 
-  release(input: unknown): RecordSourceFreezeEntity | Error {
-    if (this.snapshot.release !== null) return new Error("record source freeze is already released")
-    return RecordSourceFreezeEntity.create({ ...this.snapshot, revision: 2, release: input })
+  lift(input: unknown): RecordSourceFreezeEntity | Error {
+    if (this.release !== null) return new Error("record source freeze is already released")
+    return RecordSourceFreezeEntity.create({
+      ...sourceFreezeFields(this),
+      revision: 2,
+      release: input,
+    })
   }
 
   audit(before: RecordSourceFreezeEntity | null): SystemAuditEventProps | Error {
-    const value = this.snapshot
-    const release = value.release
+    const release = this.release
     return restoreAuditEvent({
-      eventId: release?.auditEventId ?? value.auditEventId,
-      actorAccountId: release?.actorAccountId ?? value.actorAccountId,
+      eventId: release?.auditEventId ?? this.auditEventId,
+      actorAccountId: release?.actorAccountId ?? this.actorAccountId,
       action:
         release === null
           ? SYSTEM_AUDIT_ACTIONS.systemRecordSourceFreezeCreated
           : SYSTEM_AUDIT_ACTIONS.systemRecordSourceFreezeReleased,
       targetType: "system:record-source-freeze",
-      targetId: value.id,
+      targetId: this.id,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: JSON.stringify({
@@ -60,10 +97,10 @@ export class RecordSourceFreezeEntity {
         principal_kind: "human",
         step_up: true,
       }),
-      beforeJson: before === null ? null : JSON.stringify(before.snapshot),
-      afterJson: JSON.stringify(value),
+      beforeJson: before === null ? null : JSON.stringify(sourceFreezeFields(before)),
+      afterJson: JSON.stringify(sourceFreezeFields(this)),
       metadataJson: null,
-      occurredAtEpochMilliseconds: Date.parse(release?.at ?? value.createdAt),
+      occurredAtEpochMilliseconds: Date.parse(release?.at ?? this.createdAt),
     })
   }
 
@@ -75,10 +112,10 @@ export class RecordSourceFreezeEntity {
     }>,
   ): boolean {
     return (
-      this.snapshot.release === null &&
-      this.snapshot.id === input.id &&
-      this.snapshot.sourceNamespace === input.sourceNamespace &&
-      this.snapshot.ownerContext === input.ownerContext
+      this.release === null &&
+      this.id === input.id &&
+      this.sourceNamespace === input.sourceNamespace &&
+      this.ownerContext === input.ownerContext
     )
   }
 }

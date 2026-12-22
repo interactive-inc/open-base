@@ -1,4 +1,7 @@
-import { preservedRecordDisclosurePolicySchema } from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
+import {
+  preservedRecordDisclosurePolicySchema,
+  preservedRecordSearchSchema,
+} from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { z } from "zod"
 
 const requestSchema = z
@@ -11,12 +14,45 @@ const requestSchema = z
   })
   .strict()
 
+const disclosure = requestSchema.omit({ accountId: true, at: true })
+
 type Props = z.output<typeof preservedRecordDisclosurePolicySchema>
 
 /** 保全記録の開示を、明示されたAccount・用途・期間に限定する版付き設定。 */
 export class PreservedRecordDisclosurePolicyEntity {
-  private constructor(readonly snapshot: Props) {
+  readonly id
+  readonly revision
+  readonly recordId
+  readonly status
+  readonly publishedAt
+  readonly actorAccountId
+  readonly reason
+  readonly auditEventId
+  readonly grants
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.revision = props.revision
+    this.recordId = props.recordId
+    this.status = props.status
+    this.publishedAt = props.publishedAt
+    this.actorAccountId = props.actorAccountId
+    this.reason = props.reason
+    this.auditEventId = props.auditEventId
+    this.grants = props.grants
     Object.freeze(this)
+  }
+
+  static prepareSearch(input: unknown, accountId: string) {
+    const parsed = preservedRecordSearchSchema.safeParse(input)
+    if (!parsed.success) return parsed.error
+    return Object.freeze({ ...parsed.data, accountId })
+  }
+
+  static prepareDisclosure(input: unknown, accountId: string) {
+    const parsed = disclosure.safeParse(input)
+    if (!parsed.success) return new Error("invalid record disclosure request")
+    return Object.freeze({ ...parsed.data, accountId })
   }
 
   static create(input: unknown): PreservedRecordDisclosurePolicyEntity | Error {
@@ -31,12 +67,12 @@ export class PreservedRecordDisclosurePolicyEntity {
     const request = parsed.data
     const at = request.at.getTime()
     if (
-      this.snapshot.status !== "active" ||
-      this.snapshot.recordId !== request.recordId ||
-      Date.parse(this.snapshot.publishedAt) > at
+      this.status !== "active" ||
+      this.recordId !== request.recordId ||
+      Date.parse(this.publishedAt) > at
     )
       return false
-    return this.snapshot.grants.some(
+    return this.grants.some(
       (grant) =>
         grant.accountId === request.accountId &&
         grant.actions.includes(request.action) &&

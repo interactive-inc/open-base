@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { auditDisclosurePolicySchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import { systemAuditDisclosedEventSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosed-event.schema"
+import { auditDisclosurePolicySchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
+import { systemAuditDisclosedEventSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosed-event"
 
 export const auditDisclosurePolicyResponseSchema = z.strictObject({
   policy: auditDisclosurePolicySchema,

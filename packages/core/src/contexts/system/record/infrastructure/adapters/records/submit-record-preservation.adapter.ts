@@ -1,18 +1,19 @@
-import { openSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { openProcedureStart } from "@open-base/core/system/workflow/interface/operations/open-procedure-start"
-import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
-import { prepareAttachmentContentReadGuard } from "@open-base/core/system/attachment/interface/operations/prepare-attachment-content-read-guard"
+import { OpenStoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/open-store-encrypted-attachment"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { OpenProcedureStart } from "@open-base/core/system/workflow/interface/operations/open-procedure-start"
+import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
+import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import { z } from "zod"
-import { createProposalSeriesIdFromDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-series-id.schema"
-import type { RecordPreservationSubmissionContext } from "@open-base/core/system/record/configuration/record-preservation-submission-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
-import type { ProcedureKey } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { createProposalSeriesIdFromDigest } from "@open-base/core/system/workflow/lib/cases/proposal-series-id"
+import type { RecordPreservationSubmissionContext } from "@open-base/core/system/record/interface/ports/record-preservation-submission-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
+import type { ProcedureKey } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import {
-  recordPreservationRequestSchema,
   recordPreservationIntentSchema,
-} from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
+  recordPreservationRequestSchema,
+} from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
@@ -21,7 +22,7 @@ import { StorePreservedRecordContent } from "@open-base/core/system/record/appli
 import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
 import { RecordPreservationSubmissionError } from "@open-base/core/system/record/application/records/errors"
 
-type Context = RecordPreservationSubmissionContext
+type OperationOptions = RecordPreservationSubmissionContext
 type Reply = Readonly<{
   httpStatus: 200 | 201
   body: Readonly<{ number: number; case_id: string; record_id: string; status: string }>
@@ -46,17 +47,20 @@ export class SubmitRecordPreservationAdapter {
     Object.freeze(this)
   }
 
-  async execute(input: Command) {
+  async execute(options: OperationOptions, input: Command) {
     try {
-      return await this.submit(input)
+      return await this.submit(options, input)
     } catch (cause) {
       return new RecordPreservationSubmissionError("unavailable", { cause })
     }
   }
 
-  private async submit(input: Command): Promise<Reply | RecordPreservationSubmissionError> {
+  private async submit(
+    options: OperationOptions,
+    input: Command,
+  ): Promise<Reply | RecordPreservationSubmissionError> {
     const authentication = input.authentication
-    const sourceScope = this.c.source
+    const sourceScope = options.source
     if (
       !z
         .string()
@@ -66,20 +70,19 @@ export class SubmitRecordPreservationAdapter {
       return new RecordPreservationSubmissionError("unavailable")
     if (!recordPreservationRequestSchema.safeParse(input.conditions).success)
       return new RecordPreservationSubmissionError("invalid")
-    const proof = await prepareSystemReadAuthorization({
-      database: this.c.env.DB,
+    const recordAuthorization = new PreservedRecordAuthorizationAdapter(this.c)
+    const proof = await recordAuthorization.authorize({
+      action: "preserve",
       authentication: authentication,
-      at: this.c.var.now(),
+      at: options.var.now(),
     })
     if (proof instanceof Error)
       return new RecordPreservationSubmissionError("unavailable", { cause: proof })
-    if (proof === null || !proof.permissionKeys.has(SystemFeaturePermission.RECORD_PRESERVE.key))
-      return new RecordPreservationSubmissionError("forbidden")
+    if (proof === null) return new RecordPreservationSubmissionError("forbidden")
     const actor = await sourceScope.authorize()
     if (actor instanceof Error || actor.assertions.length === 0)
       return new RecordPreservationSubmissionError("forbidden")
-    const query = openSystemProposals({
-      env: this.c.env,
+    const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
     const resolveVersion = async () => {
@@ -117,7 +120,7 @@ export class SubmitRecordPreservationAdapter {
       if (!oldIntent.success) return new RecordPreservationSubmissionError("unavailable")
       const source = PreservedRecordSourceValue.create(oldIntent.data.source)
       if (source instanceof Error) return new RecordPreservationSubmissionError("unavailable")
-      if (!this.matchesScope(source) || !Number.isSafeInteger(previous.version + 1))
+      if (!this.matchesScope(options, source) || !Number.isSafeInteger(previous.version + 1))
         return new RecordPreservationSubmissionError("conflict")
       return {
         seriesId: previous.seriesId,
@@ -146,10 +149,10 @@ export class SubmitRecordPreservationAdapter {
         existing.procedureKey !== input.procedureKey ||
         !stored.matchesRequest(input.conditions) ||
         body.data.actorAccountId !== authentication.accountId ||
-        !this.matchesScope(source)
+        !this.matchesScope(options, source)
       )
         return new RecordPreservationSubmissionError("conflict")
-      const guards = proof.assertions(this.c.var.now())
+      const guards = proof.assertions(options.var.now())
       if (guards instanceof Error) return new RecordPreservationSubmissionError("forbidden")
       const assertions = [...guards, ...actor.assertions]
       const verified = await this.c.env.DB.batch(assertions).catch(() => null)
@@ -174,17 +177,19 @@ export class SubmitRecordPreservationAdapter {
       captured instanceof Error ||
       captured.assertions.length === 0 ||
       captured.actorAccountId !== authentication.accountId ||
-      !this.matchesScope(captured.source)
+      !this.matchesScope(options, captured.source)
     )
       return new RecordPreservationSubmissionError("forbidden")
-    const stored = await new StorePreservedRecordContent(this.c).execute({
-      source: captured.source.props,
+    const stored = await new StorePreservedRecordContent(this.c, {
+      attachments: new OpenStoreEncryptedAttachment(this.c).forStorage(options),
+    }).execute({
+      source: captured.source.fields(),
       content: captured.content,
       ownerAccountId: authentication.accountId,
-      now: this.c.var.now(),
+      now: options.var.now(),
     })
     if (stored instanceof Error) return new RecordPreservationSubmissionError("unavailable")
-    const recordId = crypto.randomUUID()
+    const recordId = this.c.var.uuid()
     const proposal = await RecordPreservationProposalValue.fromRequest({
       request: input.conditions,
       recordId,
@@ -193,12 +198,12 @@ export class SubmitRecordPreservationAdapter {
       attachmentId: stored.attachment.id,
       attachmentDigest: stored.attachment.plaintextSha256,
       sourceAuthorizationRef: captured.sourceAuthorizationRef,
-      preservationId: crypto.randomUUID(),
-      disclosurePolicyId: crypto.randomUUID(),
+      preservationId: this.c.var.uuid(),
+      disclosurePolicyId: this.c.var.uuid(),
     })
     if (proposal instanceof Error) return new RecordPreservationSubmissionError("invalid")
-    const at = this.c.var.now()
-    const task = await this.c.prepareTask({
+    const at = options.var.now()
+    const task = await options.prepareTask({
       procedureKey: input.procedureKey,
       proposal,
       applicantAccountId: authentication.accountId,
@@ -210,31 +215,35 @@ export class SubmitRecordPreservationAdapter {
       task.definition.key !== input.procedureKey
     )
       return new RecordPreservationSubmissionError("forbidden")
-    const finalization = proposal.toFinalization({ actorAccountId: authentication.accountId, at })
+    const finalization = proposal.toFinalization({
+      uuid: this.c.var.uuid,
+      actorAccountId: authentication.accountId,
+      at,
+    })
     if (finalization instanceof Error) return new RecordPreservationSubmissionError("invalid")
     const verified = await new VerifyPreservedRecordContentAdapter(this.c).execute(
+      options,
       finalization.record,
       "pending",
     )
     if (verified instanceof Error) return new RecordPreservationSubmissionError("unavailable")
-    const guards = proof.assertions(this.c.var.now())
+    const guards = proof.assertions(options.var.now())
     if (guards instanceof Error) return new RecordPreservationSubmissionError("forbidden")
-    const started = await openProcedureStart({
-      writer: openSystemWorkflow({
-        env: this.c.env,
+    const started = await new OpenProcedureStart(this.c, {
+      writer: new OpenSystemWorkflow(this.c).withGuards({
         startGuards: [
           ...guards,
           ...captured.assertions,
           ...task.resolved.guards,
-          prepareAttachmentContentReadGuard(this.c, verified.attachment, at, "pending"),
+          new RequireAttachmentContent(this.c).prepare(verified.attachment, at, "pending"),
         ],
       }),
-    }).run({
+    }).execute({
       seriesId: revision.seriesId,
       version: revision.version,
       procedureKey: task.definition.key,
       procedureRevision: task.definition.revision,
-      body: JSON.parse(proposal.props.canonical.toString()),
+      body: JSON.parse(proposal.canonical.toString()),
       createdByAccountId: authentication.accountId,
       supersedesProposalId: revision.supersedesProposalId,
       createdAt: at,
@@ -258,12 +267,12 @@ export class SubmitRecordPreservationAdapter {
     }
   }
 
-  private matchesScope(source: PreservedRecordSourceValue): boolean {
+  private matchesScope(options: OperationOptions, source: PreservedRecordSourceValue): boolean {
     return (
-      source.props.sourceNamespace === this.c.source.sourceNamespace &&
-      source.props.ownerContext === this.c.source.ownerContext &&
-      source.props.recordKind === this.c.source.recordKind &&
-      source.props.recordId === this.c.source.recordId
+      source.sourceNamespace === options.source.sourceNamespace &&
+      source.ownerContext === options.source.ownerContext &&
+      source.recordKind === options.source.recordKind &&
+      source.recordId === options.source.recordId
     )
   }
 }

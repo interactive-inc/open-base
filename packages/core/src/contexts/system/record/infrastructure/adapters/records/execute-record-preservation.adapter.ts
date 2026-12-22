@@ -1,19 +1,20 @@
-import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
+import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
 import { z } from "zod"
-import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/domain/schemas/workflow/execution-authorization-id.schema"
-import type { RecordPreservationExecutionContext } from "@open-base/core/system/record/configuration/record-preservation-execution-context"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/lib/cases/execution-authorization-id"
+import type { RecordPreservationExecutionContext } from "@open-base/core/system/record/interface/ports/record-preservation-execution-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { RecordPreservationExecutionError } from "@open-base/core/system/record/application/records/errors"
-import { recordPreservationIntentSchema } from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
+import { recordPreservationIntentSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { FinalizePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/finalize-preserved-record-persistence.adapter"
 import { FinalizePreservedRecord } from "@open-base/core/system/record/application/records/finalize-preserved-record"
 
-type Context = RecordPreservationExecutionContext
+type OperationOptions = RecordPreservationExecutionContext
 type Command = Readonly<{
   authentication: SystemReadAuthentication
   number: number
@@ -26,20 +27,20 @@ export class ExecuteRecordPreservationAdapter {
     Object.freeze(this)
   }
 
-  async execute(input: Command) {
+  async execute(options: OperationOptions, input: Command) {
     try {
-      return await this.finalize(input)
+      return await this.finalize(options, input)
     } catch (cause) {
       return new RecordPreservationExecutionError("unavailable", { cause })
     }
   }
 
-  private async finalize(input: Command) {
+  private async finalize(options: OperationOptions, input: Command) {
     if (
       !z
         .string()
         .regex(/^\S{1,255}$/)
-        .safeParse(this.c.source.sourceNamespace).success
+        .safeParse(options.source.sourceNamespace).success
     )
       return new RecordPreservationExecutionError("unavailable")
     if (
@@ -51,22 +52,21 @@ export class ExecuteRecordPreservationAdapter {
     )
       return new RecordPreservationExecutionError("invalid")
     const authentication = input.authentication
-    const at = this.c.var.now()
-    const proof = await prepareSystemReadAuthorization({
-      database: this.c.env.DB,
+    const at = options.var.now()
+    const recordAuthorization = new PreservedRecordAuthorizationAdapter(this.c)
+    const proof = await recordAuthorization.authorize({
+      action: "preserve",
       authentication: authentication,
       at: at,
     })
     if (proof instanceof Error) return new RecordPreservationExecutionError("unavailable")
-    if (proof === null || !proof.permissionKeys.has(SystemFeaturePermission.RECORD_PRESERVE.key))
-      return new RecordPreservationExecutionError("forbidden")
+    if (proof === null) return new RecordPreservationExecutionError("forbidden")
     const technical = proof.assertions(at)
     if (technical instanceof Error || technical[0] === undefined)
       return new RecordPreservationExecutionError("forbidden")
-    const proposal = await openSystemProposals({
-      env: this.c.env,
-      visibleCompletionOperationKeys: ["system.record.preserve"],
-    }).findByNumber(input.number)
+    const proposal = await new OpenSystemProposals(this.c)
+      .withVisibility({ visibleCompletionOperationKeys: ["system.record.preserve"] })
+      .findByNumber(input.number)
     if (proposal instanceof Error) return new RecordPreservationExecutionError("unavailable")
     if (proposal === null) return new RecordPreservationExecutionError("not_found")
     if (proposal.digest !== input.proposalDigest)
@@ -80,13 +80,13 @@ export class ExecuteRecordPreservationAdapter {
     const source = PreservedRecordSourceValue.create(intent.data.source)
     if (source instanceof Error) return new RecordPreservationExecutionError("unavailable")
     if (
-      source.props.recordId !== this.c.source.recordId ||
-      source.props.ownerContext !== this.c.source.ownerContext ||
-      source.props.recordKind !== this.c.source.recordKind ||
-      source.props.sourceNamespace !== this.c.source.sourceNamespace
+      source.recordId !== options.source.recordId ||
+      source.ownerContext !== options.source.ownerContext ||
+      source.recordKind !== options.source.recordKind ||
+      source.sourceNamespace !== options.source.sourceNamespace
     )
       return new RecordPreservationExecutionError("forbidden")
-    const current = await this.c.source.revalidate(source)
+    const current = await options.source.revalidate(source)
     if (current instanceof Error || current.assertions.length === 0)
       return new RecordPreservationExecutionError("conflict")
     const authorization = restoreExecutionAuthorizationSnapshot({
@@ -106,20 +106,26 @@ export class ExecuteRecordPreservationAdapter {
       ...current.assertions,
     ]
     if (proposal.status === "executed") {
-      const existing = await new FinalizePreservedRecordPersistenceAdapter({
-        env: this.c.env,
-        assertions,
-        authorization,
-        executionGuards: [technical[0]],
-      }).findExecuted(value)
+      const existing = await new FinalizePreservedRecordPersistenceAdapter(this.c).findExecuted(
+        {
+          assertions,
+          authorization,
+          executionGuards: [technical[0]],
+        },
+        value,
+      )
       if (existing === null || existing instanceof Error)
         return new RecordPreservationExecutionError("conflict")
-      return { record_id: existing.snapshot.id, finalized_at: existing.snapshot.finalizedAt }
+      return { record_id: existing.id, finalized_at: existing.finalizedAt }
     }
     if (proposal.status !== "approved") return new RecordPreservationExecutionError("conflict")
-    const finalization = value.toFinalization({ actorAccountId: authentication.accountId, at })
+    const finalization = value.toFinalization({
+      uuid: this.c.var.uuid,
+      actorAccountId: authentication.accountId,
+      at,
+    })
     if (finalization instanceof Error) return new RecordPreservationExecutionError("conflict")
-    const qualification = await this.c.prepareExecution({
+    const qualification = await options.prepareExecution({
       applicationId: proposal.number,
       caseId: proposal.caseId,
       seriesId: proposal.seriesId,
@@ -129,17 +135,17 @@ export class ExecuteRecordPreservationAdapter {
     })
     if (qualification instanceof Error || qualification[0] === undefined)
       return new RecordPreservationExecutionError("forbidden")
-    const completed = await new FinalizePreservedRecord({
-      env: this.c.env,
-      var: this.c.var,
-      persistence: new FinalizePreservedRecordPersistenceAdapter({
-        env: this.c.env,
+    const completed = await new FinalizePreservedRecord(this.c, {
+      env: options.env,
+      persistence: new FinalizePreservedRecordPersistenceAdapter(this.c).withAuthorization({
         assertions,
         authorization,
         executionGuards: [qualification[0], ...qualification.slice(1)],
       }),
+
+      verifier: new VerifyPreservedRecordContentAdapter(this.c),
     }).execute(finalization)
     if (completed instanceof Error) return new RecordPreservationExecutionError("conflict")
-    return { record_id: completed.snapshot.id, finalized_at: completed.snapshot.finalizedAt }
+    return { record_id: completed.id, finalized_at: completed.finalizedAt }
   }
 }

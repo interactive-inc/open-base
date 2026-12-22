@@ -1,3 +1,4 @@
+import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
 import { expect, test } from "vitest"
 import { RecordRetirementVerificationPlanEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-plan.entity"
 
@@ -49,15 +50,18 @@ test("全種別の順序と空種別を固定し、保存した計画から同�
   originalFirst.pageCount = 9
   expect(plan.target(2)).toMatchObject({ recordKind: "record", sequence: 2 })
   const restored = await RecordRetirementVerificationPlanEntity.restore(
-    JSON.parse(JSON.stringify(plan.snapshot)),
+    JSON.parse(JSON.stringify(verificationPlanFields(plan))),
     plan.digest,
   )
   if (restored instanceof Error) throw restored
   expect(restored.target(3)).toEqual(plan.target(3))
-  expect(Object.isFrozen(plan.snapshot.coverage[0])).toBe(true)
+  expect(Object.isFrozen(plan.coverage[0])).toBe(true)
   expect(
     await RecordRetirementVerificationPlanEntity.restore(
-      { ...plan.snapshot, purpose: "different" },
+      {
+        ...verificationPlanFields(plan),
+        purpose: "different",
+      },
       plan.digest,
     ),
   ).toBeInstanceOf(Error)

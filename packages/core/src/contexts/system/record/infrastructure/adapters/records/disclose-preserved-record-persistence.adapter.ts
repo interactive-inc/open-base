@@ -1,31 +1,44 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { prepareAttachmentContentReadGuard } from "@open-base/core/system/attachment/interface/operations/prepare-attachment-content-read-guard"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { z } from "zod"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import type { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
 import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
 import { PreservedRecordRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record.repository"
 import { PreservedRecordDisclosurePolicyRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 
-type Context = SystemD1Context &
-  Readonly<{ assertions: readonly [D1PreparedStatement, ...D1PreparedStatement[]] }>
+type OperationOptions = Readonly<{
+  assertions: readonly [D1PreparedStatement, ...D1PreparedStatement[]]
+}>
 
 /** 現在の開示資格と本文を固定し、開示監査を保存する。 */
 export class DisclosePreservedRecordPersistenceAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async findRecord(id: string) {
-    if (this.c.assertions.length === 0) return new Error("record authorization is required")
-    return new PreservedRecordRepository(this.c).find(id)
+
+  withAuthorization(options: OperationOptions) {
+    return Object.freeze({
+      findRecord: this.findRecord.bind(this, options),
+      findPolicy: this.findPolicy.bind(this, options),
+      prepareGuards: this.prepareGuards.bind(this, options),
+      revalidate: this.revalidate.bind(this),
+      write: this.write.bind(this, options),
+    })
   }
-  findPolicy(id: string) {
-    return new PreservedRecordDisclosurePolicyRepository(this.c).findCurrent(id)
+
+  async findRecord(options: OperationOptions, id: string) {
+    if (options.assertions.length === 0) return new Error("record authorization is required")
+    return new PreservedRecordRepository(this.c).find(options, id)
+  }
+  findPolicy(options: OperationOptions, id: string) {
+    return new PreservedRecordDisclosurePolicyRepository(this.c).findCurrent(options, id)
   }
   prepareGuards(
+    options: OperationOptions,
     input: Readonly<{
       policy: PreservedRecordDisclosurePolicyEntity
       request: unknown
@@ -44,6 +57,7 @@ export class DisclosePreservedRecordPersistenceAdapter {
       .safeParse(input.request)
     if (!request.success) return request.error
     const guards = new PreservedRecordDisclosurePolicyRepository(this.c).prepareDisclosureGuard(
+      options,
       input.policy,
       input.request,
     )
@@ -54,7 +68,7 @@ export class DisclosePreservedRecordPersistenceAdapter {
       SELECT max(${input.at.getTime()},CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
     ) SELECT CASE WHEN EXISTS (
       SELECT 1 FROM system_record_disclosure_policies p, json_each(p.snapshot_json,'$.grants') g
-      WHERE p.id=${input.policy.snapshot.id} AND p.revision=${input.policy.snapshot.revision} AND json_extract(p.snapshot_json,'$.status')='active'
+      WHERE p.id=${input.policy.id} AND p.revision=${input.policy.revision} AND json_extract(p.snapshot_json,'$.status')='active'
         AND round((julianday(json_extract(p.snapshot_json,'$.publishedAt'))-2440587.5)*86400000) <= (SELECT at FROM evaluation)
         AND json_extract(g.value,'$.accountId')=${request.data.accountId}
         AND EXISTS(SELECT 1 FROM json_each(g.value,'$.actions') a WHERE a.value=${request.data.action})
@@ -66,7 +80,7 @@ export class DisclosePreservedRecordPersistenceAdapter {
     return Object.freeze([
       ...guards,
       timed,
-      prepareAttachmentContentReadGuard(this.c, input.attachment, input.at),
+      new RequireAttachmentContent(this.c).prepare(input.attachment, input.at),
     ])
   }
 
@@ -84,6 +98,7 @@ export class DisclosePreservedRecordPersistenceAdapter {
   }
 
   async write(
+    options: OperationOptions,
     input: Readonly<{
       policy: PreservedRecordDisclosurePolicyEntity
       request: unknown
@@ -92,8 +107,8 @@ export class DisclosePreservedRecordPersistenceAdapter {
       at: Date
     }>,
   ) {
-    const guards = this.prepareGuards(input)
+    const guards = this.prepareGuards(options, input)
     if (guards instanceof Error) return guards
-    return openAuditWriter(this.c).append(input.audit, guards)
+    return new OpenAuditWriter(this.c).append(input.audit, guards)
   }
 }

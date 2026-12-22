@@ -1,8 +1,9 @@
-import { consumeExecutionAuthorization } from "@open-base/core/system/workflow/domain/policies/consume-execution-authorization.policy"
-import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { sourceRetirementFields } from "@open-base/core/system/record/lib/preservation/record-source-retirement-fields"
+import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/consume-execution-authorization"
+import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
+import { restoreAuditEvent } from "@open-base/core/system/audit/lib/events/restore-audit-event"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { z } from "zod"
 import type { RecordRetirementProposalValue } from "@open-base/core/system/record/domain/values/records/record-retirement-proposal.value"
 
@@ -26,11 +27,40 @@ const snapshotSchema = z
     auditEventId: z.uuid(),
   })
   .readonly()
-type Snapshot = z.output<typeof snapshotSchema>
+type Props = z.output<typeof snapshotSchema>
 
 /** 停止世代の撤去確定を承認版と検査終端へ固定する。原記録の削除は表さない。 */
 export class RecordSourceRetirementEntity {
-  private constructor(readonly snapshot: Snapshot) {
+  readonly id
+  readonly freezeId
+  readonly planId
+  readonly planDigest
+  readonly terminalReceiptId
+  readonly terminalReceiptDigest
+  readonly proposalId
+  readonly proposalVersion
+  readonly proposalDigest
+  readonly caseId
+  readonly executionAuthorizationId
+  readonly actorAccountId
+  readonly finalizedAt
+  readonly auditEventId
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.freezeId = props.freezeId
+    this.planId = props.planId
+    this.planDigest = props.planDigest
+    this.terminalReceiptId = props.terminalReceiptId
+    this.terminalReceiptDigest = props.terminalReceiptDigest
+    this.proposalId = props.proposalId
+    this.proposalVersion = props.proposalVersion
+    this.proposalDigest = props.proposalDigest
+    this.caseId = props.caseId
+    this.executionAuthorizationId = props.executionAuthorizationId
+    this.actorAccountId = props.actorAccountId
+    this.finalizedAt = props.finalizedAt
+    this.auditEventId = props.auditEventId
     Object.freeze(this)
   }
 
@@ -45,23 +75,27 @@ export class RecordSourceRetirementEntity {
       auditEventId: string
     }>,
   ): RecordSourceRetirementEntity | Error {
-    const proposal = input.proposal.props
+    const proposal = input.proposal
     const authorization = input.authorization
     if (
       authorization.operationKey !== "system.record.retire" ||
       authorization.grantedToAccountId !== proposal.actorAccountId ||
       authorization.proposalDigest !== proposal.digest.toString() ||
-      input.at.getTime() < Date.parse(proposal.terminalReceipt.snapshot.checkedAt)
+      input.at.getTime() < Date.parse(proposal.terminalReceipt.checkedAt)
     )
       return new Error("record retirement authorization differs")
-    const used = consumeExecutionAuthorization(authorization, proposal.digest.toString(), input.at)
+    const used = consumeExecutionAuthorizationSnapshot(
+      authorization,
+      proposal.digest.toString(),
+      input.at,
+    )
     if (used instanceof Error) return used
     return this.restore({
       id: input.id,
-      freezeId: proposal.plan.snapshot.freezeId,
-      planId: proposal.plan.snapshot.id,
+      freezeId: proposal.plan.freezeId,
+      planId: proposal.plan.id,
       planDigest: proposal.plan.digest,
-      terminalReceiptId: proposal.terminalReceipt.snapshot.id,
+      terminalReceiptId: proposal.terminalReceipt.id,
       terminalReceiptDigest: proposal.terminalReceipt.digest,
       proposalId: input.proposalId,
       proposalVersion: input.proposalVersion,
@@ -84,20 +118,20 @@ export class RecordSourceRetirementEntity {
 
   audit(): SystemAuditEventProps | Error {
     return restoreAuditEvent({
-      eventId: this.snapshot.auditEventId,
-      actorAccountId: this.snapshot.actorAccountId,
+      eventId: this.auditEventId,
+      actorAccountId: this.actorAccountId,
       action: SYSTEM_AUDIT_ACTIONS.systemRecordSourceRetired,
       targetType: "system:record-source-retirement",
-      targetId: this.snapshot.id,
+      targetId: this.id,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: JSON.stringify({
-        executionAuthorizationId: this.snapshot.executionAuthorizationId,
+        executionAuthorizationId: this.executionAuthorizationId,
       }),
       beforeJson: null,
-      afterJson: JSON.stringify(this.snapshot),
+      afterJson: JSON.stringify(sourceRetirementFields(this)),
       metadataJson: null,
-      occurredAtEpochMilliseconds: Date.parse(this.snapshot.finalizedAt),
+      occurredAtEpochMilliseconds: Date.parse(this.finalizedAt),
     })
   }
 }

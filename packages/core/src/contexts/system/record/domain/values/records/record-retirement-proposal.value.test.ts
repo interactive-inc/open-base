@@ -1,3 +1,5 @@
+import { verificationReceiptFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-receipt-fields"
+import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
 import { expect, test } from "vitest"
 import { RecordRetirementProposalValue } from "@open-base/core/system/record/domain/values/records/record-retirement-proposal.value"
 import { RecordRetirementVerificationPlanEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-plan.entity"
@@ -39,8 +41,8 @@ async function fixture() {
     auditEventId: crypto.randomUUID(),
     capability: { revision: 1, recordKinds: ["record", "attachment"] },
     coverage: pages.map((page) => ({
-      recordKind: page.snapshot.recordKind,
-      terminalPageId: page.snapshot.id,
+      recordKind: page.recordKind,
+      terminalPageId: page.id,
       terminalDigest: page.digest,
       pageCount: 1,
       recordCount: 0,
@@ -53,10 +55,10 @@ async function fixture() {
     const receipt = await RecordRetirementVerificationReceiptEntity.create(
       {
         id: crypto.randomUUID(),
-        planId: plan.snapshot.id,
+        planId: plan.id,
         planDigest: plan.digest,
         ordinal: receipts.length + 1,
-        coveragePageId: page.snapshot.id,
+        coveragePageId: page.id,
         coveragePageDigest: page.digest,
         previousReceiptDigest: previous?.digest ?? null,
         storageKeys: [],
@@ -86,28 +88,28 @@ test("retirement approval binds the complete plan and terminal verification inde
   const input = await fixture()
   const proposal = await RecordRetirementProposalValue.create(input)
   if (proposal instanceof Error) throw proposal
-  expect(proposal.toReview()).toEqual(JSON.parse(proposal.props.canonical.toString()))
+  expect(proposal.toReview()).toEqual(JSON.parse(proposal.canonical.toString()))
   const restored = await RecordRetirementProposalValue.restore(
-    JSON.parse(proposal.props.canonical.toString()),
+    JSON.parse(proposal.canonical.toString()),
   )
   if (restored instanceof Error) throw restored
-  expect(restored.props.digest.toString()).toBe(proposal.props.digest.toString())
+  expect(restored.digest.toString()).toBe(proposal.digest.toString())
   for (const change of [
     { reason: "Different reason" },
     { actorAccountId: "f7dec41b-fe84-4dda-9212-0be0001c1dd1" },
   ]) {
     const changed = await RecordRetirementProposalValue.create({ ...input, ...change })
     if (changed instanceof Error) throw changed
-    expect(changed.props.digest.toString()).not.toBe(proposal.props.digest.toString())
+    expect(changed.digest.toString()).not.toBe(proposal.digest.toString())
   }
   const body = {
     version: 1,
     operation: "system.record.retire",
     actorAccountId: input.actorAccountId,
     reason: input.reason,
-    plan: input.plan.snapshot,
+    plan: verificationPlanFields(input.plan),
     planDigest: input.plan.digest,
-    terminalReceipt: input.terminalReceipt.snapshot,
+    terminalReceipt: verificationReceiptFields(input.terminalReceipt),
     terminalReceiptDigest: input.terminalReceipt.digest,
   }
   for (const changed of [

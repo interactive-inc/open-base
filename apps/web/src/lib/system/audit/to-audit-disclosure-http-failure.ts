@@ -1,12 +1,12 @@
+import { isAuthorizationRejected } from "@open-base/core/system/authorization/interface/operations/utils"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
-import { SystemHumanOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
 import type { SystemHTTPExceptionProps } from "@/lib/system/errors"
 
 /** 開示設定の検証・版競合・資格失効をHTTPの失敗へ変換する。 */
 export function toAuditDisclosureHttpFailure(cause: Error | "forbidden"): SystemHTTPExceptionProps {
   if (
     cause === "forbidden" ||
-    SystemHumanOperationAuthorizationAdapter.rejected(cause) ||
+    isAuthorizationRejected("human", cause) ||
     (cause instanceof SystemAuditDisclosureError && cause.kind === "forbidden")
   )
     return { status: 403, code: "forbidden", detail: "開示設定を操作する権限がありません", cause }

@@ -1,3 +1,4 @@
+import { coveragePageFields } from "@open-base/core/system/record/lib/preservation/record-coverage-page-fields"
 import { expect, test } from "vitest"
 import { RecordCoveragePageEntity } from "@open-base/core/system/record/domain/entities/record-coverage-page.entity"
 
@@ -94,19 +95,21 @@ test("ページ内の重複・異なる原記録・未進行の空ページを�
   const replay = await RecordCoveragePageEntity.create(input, null)
   if (replay instanceof Error) throw replay
   expect(replay.digest).toBe(page.digest)
-  expect(await RecordCoveragePageEntity.restore(page.snapshot, page.digest)).toMatchObject({
+  expect(
+    await RecordCoveragePageEntity.restore(coveragePageFields(page), page.digest),
+  ).toMatchObject({
     digest: page.digest,
   })
   expect(
     await RecordCoveragePageEntity.restore(
-      { ...page.snapshot, actorAccountId: "other" },
+      { ...coveragePageFields(page), actorAccountId: "other" },
       page.digest,
     ),
   ).toBeInstanceOf(Error)
-  expect(await RecordCoveragePageEntity.restore(page.snapshot, "0".repeat(64))).toBeInstanceOf(
-    Error,
-  )
-  expect(Object.isFrozen(page.snapshot.records)).toBe(true)
+  expect(
+    await RecordCoveragePageEntity.restore(coveragePageFields(page), "0".repeat(64)),
+  ).toBeInstanceOf(Error)
+  expect(Object.isFrozen(page.records)).toBe(true)
   input.records[0]!.source.contentDigest = "b".repeat(64)
   const changed = await RecordCoveragePageEntity.create(input, null)
   if (changed instanceof Error) throw changed
