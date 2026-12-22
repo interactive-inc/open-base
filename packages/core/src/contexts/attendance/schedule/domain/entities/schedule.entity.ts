@@ -1,10 +1,8 @@
+import { ScheduleChangeValue } from "@open-base/core/attendance/schedule/domain/values/schedule-change.value"
+import { scheduleChange } from "@open-base/core/attendance/schedule/lib/schedule-constraints"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { z } from "zod"
 import { calendarDate } from "@open-base/core/lib/text/calendar-date"
-import {
-  scheduleCommandSchema,
-  type ScheduleCommand,
-} from "@open-base/core/attendance/schedule/domain/schedule-command"
 
 export const scheduleSnapshotSchema = z.strictObject({
   id: z.uuid(),
@@ -13,29 +11,77 @@ export const scheduleSnapshotSchema = z.strictObject({
   business_date: z.iso.date(),
   time_zone: z.string(),
   approval_payload: z.strictObject({ attendance_record: z.string() }).nullable(),
-  command: scheduleCommandSchema,
+  command: scheduleChange,
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
   status: z.enum(["planned", "requested", "approved", "cancelled"]),
 })
 export type ScheduleSnapshot = z.infer<typeof scheduleSnapshotSchema>
+
+type Props = Readonly<{
+  id: string
+  expectedRevision: number
+  employeeId: string
+  businessDate: string
+  timeZone: string
+  approvalPayload: { attendance_record: string } | null
+  startsAt: string
+  endsAt: string
+  status: "cancelled" | "requested" | "approved" | "planned"
+  reason: string
+  action: "cancel" | "plan" | "overtime" | "apply"
+  applicationNumber: number | undefined
+}>
+
 export class ScheduleEntity {
-  private constructor(readonly snapshot: Readonly<ScheduleSnapshot>) {}
+  readonly id
+  readonly expectedRevision
+  readonly employeeId
+  readonly businessDate
+  readonly timeZone
+  readonly approvalPayload
+  readonly startsAt
+  readonly endsAt
+  readonly status
+  readonly reason
+  readonly action
+  readonly applicationNumber
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.employeeId = props.employeeId
+    this.businessDate = props.businessDate
+    this.timeZone = props.timeZone
+    this.approvalPayload = props.approvalPayload
+    this.startsAt = props.startsAt
+    this.endsAt = props.endsAt
+    this.status = props.status
+    this.reason = props.reason
+    this.action = props.action
+    this.applicationNumber = props.applicationNumber
+    Object.freeze(this)
+  }
   static change(
     previous: ScheduleSnapshot | null,
-    command: ScheduleCommand,
+    input: ScheduleChangeValue,
     employeeId: string,
     now: Date,
     zone: string,
     approval?: ApprovedSubmission,
   ) {
+    const command = new ScheduleChangeValue(input)
     if (
       command.action === "apply" &&
       (!previous?.approval_payload ||
         !approval?.matches(command.application_number, previous.approval_payload))
     )
       return null
-    const { id, expected_revision, action, starts_at, ends_at } = command
+    const id = command.id
+    const expected_revision = command.expected_revision
+    const action = command.action
+    const starts_at = command.starts_at
+    const ends_at = command.ends_at
     if (
       previous
         ? previous.id !== id ||
@@ -79,7 +125,7 @@ export class ScheduleEntity {
             }),
           }
         : null
-    return new ScheduleEntity({
+    const fields: Readonly<ScheduleSnapshot> = {
       id,
       expected_revision,
       employee_id: employeeId,
@@ -90,6 +136,20 @@ export class ScheduleEntity {
       business_date: calendarDate(starts_at, time_zone),
       time_zone,
       approval_payload,
+    }
+    return new ScheduleEntity({
+      id: fields.id,
+      expectedRevision: fields.expected_revision,
+      employeeId: fields.employee_id,
+      businessDate: fields.business_date,
+      timeZone: fields.time_zone,
+      approvalPayload: fields.approval_payload,
+      startsAt: fields.starts_at,
+      endsAt: fields.ends_at,
+      status: fields.status,
+      reason: fields.command.reason,
+      action: fields.command.action,
+      applicationNumber: fields.command.application_number,
     })
   }
 }

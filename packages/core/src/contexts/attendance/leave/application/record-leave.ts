@@ -1,0 +1,58 @@
+import type { LeaveRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave.repository"
+import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
+import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { LeaveEntity } from "@open-base/core/attendance/leave/domain/entities/leave.entity"
+
+type Deps = Readonly<{
+  leaveRepository: LeaveRepository
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  reason: string
+  action: "correct" | "cancel" | "notify" | "reschedule" | "take"
+  starts_at: string
+  ends_at: string
+  category: "other" | "annual" | "special"
+  reference?: string | undefined
+  key: string
+  employeeId: string
+  now: Date
+  zone: string
+}>
+
+export class RecordLeave {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.leaveRepository.load(props.id, props.key)
+    const previous = loaded.previous
+    const replay = loaded.replay
+    if (replay)
+      return sameJson(
+        replay.snapshot.command,
+        omitKeys(props, ["key", "employeeId", "now", "zone"]),
+      )
+        ? { id: props.id, revision: replay.revision }
+        : "idempotency_key_reused"
+    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision)
+      return "stale_leave_revision"
+    const references: WriteEffect[] = []
+    const entity = LeaveEntity.change(
+      previous,
+      omitKeys(props, ["key", "employeeId", "now", "zone"]),
+      props.employeeId,
+      props.now,
+      props.zone,
+    )
+    return entity
+      ? this.deps.leaveRepository.save(entity, props.key, references)
+      : "invalid_leave_transition"
+  }
+}

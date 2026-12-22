@@ -3,12 +3,12 @@ import { z } from "zod"
 const instant = z.iso
   .datetime({ precision: 3 })
   .refine((value) => new Date(value).toISOString() === value)
-export const timelineSchema = z.strictObject({
+const timelineSchema = z.strictObject({
   starts_at: instant,
   ends_at: instant,
   breaks: z.array(z.strictObject({ start: instant, end: instant })).max(64),
 })
-export const shiftCommandSchema = z
+export const shiftInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().nonnegative().max(2147483646),
@@ -32,5 +32,3 @@ export const shiftCommandSchema = z
       (c.action === "correct") === (c.correction !== undefined) &&
       (c.action === "apply") === (c.application_number !== undefined),
   )
-
-export type ShiftCommand = z.infer<typeof shiftCommandSchema>

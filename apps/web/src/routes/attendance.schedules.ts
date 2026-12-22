@@ -1,24 +1,26 @@
-import { saveSchedule } from "@open-base/core/attendance/schedule/application/save-schedule"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { RecordSchedule } from "@open-base/core/attendance/schedule/application/record-schedule"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareAttendanceActor } from "@/api/http/prepare-attendance-actor"
-import { scheduleCommandSchema } from "@open-base/core/attendance/schedule/domain/schedule-command"
+import { scheduleInputSchema } from "@open-base/core/attendance/schedule/interface/schedule-input"
 import { ScheduleRepository } from "@open-base/core/attendance/schedule/infrastructure/repositories/schedule.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 在籍と勤務予定台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const actor = await prepareAttendanceActor(c, "schedule:read")
-    const repository = new ScheduleRepository(actor, actor.employeeId)
+    const actor = await c.var.requireEmployedActor("schedule:read")
+    const zone = c.env.COMPANY_TIME_ZONE
+    if (!zone) throw new HTTPException(503, { message: "company_time_zone_unavailable" })
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
+    const repository = new ScheduleRepository(context)
     const query = c.req.valid("query")
     const data = await repository.list(query)
     return c.json({
@@ -31,22 +33,38 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と勤務予定台帳の変更権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", scheduleCommandSchema),
+  zValidator("json", scheduleInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareAttendanceActor(c, "schedule:write")
-    const repository = new ScheduleRepository(actor, actor.employeeId)
-    const result = await saveSchedule(
-      repository,
-      command,
-      key.data,
-      actor.employeeId,
-      actor.now,
-      actor.zone,
-      actor.authorize,
-    )
+    const actor = await c.var.requireEmployedActor("schedule:write", "schedule:read")
+    const zone = c.env.COMPANY_TIME_ZONE
+    if (!zone) throw new HTTPException(503, { message: "company_time_zone_unavailable" })
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
+    const repository = new ScheduleRepository(context)
+    const recordSchedule = new RecordSchedule(context, {
+      scheduleRepository: repository,
+      authorize: (number, submittedAt) =>
+        c.var.verifyApproval({
+          number,
+          author: actor.accountId,
+          submittedAt,
+          procedure: c.env.SCHEDULE_APPROVAL_PROCEDURE,
+          accountId: actor.accountId,
+          at: actor.now,
+          subject: "attendance",
+        }),
+    })
+    const result = await recordSchedule.execute({
+      ...command,
+      key: key.data,
+      employeeId: actor.employeeId,
+      now: actor.now,
+      zone: zone,
+    })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

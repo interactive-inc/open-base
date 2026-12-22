@@ -3,7 +3,7 @@ import { z } from "zod"
 const instant = z.iso
   .datetime({ precision: 3 })
   .refine((value) => new Date(value).toISOString() === value)
-export const leaveCommandSchema = z
+export const leaveChange = z
   .strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().nonnegative().max(2147483646),
@@ -17,4 +17,3 @@ export const leaveCommandSchema = z
   .refine(
     (c) => c.ends_at > c.starts_at && (!["take", "correct"].includes(c.action) || !!c.reference),
   )
-export type LeaveCommand = z.infer<typeof leaveCommandSchema>

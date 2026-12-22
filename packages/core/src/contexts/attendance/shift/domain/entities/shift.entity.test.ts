@@ -1,15 +1,16 @@
+import type { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values/shift-change.value"
+import { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
 import { expect, test } from "vitest"
 import {
   ShiftEntity,
   type ShiftSnapshot,
 } from "@open-base/core/attendance/shift/domain/entities/shift.entity"
-import type { ShiftCommand } from "@open-base/core/attendance/shift/domain/shift-command"
 
 const employee = crypto.randomUUID()
 const id = crypto.randomUUID()
 const start = Date.parse("2026-05-01T14:30:00.123Z")
-function punch(previous: ShiftSnapshot | null, action: ShiftCommand["action"], offset: number) {
-  return ShiftEntity.change(
+function punch(previous: ShiftSnapshot | null, action: ShiftChangeValue["action"], offset: number) {
+  const shift = ShiftEntity.change(
     previous,
     {
       id,
@@ -20,7 +21,8 @@ function punch(previous: ShiftSnapshot | null, action: ShiftCommand["action"], o
     employee,
     new Date(start + offset),
     "Asia/Tokyo",
-  )?.snapshot
+  )
+  return shift ? ShiftRepository.revisionOf(shift) : undefined
 }
 test("日付をまたいでも出勤日のまま、複数休憩をミリ秒で控除する", () => {
   const first = punch(null, "clock_in", 0)!

@@ -1,11 +1,8 @@
+import { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values/shift-change.value"
+import { shiftChange, timelineSchema } from "@open-base/core/attendance/shift/lib/shift-constraints"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { z } from "zod"
 import { calendarDate } from "@open-base/core/lib/text/calendar-date"
-import {
-  shiftCommandSchema,
-  timelineSchema,
-  type ShiftCommand,
-} from "@open-base/core/attendance/shift/domain/shift-command"
 
 const instant = z.iso.datetime({ precision: 3 })
 export const shiftSnapshotSchema = z.strictObject({
@@ -15,7 +12,7 @@ export const shiftSnapshotSchema = z.strictObject({
   business_date: z.iso.date(),
   time_zone: z.string(),
   approval_payload: z.strictObject({ attendance_record: z.string() }).nullable(),
-  command: shiftCommandSchema,
+  command: shiftChange,
   starts_at: instant.nullable(),
   ends_at: instant.nullable(),
   status: z.enum(["working", "break", "recorded", "closed", "void", "missing"]),
@@ -43,16 +40,89 @@ function duration(start: string, end: string, breaks: ShiftSnapshot["breaks"]) {
   return total > 0 ? total : null
 }
 
+type Props = Readonly<{
+  id: string
+  expectedRevision: number
+  employeeId: string
+  businessDate: string
+  timeZone: string
+  approvalPayload: { attendance_record: string } | null
+  startsAt: string | null
+  endsAt: string | null
+  status: "void" | "closed" | "recorded" | "working" | "break" | "missing"
+  breaks: { start: string; end: string | null }[]
+  workedMs: number | null
+  pending: {
+    action: "void" | "correct" | "close"
+    timeline: {
+      starts_at: string
+      ends_at: string
+      breaks: { start: string; end: string }[]
+    } | null
+  } | null
+  reason: string
+  action:
+    | "void"
+    | "correct"
+    | "close"
+    | "apply"
+    | "clock_in"
+    | "break_start"
+    | "break_end"
+    | "clock_out"
+    | "withdraw"
+  applicationNumber: number | undefined
+  correction:
+    | { starts_at: string; ends_at: string; breaks: { start: string; end: string }[] }
+    | undefined
+}>
+
 export class ShiftEntity {
-  private constructor(readonly snapshot: Readonly<ShiftSnapshot>) {}
+  readonly id
+  readonly expectedRevision
+  readonly employeeId
+  readonly businessDate
+  readonly timeZone
+  readonly approvalPayload
+  readonly startsAt
+  readonly endsAt
+  readonly status
+  readonly breaks
+  readonly workedMs
+  readonly pending
+  readonly reason
+  readonly action
+  readonly applicationNumber
+  readonly correction
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.employeeId = props.employeeId
+    this.businessDate = props.businessDate
+    this.timeZone = props.timeZone
+    this.approvalPayload = props.approvalPayload
+    this.startsAt = props.startsAt
+    this.endsAt = props.endsAt
+    this.status = props.status
+    this.breaks = props.breaks
+    this.workedMs = props.workedMs
+    this.pending = props.pending
+    this.reason = props.reason
+    this.action = props.action
+    this.applicationNumber = props.applicationNumber
+    this.correction = props.correction
+    Object.freeze(this)
+  }
   static change(
     previous: ShiftSnapshot | null,
-    command: ShiftCommand,
+    input: ShiftChangeValue,
     employeeId: string,
     now: Date,
     zone: string,
     approval?: ApprovedSubmission,
   ) {
+    const command = new ShiftChangeValue(input)
     if (
       command.action === "apply" &&
       (!previous?.approval_payload ||
@@ -60,7 +130,9 @@ export class ShiftEntity {
     )
       return null
     const time = now.toISOString()
-    const { id, action, expected_revision } = command
+    const id = command.id
+    const action = command.action
+    const expected_revision = command.expected_revision
     if (
       previous
         ? previous.id !== id ||
@@ -166,6 +238,24 @@ export class ShiftEntity {
       state.worked_ms = worked
       state.status = "recorded"
     } else return null
-    return new ShiftEntity(shiftSnapshotSchema.parse(state))
+    const fields: Readonly<ShiftSnapshot> = shiftSnapshotSchema.parse(state)
+    return new ShiftEntity({
+      id: fields.id,
+      expectedRevision: fields.expected_revision,
+      employeeId: fields.employee_id,
+      businessDate: fields.business_date,
+      timeZone: fields.time_zone,
+      approvalPayload: fields.approval_payload,
+      startsAt: fields.starts_at,
+      endsAt: fields.ends_at,
+      status: fields.status,
+      breaks: fields.breaks,
+      workedMs: fields.worked_ms,
+      pending: fields.pending,
+      reason: fields.command.reason,
+      action: fields.command.action,
+      applicationNumber: fields.command.application_number,
+      correction: fields.command.correction,
+    })
   }
 }
