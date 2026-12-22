@@ -1,0 +1,424 @@
+import { omitKeys } from "@open-base/core/lib/object/utils"
+import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm"
+import { alias, QueryBuilder } from "drizzle-orm/sqlite-core"
+import { ForbiddenError } from "@open-base/core/lib/errors"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import type {
+  CatalogHeadTable,
+  CatalogPredicate,
+  CatalogQuery,
+  CatalogRevisionTable,
+  CatalogStorage,
+  RevisionAccess,
+} from "@open-base/core/lib/d1/catalog-storage"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+type Row = Readonly<{ revision: number; snapshot_json: string; recorded_at: string }>
+
+export interface RevisionPort extends Pick<
+  RevisionStore,
+  | "employeeId"
+  | "today"
+  | "access"
+  | "load"
+  | "read"
+  | "save"
+  | "delete"
+  | "loadEmployee"
+  | "snapshot"
+> {
+  forActor(access: RevisionAccess): RevisionPort
+}
+
+/** 台帳の版を扱う。照合条件と監査は主体ごとのインスタンスに閉じ込める。 */
+export class RevisionStore implements RevisionPort {
+  constructor(
+    private readonly db: D1Database,
+    private readonly actor?: RevisionAccess,
+  ) {}
+
+  forActor(access: RevisionAccess): RevisionStore {
+    return new RevisionStore(this.db, access)
+  }
+
+  get employeeId(): string {
+    const employeeId = this.access.employeeId
+    if (!employeeId) throw new ForbiddenError("従業員の確認が必要です", "employee_required")
+    return employeeId
+  }
+
+  get today(): string {
+    const today = this.access.today
+    if (!today) throw new ForbiddenError("業務日が必要です", "business_date_required")
+    return today
+  }
+
+  get access(): RevisionAccess {
+    if (!this.actor) {
+      throw new ForbiddenError("台帳を利用する主体が指定されていません", "revision_access_required")
+    }
+    return this.actor
+  }
+
+  /**
+   * 書込み前に、同じ冪等キーで記録した版と、比べる版を一度に読む。
+   * 比べる版は最新（`latest`）か最初（`first`）を選ぶ。`owner` は読める記録を所有者で絞る。`head` を渡すと、最新の版を
+   * 最新の版の表と記録の識別子と版で結んで読む。
+   */
+  async load(
+    table: CatalogRevisionTable,
+    input: Readonly<{
+      id: string
+      key: string
+      compare: "latest" | "first"
+      owner?: SQL
+      head?: CatalogHeadTable
+    }>,
+  ): Promise<Readonly<{ replay: Row | null; current: Row | null }>> {
+    const access = this.access
+    const db = this.db
+    const guards = access.guards
+    const accountId = access.accountId
+    const columns = {
+      revision: table.revision,
+      snapshot_json: table.snapshotJson,
+      recorded_at: table.recordedAt,
+    }
+    const compared = new QueryBuilder().select(columns).from(table)
+    const head = input.head
+    const batch = await db.batch<Row>([
+      toD1Statement(
+        db,
+        new QueryBuilder()
+          .select(columns)
+          .from(table)
+          .where(
+            and(
+              eq(table.actorAccountId, accountId),
+              eq(table.idempotencyKey, input.key),
+              input.owner,
+            ),
+          ),
+      ),
+      toD1Statement(
+        db,
+        input.compare === "first"
+          ? compared.where(and(eq(table.recordId, input.id), eq(table.revision, 1), input.owner))
+          : head
+            ? compared
+                .innerJoin(
+                  head,
+                  and(eq(head.recordId, table.recordId), eq(head.revision, table.revision)),
+                )
+                .where(and(eq(head.recordId, input.id), input.owner))
+            : compared
+                .where(and(eq(table.recordId, input.id), input.owner))
+                .orderBy(desc(table.revision))
+                .limit(1),
+      ),
+      ...guards,
+    ])
+    const replay = batch[0]
+    const current = batch[1]
+    return { replay: replay?.results[0] ?? null, current: current?.results[0] ?? null }
+  }
+
+  /**
+   * 台帳の版を一覧する。表には別名 `current` を付けるので、絞り込みは `current` で外側の行を参照できる。履歴を求めない
+   * ときは最新の版だけを返し、`head` を持つ台帳は最新の版の表と記録の識別子と版で結び、持たない台帳は版の最大と比べる。
+   */
+  async read<Record extends { expected_revision: number }>(
+    source: CatalogStorage & { predicate: CatalogPredicate; scope?: SQL },
+    query: CatalogQuery,
+  ) {
+    const access = this.access
+    const current = alias(source.table, "current")
+    const latest = alias(source.table, "latest")
+    const conditions = [
+      source.scope,
+      query.id === undefined ? undefined : eq(current.recordId, query.id),
+      query.search === undefined
+        ? undefined
+        : or(
+            sql`instr(lower(json_extract(${current.snapshotJson}, '$.name')), lower(${query.search})) > 0`,
+            source.predicate(query.search),
+          ),
+      query.history || source.head
+        ? undefined
+        : eq(
+            current.revision,
+            new QueryBuilder()
+              .select({ revision: sql<number>`max(${latest.revision})` })
+              .from(latest)
+              .where(eq(latest.recordId, current.recordId)),
+          ),
+    ]
+    const selected = new QueryBuilder()
+      .select({
+        record_id: current.recordId,
+        revision: current.revision,
+        snapshot_json: current.snapshotJson,
+        actor_account_id: current.actorAccountId,
+        recorded_at: current.recordedAt,
+        request_id: current.requestId,
+      })
+      .from(current)
+    const head = query.history ? undefined : source.head
+    const statement = toD1Statement(
+      this.db,
+      (head
+        ? selected.innerJoin(
+            head,
+            and(eq(head.recordId, current.recordId), eq(head.revision, current.revision)),
+          )
+        : selected
+      )
+        .where(and(...conditions))
+        .orderBy(asc(current.recordId), desc(current.revision))
+        .limit(query.limit)
+        .offset(query.offset),
+    )
+    const batch = await this.db.batch<{
+      record_id: string
+      revision: number
+      snapshot_json: string
+      actor_account_id: string
+      recorded_at: string
+      request_id: string
+    }>([statement, ...access.guards])
+    const result = batch[0]
+    if (!result) throw new Error("catalog_read_unavailable")
+    await access.disclose(
+      source.target,
+      result.results.map((row) => ({ id: row.record_id, revision: row.revision })),
+    )
+    return result.results.map((row) => {
+      const metadata = omitKeys(row, ["snapshot_json"])
+      const record = omitKeys(JSON.parse(row.snapshot_json) as Record, ["expected_revision"])
+      return { ...record, ...metadata }
+    })
+  }
+
+  async save(
+    destination: CatalogStorage,
+    input: {
+      command: { id: string; expected_revision: number }
+      key: string
+      references?: readonly D1PreparedStatement[]
+      /**
+       * 同じ冪等キーで先に保存した版が、この版と同じ内容かを決める。既定は保存した文字列の一致。暗号化した項目を持つ表は、
+       * 暗号文がnonceで毎回変わるため、開いて比べる関数を渡す。
+       */
+      same?: (
+        prior: Readonly<{ record_id: string; revision: number; snapshot_json: string }>,
+      ) => Promise<boolean>
+      /** 版を記録した後に同じバッチで流す文。足した版を指す記録に使う。 */
+      after?: readonly D1PreparedStatement[]
+    },
+  ) {
+    const access = this.access
+    const db = this.db
+    const guards = access.guards
+    const accountId = access.accountId
+    const requestId = access.requestId
+    const now = access.now
+    const table = destination.table
+    const command = input.command
+    const key = input.key
+    const snapshot = JSON.stringify(command)
+    const revision = command.expected_revision + 1
+    const audit = access.audit(destination.target, command.id, revision)
+    const columns = [
+      table.recordId,
+      table.revision,
+      table.actorAccountId,
+      table.requestId,
+      table.idempotencyKey,
+      table.recordedAt,
+      table.snapshotJson,
+    ].map((column) => sql.identifier(column.name))
+    const values = [command.id, revision, accountId, requestId, key, now.toISOString(), snapshot]
+    const insert = toD1Statement(
+      db,
+      sql`INSERT INTO ${table} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
+        values.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    )
+    try {
+      await db.batch([
+        ...guards,
+        ...(input.references ?? []),
+        insert,
+        ...(input.after ?? []),
+        ...audit,
+      ])
+      return { id: command.id, revision }
+    } catch (error) {
+      const replay = toD1Statement(
+        db,
+        new QueryBuilder()
+          .select({
+            record_id: table.recordId,
+            revision: table.revision,
+            snapshot_json: table.snapshotJson,
+          })
+          .from(table)
+          .where(and(eq(table.actorAccountId, accountId), eq(table.idempotencyKey, key))),
+      )
+      const batch = await db.batch<{
+        record_id: string
+        revision: number
+        snapshot_json: string
+      }>([replay, ...guards])
+      const result = batch[0]
+      const prior = result?.results[0]
+      if (prior)
+        return (input.same ? await input.same(prior) : prior.snapshot_json === snapshot)
+          ? { id: prior.record_id, revision: prior.revision }
+          : "idempotency_key_reused"
+      if (
+        input.references?.length &&
+        error instanceof Error &&
+        /malformed JSON|integer overflow/i.test(error.message)
+      )
+        return "reference_unavailable"
+      if (error instanceof Error && /constraint|catalog_revision_conflict/i.test(error.message))
+        return "catalog_write_conflict"
+      throw error
+    }
+  }
+
+  /**
+   * 版を追記する台帳の一つの記録を、全ての版ごと消す。読んだ最新の版（`expected_revision`）が今も最新であることと、
+   * 呼び出し側の検査（参照が無いこと、案件が締められていないことなど）を、削除と同じバッチで確かめる。消したことは同じ
+   * バッチで監査イベント（`<target>.record.deleted`）に残す。消した記録の中身は残さない。
+   *
+   * 削除は冪等キーを取らない。成功した後の再送は記録が無いので `catalog_record_unavailable` を返し、呼び出し側は無い記録
+   * として404で答える。消えたことは監査イベントで確かめる。
+   *
+   * 最新の版は、台帳が `head` を持てば最新の版の表で、持たなければ版の最大で確かめる。消した版の最新の版の表の行は、
+   * 版の表の trigger が一緒に消す。
+   *
+   * 失敗はバッチの後に最新の版を読み直して分ける。記録が無いか `owner` に当たらなければ `catalog_record_unavailable`、
+   * 最新の版が変わっていれば `catalog_revision_conflict`、表の trigger が参照を理由に断れば（`catalog_revision_retained`）
+   * `catalog_record_referenced`、呼び出し側の検査が偽になれば `reference_unavailable` を返す。
+   */
+  async delete(
+    destination: CatalogStorage,
+    input: Readonly<{
+      id: string
+      expected_revision: number
+      /** 消せる人の条件。最新の版の行について、表の列を `${table.snapshotJson}` で差し込んで書く。 */
+      owner?: SQL
+      /** 削除と同じバッチで先に流す検査の文。偽ならバッチ全体を取り消す（`batchGuard`）。 */
+      references?: readonly D1PreparedStatement[]
+      /** 版を消す前に同じバッチで流す文。この記録だけを指す従属の記録（確認の記録など）を消すのに使う。 */
+      dependents?: readonly D1PreparedStatement[]
+      /** 版を消した後に同じバッチで流す文。版が外部キーで指す、記録の識別子だけを持つ行を消すのに使う。 */
+      trailing?: readonly D1PreparedStatement[]
+    }>,
+  ): Promise<
+    | Readonly<{ id: string; deleted_revisions: number }>
+    | "catalog_record_unavailable"
+    | "catalog_revision_conflict"
+    | "catalog_record_referenced"
+    | "reference_unavailable"
+  > {
+    const access = this.access
+    const db = this.db
+    const guards = access.guards
+    const table = destination.table
+    const target = destination.target
+    const id = input.id
+    const expected = input.expected_revision
+    const latest = isLatestCatalogRevision(destination, table)
+    const head = [
+      ...guards,
+      ...(input.references ?? []),
+      batchGuard(
+        db,
+        sql`EXISTS (SELECT 1 FROM ${table} WHERE ${table.recordId} = ${id} AND ${table.revision} = ${expected}
+          AND ${latest}${input.owner ? sql` AND ${input.owner}` : sql``})`,
+      ),
+      ...(input.dependents ?? []),
+    ]
+    try {
+      // 消す版の数は削除の前に数える。削除の件数には、triggerが一緒に消した写しの行も入ることがある。
+      const results = await db.batch<{ revisions?: number }>([
+        ...head,
+        toD1Statement(
+          db,
+          sql`SELECT count(*) AS revisions FROM ${table} WHERE ${table.recordId} = ${id}`,
+        ),
+        toD1Statement(db, sql`DELETE FROM ${table} WHERE ${table.recordId} = ${id}`),
+        ...(input.trailing ?? []),
+        ...access.audit(target, id, expected, `${target}.record.deleted`),
+      ])
+      return { id, deleted_revisions: results[head.length]?.results[0]?.revisions ?? 0 }
+    } catch (error) {
+      if (!(error instanceof Error)) throw error
+      const batch = await db.batch<{ revision: number; owned: number }>([
+        toD1Statement(
+          db,
+          sql`SELECT ${table.revision} AS revision, ${input.owner ?? sql`1`} AS owned FROM ${table}
+            WHERE ${table.recordId} = ${id} AND ${latest}`,
+        ),
+        ...guards,
+      ])
+      const result = batch[0]
+      const row = result?.results[0]
+      if (!row || row.owned !== 1) return "catalog_record_unavailable"
+      if (row.revision !== expected) return "catalog_revision_conflict"
+      if (/catalog_revision_retained/.test(error.message)) return "catalog_record_referenced"
+      if (/malformed JSON/i.test(error.message)) return "reference_unavailable"
+      throw error
+    }
+  }
+
+  async loadEmployee<T>(
+    table: CatalogRevisionTable,
+    employeeId: string,
+    id: string,
+    key: string,
+    decode: (value: unknown) => T,
+  ) {
+    const loaded = await this.load(table, {
+      id,
+      key,
+      compare: "latest",
+      owner: sql`json_extract(${table.snapshotJson}, '$.employee_id') = ${employeeId}`,
+    })
+    const replay = loaded.replay
+    const current = loaded.current
+    return {
+      replay: replay
+        ? { snapshot: decode(JSON.parse(replay.snapshot_json)), revision: replay.revision }
+        : null,
+      previous: current ? decode(JSON.parse(current.snapshot_json)) : null,
+      recordedAt: current?.recorded_at,
+    }
+  }
+
+  /** 指定した版の記録を読む。版 0 はまだ記録が無いことを表す。 */
+  async snapshot<T>(
+    table: CatalogRevisionTable,
+    input: Readonly<{ id: string; revision: number }>,
+    decode: (value: unknown) => T,
+  ): Promise<T | null> {
+    const access = this.access
+    if (input.revision === 0) return null
+    const statement = toD1Statement(
+      this.db,
+      new QueryBuilder()
+        .select({ snapshot_json: table.snapshotJson })
+        .from(table)
+        .where(and(eq(table.recordId, input.id), eq(table.revision, input.revision))),
+    )
+    const batch = await this.db.batch<{ snapshot_json: string }>([statement, ...access.guards])
+    const result = batch[0]
+    const row = result?.results[0]
+    return row ? decode(JSON.parse(row.snapshot_json)) : null
+  }
+}

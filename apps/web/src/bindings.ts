@@ -1,19 +1,19 @@
+import type { verifyApproval } from "@/api/http/verify-approval"
+import type { EmployedActor } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
+import type { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
+import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { RevisionPort } from "@open-base/core/lib/d1/revision-store"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { schema } from "@open-base/core/database/schema"
 import type {
-  SystemD1Context,
-  SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
-import type {
   SystemEmailSender,
   SystemRequestAudit,
-  SystemRequestAuditContext,
-} from "@open-base/core/system/identity/configuration/system-context"
+} from "@open-base/core/system/identity/interface/ports/system-context"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import type { AccessTokenClaims } from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/authentication/access-token-claims"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 /** Workers のバインディング（wrangler の vars / secrets / D1）。 */
 export type Bindings = {
@@ -163,10 +163,25 @@ export type RequestAuditContext = SystemRequestAudit
 
 /** リクエストスコープの変数。database に Drizzle、session に本人（CompanySessionValue。認可判定は session.hasPermission）を載せる。 */
 export type Variables = {
+  routineAccess: import("@open-base/core/work/routine/infrastructure/repositories/work.repository").RoutineAccess
+  businessDateOf: (
+    instant: string,
+  ) => import("@open-base/core/company/kernel/domain/values/calendar-date.value").CalendarDate
+  employees: import("@open-base/core/company/workforce/interface/operations/employee-directory").EmployeeDirectory
+  verifyApproval: (input: Parameters<typeof verifyApproval>[1]) => ReturnType<typeof verifyApproval>
+  requireEmployedActor: (
+    permission: string,
+    ...requiredPermissions: string[]
+  ) => Promise<EmployedActor>
+  resolveOperationPrincipal: () => ReturnType<typeof resolveOperationPrincipal>
+  companyBusinessDate: ResolveCompanyBusinessDateService
   bearerReadAuthentication?: SystemReadAuthentication
   systemAccessToken?: AccessTokenClaims
   companyActor?: CompanyActorValue
   companyClock?: () => Date
+  wallTime: () => number
+  uuid: () => string
+  revisions: RevisionPort
   database: DrizzleD1Database<typeof schema>
   session: CompanySessionValue | null
   auditContext: RequestAuditContext
@@ -190,11 +205,3 @@ export type HonoEnv = {
   Bindings: Bindings
   Variables: Variables
 }
-
-/** リポジトリ・ユースケースが受け取る Context の最小型。 */
-export type Context = SystemDatabaseContext &
-  SystemD1Context &
-  SystemRequestAuditContext & {
-    var: Pick<Variables, "companyActor" | "database" | "session" | "auditContext">
-    env: Bindings
-  }

@@ -1,8 +1,10 @@
 import type { SQL } from "drizzle-orm"
 import type { SQLiteColumn, SQLiteTableWithColumns } from "drizzle-orm/sqlite-core"
 
-export type CatalogStorageContext = Readonly<{
-  db: D1Database
+/** 版の読み書きに必要な主体、照合条件、開示記録と監査。 */
+export type RevisionAccess = Readonly<{
+  employeeId?: string
+  today?: string
   guards: ReadonlyArray<D1PreparedStatement>
   accountId: string
   requestId: string

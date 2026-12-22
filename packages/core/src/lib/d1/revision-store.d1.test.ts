@@ -1,9 +1,9 @@
+import { RevisionStore } from "@open-base/core/lib/d1/revision-store"
 import { sql } from "drizzle-orm"
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
 
 const notes = sqliteTable("note_revisions", {
   recordId: text("record_id").notNull(),
@@ -30,8 +30,7 @@ BEGIN SELECT raise(ABORT, 'catalog_revision_retained:note_pinned'); END;
 
 async function setup() {
   const db = await createLocalD1Database({ schema })
-  const context = {
-    db,
+  const revisions = new RevisionStore(db, {
     guards: [],
     accountId: "account",
     requestId: "request",
@@ -42,7 +41,7 @@ async function setup() {
         .prepare("INSERT INTO audit_events (action, target_id, revision) VALUES (?, ?, ?)")
         .bind(action, id, revision),
     ],
-  }
+  })
   const write = async (id: string, revision: number, snapshot: Record<string, unknown>) =>
     db
       .prepare(
@@ -58,28 +57,28 @@ async function setup() {
   const audits = async () =>
     (await db.prepare("SELECT action, target_id, revision FROM audit_events").all()).results
   const storage = { table: notes, target: "note" }
-  return { db, context, write, count, audits, storage }
+  return { db, revisions, write, count, audits, storage }
 }
 
 test("最新の版を前提に全ての版を消し、同じバッチで監査に残す。再送は無い記録として返す", async () => {
-  const { context, write, count, audits, storage } = await setup()
+  const { revisions, write, count, audits, storage } = await setup()
   const id = crypto.randomUUID()
   await write(id, 1, { owner: "a" })
   await write(id, 2, { owner: "a" })
   const input = { id, expected_revision: 2 }
-  expect(await deleteCatalogRecord(context, storage, input)).toEqual({ id, deleted_revisions: 2 })
+  expect(await revisions.delete(storage, input)).toEqual({ id, deleted_revisions: 2 })
   expect(await count(id)).toBe(0)
   expect(await audits()).toEqual([{ action: "note.record.deleted", target_id: id, revision: 2 }])
-  expect(await deleteCatalogRecord(context, storage, input)).toBe("catalog_record_unavailable")
+  expect(await revisions.delete(storage, input)).toBe("catalog_record_unavailable")
   expect(await audits()).toHaveLength(1)
 })
 
 test("読んだ後に版が足されていれば消さない", async () => {
-  const { context, write, count, audits, storage } = await setup()
+  const { revisions, write, count, audits, storage } = await setup()
   const id = crypto.randomUUID()
   await write(id, 1, {})
   await write(id, 2, {})
-  expect(await deleteCatalogRecord(context, storage, { id, expected_revision: 1 })).toBe(
+  expect(await revisions.delete(storage, { id, expected_revision: 1 })).toBe(
     "catalog_revision_conflict",
   )
   expect(await count(id)).toBe(2)
@@ -87,24 +86,24 @@ test("読んだ後に版が足されていれば消さない", async () => {
 })
 
 test("持ち主でない人には無い記録として返す", async () => {
-  const { context, write, count, storage } = await setup()
+  const { revisions, write, count, storage } = await setup()
   const id = crypto.randomUUID()
   await write(id, 1, { owner: "a" })
   const owner = sql`json_extract(${notes.snapshotJson}, '$.owner') = ${"b"}`
-  expect(await deleteCatalogRecord(context, storage, { id, expected_revision: 1, owner })).toBe(
+  expect(await revisions.delete(storage, { id, expected_revision: 1, owner })).toBe(
     "catalog_record_unavailable",
   )
   expect(await count(id)).toBe(1)
 })
 
 test("呼び出し側の検査が偽なら消さず、trigger が参照を理由に断れば参照として返す", async () => {
-  const { db, context, write, count, audits, storage } = await setup()
+  const { db, revisions, write, count, audits, storage } = await setup()
   const id = crypto.randomUUID()
   await write(id, 1, {})
   const unreferenced = batchGuard(db, sql`NOT EXISTS (SELECT 1 FROM note_marks)`)
   await db.prepare("INSERT INTO note_marks VALUES (?)").bind(id).run()
   expect(
-    await deleteCatalogRecord(context, storage, {
+    await revisions.delete(storage, {
       id,
       expected_revision: 1,
       references: [unreferenced],
@@ -112,7 +111,7 @@ test("呼び出し側の検査が偽なら消さず、trigger が参照を理由
   ).toBe("reference_unavailable")
   const pinned = crypto.randomUUID()
   await write(pinned, 1, { pinned: 1 })
-  expect(await deleteCatalogRecord(context, storage, { id: pinned, expected_revision: 1 })).toBe(
+  expect(await revisions.delete(storage, { id: pinned, expected_revision: 1 })).toBe(
     "catalog_record_referenced",
   )
   expect([await count(id), await count(pinned)]).toEqual([1, 1])
@@ -120,14 +119,35 @@ test("呼び出し側の検査が偽なら消さず、trigger が参照を理由
 })
 
 test("従属の記録を版より先に同じバッチで消す", async () => {
-  const { db, context, write, count, storage } = await setup()
+  const { db, revisions, write, count, storage } = await setup()
   const id = crypto.randomUUID()
   await write(id, 1, {})
   await db.prepare("INSERT INTO note_marks VALUES (?)").bind(id).run()
   const dependents = [db.prepare("DELETE FROM note_marks WHERE note_id = ?").bind(id)]
-  expect(
-    await deleteCatalogRecord(context, storage, { id, expected_revision: 1, dependents }),
-  ).toEqual({ id, deleted_revisions: 1 })
+  expect(await revisions.delete(storage, { id, expected_revision: 1, dependents })).toEqual({
+    id,
+    deleted_revisions: 1,
+  })
   expect(await count(id)).toBe(0)
   expect(await db.prepare("SELECT count(*) AS n FROM note_marks").first("n")).toBe(0)
+})
+
+test("主体のない台帳は読み書きを拒み、主体を指定しても元の台帳は変わらない", async () => {
+  const { db, revisions, storage, count } = await setup()
+  const base = new RevisionStore(db)
+  const actor = base.forActor(revisions.access)
+  const other = base.forActor({ ...revisions.access, accountId: "other" })
+  expect(actor.access.accountId).toBe("account")
+  expect(other.access.accountId).toBe("other")
+  expect(() => base.access).toThrow()
+  const id = crypto.randomUUID()
+  await expect(base.load(notes, { id, key: "request", compare: "latest" })).rejects.toMatchObject({
+    code: "revision_access_required",
+  })
+  await expect(
+    base.save(storage, { command: { id, expected_revision: 0 }, key: "request" }),
+  ).rejects.toMatchObject({
+    code: "revision_access_required",
+  })
+  expect(await count(id)).toBe(0)
 })
