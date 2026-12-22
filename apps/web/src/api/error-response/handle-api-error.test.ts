@@ -2,17 +2,13 @@ import { afterEach, expect, test, vi } from "vitest"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import { ConflictError } from "@open-base/core/lib/errors"
 import { handleApiError } from "@/api/error-response/handle-api-error"
 import { toHttpException } from "@/lib/http/to-http-exception"
 
 afterEach(() => vi.restoreAllMocks())
 
-async function respond(
-  error: Error,
-  reporter?: { fetch(request: Request): Promise<Response> },
-  waitUntil: (promise: Promise<unknown>) => void = () => {},
-) {
+async function respond(error: Error) {
   const log = vi.spyOn(console, "error").mockImplementation(() => {})
   const app = new Hono<{ Variables: { auditContext: { requestId: string } } }>()
   app.use(async (c, next) => {
@@ -23,12 +19,7 @@ async function respond(
     throw error
   })
   app.onError(handleApiError)
-  const response = await app.request(
-    "/orders/alex",
-    {},
-    { ERROR_REPORTER: reporter },
-    { waitUntil, passThroughOnException: () => {}, props: {} },
-  )
+  const response = await app.request("/orders/alex")
   const lines = log.mock.calls.map((call) => String(call[0]))
   return { response, lines, body: await response.json() }
 }
@@ -81,31 +72,4 @@ test("5xxは直接投げたものも記録し、4xxは識別子を返して記�
   expect(conflict.lines).toEqual([])
   const thrown = await respond(new ConflictError("invalid_order_transition"))
   expect(thrown.response.status).toBe(409)
-})
-
-test("収集先へ同じ内容を渡し、渡せなくても応答を変えない", async () => {
-  const sent: string[] = []
-  const pending: Promise<unknown>[] = []
-  const result = await respond(
-    new UnavailableError("authorization_unavailable"),
-    {
-      fetch: async (request) => {
-        sent.push(await request.text())
-        return new Response(null, { status: 204 })
-      },
-    },
-    (promise) => pending.push(promise),
-  )
-  await Promise.all(pending)
-  expect(sent).toEqual(result.lines)
-  vi.restoreAllMocks()
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
-  const failed = await respond(
-    new Error("x"),
-    { fetch: () => Promise.reject(new Error("down")) },
-    (promise) => pending.push(promise),
-  )
-  await Promise.all(pending)
-  expect(failed.response.status).toBe(500)
-  expect(warn).toHaveBeenCalledWith('{"event":"error_report_failed"}')
 })

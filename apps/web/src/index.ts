@@ -15,6 +15,8 @@ import {
   resolveSystemServiceBindingWhoami,
   type SystemServiceBindingWhoamiResult,
 } from "@/lib/system/operations/resolve-system-service-binding-whoami"
+import { sentryOptions } from "@/api/error-response/sentry-options"
+import { setTag, withSentry } from "@sentry/cloudflare"
 import { WorkerEntrypoint } from "cloudflare:workers"
 
 // route module は要求された経路の分だけ評価する。全route を静的に import する app.ts は
@@ -27,7 +29,7 @@ const app = createRuntimeApp()
  * `cloudflare:workers` はbunのテストから読めないため、検証の本体はSystemの
  * resolveSystemServiceBindingWhoami に置き、ここでは時刻を決めて渡すだけにする。
  */
-export class ServiceBindingEntrypoint extends WorkerEntrypoint<Bindings> {
+class ServiceBindingHandler extends WorkerEntrypoint<Bindings> {
   async whoami(accessToken: string): Promise<SystemServiceBindingWhoamiResult> {
     return await resolveSystemServiceBindingWhoami(
       { env: this.env },
@@ -53,11 +55,14 @@ export class ServiceBindingEntrypoint extends WorkerEntrypoint<Bindings> {
   }
 }
 
-export default {
+export const ServiceBindingEntrypoint = withSentry(sentryOptions, ServiceBindingHandler)
+
+const handler = {
   fetch: gateway.fetch,
   async scheduled(controller: ScheduledController, env: Environment) {
     const started = Date.now()
     let outcome = "failed"
+    setTag("schedule", controller.cron)
     try {
       await scheduled(controller, env)
       outcome = "succeeded"
@@ -76,6 +81,9 @@ export default {
     }
   },
 }
+
+export default withSentry(sentryOptions, handler)
+
 async function scheduled(controller: ScheduledController, env: Environment) {
   if (controller.cron === "2-59/5 * * * *") {
     const { monitorArchive } = await import("./lib/collection/monitor-archive")

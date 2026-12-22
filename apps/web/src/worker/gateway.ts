@@ -3,6 +3,8 @@ import { measure } from "@/lib/http/telemetry"
 import { Hono, type ExecutionContext } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { decodeJwt } from "jose"
+import { UnavailableError } from "@open-base/core/lib/errors"
+import { reportApiError } from "@/api/error-response/report-api-error"
 import { createRuntimeApp } from "@/api/runtime-app"
 import { readSignInMethod } from "@/api/http/auth/sign-in-method"
 import { checkAccess, type Environment } from "./access"
@@ -23,7 +25,10 @@ async function dispatch(request: Request, env: Environment, execution?: Executio
   return api.fetch(new Request(url.href, request), env, execution)
 }
 export const gateway = new Hono<{ Bindings: Environment }>()
-gateway.onError(() => new Response(null, { status: 503 }))
+gateway.onError((error, c) => {
+  reportApiError(error, c, { kind: "unhandled", status: 503, requestId: undefined })
+  return new Response(null, { status: 503 })
+})
 gateway.use("*", async (c, next) => {
   const request = c.req.raw
   const url = new URL(request.url)
@@ -93,9 +98,17 @@ gateway.use("*", async (c, next) => {
     )
   c.header("Cache-Control", "no-store")
 })
-gateway.on(["GET", "POST"], "/api/auth/*", (c) =>
-  authentication(c.req.raw, c.env).handler(c.req.raw),
-)
+gateway.on(["GET", "POST"], "/api/auth/*", async (c) => {
+  const response = await authentication(c.req.raw, c.env).handler(c.req.raw)
+  // 認証の部品は例外を自分で応答に変え、原因を実行ログへ出す。ここでは失敗した事実を記録する。
+  if (response.status >= 500)
+    reportApiError(new UnavailableError("authentication_failed"), c, {
+      kind: "unhandled",
+      status: response.status,
+      requestId: undefined,
+    })
+  return response
+})
 gateway.all("/api/*", async (c) => {
   // 通報と相談の受け付けと確認は、送った人を特定しないためにセッションを読まず、資格情報を業務へ渡さない。
   if (isAnonymousApiPath(new URL(c.req.url).pathname.slice(4)))

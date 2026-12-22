@@ -36,6 +36,7 @@
     "@hono/zod-validator": "^0.7.6",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@open-base/core": "workspace:*",
+    "@sentry/cloudflare": "11.29.0",
     "better-auth": "1.7.12",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.12.27",

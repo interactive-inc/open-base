@@ -17,7 +17,9 @@ permissions: []
 settings:
   - OPERATION_LOGS
   - OPERATION_METRICS
-  - ERROR_REPORTER
+  - SENTRY_DSN
+  - SENTRY_ENVIRONMENT
+  - SENTRY_RELEASE
 laws:
   - AI推進法
   - GDPR
@@ -53,7 +55,14 @@ reviewed: 2026-12-19
 - `errors` は例外と、その原因（`cause`）を外側から順に並べる。名前、識別子（`code`）、破られた制約の種類と列、検証に反した項目の場所と理由の種類、呼び出しの行を持つ。例外の本文、入力値、SQL の値、URL の実際の値は残さない。
 - 4xx は利用者に理由の識別子を返す通常の断りなので、障害として記録しない。
 
-`ERROR_REPORTER` に Service Binding の Worker を構成すると、同じ JSON を `POST` で渡す。障害の収集サービスへの変換と認証は受け手の Worker が持つ。渡せないときは `error_report_failed` を警告し、応答は変えない。保存済みの記録が検証に反した場合も、入力が途中の検査をすり抜けた場合も、区別せず `unhandled` として 500 で返す。
+`SENTRY_DSN` を設定した配備では、5xx と入口（gateway）の想定外の例外、定期処理の失敗を Sentry へも送る。未設定なら何も送らない。`SENTRY_ENVIRONMENT` で環境を、`SENTRY_RELEASE` か version metadata の binding `CF_VERSION_METADATA` で版を分ける。DSN は `wrangler secret put SENTRY_DSN` で配備先に置き、リポジトリに書かない。
+
+- 送るのは例外の名前、識別子か破られた制約の名前、呼び出しの行、原因、経路のひな形、method、status、`request_id`、定期処理の周期だけ。送信の直前に許可した項目だけで記録を作り直す（`to-reported-event.ts`）。例外の本文、URL の実際の値、ヘッダー、cookie、IP アドレス、要求の本文、利用者は送らない。性能の計測とログも送らない。
+- 送信は応答の後に行い、失敗しても応答は変えない。実行ログの記録は送信の有無によらず残る。
+- 呼び出しの行を元のソースで読むには、配備のときにソースマップを Sentry へ上げる。
+- サインインの処理（`/api/auth/*`）は、失敗した事実だけを `authentication_failed` として記録する。原因は認証の部品が実行ログへ出す。
+
+保存済みの記録が検証に反した場合も、入力が途中の検査をすり抜けた場合も、区別せず `unhandled` として 500 で返す。
 
 ## 収集と費用
 
