@@ -1,16 +1,16 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
-  procedureKeySchema,
   type ProcedureKey,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+  procedureKeySchema,
+} from "@open-base/core/system/workflow/lib/cases/procedure-key"
 
 type DelegationRow = Readonly<{
   number: number
@@ -50,7 +50,6 @@ type RevokeSystemProcedureDelegationInput = Readonly<{
   delegatorAccountId: AccountId
   revokedAt: Date
 }>
-type Context = SystemD1Context
 
 /** Procedure scope付きSystem Delegationを原子的に永続化する。 */
 export class SystemD1ProcedureDelegationAdapter {
@@ -66,7 +65,7 @@ export class SystemD1ProcedureDelegationAdapter {
     ) {
       return new Error("invalid System delegation")
     }
-    const id = crypto.randomUUID()
+    const id = this.c.var.uuid()
     const database = this.c.env.DB
     try {
       const overlap = await toD1Statement(

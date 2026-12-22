@@ -1,20 +1,20 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
-  proposalDigestSchema,
-  systemCaseReferenceSchema,
   type ProposalDigest,
   type SystemCaseReference,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+  proposalDigestSchema,
+  systemCaseReferenceSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import {
-  systemCaseIdSchema,
-  systemCaseStatusSchema,
   type SystemCaseId,
   type SystemCaseStatus,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+  systemCaseIdSchema,
+  systemCaseStatusSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case"
 import { z } from "zod"
 
 const propsSchema = z
@@ -29,7 +29,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 type CreateInput = Readonly<{
   id: SystemCaseId
   subject: SystemCaseReference
@@ -50,7 +50,7 @@ export class SystemCaseEntity {
   readonly #createdAtEpochMilliseconds: number
   readonly #updatedAtEpochMilliseconds: number
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.subject = Object.freeze({
       context: props.subject.context,
@@ -142,7 +142,7 @@ export class SystemCaseEntity {
     return null
   }
 
-  private toProps(): ParsedProps {
+  private toProps(): Props {
     return {
       id: this.id,
       subject: { ...this.subject },

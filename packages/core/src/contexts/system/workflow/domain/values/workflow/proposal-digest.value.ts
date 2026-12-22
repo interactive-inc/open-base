@@ -1,16 +1,18 @@
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import {
-  proposalDigestSchema,
   type ProposalDigest,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+  proposalDigestSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+
+type Props = Readonly<{ value: ProposalDigest }>
 
 /** canonical proposal JSONと一対一に対応する、変更不能なSHA-256 digest。 */
 export class ProposalDigestValue {
   readonly #value: ProposalDigest
 
-  private constructor(value: ProposalDigest) {
-    this.#value = value
+  private constructor(props: Props) {
+    this.#value = props.value
     Object.freeze(this)
   }
 
@@ -25,7 +27,7 @@ export class ProposalDigestValue {
     const parsed = proposalDigestSchema.safeParse(hexadecimal)
 
     return parsed.success
-      ? new ProposalDigestValue(parsed.data)
+      ? new ProposalDigestValue({ value: parsed.data })
       : new InvalidSystemProposalError("invalid_shape")
   }
 

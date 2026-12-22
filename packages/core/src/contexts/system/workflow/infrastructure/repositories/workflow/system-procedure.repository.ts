@@ -1,12 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import type { ProcedureKey } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { ProcedureKey } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 
 type ProcedureRow = Readonly<{
   procedure_key: string
@@ -25,15 +25,26 @@ export type SystemProcedureList = Readonly<{
   definitions: ReadonlyArray<ProcedureDefinitionEntity>
   total: number
 }>
-type Context = SystemD1Context &
-  Readonly<{
-    publishGuards?: ReadonlyArray<D1PreparedStatement>
-    publishEffects?: ReadonlyArray<D1PreparedStatement>
-  }>
+type OperationOptions = Readonly<{
+  publishGuards?: ReadonlyArray<D1PreparedStatement>
+  publishEffects?: ReadonlyArray<D1PreparedStatement>
+}>
 
 /** System手続の版とlifecycleをD1へ永続化する。 */
 export class SystemProcedureRepository {
   constructor(private readonly c: Context) {}
+
+  withGuards(options: OperationOptions) {
+    return Object.freeze({
+      find: this.find.bind(this),
+      findNumber: this.findNumber.bind(this),
+      hasProposals: this.hasProposals.bind(this),
+      findMany: this.findMany.bind(this),
+      publish: this.publish.bind(this, options),
+      preparePublishStatements: this.preparePublishStatements.bind(this),
+      retire: this.retire.bind(this),
+    })
+  }
 
   async find(key: ProcedureKey): Promise<ProcedureDefinitionEntity | null | Error> {
     try {
@@ -147,14 +158,15 @@ export class SystemProcedureRepository {
   }
 
   async publish(
+    options: OperationOptions,
     definition: ProcedureDefinitionEntity,
     expectedRevision: number,
   ): Promise<true | "revision_conflict" | Error> {
     try {
       await this.c.env.DB.batch([
-        ...(this.c.publishGuards ?? []),
+        ...(options.publishGuards ?? []),
         ...this.preparePublishStatements(definition, expectedRevision),
-        ...(this.c.publishEffects ?? []),
+        ...(options.publishEffects ?? []),
       ])
 
       return true

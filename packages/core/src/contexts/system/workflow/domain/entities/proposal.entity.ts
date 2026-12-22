@@ -1,23 +1,23 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import {
-  procedureKeySchema,
   type ProcedureKey,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+  procedureKeySchema,
+} from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import {
-  proposalDigestSchema,
   type ProposalDigest,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+  proposalDigestSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import {
-  proposalIdSchema,
-  proposalSeriesIdSchema,
   type ProposalId,
   type ProposalSeriesId,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
+  proposalIdSchema,
+  proposalSeriesIdSchema,
+} from "@open-base/core/system/workflow/lib/cases/proposal-id"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
 
@@ -36,7 +36,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /** 人間へ提示する内容と実行内容を同じcanonical JSONとdigestへ固定する提案版。 */
 export class ProposalEntity {
@@ -51,7 +51,7 @@ export class ProposalEntity {
   readonly supersedesProposalId: ProposalId | null
   readonly #createdAtEpochMilliseconds: number
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.seriesId = props.seriesId
     this.version = props.version

@@ -3,7 +3,7 @@ import {
   type InboxBusinessCounts,
   type InboxCountInput,
 } from "@/api/http/inbox/inbox-count-input"
-import type { Context } from "@/bindings"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
 
 /**

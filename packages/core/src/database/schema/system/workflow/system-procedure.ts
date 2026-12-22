@@ -1,11 +1,11 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { ProcedureKey } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { ProcedureKey } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import type {
   ProposalId,
   ProposalSeriesId,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
-import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+} from "@open-base/core/system/workflow/lib/cases/proposal-id"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import type { SystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemCases } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { sql } from "drizzle-orm"

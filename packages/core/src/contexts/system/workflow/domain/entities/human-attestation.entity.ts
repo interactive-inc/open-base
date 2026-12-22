@@ -1,20 +1,20 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
-  proposalDigestSchema,
   type ProposalDigest,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+  proposalDigestSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import {
-  humanAttestationIdSchema,
   type HumanAttestationId,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/human-attestation-id.schema"
+  humanAttestationIdSchema,
+} from "@open-base/core/system/workflow/lib/cases/human-attestation-id"
 import {
-  systemCaseIdSchema,
   type SystemCaseId,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+  systemCaseIdSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case"
 import { z } from "zod"
 
 const propsSchema = z
@@ -33,7 +33,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /** 人間が特定の提案digestへ行った、後から対象を差し替えられない判断証明。 */
 export class HumanAttestationEntity {
@@ -49,7 +49,7 @@ export class HumanAttestationEntity {
   readonly comment: string | null
   readonly #decidedAtEpochMilliseconds: number
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.caseId = props.caseId
     this.taskKey = props.taskKey

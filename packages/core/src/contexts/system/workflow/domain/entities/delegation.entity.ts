@@ -1,16 +1,16 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
-  systemCaseReferenceSchema,
   type SystemCaseReference,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+  systemCaseReferenceSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import {
-  delegationIdSchema,
   type DelegationId,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/delegation-id.schema"
+  delegationIdSchema,
+} from "@open-base/core/system/workflow/lib/cases/delegation-id"
 import { z } from "zod"
 
 const propsSchema = z
@@ -26,7 +26,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /** Principal間の限定代理。会社上の権限そのものや継続責任を移転しない。 */
 export class DelegationEntity {
@@ -39,7 +39,7 @@ export class DelegationEntity {
   readonly #createdAtEpochMilliseconds: number
   readonly #revokedAtEpochMilliseconds: number | null
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.delegatorAccountId = props.delegatorAccountId
     this.delegateAccountId = props.delegateAccountId

@@ -1,5 +1,5 @@
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
-import type { SystemJsonValue } from "@open-base/core/system/audit/domain/definitions/audit/system-json-value.definition"
+import type { SystemJsonValue } from "@open-base/core/system/audit/domain/values/audit/system-json-value.value"
 
 const maximumJsonBytes = 1_000_000
 const maximumJsonDepth = 100
@@ -10,6 +10,8 @@ type State = {
   readonly visiting: WeakSet<object>
   workUnits: number
 }
+
+type Props = Readonly<{ serialized: string }>
 
 /** JSON値の順序・形・容量を固定した、変更不能なSystem canonical JSON。 */
 export class CanonicalSystemJsonValue {
@@ -112,8 +114,8 @@ export class CanonicalSystemJsonValue {
     }
   }
 
-  private constructor(serialized: string) {
-    this.#serialized = serialized
+  private constructor(props: Props) {
+    this.#serialized = props.serialized
     Object.freeze(this)
   }
 
@@ -130,7 +132,7 @@ export class CanonicalSystemJsonValue {
         return new InvalidSystemProposalError("payload_too_large")
       }
 
-      return new CanonicalSystemJsonValue(serialized)
+      return new CanonicalSystemJsonValue({ serialized })
     } catch (cause) {
       return new InvalidSystemProposalError("invalid_json", { cause })
     }

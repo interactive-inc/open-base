@@ -1,20 +1,20 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
-  proposalDigestSchema,
   type ProposalDigest,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+  proposalDigestSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import {
-  executionAuthorizationIdSchema,
   type ExecutionAuthorizationId,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/execution-authorization-id.schema"
+  executionAuthorizationIdSchema,
+} from "@open-base/core/system/workflow/lib/cases/execution-authorization-id"
 import {
-  systemCaseIdSchema,
   type SystemCaseId,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+  systemCaseIdSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case"
 import { z } from "zod"
 
 const propsSchema = z
@@ -30,7 +30,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /** 承認済み提案digestにだけ使える、期限付きかつ一回限りのSystem実行許可。 */
 export class ExecutionAuthorizationEntity {
@@ -43,7 +43,7 @@ export class ExecutionAuthorizationEntity {
   readonly #expiresAtEpochMilliseconds: number
   readonly #usedAtEpochMilliseconds: number | null
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.caseId = props.caseId
     this.operationKey = props.operationKey
@@ -111,7 +111,7 @@ export class ExecutionAuthorizationEntity {
     return ExecutionAuthorizationEntity.create({ ...this.toProps(), usedAt: at })
   }
 
-  private toProps(): ParsedProps {
+  private toProps(): Props {
     return {
       id: this.id,
       caseId: this.caseId,

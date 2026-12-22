@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 
 const propsSchema = z
@@ -14,8 +14,16 @@ type Props = Readonly<z.output<typeof propsSchema>>
 
 /** 利用者が確認した提案版と判断段階を、現在の処理対象へ結び付ける。 */
 export class SystemDecisionTargetValue {
-  private constructor(private readonly props: Props) {
-    Object.freeze(props)
+  readonly proposalVersion
+  readonly proposalDigest
+  readonly taskKey
+  readonly taskRound
+
+  private constructor(props: Props) {
+    this.proposalVersion = props.proposalVersion
+    this.proposalDigest = props.proposalDigest
+    this.taskKey = props.taskKey
+    this.taskRound = props.taskRound
     Object.freeze(this)
   }
 
@@ -28,10 +36,10 @@ export class SystemDecisionTargetValue {
 
   equals(other: SystemDecisionTargetValue): boolean {
     return (
-      this.props.proposalVersion === other.props.proposalVersion &&
-      this.props.proposalDigest === other.props.proposalDigest &&
-      this.props.taskKey === other.props.taskKey &&
-      this.props.taskRound === other.props.taskRound
+      this.proposalVersion === other.proposalVersion &&
+      this.proposalDigest === other.proposalDigest &&
+      this.taskKey === other.taskKey &&
+      this.taskRound === other.taskRound
     )
   }
 }

@@ -1,9 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 export type SystemCaseMonthlyCount = Readonly<{ month: string; total: number }>
-type Context = SystemD1Context
 
 /** 指定日時以降のSystem Case作成件数をUTC月単位で返す。 */
 export class ListSystemCaseMonthlyCountsAdapter {

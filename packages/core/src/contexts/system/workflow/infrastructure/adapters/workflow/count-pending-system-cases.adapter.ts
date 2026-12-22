@@ -1,8 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-
-type Context = SystemD1Context
 
 /** 未完了System Caseの件数だけを公開し、保存形式を下位contextへ漏らさない。 */
 export class CountPendingSystemCasesAdapter {

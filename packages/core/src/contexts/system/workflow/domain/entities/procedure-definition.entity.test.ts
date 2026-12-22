@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 

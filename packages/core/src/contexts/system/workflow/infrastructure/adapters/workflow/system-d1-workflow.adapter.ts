@@ -1,38 +1,52 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
 import type {
   SystemWorkflowDecisionPersistence,
   SystemWorkflowDecisionResult,
   SystemWorkflowWriter,
-} from "@open-base/core/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
+} from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
 
 type DecisionStateRow = Readonly<{
   case_status: "pending" | "approved" | "rejected" | "returned"
   task_outcome: "pending" | "approved" | "rejected" | "returned"
 }>
-type Context = SystemD1Context &
-  Readonly<{
-    decisionGuards?: ReadonlyArray<D1PreparedStatement>
-    approvalGuards?: ReadonlyArray<D1PreparedStatement>
-    decisionEffects?: ReadonlyArray<D1PreparedStatement>
-    cancelGuards?: ReadonlyArray<D1PreparedStatement>
-    cancelEffects?: ReadonlyArray<D1PreparedStatement>
-    startGuards?: ReadonlyArray<D1PreparedStatement>
-  }>
+type OperationOptions = Readonly<{
+  decisionGuards?: ReadonlyArray<D1PreparedStatement>
+  approvalGuards?: ReadonlyArray<D1PreparedStatement>
+  decisionEffects?: ReadonlyArray<D1PreparedStatement>
+  cancelGuards?: ReadonlyArray<D1PreparedStatement>
+  cancelEffects?: ReadonlyArray<D1PreparedStatement>
+  startGuards?: ReadonlyArray<D1PreparedStatement>
+}>
 
 /** System提案と判断lifecycleをD1 batchで原子的に永続化する。 */
-export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
+export class SystemD1WorkflowAdapter {
   constructor(private readonly c: Context) {}
 
-  async start(input: Parameters<SystemWorkflowWriter["start"]>[0]): Promise<number | Error> {
+  withGuards(options: OperationOptions) {
+    return Object.freeze({
+      start: this.start.bind(this, options),
+      prepareStartStatements: this.prepareStartStatements.bind(this, options),
+      cancel: this.cancel.bind(this, options),
+      reassign: this.reassign.bind(this),
+      decide: this.decide.bind(this, options),
+    })
+  }
+
+  async start(
+    options: OperationOptions,
+    input: Parameters<SystemWorkflowWriter["start"]>[0],
+  ): Promise<number | Error> {
     const database = this.c.env.DB
 
     try {
-      const results = await database.batch<{ number: number }>(this.prepareStartStatements(input))
+      const results = await database.batch<{ number: number }>(
+        this.prepareStartStatements(options, input),
+      )
       const number = results.at(-1)?.results.at(0)?.number
 
       return number ?? new Error("system proposal number is missing")
@@ -45,6 +59,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
 
   /** 上位contextが自分の関連付けを同じD1 batchへ合成するための検証済み永続化部品。 */
   prepareStartStatements(
+    options: OperationOptions,
     input: Parameters<SystemWorkflowWriter["start"]>[0],
   ): D1PreparedStatement[] {
     const database = this.c.env.DB
@@ -52,7 +67,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
     const workflowCase = input.workflowCase
 
     return [
-      ...(this.c.startGuards ?? []),
+      ...(options.startGuards ?? []),
       ...this.prepareSupersededCaseStatements(input),
       ...this.prepareSeriesStatements(input),
       toD1Statement(
@@ -89,6 +104,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
   }
 
   async cancel(
+    options: OperationOptions,
     input: Parameters<SystemWorkflowWriter["cancel"]>[0],
   ): Promise<true | "not_found" | "not_pending" | Error> {
     const database = this.c.env.DB
@@ -109,7 +125,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
       if (current.status !== "pending") return "not_pending"
 
       await database.batch([
-        ...(this.c.cancelGuards ?? []),
+        ...(options.cancelGuards ?? []),
         toD1Statement(
           database,
           sql`UPDATE system_decision_tasks
@@ -123,7 +139,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
            WHERE id = ${current.id} AND status = 'pending'`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
-        ...(this.c.cancelEffects ?? []),
+        ...(options.cancelEffects ?? []),
       ])
 
       return true
@@ -241,6 +257,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
   }
 
   async decide(
+    options: OperationOptions,
     input: SystemWorkflowDecisionPersistence,
   ): Promise<SystemWorkflowDecisionResult | Error> {
     const database = this.c.env.DB
@@ -248,7 +265,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
 
     try {
       const statements: D1PreparedStatement[] = [
-        ...(this.c.decisionGuards ?? []),
+        ...(options.decisionGuards ?? []),
         toD1Statement(
           database,
           sql`INSERT INTO system_human_attestations
@@ -301,7 +318,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
                AND outcome IS NULL
                AND (SELECT outcome FROM decision) IS NOT NULL`,
         ),
-        ...(this.c.approvalGuards ?? []),
+        ...(options.approvalGuards ?? []),
         ...this.prepareNextTaskStatements(input),
         toD1Statement(
           database,
@@ -324,7 +341,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
                  WHERE case_id = ${attestation.caseId} AND outcome IS NULL
                )`,
         ),
-        ...(this.c.decisionEffects ?? []),
+        ...(options.decisionEffects ?? []),
         toD1Statement(
           database,
           sql`SELECT

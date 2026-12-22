@@ -1,13 +1,13 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import {
-  procedureKeySchema,
   type ProcedureKey,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+  procedureKeySchema,
+} from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import { z } from "zod"
 
 const propsSchema = z
@@ -25,7 +25,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /** 入力契約と判断方針を版単位で固定する、製品非依存の手続定義。 */
 export class ProcedureDefinitionEntity {
@@ -40,7 +40,7 @@ export class ProcedureDefinitionEntity {
   readonly createdByAccountId: AccountId
   readonly #createdAtEpochMilliseconds: number
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.key = props.key
     this.revision = props.revision
     this.title = props.title

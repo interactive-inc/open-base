@@ -1,15 +1,16 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type {
   SystemWorkflowDecisionResult,
   SystemWorkflowWriter,
-} from "@open-base/core/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
+} from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import type { SystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
 
-export type RejectSystemTaskCommand = Readonly<{
+type Props = Readonly<{
   caseId: SystemCaseId
   taskKey: string
   round: number
@@ -21,37 +22,42 @@ export type RejectSystemTaskCommand = Readonly<{
   decidedAt: Date
   nextTask: SystemDecisionTaskBundle | null
 }>
-type Context = SystemWorkflowWriter
+
+export type RejectSystemTaskCommand = Props
+type Deps = Readonly<{ writer: SystemWorkflowWriter }>
 
 /** Systemタスクを却下する。 */
 export class RejectSystemTask {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
   async execute(
-    command: RejectSystemTaskCommand,
+    props: Props,
   ): Promise<SystemWorkflowDecisionResult | InvalidSystemWorkflowError | Error> {
     const attestation = HumanAttestationEntity.create({
-      id: crypto.randomUUID(),
-      caseId: command.caseId,
-      taskKey: command.taskKey,
-      round: command.round,
-      actorAccountId: command.actorAccountId,
-      representedAccountId: command.representedAccountId,
-      delegationId: command.delegationId,
+      id: this.c.var.uuid(),
+      caseId: props.caseId,
+      taskKey: props.taskKey,
+      round: props.round,
+      actorAccountId: props.actorAccountId,
+      representedAccountId: props.representedAccountId,
+      delegationId: props.delegationId,
       action: "reject",
-      proposalDigest: command.proposalDigest,
-      comment: command.comment,
-      decidedAt: command.decidedAt,
+      proposalDigest: props.proposalDigest,
+      comment: props.comment,
+      decidedAt: props.decidedAt,
     })
 
     if (attestation instanceof InvalidSystemWorkflowError) return attestation
 
-    return this.c.decide({
+    return this.deps.writer.decide({
       attestation,
-      decidedAt: command.decidedAt,
-      nextTask: command.nextTask,
+      decidedAt: props.decidedAt,
+      nextTask: props.nextTask,
     })
   }
 }

@@ -1,12 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { consumeExecutionAuthorization } from "@open-base/core/system/workflow/domain/policies/consume-execution-authorization.policy"
+import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/consume-execution-authorization"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-
-type Context = SystemD1Context
+import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 
 /** 承認済みCaseの一回限り実行許可と下位contextの変更を同じD1 batchへ閉じる。 */
 export class SystemD1AuthorizedExecutionAdapter {
@@ -21,7 +19,7 @@ export class SystemD1AuthorizedExecutionAdapter {
       completionStatements?: ReadonlyArray<D1PreparedStatement>
     }>,
   ): Promise<true | Error> {
-    const used = consumeExecutionAuthorization(
+    const used = consumeExecutionAuthorizationSnapshot(
       input.authorization,
       input.proposalDigest,
       input.executedAt,

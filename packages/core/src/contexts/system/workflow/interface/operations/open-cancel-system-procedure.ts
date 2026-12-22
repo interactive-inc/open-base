@@ -1,12 +1,9 @@
 import { CancelSystemProcedure } from "@open-base/core/system/workflow/application/workflow/cancel-system-procedure"
 
-export type CancelSystemProcedurePort = Pick<CancelSystemProcedure, "run">
+export type CancelSystemProcedurePort = Readonly<{
+  readonly execute: CancelSystemProcedure["execute"]
+}>
 
-export function openCancelSystemProcedure(
+export const OpenCancelSystemProcedure: new (
   ...args: ConstructorParameters<typeof CancelSystemProcedure>
-): CancelSystemProcedurePort {
-  const target = new CancelSystemProcedure(...args)
-  return Object.freeze({
-    run: target.run.bind(target),
-  })
-}
+) => CancelSystemProcedurePort = CancelSystemProcedure

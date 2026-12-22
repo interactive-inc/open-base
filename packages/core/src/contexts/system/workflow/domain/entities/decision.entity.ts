@@ -1,9 +1,16 @@
 import type { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import type { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
-import type { HumanAttestationId } from "@open-base/core/system/workflow/domain/schemas/workflow/human-attestation-id.schema"
+import type { HumanAttestationId } from "@open-base/core/system/workflow/lib/cases/human-attestation-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import type { SystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
+
+type Props = Readonly<{
+  task: DecisionTaskEntity
+  attestations: ReadonlyArray<HumanAttestationEntity>
+  outcome: "approved" | "rejected" | "returned"
+  decidedAt: Date
+}>
 
 /** HumanAttestationEntity群をTask snapshotに照合して確定したSystem判断。 */
 export class DecisionEntity {
@@ -15,12 +22,7 @@ export class DecisionEntity {
   readonly attestationIds: ReadonlyArray<HumanAttestationId>
   readonly #decidedAtEpochMilliseconds: number
 
-  private constructor(props: {
-    task: DecisionTaskEntity
-    attestations: ReadonlyArray<HumanAttestationEntity>
-    outcome: "approved" | "rejected" | "returned"
-    decidedAt: Date
-  }) {
+  private constructor(props: Props) {
     this.caseId = props.task.caseId
     this.taskKey = props.task.key
     this.round = props.task.round

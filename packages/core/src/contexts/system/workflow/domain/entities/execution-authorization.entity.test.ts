@@ -1,9 +1,9 @@
-import { consumeExecutionAuthorization } from "@open-base/core/system/workflow/domain/policies/consume-execution-authorization.policy"
-import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/consume-execution-authorization"
+import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
 import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { ExecutionAuthorizationEntity } from "@open-base/core/system/workflow/domain/entities/execution-authorization.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { describe, expect, test } from "vitest"
 
 const GRANTED_AT = new Date("2026-08-16T00:00:00.000Z")
@@ -68,14 +68,14 @@ test("別業務へ渡した実行許可は再検証し、元の許可を変更�
   expect(Object.isFrozen(grant)).toBe(true)
   const now = new Date(GRANTED_AT.getTime() + 1)
   grant.expiresAt.setTime(0)
-  expect(consumeExecutionAuthorization(grant, OTHER_DIGEST, now)).toBeInstanceOf(Error)
-  expect(consumeExecutionAuthorization(grant, DIGEST, EXPIRES_AT)).toBeInstanceOf(Error)
-  expect(consumeExecutionAuthorization({ ...grant, operationKey: "" }, DIGEST, now)).toBeInstanceOf(
-    Error,
-  )
-  const consumed = consumeExecutionAuthorization(grant, DIGEST, now)
+  expect(consumeExecutionAuthorizationSnapshot(grant, OTHER_DIGEST, now)).toBeInstanceOf(Error)
+  expect(consumeExecutionAuthorizationSnapshot(grant, DIGEST, EXPIRES_AT)).toBeInstanceOf(Error)
+  expect(
+    consumeExecutionAuthorizationSnapshot({ ...grant, operationKey: "" }, DIGEST, now),
+  ).toBeInstanceOf(Error)
+  const consumed = consumeExecutionAuthorizationSnapshot(grant, DIGEST, now)
   if (consumed instanceof Error) throw consumed
   expect(grant.usedAt).toBeNull()
   expect(consumed.usedAt).toEqual(now)
-  expect(consumeExecutionAuthorization(consumed, DIGEST, now)).toBeInstanceOf(Error)
+  expect(consumeExecutionAuthorizationSnapshot(consumed, DIGEST, now)).toBeInstanceOf(Error)
 })

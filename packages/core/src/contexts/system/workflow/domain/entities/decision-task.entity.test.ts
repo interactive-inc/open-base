@@ -2,7 +2,7 @@ import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.t
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { describe, expect, test } from "vitest"
 
 const OPENED_AT = new Date("2026-08-16T00:00:00.000Z")

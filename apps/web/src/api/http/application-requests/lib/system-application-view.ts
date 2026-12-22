@@ -2,7 +2,7 @@ import { parseJsonValue } from "@/api/http/application-requests/lib/parse-json-v
 import type {
   SystemProposalStatus,
   SystemProposalView,
-} from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+} from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 
 export function toApplicationStatus(
   status: SystemProposalStatus,

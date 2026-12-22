@@ -1,8 +1,9 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { expect, test } from "vitest"
 
 const caseId = "4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
@@ -49,7 +50,12 @@ async function fixture(count: number) {
     )
     .bind(delegationId, delegator, delegateAccountId, at.getTime() + 1000)
     .run()
-  return { adapter: new SystemD1ProposalAdapter({ env: { DB: db } }), candidates, delegator, db }
+  return {
+    adapter: new SystemD1ProposalAdapter(createContext(db)).withVisibility({}),
+    candidates,
+    delegator,
+    db,
+  }
 }
 
 test.each([97, 98, 100])(

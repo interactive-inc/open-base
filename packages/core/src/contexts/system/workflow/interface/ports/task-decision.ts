@@ -1,7 +1,7 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
-import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import type { SystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
 
 export type ApproveSystemTaskCommand = Readonly<{
   caseId: SystemCaseId

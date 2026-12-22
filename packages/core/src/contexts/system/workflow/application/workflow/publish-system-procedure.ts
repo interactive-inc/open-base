@@ -1,9 +1,10 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import type { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 
-export type PublishSystemProcedureCommand = Readonly<{
+type Props = Readonly<{
   key: string
   expectedRevision: number
   title: string
@@ -15,36 +16,46 @@ export type PublishSystemProcedureCommand = Readonly<{
   createdByAccountId: AccountId
   createdAt: Date
 }>
-type PublishSystemProcedureContext = Pick<SystemProcedureRepository, "publish">
-type Context = PublishSystemProcedureContext
+
+export type PublishSystemProcedureCommand = Props
+type Deps = Readonly<{
+  systemProcedureRepository: SystemProcedureRepository
+}>
 
 /** 楽観lockを使い、手続の新しい変更不能版だけを公開する。 */
 export class PublishSystemProcedure {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async run(
-    command: PublishSystemProcedureCommand,
+  async execute(
+    props: Props,
   ): Promise<ProcedureDefinitionEntity | "revision_conflict" | InvalidSystemProposalError | Error> {
-    if (!Number.isSafeInteger(command.expectedRevision) || command.expectedRevision < 0) {
+    if (!Number.isSafeInteger(props.expectedRevision) || props.expectedRevision < 0) {
       return new InvalidSystemProposalError("invalid_shape")
     }
     const definition = ProcedureDefinitionEntity.create({
-      key: command.key,
-      revision: command.expectedRevision + 1,
-      title: command.title,
-      category: command.category,
-      description: command.description,
-      inputSchema: command.inputSchema,
-      decisionPolicy: command.decisionPolicy,
-      completionOperationKey: command.completionOperationKey,
-      createdByAccountId: command.createdByAccountId,
-      createdAt: command.createdAt,
+      key: props.key,
+      revision: props.expectedRevision + 1,
+      title: props.title,
+      category: props.category,
+      description: props.description,
+      inputSchema: props.inputSchema,
+      decisionPolicy: props.decisionPolicy,
+      completionOperationKey: props.completionOperationKey,
+      createdByAccountId: props.createdByAccountId,
+      createdAt: props.createdAt,
     })
 
     if (definition instanceof InvalidSystemProposalError) return definition
-    const persisted = await this.c.publish(definition, command.expectedRevision)
+    const persisted = await this.deps.systemProcedureRepository.publish(
+      {},
+      definition,
+      props.expectedRevision,
+    )
 
     return persisted === true ? definition : persisted
   }

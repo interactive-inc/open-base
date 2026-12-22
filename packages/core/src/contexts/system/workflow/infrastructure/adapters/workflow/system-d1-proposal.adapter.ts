@@ -1,15 +1,15 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import type {
   SystemProposalStatus,
   SystemProposalView,
-} from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+} from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 import type {
   SystemAttestationView,
   SystemDecisionTaskView,
@@ -158,18 +158,30 @@ JOIN system_proposal_cases AS proposal_case ON proposal_case.proposal_id = propo
 JOIN system_cases AS workflow_case ON workflow_case.id = proposal_case.case_id
 LEFT JOIN system_decision_tasks AS current_task
   ON current_task.case_id = workflow_case.id AND current_task.outcome IS NULL`
-type Context = SystemD1Context &
-  Readonly<{
-    visibleCompletionOperationKeys?: ReadonlyArray<string | null>
-    visibleSubjectContexts?: ReadonlyArray<string>
-  }>
+type OperationOptions = Readonly<{
+  visibleCompletionOperationKeys?: ReadonlyArray<string | null>
+  visibleSubjectContexts?: ReadonlyArray<string>
+}>
 
 /** Systemの判断正本だけを読み、Company表示や業務意味を組み立てないquery adapter。 */
-export class SystemD1ProposalAdapter implements SystemProposalQuery {
+export class SystemD1ProposalAdapter {
   constructor(private readonly c: Context) {}
+
+  withVisibility(options: OperationOptions) {
+    return Object.freeze({
+      findBySeriesVersion: this.findBySeriesVersion.bind(this, options),
+      findByNumber: this.findByNumber.bind(this, options),
+      list: this.list.bind(this, options),
+      listAttestations: this.listAttestations.bind(this),
+      listTasks: this.listTasks.bind(this),
+      findDelegation: this.findDelegation.bind(this),
+      listTaskCandidateAccountIds: this.listTaskCandidateAccountIds.bind(this),
+    })
+  }
 
   /** 再送された依頼を申請者・series・版で照合し、別の版や別の申請者へ置き換えない。 */
   async findBySeriesVersion(
+    options: OperationOptions,
     input: Readonly<{
       seriesId: string
       version: number
@@ -191,13 +203,13 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
       ).first<ProposalRow>()
       if (row === null) return null
       if (
-        this.c.visibleSubjectContexts !== undefined &&
-        !this.c.visibleSubjectContexts.includes(row.subject_context)
+        options.visibleSubjectContexts !== undefined &&
+        !options.visibleSubjectContexts.includes(row.subject_context)
       )
         return null
       if (
-        this.c.visibleCompletionOperationKeys !== undefined &&
-        !this.c.visibleCompletionOperationKeys.includes(row.completion_operation_key)
+        options.visibleCompletionOperationKeys !== undefined &&
+        !options.visibleCompletionOperationKeys.includes(row.completion_operation_key)
       )
         return null
       return this.restoreProposal(row)
@@ -208,7 +220,11 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
     }
   }
 
-  async findByNumber(number: number, version?: number): Promise<SystemProposalView | null | Error> {
+  async findByNumber(
+    options: OperationOptions,
+    number: number,
+    version?: number,
+  ): Promise<SystemProposalView | null | Error> {
     if (
       !Number.isSafeInteger(number) ||
       number <= 0 ||
@@ -229,10 +245,10 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
       ).first<ProposalRow>()
 
       return row === null ||
-        (this.c.visibleSubjectContexts !== undefined &&
-          !this.c.visibleSubjectContexts.includes(row.subject_context)) ||
-        (this.c.visibleCompletionOperationKeys !== undefined &&
-          !this.c.visibleCompletionOperationKeys.includes(row.completion_operation_key))
+        (options.visibleSubjectContexts !== undefined &&
+          !options.visibleSubjectContexts.includes(row.subject_context)) ||
+        (options.visibleCompletionOperationKeys !== undefined &&
+          !options.visibleCompletionOperationKeys.includes(row.completion_operation_key))
         ? null
         : this.restoreProposal(row)
     } catch (cause) {
@@ -241,6 +257,7 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
   }
 
   async list(
+    options: OperationOptions,
     input: Parameters<SystemProposalQuery["list"]>[0],
   ): Promise<SystemProposalList | Error> {
     try {
@@ -252,14 +269,14 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
          )`,
       ]
 
-      if (this.c.visibleSubjectContexts !== undefined) {
-        if (this.c.visibleSubjectContexts.length === 0) return { proposals: [], total: 0 }
+      if (options.visibleSubjectContexts !== undefined) {
+        if (options.visibleSubjectContexts.length === 0) return { proposals: [], total: 0 }
         conditions.push(
-          sql`workflow_case.subject_context IN (SELECT value FROM json_each(${JSON.stringify(this.c.visibleSubjectContexts)}))`,
+          sql`workflow_case.subject_context IN (SELECT value FROM json_each(${JSON.stringify(options.visibleSubjectContexts)}))`,
         )
       }
-      if (this.c.visibleCompletionOperationKeys !== undefined) {
-        const keys = this.c.visibleCompletionOperationKeys
+      if (options.visibleCompletionOperationKeys !== undefined) {
+        const keys = options.visibleCompletionOperationKeys
         if (keys.length === 0) return { proposals: [], total: 0 }
         const nonNull = keys.filter((key) => key !== null)
         const terms: SQL[] = []
@@ -450,10 +467,11 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
     }
   }
 
-  async findDelegation(
-    input: Parameters<SystemProposalQuery["findDelegation"]>[0],
-  ): Promise<
-    | Readonly<{ id: string; representedAccountId: ReturnType<typeof zAccountId.parse> }>
+  async findDelegation(input: Parameters<SystemProposalQuery["findDelegation"]>[0]): Promise<
+    | Readonly<{
+        id: string
+        representedAccountId: ReturnType<typeof zAccountId.parse>
+      }>
     | null
     | Error
   > {

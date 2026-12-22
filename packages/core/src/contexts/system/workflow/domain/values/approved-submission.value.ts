@@ -1,4 +1,4 @@
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 
 type Decision = {
   taskKey: string
@@ -8,12 +8,17 @@ type Decision = {
   representedAccountId: string
 }
 
+type Props = Readonly<{ number: number; body: string }>
+
 /** 提出者以外の最終判断と、提出済みの本文に結びついた承認。 */
 export class ApprovedSubmission {
-  private constructor(
-    readonly number: number,
-    private readonly body: string,
-  ) {}
+  readonly number: number
+  private readonly body: string
+  private constructor(props: Props) {
+    this.number = props.number
+    this.body = props.body
+    Object.freeze(this)
+  }
   static verify(input: {
     proposal: SystemProposalView
     decisions: readonly Decision[]
@@ -21,7 +26,11 @@ export class ApprovedSubmission {
     author: string
     submittedAt: string
   }) {
-    const { proposal, decisions, author, submittedAt, procedure } = input
+    const proposal = input.proposal
+    const decisions = input.decisions
+    const author = input.author
+    const submittedAt = input.submittedAt
+    const procedure = input.procedure
     if (
       !procedure ||
       proposal.status !== "approved" ||
@@ -39,7 +48,7 @@ export class ApprovedSubmission {
       )
     )
       return null
-    return new ApprovedSubmission(proposal.number, proposal.bodyJson)
+    return new ApprovedSubmission({ number: proposal.number, body: proposal.bodyJson })
   }
   matches(number: number | undefined, payload: Readonly<Record<string, string | number>>) {
     if (this.number !== number) return false
@@ -50,7 +59,7 @@ export class ApprovedSubmission {
       !Array.isArray(body) &&
       Object.keys(body).length === Object.keys(payload).length &&
       Object.entries(payload).every(
-        ([key, value]) => Object.hasOwn(body, key) && Reflect.get(body, key) === value,
+        (entry) => Object.hasOwn(body, entry[0]) && Reflect.get(body, entry[0]) === entry[1],
       )
     )
   }

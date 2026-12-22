@@ -3,7 +3,7 @@ import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entit
 import { DecisionEntity } from "@open-base/core/system/workflow/domain/entities/decision.entity"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { describe, expect, test } from "vitest"
 
 const decidedAt = new Date("2026-08-16T00:00:00.000Z")

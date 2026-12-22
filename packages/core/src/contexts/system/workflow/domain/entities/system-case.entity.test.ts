@@ -1,8 +1,8 @@
 import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import { describe, expect, test } from "vitest"
 

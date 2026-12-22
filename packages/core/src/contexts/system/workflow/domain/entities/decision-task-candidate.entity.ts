@@ -1,12 +1,12 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
-  proposalDigestSchema,
   type ProposalDigest,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+  proposalDigestSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { z } from "zod"
 
 const propsSchema = z
@@ -23,7 +23,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /** 資格所有元が解決し、Systemが意味を解釈せず固定する判断候補証拠。 */
 export class DecisionTaskCandidateEntity {
@@ -37,7 +37,7 @@ export class DecisionTaskCandidateEntity {
   readonly #eligibleFromEpochMilliseconds: number | null
   readonly #resolvedAtEpochMilliseconds: number
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.accountId = props.accountId
     this.source = props.source
     this.evidenceContext = props.evidenceContext

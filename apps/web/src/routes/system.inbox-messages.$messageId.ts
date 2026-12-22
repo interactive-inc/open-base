@@ -1,9 +1,9 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
+import { SystemInboxRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-inbox.repository"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
   SystemDeliveryConflictError,
@@ -46,7 +46,7 @@ export const PATCH = systemFactory.createHandlers(
       reason_code: input.outcome === "rejected" ? input.reason_code : null,
     })
     if (after === null || after instanceof Error) throw new SystemDeliveryUnavailableError(after)
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: accountId.data,
       action:
         input.outcome === "processed"
@@ -63,13 +63,15 @@ export const PATCH = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
-    const systemContext = { env: { DB: context.env.DB } }
-    const result = await new SystemDeliveryRepository(systemContext).completeInbox(
+    const inboxRepository = new SystemInboxRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const result = await inboxRepository.completeInbox(
       messageId,
       input.outcome,
       input.outcome === "rejected" ? input.reason_code : null,
       now,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
+      auditStatements,
     )
     if (result instanceof Error) throw new SystemDeliveryUnavailableError(result)
     if (result === "not_found") throw new SystemDeliveryNotFoundError()

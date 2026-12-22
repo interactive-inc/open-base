@@ -1,14 +1,14 @@
-import type { ApplicationWorkflow } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import type { ApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { UnprocessableEntityError } from "@/lib/http/errors"
-import type { Context } from "@/bindings"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 
 /** Company authorityとして解決できるworkflow selectorだけを許可する。 */
 export async function validateApplicationWorkflowReferences(
   context: Context,
   workflow: ApplicationWorkflow,
 ): Promise<void> {
-  const directory = openCompanyEmployeeDirectory({ env: context.env })
+  const directory = new OpenCompanyEmployeeDirectory(context)
 
   for (const step of workflow.steps) {
     for (const selector of [...step.approvers, ...step.escalation_approvers]) {

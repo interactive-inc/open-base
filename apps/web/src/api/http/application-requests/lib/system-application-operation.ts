@@ -1,21 +1,21 @@
-import { resolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/operations/resolve-company-procedure-task"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { findCompanyPersonnelActionRequest } from "@/lib/company/operations/find-company-personnel-action-request"
-import { revalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/operations/revalidate-company-procedure-authority"
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { prepareCompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
-import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
-import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
+import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/definitions/employee-directory-entry.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/values/employee-directory-entry.value"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import { type CompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
-import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
-import { isExcludedDecisionParticipant } from "@open-base/core/company/organization/domain/policies/is-excluded-decision-participant.policy"
+import { type CompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { IsExcludedDecisionParticipantService } from "@open-base/core/company/organization/domain/services/is-excluded-decision-participant.service"
 import { completeCompanyApprovedPersonnelActionRequest } from "@/lib/company/operations/complete-company-approved-personnel-action-request"
 import {
   CompanyOperationError,
@@ -23,7 +23,8 @@ import {
   CompanyConflictError,
   CompanyNotFoundError,
 } from "@open-base/core/company/kernel/domain/errors"
-import type { Context, Variables } from "@/bindings"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { Variables } from "@/bindings"
 import { canRepairWorkflow } from "@/api/http/application-requests/lib/can-repair-workflow"
 import { parseJsonValue } from "@/api/http/application-requests/lib/parse-json-value"
 import { isUniqueConstraintError } from "@open-base/core/lib/d1/is-unique-constraint-error"
@@ -43,25 +44,27 @@ import {
 import { validateAndNormalizeApplicationPayload } from "@/api/http/application-requests/lib/validate-system-procedure-payload"
 import { CancelSystemProcedure } from "@open-base/core/system/workflow/application/workflow/cancel-system-procedure"
 import {
-  createSystemDecisionTask,
   type StartSystemProcedureTask,
-} from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
+  DecisionTaskService,
+} from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/workflow/reject-system-task"
 import { ReturnSystemTask } from "@open-base/core/system/workflow/application/workflow/return-system-task"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { openSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-target.value"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/attachments/errors"
-import { ATTACHMENT_ERASURE_OPERATION_KEY } from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
+import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
 import { executeSystemAttachmentErasure } from "@/lib/system/operations/execute-system-attachment-erasure"
-import { prepareSystemAttachmentErasureDecisionAudit } from "@/lib/system/operations/prepare-system-attachment-erasure-decision-audit"
-import { prepareSystemAttachmentErasureRequest } from "@/lib/system/operations/prepare-system-attachment-erasure-request"
+import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-decision-audit.adapter"
+import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-request.adapter"
+
+const decisionTaskService = new DecisionTaskService()
 
 export type SystemApplicationResult = Readonly<{
   proposal: SystemProposalView
@@ -70,19 +73,18 @@ export type SystemApplicationResult = Readonly<{
 }>
 
 export function systemProposalQuery(c: Context) {
-  return openSystemProposals({
-    env: { DB: c.env.DB },
+  return new OpenSystemProposals(c).withVisibility({
     visibleCompletionOperationKeys: [
       null,
       "company.personnel-action.apply",
       "system.record.preserve",
-      ATTACHMENT_ERASURE_OPERATION_KEY,
+      AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY,
     ],
   })
 }
 
 export async function submitSystemApplication(
-  c: Context,
+  c: Context & { readonly var: Pick<Variables, "session"> },
   input: Readonly<{
     applicantId: EmployeeId
     templateCode: string
@@ -122,7 +124,7 @@ export async function submitSystemApplication(
 }
 
 export async function reviseSystemApplication(
-  c: Context,
+  c: Context & { readonly var: Pick<Variables, "session"> },
   input: Readonly<{
     number: number
     applicantId: EmployeeId
@@ -204,13 +206,13 @@ export async function withdrawSystemApplication(
       "system_template_requires_dedicated_route",
     )
   }
-  const result = await new CancelSystemProcedure(openSystemWorkflow({ env: { DB: c.env.DB } })).run(
-    {
-      number: input.number,
-      createdByAccountId: current.createdByAccountId,
-      cancelledAt: input.withdrawnAt,
-    },
-  )
+  const result = await new CancelSystemProcedure(c, {
+    writer: new OpenSystemWorkflow(c).withGuards({}),
+  }).execute({
+    number: input.number,
+    createdByAccountId: current.createdByAccountId,
+    cancelledAt: input.withdrawnAt,
+  })
   if (result === "not_found") {
     return new NotFoundError("application not found", "application_not_found")
   }
@@ -223,7 +225,7 @@ export async function withdrawSystemApplication(
 }
 
 export async function decideSystemApplication(
-  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication"> },
+  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
   input: Readonly<{
     number: number
     actorEmployeeId: EmployeeId
@@ -289,15 +291,14 @@ export async function decideSystemApplication(
         attestation.comment === input.comment,
     )
     if (original !== undefined) {
-      const proof = await prepareSystemReadAuthorization({
-        database: c.env.DB,
+      const proof = await new AuthorizeSystemRead(c).execute({
         authentication: authentication,
         at: input.decidedAt,
       })
       if (proof instanceof Error)
         return new UnexpectedError("failed to verify replay authorization", { cause: proof })
       if (proof === null) return new ForbiddenError("replay authorization changed", "forbidden")
-      const guard = await prepareSystemCaseReadGuard(c, {
+      const guard = await new RequireSystemCaseAccess(c).prepare({
         caseId: proposal.caseId,
         accountId: session.accountId,
         at: input.decidedAt,
@@ -388,19 +389,14 @@ export async function decideSystemApplication(
       cause: candidateAccountIds,
     })
   }
-  const authorityGuard = await prepareCompanyAuthoritySnapshotGuard(
-    {
-      database: c.env.DB,
-    },
-    {
-      accountIds: [...candidateAccountIds, proposal.createdByAccountId, actorAccountId],
-      employeeCodes: (policy.workflow?.steps ?? []).flatMap((workflowStep) =>
-        [...workflowStep.approvers, ...workflowStep.escalation_approvers].flatMap((selector) =>
-          selector.type === "employee" ? [selector.employee_code] : [],
-        ),
+  const authorityGuard = await new CompanyAuthoritySnapshotGuard(c).execute({
+    accountIds: [...candidateAccountIds, proposal.createdByAccountId, actorAccountId],
+    employeeCodes: (policy.workflow?.steps ?? []).flatMap((workflowStep) =>
+      [...workflowStep.approvers, ...workflowStep.escalation_approvers].flatMap((selector) =>
+        selector.type === "employee" ? [selector.employee_code] : [],
       ),
-    },
-  )
+    ),
+  })
   if (authorityGuard instanceof Error) {
     return new UnexpectedError("failed to capture Company decision authority", {
       cause: authorityGuard,
@@ -454,7 +450,9 @@ export async function decideSystemApplication(
       cause: applicantParticipant instanceof Error ? applicantParticipant : undefined,
     })
   }
-  const applicant = await openCompanyEmployeeDirectory(c).findById(applicantParticipant.employeeId)
+  const applicant = await new OpenCompanyEmployeeDirectory(c).findById(
+    applicantParticipant.employeeId,
+  )
   if (applicant instanceof Error || applicant === null) {
     return new UnexpectedError("failed to load workflow applicant", {
       cause: applicant instanceof Error ? applicant : undefined,
@@ -470,7 +468,10 @@ export async function decideSystemApplication(
     authoritySubjectEmployeeId = null
     targetDepartmentCode = null
   }
-  if (proposal.completionOperationKey === ATTACHMENT_ERASURE_OPERATION_KEY) {
+  if (
+    proposal.completionOperationKey ===
+    AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
+  ) {
     authoritySubjectEmployeeId = null
     targetDepartmentCode = null
   }
@@ -495,7 +496,7 @@ export async function decideSystemApplication(
   }
   if (
     excludedEmployeeIds !== undefined &&
-    isExcludedDecisionParticipant({
+    new IsExcludedDecisionParticipantService().isExcludedDecisionParticipant({
       actorEmployeeId: actor.employeeId,
       representedEmployeeId: represented.employeeId,
       excludedEmployeeIds,
@@ -503,7 +504,7 @@ export async function decideSystemApplication(
   ) {
     return new ForbiddenError("excluded from deciding this application", "forbidden")
   }
-  const hasCurrentAuthority = await revalidateCompanyProcedureAuthority(c, {
+  const hasCurrentAuthority = await new RevalidateCompanyProcedureAuthority(c).revalidate({
     step,
     payload: payload.value,
     task: decisionTask,
@@ -533,8 +534,7 @@ export async function decideSystemApplication(
   let nextTaskGuards: ReadonlyArray<D1PreparedStatement> = []
   let nextTask = null
   if (systemAction === "approve") {
-    const next = await resolveCompanyProcedureTask({
-      c,
+    const next = await new ResolveCompanyProcedureTask(c).resolveCompanyProcedureTask({
       policy,
       payload: payload.value,
       applicant: toProcedureApplicant(applicant),
@@ -555,7 +555,7 @@ export async function decideSystemApplication(
       nextTaskGuards = next.guards
       const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
       if (!caseId.success) return new UnexpectedError("invalid System Case ID")
-      const persistence = createSystemDecisionTask({
+      const persistence = decisionTaskService.create({
         task: next.task,
         caseId: caseId.data,
         createdByAccountId: proposal.createdByAccountId,
@@ -570,25 +570,25 @@ export async function decideSystemApplication(
   const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
   if (!caseId.success) return new UnexpectedError("invalid System Case ID")
   let decisionEffects: ReadonlyArray<D1PreparedStatement> = []
-  if (proposal.completionOperationKey === ATTACHMENT_ERASURE_OPERATION_KEY) {
-    const audit = prepareSystemAttachmentErasureDecisionAudit(
-      { env: { DB: c.env.DB } },
-      {
-        proposal,
-        actorAccountId,
-        representedAccountId,
-        action: systemAction,
-        taskKey: proposal.currentTaskKey,
-        round: proposal.currentTaskRound,
-        decidedAt: input.decidedAt,
-      },
-    )
+  if (
+    proposal.completionOperationKey ===
+    AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
+  ) {
+    const erasureAudit = new AttachmentErasureDecisionAuditAdapter(c)
+    const audit = erasureAudit.build({
+      proposal,
+      actorAccountId,
+      representedAccountId,
+      action: systemAction,
+      taskKey: proposal.currentTaskKey,
+      round: proposal.currentTaskRound,
+      decidedAt: input.decidedAt,
+    })
     if (audit instanceof Error)
       return new UnexpectedError("failed to prepare erasure decision audit", { cause: audit })
     decisionEffects = audit
   }
-  const workflow = openSystemWorkflow({
-    env: { DB: c.env.DB },
+  const workflow = new OpenSystemWorkflow(c).withGuards({
     decisionGuards: [authorityGuard, ...nextTaskGuards],
     decisionEffects,
   })
@@ -606,11 +606,11 @@ export async function decideSystemApplication(
   }
   let result
   if (systemAction === "approve") {
-    result = await new ApproveSystemTask(workflow).execute(command)
+    result = await new ApproveSystemTask(c, { writer: workflow }).execute(command)
   } else if (systemAction === "reject") {
-    result = await new RejectSystemTask(workflow).execute(command)
+    result = await new RejectSystemTask(c, { writer: workflow }).execute(command)
   } else {
-    result = await new ReturnSystemTask(workflow).execute(command)
+    result = await new ReturnSystemTask(c, { writer: workflow }).execute(command)
   }
   if (result instanceof Error) {
     if (isAbortedByGuard(result)) {
@@ -636,12 +636,15 @@ export async function decideSystemApplication(
 }
 
 async function completeSystemApplicationIfRequired(
-  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication"> },
+  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
   proposal: SystemProposalView,
   completedAt: Date,
 ): Promise<true | ApplicationError> {
   if (proposal.completionOperationKey === null) return true
-  if (proposal.completionOperationKey === ATTACHMENT_ERASURE_OPERATION_KEY) {
+  if (
+    proposal.completionOperationKey ===
+    AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
+  ) {
     // 最終承認者が消去権限を持たない場合は承認済みのまま残し、専用の実行操作で確定する。
     const executed = await executeSystemApplicationErasure(c, proposal.number, completedAt)
     return executed instanceof ForbiddenError
@@ -674,7 +677,7 @@ async function completeSystemApplicationIfRequired(
 }
 
 export async function reassignSystemApplicationTask(
-  c: Context,
+  c: Context & { readonly var: Pick<Variables, "session"> },
   input: Readonly<{
     number: number
     candidateEmployeeIds: ReadonlyArray<EmployeeId>
@@ -810,7 +813,7 @@ export async function reassignSystemApplicationTask(
   const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
   if (!caseId.success) return new UnexpectedError("invalid System Case ID")
   const round = proposal.currentTaskRound + 1
-  const replacement = createSystemDecisionTask({
+  const replacement = decisionTaskService.create({
     task: {
       key: proposal.currentTaskKey,
       requiredApprovals,
@@ -833,7 +836,7 @@ export async function reassignSystemApplicationTask(
       cause: replacement,
     })
   }
-  const result = await openSystemWorkflow({ env: { DB: c.env.DB } }).reassign({
+  const result = await new OpenSystemWorkflow(c).withGuards({}).reassign({
     caseId: proposal.caseId,
     taskKey: proposal.currentTaskKey,
     round: proposal.currentTaskRound,
@@ -851,7 +854,7 @@ export async function reassignSystemApplicationTask(
 }
 
 async function startSystemApplication(
-  c: Context,
+  c: Context & { readonly var: Pick<Variables, "session"> },
   input: Readonly<{
     applicantId: EmployeeId
     schema: unknown
@@ -877,7 +880,7 @@ async function startSystemApplication(
       cause: payload,
     })
   }
-  const applicant = await openCompanyEmployeeDirectory(c).findById(input.applicantId)
+  const applicant = await new OpenCompanyEmployeeDirectory(c).findById(input.applicantId)
   if (applicant instanceof Error) {
     return new UnexpectedError("failed to find applicant", { cause: applicant })
   }
@@ -895,8 +898,7 @@ async function startSystemApplication(
   if (participant === null || participant.employeeId !== input.applicantId) {
     return new ForbiddenError("cannot submit as another employee", "forbidden")
   }
-  const resolvedTask = await resolveCompanyProcedureTask({
-    c,
+  const resolvedTask = await new ResolveCompanyProcedureTask(c).resolveCompanyProcedureTask({
     policy: input.policy,
     payload,
     applicant: toProcedureApplicant(applicant),
@@ -910,12 +912,11 @@ async function startSystemApplication(
       { cause: resolvedTask instanceof Error ? resolvedTask : undefined },
     )
   }
-  const started = await new StartSystemProcedure({
-    writer: openSystemWorkflow({
-      env: { DB: c.env.DB },
+  const started = await new StartSystemProcedure(c, {
+    writer: new OpenSystemWorkflow(c).withGuards({
       startGuards: [...(input.startGuards ?? []), ...resolvedTask.guards],
     }),
-  }).run({
+  }).execute({
     seriesId: input.seriesId,
     version: input.version,
     procedureKey: input.procedureKey,
@@ -959,7 +960,7 @@ function toProcedureApplicant(applicant: CompanyEmployeeDirectoryEntry) {
 
 function parseJsonPolicy(value: string) {
   const parsed = parseJsonValue(value)
-  return parsed instanceof Error ? parsed : parseCompanyProcedureDecisionPolicy(parsed.value)
+  return parsed instanceof Error ? parsed : CompanyProcedureDecisionValue.parse(parsed.value)
 }
 
 function toErasureApplicationError(error: AttachmentErasureError): ApplicationError {
@@ -987,7 +988,7 @@ function toErasureApplicationError(error: AttachmentErasureError): ApplicationEr
 
 /** 消去申請テンプレートで、System operationが固定した対象と申請監査を承認手続へ提出する。 */
 export async function submitSystemAttachmentErasure(
-  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication"> },
+  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
   input: Readonly<{
     applicantId: EmployeeId
     templateCode: string
@@ -1001,7 +1002,10 @@ export async function submitSystemAttachmentErasure(
   if (definition instanceof Error)
     return new UnexpectedError("failed to find application template", { cause: definition })
   if (definition === null) return new NotFoundError("template not found", "template_not_found")
-  if (definition.completionOperationKey !== ATTACHMENT_ERASURE_OPERATION_KEY)
+  if (
+    definition.completionOperationKey !==
+    AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
+  )
     return new UnprocessableError(
       "template is not a personal data erasure template",
       "erasure_template_required",
@@ -1024,9 +1028,12 @@ export async function submitSystemAttachmentErasure(
   if (replayed instanceof Error)
     return new UnexpectedError("failed to find erasure request", { cause: replayed })
   if (replayed !== null) {
-    if (replayed.completionOperationKey !== ATTACHMENT_ERASURE_OPERATION_KEY)
+    if (
+      replayed.completionOperationKey !==
+      AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
+    )
       return new ConflictError("request id is already used", "erasure_request_id_conflict")
-    const applicant = await openCompanyEmployeeDirectory(c).findById(input.applicantId)
+    const applicant = await new OpenCompanyEmployeeDirectory(c).findById(input.applicantId)
     if (applicant instanceof Error || applicant === null)
       return new UnexpectedError("failed to find applicant", {
         cause: applicant instanceof Error ? applicant : undefined,
@@ -1037,16 +1044,14 @@ export async function submitSystemAttachmentErasure(
       approverRoles: policy.approverRoles,
     }
   }
-  const prepared = await prepareSystemAttachmentErasureRequest(
-    { env: { DB: c.env.DB } },
-    {
-      authentication,
-      requestId: input.requestId,
-      scope: input.scope,
-      reason: input.reason,
-      at: input.createdAt,
-    },
-  )
+  const erasureRequest = new AttachmentErasureRequestAdapter(c)
+  const prepared = await erasureRequest.build({
+    authentication,
+    requestId: input.requestId,
+    scope: input.scope,
+    reason: input.reason,
+    at: input.createdAt,
+  })
   if (prepared instanceof AttachmentErasureError) return toErasureApplicationError(prepared)
   const started = await startSystemApplication(c, {
     applicantId: input.applicantId,
@@ -1074,7 +1079,7 @@ export async function submitSystemAttachmentErasure(
  * 検査し、DEKの破棄と監査を同時に確定する。
  */
 export async function executeSystemApplicationErasure(
-  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication"> },
+  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
   number: number,
   executedAt: Date,
 ): Promise<
@@ -1087,12 +1092,18 @@ export async function executeSystemApplicationErasure(
   const proposal = await systemProposalQuery(c).findByNumber(number)
   if (proposal instanceof Error)
     return new UnexpectedError("failed to find erasure request", { cause: proposal })
-  if (proposal === null || proposal.completionOperationKey !== ATTACHMENT_ERASURE_OPERATION_KEY)
-    return new NotFoundError("erasure request not found", "application_not_found")
-  const executed = await executeSystemAttachmentErasure(
-    { env: { DB: c.env.DB } },
-    { authentication, proposal, executionGuards: [], at: executedAt },
+  if (
+    proposal === null ||
+    proposal.completionOperationKey !==
+      AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
   )
+    return new NotFoundError("erasure request not found", "application_not_found")
+  const executed = await executeSystemAttachmentErasure(c, {
+    authentication,
+    proposal,
+    executionGuards: [],
+    at: executedAt,
+  })
   if (executed instanceof AttachmentErasureError) return toErasureApplicationError(executed)
   return { kind: executed.kind, attachmentIds: executed.attachmentIds }
 }

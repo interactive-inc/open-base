@@ -1,17 +1,17 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
-  proposalDigestSchema,
   type ProposalDigest,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+  proposalDigestSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import {
-  systemCaseIdSchema,
   type SystemCaseId,
-} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+  systemCaseIdSchema,
+} from "@open-base/core/system/workflow/lib/cases/system-case"
 import { z } from "zod"
 
 const propsSchema = z
@@ -32,7 +32,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 export type DecisionTaskOutcome = "pending" | "approved" | "rejected" | "returned"
 
@@ -52,7 +52,7 @@ export class DecisionTaskEntity {
   readonly #openedAtEpochMilliseconds: number
   readonly #dueAtEpochMilliseconds: number | null
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.caseId = props.caseId
     this.key = props.key
     this.round = props.round

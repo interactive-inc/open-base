@@ -1,3 +1,4 @@
+import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
 import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
 import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"
@@ -6,7 +7,6 @@ import { SystemAccountRepository } from "@open-base/core/system/identity/infrast
 import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
 import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
 import { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type Props = Readonly<{
   context: SystemD1Context
@@ -32,14 +32,15 @@ export function createSystemSessionApplications(props: Props): SystemSessionAppl
     return new Error("System Session lifetime is invalid")
   }
 
-  const accountRepository = new SystemAccountRepository({ database: props.context.env.DB })
-  const sessionRepository = new SystemSessionRepository({ context: props.context })
-  const auditAppender = new SystemAuditEventRepository(props.context)
+  const c = createContext(props.context)
+  const accountRepository = new SystemAccountRepository(c)
+  const sessionRepository = new SystemSessionRepository(c)
+  const auditAppender = new SystemAuditEventRepository(c)
   const materialService = new SystemSessionMaterialService()
   const accessTokenIssuer = new SystemAccessTokenIssuer(props.jwtSecret)
 
   return Object.freeze({
-    issue: new IssueSystemSession({
+    issue: new IssueSystemSession(c, {
       accountRepository,
       sessionRepository,
       materialService,
@@ -51,15 +52,15 @@ export function createSystemSessionApplications(props: Props): SystemSessionAppl
       execute: (command: Parameters<SystemSessionRepository["authenticate"]>[0]) =>
         sessionRepository.authenticate(command, materialService),
     }),
-    rotate: new RotateSystemSession({
+    rotate: new RotateSystemSession(c, {
       accountRepository,
       sessionRepository,
-      auditAppender,
+      systemAuditEventRepository: auditAppender,
       materialService,
       accessTokenIssuer,
       sessionTtlMilliseconds: props.sessionTtlMilliseconds,
       sessionMaxLifetimeMilliseconds: props.sessionMaxLifetimeMilliseconds ?? 2_592_000_000,
     }),
-    revoke: new RevokeSystemSession({ sessionRepository, materialService }),
+    revoke: new RevokeSystemSession(c, { sessionRepository, materialService }),
   })
 }
