@@ -1,12 +1,12 @@
+import { isAuthorizationRejected } from "@open-base/core/system/authorization/interface/operations/utils"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { SystemHumanOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
 import type { SystemHTTPExceptionProps } from "@/lib/system/errors"
 
 /** 保全の入力・競合・現在の資格の失敗を公開APIの結果へ変換する。 */
 export function toAttachmentPreservationHttpFailure(
   cause: Error | "forbidden" | "conflict" | "not_found",
 ): SystemHTTPExceptionProps {
-  if (cause === "forbidden" || SystemHumanOperationAuthorizationAdapter.rejected(cause))
+  if (cause === "forbidden" || isAuthorizationRejected("human", cause))
     return {
       status: 403,
       code: "forbidden",

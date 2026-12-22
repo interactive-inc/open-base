@@ -1,11 +1,12 @@
+import { attachmentPreservationFields } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
-type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
+type OperationOptions = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 const projection = sql`json_object('id', id, 'attachmentId', attachment_id, 'sha256', plaintext_sha256,
   'kind', kind, 'retainUntil', strftime('%Y-%m-%dT%H:%M:%fZ', retain_until / 1000.0, 'unixepoch'),
   'reason', reason, 'actorAccountId', created_by_account_id,
@@ -22,8 +23,21 @@ export class AttachmentPreservationRepository {
     Object.freeze(this)
   }
 
-  async find(id: string): Promise<AttachmentPreservationEntity | null | Error> {
+  withAuthorization(options: OperationOptions) {
+    return Object.freeze({
+      find: this.find.bind(this, options),
+      findMany: this.findMany.bind(this, options),
+      prepareWrite: this.prepareWrite.bind(this, options),
+      write: this.write.bind(this, options),
+    })
+  }
+
+  async find(
+    options: OperationOptions,
+    id: string,
+  ): Promise<AttachmentPreservationEntity | null | Error> {
     const rows = await this.read(
+      options,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT ${projection} FROM system_attachment_preservations WHERE id = ${id}`,
@@ -33,11 +47,13 @@ export class AttachmentPreservationRepository {
   }
 
   async findMany(
+    options: OperationOptions,
     attachmentId: string,
     afterId: string,
     limit: number,
   ): Promise<ReadonlyArray<AttachmentPreservationEntity> | Error> {
     return this.read(
+      options,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT ${projection} FROM system_attachment_preservations
@@ -47,14 +63,15 @@ export class AttachmentPreservationRepository {
   }
 
   private async read(
+    options: OperationOptions,
     statement: D1PreparedStatement,
   ): Promise<ReadonlyArray<AttachmentPreservationEntity> | Error> {
     try {
       const batch = await this.c.env.DB.batch<{ snapshot_json: string }>([
-        ...this.c.assertions,
+        ...options.assertions,
         statement,
       ])
-      if (batch.length !== this.c.assertions.length + 1 || batch.some((result) => !result.success))
+      if (batch.length !== options.assertions.length + 1 || batch.some((result) => !result.success))
         return new Error("preservation read failed")
       const entities: AttachmentPreservationEntity[] = []
       for (const row of batch.at(-1)?.results ?? []) {
@@ -70,10 +87,11 @@ export class AttachmentPreservationRepository {
   }
 
   prepareWrite(
-    entity: Pick<AttachmentPreservationEntity, "snapshot">,
+    options: OperationOptions,
+    entity: Omit<AttachmentPreservationEntity, "audit" | "matchesCreation" | "lift">,
     audit: SystemAuditEventProps,
   ): ReadonlyArray<D1PreparedStatement> {
-    const value = entity.snapshot
+    const value = attachmentPreservationFields(entity)
     const release = value.release
     const statement =
       release === null
@@ -90,8 +108,8 @@ export class AttachmentPreservationRepository {
         release_audit_event_id = ${release.auditEventId} WHERE id = ${value.id} AND revision = 1 AND kind = 'hold'`,
           )
     return [
-      ...this.c.assertions,
-      ...openAuditWriter(this.c).prepareAppend(audit),
+      ...options.assertions,
+      ...new OpenAuditWriter(this.c).prepareAppend(audit),
       statement,
       // 同じ保全への同時の書込みに負けた時は、対象が見つからない失敗と区別して競合として扱う。
       toD1Statement(
@@ -102,11 +120,12 @@ export class AttachmentPreservationRepository {
   }
 
   async write(
+    options: OperationOptions,
     entity: AttachmentPreservationEntity,
     audit: SystemAuditEventProps,
   ): Promise<"written" | "conflict" | Error> {
     try {
-      const statements = [...this.prepareWrite(entity, audit)]
+      const statements = [...this.prepareWrite(options, entity, audit)]
       const results = await this.c.env.DB.batch(statements)
       return results.length === statements.length && results.every((result) => result.success)
         ? "written"

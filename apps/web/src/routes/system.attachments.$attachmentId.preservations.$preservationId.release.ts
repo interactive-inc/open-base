@@ -1,7 +1,7 @@
 import { SystemAttachmentPreservationHttpError } from "@/lib/system/errors"
 import { ReleaseAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/release-attachment-preservation"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
-import { prepareAttachmentPreservationAuthorization } from "@/lib/system/authorization/prepare-attachment-preservation-authorization"
+import { AttachmentPreservationAuthorizationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-preservation-authorization.adapter"
 import { toAttachmentPreservationHttpFailure } from "@/lib/system/attachments/to-attachment-preservation-http-failure"
 import { attachmentPreservationResponseSchema } from "@/lib/system/http/attachment-preservation-response-schemas"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
@@ -28,33 +28,36 @@ export const POST = systemFactory.createHandlers(
   ),
   async (context) => {
     const now = context.var.now()
-    const proof = await prepareAttachmentPreservationAuthorization(context, {
+    const authorization = new AttachmentPreservationAuthorizationAdapter(context)
+    const proof = await authorization.authorize({
+      accountId: context.var.userId,
+      tokenVersion: context.var.accountTokenVersion,
+      sessionFamilyId: context.var.accountSessionFamilyId ?? null,
       now,
       stepUpToken: context.req.header("x-system-step-up") ?? "",
     })
     if (proof instanceof Error || proof === "forbidden")
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(proof))
-    const service = new ReleaseAttachmentPreservation({
-      repository: new AttachmentPreservationRepository({
-        env: { DB: context.env.DB },
+    const attachmentPreservationRepository = new AttachmentPreservationRepository(context)
+    const service = new ReleaseAttachmentPreservation(context, {
+      attachmentPreservationRepository,
+      authorization: {
         assertions: proof,
-      }),
+      },
     })
     const parameters = context.req.valid("param")
-    const result = await service.execute(
-      {
-        ...context.req.valid("json"),
-        id: parameters.preservationId,
-        attachmentId: parameters.attachmentId,
-        actorAccountId: context.var.userId,
-      },
+    const result = await service.execute({
+      ...context.req.valid("json"),
+      id: parameters.preservationId,
+      attachmentId: parameters.attachmentId,
+      actorAccountId: context.var.userId,
       now,
-    )
+    })
     if (result instanceof Error || typeof result === "string")
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(result))
     return context.json(
       attachmentPreservationResponseSchema.parse({
-        preservation: result.preservation.snapshot,
+        preservation: result.preservation,
         replayed: result.kind === "replayed",
       }),
       200,

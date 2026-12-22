@@ -1,22 +1,17 @@
-import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { openAuthorizedExecution } from "@open-base/core/system/workflow/interface/operations/open-authorized-execution"
-import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/domain/schemas/workflow/execution-authorization-id.schema"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
-import {
-  ATTACHMENT_ERASURE_OPERATION_KEY,
-  AttachmentErasureRequestValue,
-} from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
+import { OpenAuthorizedExecution } from "@open-base/core/system/workflow/interface/operations/open-authorized-execution"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/lib/cases/execution-authorization-id"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
+import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/attachments/errors"
 import { AttachmentKeyDestructionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-key-destruction.adapter"
-
-type Context = SystemD1Context
 
 export type AttachmentErasureExecution = Readonly<{
   kind: "destroyed" | "replayed"
@@ -52,13 +47,17 @@ export class ExecuteAttachmentErasureAdapter {
   private async run(
     input: Parameters<ExecuteAttachmentErasureAdapter["execute"]>[0],
   ): Promise<AttachmentErasureExecution | AttachmentErasureError> {
-    const { authentication, proposal, at } = input
+    const authentication = input.authentication
+    const proposal = input.proposal
+    const at = input.at
     if (!Number.isSafeInteger(at.getTime())) return new AttachmentErasureError("invalid")
-    if (proposal.completionOperationKey !== ATTACHMENT_ERASURE_OPERATION_KEY)
+    if (
+      proposal.completionOperationKey !==
+      AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
+    )
       return new AttachmentErasureError("not_found")
     if (authentication.machineCredentialId !== null) return new AttachmentErasureError("forbidden")
-    const proof = await prepareSystemReadAuthorization({
-      database: this.c.env.DB,
+    const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
@@ -101,7 +100,7 @@ export class ExecuteAttachmentErasureAdapter {
       erasedAt: at,
     })
     if (destroy instanceof Error) return new AttachmentErasureError("invalid", { cause: destroy })
-    const audit = createAuditEvent({
+    const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemAttachmentKeyDestroyed,
       targetType: "system:attachment-erasure",
@@ -127,7 +126,7 @@ export class ExecuteAttachmentErasureAdapter {
     const authorization = restoreExecutionAuthorizationSnapshot({
       id: await createExecutionAuthorizationId("attachment-erasure", proposal.caseId),
       caseId: proposal.caseId,
-      operationKey: ATTACHMENT_ERASURE_OPERATION_KEY,
+      operationKey: AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY,
       proposalDigest: proposal.digest,
       grantedToAccountId: authentication.accountId,
       grantedAt: at,
@@ -136,7 +135,7 @@ export class ExecuteAttachmentErasureAdapter {
     })
     if (authorization instanceof Error)
       return new AttachmentErasureError("unavailable", { cause: authorization })
-    const executed = await openAuthorizedExecution(this.c).execute({
+    const executed = await new OpenAuthorizedExecution(this.c).execute({
       authorization,
       proposalDigest: authorization.proposalDigest,
       executedAt: at,
@@ -144,7 +143,7 @@ export class ExecuteAttachmentErasureAdapter {
         ...technical,
         ...input.executionGuards,
         ...destroy,
-        ...openAuditWriter(this.c).prepareAppend(audit),
+        ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ],
     })
     if (executed instanceof Error) {

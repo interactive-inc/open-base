@@ -1,17 +1,23 @@
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
-import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-scan.adapter"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
-import { decryptAttachment } from "@open-base/core/system/attachment/application/attachments/lib/decrypt-attachment"
-import { recordAttachmentScan } from "@open-base/core/system/attachment/application/attachments/lib/record-attachment-scan"
-import { toSha256Hex } from "@open-base/core/system/attachment/application/attachments/lib/to-sha256-hex"
-import type { AttachmentScan } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-scan.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
+import { decryptAttachment } from "@open-base/core/system/attachment/lib/encryption/decrypt-attachment"
+import { toSha256Hex } from "@open-base/core/system/attachment/lib/encryption/to-sha256-hex"
+import type { AttachmentScan } from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
-import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
+import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
+import type { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-scan.adapter"
 
-type Context = SystemDatabaseContext & SystemAttachmentStorageContext & SystemAttachmentScanContext
+type Deps = Readonly<{
+  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
+  attachments: AttachmentAdapter
+  scans: AttachmentScanAdapter
+  objects: AttachmentObjectAdapter
+}>
+
+type Props = Readonly<{ attachmentId: string; now: Date }>
 
 /**
  * 預かった添付の内容を配備の検査器で検査し直す。pending はそのまま、failed と unscanned は pending へ戻してから
@@ -19,22 +25,23 @@ type Context = SystemDatabaseContext & SystemAttachmentStorageContext & SystemAt
  * 検査器を構成した配備が、構成する前に預かった unscanned の添付や、検査に失敗した添付に使う。
  */
 export class ScanAttachment {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async run(
-    command: Readonly<{ attachmentId: string; now: Date }>,
-  ): Promise<AttachmentScan | SystemAttachmentError> {
-    if (this.c.var.attachmentScanner === undefined)
+  async execute(props: Props): Promise<AttachmentScan | SystemAttachmentError> {
+    if (this.deps.storage.var?.attachmentScanner === undefined)
       return new SystemAttachmentError(
         "unavailable",
         "attachment_scanner_unconfigured",
         "添付の検査器が構成されていません",
       )
-    if (!Number.isSafeInteger(command.now.getTime()))
+    if (!Number.isSafeInteger(props.now.getTime()))
       return new SystemAttachmentError("validation", "attachment_scan_invalid", "時刻が不正です")
-    const row = await new AttachmentAdapter(this.c).findById(command.attachmentId)
+    const row = await this.deps.attachments.findById(props.attachmentId)
     if (row instanceof SystemAttachmentError) return row
     if (row instanceof Error)
       return new SystemAttachmentError(
@@ -51,7 +58,7 @@ export class ScanAttachment {
       row.wrappedDekIv === null
     )
       return new SystemAttachmentError("not_found", "attachment_not_found", "添付が見つかりません")
-    const scans = new AttachmentScanAdapter(this.c)
+    const scans = this.deps.scans
     const current = await scans.find(row.id)
     if (current instanceof Error) return current
     if (current === null)
@@ -60,14 +67,14 @@ export class ScanAttachment {
     const pending =
       current.state === "pending"
         ? current
-        : await scans.transition(current, "pending", null, command.now)
+        : await scans.transition(current, "pending", null, props.now)
     if (pending instanceof Error) return pending
 
-    const registry = AttachmentKekRegistry.fromEnv(this.c.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistry.fromEnv(this.deps.storage.env.ATTACHMENT_KEKS)
     if (registry instanceof Error) return ScanAttachment.unavailable(registry)
     const kek = registry.resolve(row.kekVersion)
     if (kek instanceof Error) return ScanAttachment.unavailable(kek)
-    const ciphertext = await new AttachmentObjectAdapter(this.c).get(row.objectKey)
+    const ciphertext = await this.deps.objects.get(this.deps.storage, row.objectKey)
     if (ciphertext instanceof Error) return ScanAttachment.unavailable(ciphertext)
     const content = await decryptAttachment(
       ciphertext,
@@ -87,19 +94,19 @@ export class ScanAttachment {
         "添付の内容がメタデータと一致しません",
       )
 
-    return recordAttachmentScan(
-      this.c,
+    return scans.record({
+      scan: this.deps.storage,
       pending,
-      {
+      content: {
         attachmentId: row.id,
         contentType: row.contentType,
         byteSize: row.byteSize,
         plaintextSha256: row.plaintextSha256,
         content,
       },
-      false,
-      command.now,
-    )
+      notConfigured: false,
+      at: props.now,
+    })
   }
 
   /** 本体を読めなければ検査は pending のまま残し、取り出しと紐付けを拒否し続ける。 */

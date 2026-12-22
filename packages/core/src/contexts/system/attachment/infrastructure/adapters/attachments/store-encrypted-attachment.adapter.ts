@@ -1,28 +1,29 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   RECORD_BINARY_CONTENT_TYPE,
   RECORD_BINARY_MAX_SIZE,
-} from "@open-base/core/system/attachment/domain/catalogs/records/record-payload-format.catalog"
-import { encryptAttachment } from "@open-base/core/system/attachment/application/attachments/lib/encrypt-attachment"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+} from "@open-base/core/system/attachment/lib/attachments/record-payload-format"
+import { encryptAttachment } from "@open-base/core/system/attachment/lib/encryption/encrypt-attachment"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 import {
   ATTACHMENT_MAX_BYTE_SIZE,
   ATTACHMENT_MAX_FILE_NAME_LENGTH,
-} from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
+} from "@open-base/core/system/attachment/lib/attachments/attachment-content-constants"
 import type {
   AttachmentStorageCommand,
   StoredAttachment,
-} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-storage.definition"
+} from "@open-base/core/system/attachment/interface/ports/attachment-storage"
 import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-scan.adapter"
-import { recordAttachmentScan } from "@open-base/core/system/attachment/application/attachments/lib/record-attachment-scan"
-import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/policies/attachment-scan.policy"
+import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
-import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 
-type Context = SystemDatabaseContext & SystemAttachmentStorageContext & SystemAttachmentScanContext
+const attachmentScanPolicy = new AttachmentScanPolicy()
+
+type OperationOptions = SystemAttachmentStorageContext & SystemAttachmentScanContext
 
 /**
  * 内容種別を所有側で検査したデータを、予約行・暗号文・未紐付け状態の順で保存し、最後に内容を検査する。
@@ -33,7 +34,14 @@ export class StoreEncryptedAttachmentAdapter {
     Object.freeze(this)
   }
 
-  async run(command: AttachmentStorageCommand): Promise<StoredAttachment | Error> {
+  forStorage(options: OperationOptions) {
+    return Object.freeze({ run: this.run.bind(this, options) })
+  }
+
+  async run(
+    options: OperationOptions,
+    command: AttachmentStorageCommand,
+  ): Promise<StoredAttachment | Error> {
     if (
       command.content.byteLength <= 0 ||
       command.content.byteLength >
@@ -47,8 +55,8 @@ export class StoreEncryptedAttachmentAdapter {
       !Number.isSafeInteger(command.now.getTime())
     )
       return new Error("invalid encrypted attachment storage command")
-    const notConfigured = AttachmentScanPolicy.parseNotConfigured(
-      this.c.env.ATTACHMENT_SCAN_NOT_CONFIGURED,
+    const notConfigured = attachmentScanPolicy.parseNotConfigured(
+      options.env.ATTACHMENT_SCAN_NOT_CONFIGURED,
     )
 
     if (notConfigured instanceof Error)
@@ -58,13 +66,13 @@ export class StoreEncryptedAttachmentAdapter {
         "添付の検査の設定が不正です",
         { cause: notConfigured },
       )
-    const registry = AttachmentKekRegistry.fromEnv(this.c.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistry.fromEnv(options.env.ATTACHMENT_KEKS)
 
     if (registry instanceof Error) return registry
 
     const encrypted = await encryptAttachment(command.content, registry.current())
 
-    const id = crypto.randomUUID()
+    const id = this.c.var.uuid()
 
     const objectKey = `att/${id}`
 
@@ -87,7 +95,11 @@ export class StoreEncryptedAttachmentAdapter {
 
     if (reserved instanceof Error) return reserved
 
-    const stored = await new AttachmentObjectAdapter(this.c).put(objectKey, encrypted.ciphertext)
+    const stored = await new AttachmentObjectAdapter(this.c).put(
+      options,
+      objectKey,
+      encrypted.ciphertext,
+    )
 
     if (stored instanceof Error) return stored
 
@@ -95,14 +107,15 @@ export class StoreEncryptedAttachmentAdapter {
 
     if (pending instanceof Error) return pending
 
-    const reservedScan = await new AttachmentScanAdapter(this.c).find(id)
+    const scans = new AttachmentScanAdapter(this.c)
+    const reservedScan = await scans.find(id)
     const scan =
       reservedScan instanceof Error || reservedScan === null
         ? null
-        : await recordAttachmentScan(
-            this.c,
-            reservedScan,
-            {
+        : await scans.record({
+            scan: options,
+            pending: reservedScan,
+            content: {
               attachmentId: id,
               contentType: command.contentType,
               byteSize: command.content.byteLength,
@@ -110,8 +123,8 @@ export class StoreEncryptedAttachmentAdapter {
               content: command.content,
             },
             notConfigured,
-            command.now,
-          )
+            at: command.now,
+          })
 
     return {
       id,

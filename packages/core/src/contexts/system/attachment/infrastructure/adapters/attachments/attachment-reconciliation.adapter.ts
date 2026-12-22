@@ -1,20 +1,21 @@
+import { ATTACHMENT_RECONCILIATION_RECIPIENT_PERMISSIONS } from "@open-base/core/system/attachment/permissions"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { reconciliationJobs } from "@open-base/core/database/statements/system/delivery/reconciliation-jobs"
-import { preparePriorityNotification } from "@open-base/core/system/notification/interface/operations/prepare-priority-notification"
-import { listSystemPermissionHolderAccounts } from "@open-base/core/system/authorization/interface/operations/list-system-permission-holder-accounts"
+import { BuildPriorityNotification } from "@open-base/core/system/notification/interface/operations/build-priority-notification"
+import { ListSystemPermissionHolderAccounts } from "@open-base/core/system/authorization/interface/queries/list-system-permission-holder-accounts"
 import { z } from "zod"
 import {
   ATTACHMENT_RECONCILIATION_JOB_NAME,
   ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS,
   ATTACHMENT_RECONCILIATION_NOTIFICATION_KIND,
-  ATTACHMENT_RECONCILIATION_RECIPIENT_PERMISSIONS,
   ATTACHMENT_RECONCILIATION_REPORTED_ID_LIMIT,
   ATTACHMENT_RECONCILIATION_SOURCE_TYPE,
-} from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-reconciliation.catalog"
+} from "@open-base/core/system/attachment/lib/attachment-reconciliation"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
 
-type Context = Readonly<{
+type OperationOptions = Readonly<{
   env: Readonly<{ DB: D1Database; ATTACHMENTS?: R2Bucket }>
   clock: () => Date
 }>
@@ -48,21 +49,24 @@ export class AttachmentReconciliationAdapter {
     Object.freeze(this)
   }
 
-  async run(input: Input): Promise<AttachmentReconciliationOutcome | Error> {
+  async run(
+    options: OperationOptions,
+    input: Input,
+  ): Promise<AttachmentReconciliationOutcome | Error> {
     if (!isBoundedInteger(input.chunkSize, 1, 500) || !isBoundedInteger(input.maxChunks, 1, 100))
       return new Error("attachment reconciliation limits are invalid")
-    if (this.c.env.ATTACHMENTS === undefined)
+    if (options.env.ATTACHMENTS === undefined)
       return new Error("attachment reconciliation requires attachment storage")
 
     try {
-      const startedAt = this.c.clock()
-      const runId = crypto.randomUUID()
+      const startedAt = options.clock()
+      const runId = this.c.var.uuid()
       const started = await this.start(runId, startedAt)
       if (!started) return { status: "busy" }
 
       const previous = await this.previous(runId)
       let cursor = previous.cursor
-      const objects = new AttachmentObjectAdapter(this.c)
+      const objects = new AttachmentObjectAdapter(this.c).forStorage(options)
       const missing: string[] = []
       let checked = 0
       let failed = false
@@ -94,7 +98,7 @@ export class AttachmentReconciliationAdapter {
         if (cursor === null) break
       }
 
-      const finishedAt = this.c.clock()
+      const finishedAt = options.clock()
       const status = failed ? "failed" : "completed"
       const notify = missing.length > 0 || (failed && previous.status !== "failed")
       const recipients = notify ? await this.recipients() : []
@@ -180,7 +184,7 @@ export class AttachmentReconciliationAdapter {
   private async previous(
     runId: string,
   ): Promise<Readonly<{ status: "completed" | "failed" | null; cursor: string | null }>> {
-    const [last, recorded] = await this.c.env.DB.batch<{ status?: string; message?: string }>([
+    const batch2 = await this.c.env.DB.batch<{ status?: string; message?: string }>([
       toD1Statement(
         this.c.env.DB,
         sql`SELECT status FROM system_batch_jobs
@@ -195,6 +199,8 @@ export class AttachmentReconciliationAdapter {
          ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
       ),
     ])
+    const last = batch2[0]
+    const recorded = batch2[1]
     const status = last?.results[0]?.status
     const message = recorded?.results[0]?.message
     // 記録が読めない場合は先頭から確認し直す。確認を飛ばす方向へは倒さない。
@@ -214,7 +220,7 @@ export class AttachmentReconciliationAdapter {
       recipients: ReadonlyArray<string>
     }>,
   ): ReadonlyArray<D1PreparedStatement> | Error {
-    return preparePriorityNotification(this.c.env.DB, {
+    return new BuildPriorityNotification(this.c).execute({
       ...input,
       kind: ATTACHMENT_RECONCILIATION_NOTIFICATION_KIND,
       source: { type: ATTACHMENT_RECONCILIATION_SOURCE_TYPE, id: input.runId },
@@ -225,7 +231,7 @@ export class AttachmentReconciliationAdapter {
   private async recipients(): Promise<ReadonlyArray<string> | Error> {
     const holders = new Set<string>()
     for (const permissionKey of ATTACHMENT_RECONCILIATION_RECIPIENT_PERMISSIONS) {
-      const accounts = await listSystemPermissionHolderAccounts(this.c.env.DB, {
+      const accounts = await new ListSystemPermissionHolderAccounts(this.c).list({
         permissionKey,
         resource: null,
       })

@@ -1,12 +1,12 @@
 /** /attachments/:attachmentId */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { decryptAttachment } from "@open-base/core/system/attachment/application/attachments/lib/decrypt-attachment"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { decryptAttachment } from "@open-base/core/system/attachment/lib/encryption/decrypt-attachment"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { toSha256Hex } from "@open-base/core/system/attachment/application/attachments/lib/to-sha256-hex"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { toSha256Hex } from "@open-base/core/system/attachment/lib/encryption/to-sha256-hex"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
-import { PrepareAttachmentReadGuardAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/prepare-attachment-read-guard.adapter"
+import { AttachmentReadGuardAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-read-guard.adapter"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import {
@@ -32,7 +32,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemAttachmentNotFoundError()
   }
 
-  const row = await new AttachmentAdapter(context).findById(attachmentId)
+  const attachmentAdapter = new AttachmentAdapter(context)
+  const row = await attachmentAdapter.findById(attachmentId)
 
   if (row instanceof Error) {
     throw new SystemAttachmentUnavailableError({ cause: row })
@@ -59,7 +60,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
 
     if (kek instanceof Error) return kek
 
-    const ciphertext = await new AttachmentObjectAdapter(context).get(row.objectKey)
+    const attachmentObjectAdapter = new AttachmentObjectAdapter(context)
+    const ciphertext = await attachmentObjectAdapter.get(context, row.objectKey)
 
     if (ciphertext instanceof Error) return ciphertext
 
@@ -123,7 +125,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemInvalidSessionError()
   }
 
-  const audit = createAuditEvent({
+  const audit = createAuditEvent(context.var.uuid(), {
     actorAccountId: context.var.userId,
     action: SYSTEM_AUDIT_ACTIONS.attachmentRead,
     targetType: "attachment",
@@ -146,15 +148,17 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemAttachmentUnavailableError({ cause: audit })
   }
 
-  const assertions = new PrepareAttachmentReadGuardAdapter(context).prepare({
+  const readGuard = new AttachmentReadGuardAdapter(context)
+  const assertions = readGuard.build({
     attachment: row,
     authentication,
     at,
   })
-  const savedAudit = await new SystemAuditEventRepository(context).append(audit, [], assertions)
+  const systemAuditEventRepository = new SystemAuditEventRepository(context)
+  const savedAudit = await systemAuditEventRepository.append(audit, [], assertions)
 
   if (savedAudit instanceof Error) {
-    const rejection = PrepareAttachmentReadGuardAdapter.rejection(savedAudit)
+    const rejection = AttachmentReadGuardAdapter.rejection(savedAudit)
 
     if (rejection === "actor") throw new SystemInvalidSessionError()
     if (rejection === "target") throw new SystemAttachmentNotFoundError()

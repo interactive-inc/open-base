@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { expect, test } from "vitest"
 import { VerifyAttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/verify-attachment-content.adapter"
-import { encryptAttachment } from "@open-base/core/system/attachment/application/attachments/lib/encrypt-attachment"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { encryptAttachment } from "@open-base/core/system/attachment/lib/encryption/encrypt-attachment"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -34,7 +34,7 @@ test("一般添付の実バイトを検証し、欠落・改変・サイズ不�
   }
   const verify = (attachment: SystemAttachmentRow) => {
     const app = systemFactory.createApp().get("/verify", async (c) => {
-      const content = await new VerifyAttachmentContentAdapter(c).execute(attachment, "linked")
+      const content = await new VerifyAttachmentContentAdapter(c).execute(c, attachment, "linked")
       if (content instanceof Error) return c.json({ error: "unavailable" }, 409)
       return c.json({ bytes: [...content] })
     })

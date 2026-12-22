@@ -1,5 +1,5 @@
-import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-status.definition"
-import type { AttachmentScanState } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-scan.definition"
+import type { AttachmentStatus } from "@open-base/core/system/attachment/lib/attachments/attachment-status"
+import type { AttachmentScanState } from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
 import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"

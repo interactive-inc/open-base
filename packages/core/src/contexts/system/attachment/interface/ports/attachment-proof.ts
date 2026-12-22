@@ -1,4 +1,4 @@
-import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-status.definition"
+import type { AttachmentStatus } from "@open-base/core/system/attachment/lib/attachments/attachment-status"
 
 /** 本文の検証時に確認した状態。同一の内容と鍵が維持されていることを更新時に照合する。 */
 export type AttachmentProof = Readonly<{

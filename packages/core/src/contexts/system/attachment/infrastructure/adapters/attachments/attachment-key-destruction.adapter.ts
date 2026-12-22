@@ -1,14 +1,13 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type {
   AttachmentErasureTargets,
   AttachmentKeyDestructionPort,
-} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-key-destruction.definition"
-import type { AttachmentErasureScope } from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
+} from "@open-base/core/system/attachment/interface/ports/attachment-key-destruction"
+import type { AttachmentErasureScope } from "@open-base/core/system/attachment/lib/attachments/attachment-erasure-request-body"
 
-type Context = SystemD1Context
 type TargetRow = Readonly<{ id: string; erased: number; preserved: number }>
 
 function preservedCondition(at: number): SQL {

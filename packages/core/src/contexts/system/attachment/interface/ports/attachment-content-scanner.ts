@@ -1,5 +1,5 @@
-import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
-import type { AttachmentScanVerdict } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-scan.definition"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
+import type { AttachmentScanVerdict } from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
 
 export type AttachmentContentScanInput = Readonly<{
   attachmentId: string
@@ -29,6 +29,6 @@ export interface AttachmentContentScanner {
  * 検査器が無く設定も無ければ、添付は pending のまま残り取り出せない。
  */
 export type SystemAttachmentScanContext = Readonly<{
-  var: Readonly<{ attachmentScanner?: AttachmentContentScanner }>
+  var?: Readonly<{ attachmentScanner?: AttachmentContentScanner }>
   env: Readonly<{ ATTACHMENT_SCAN_NOT_CONFIGURED?: string }>
 }>

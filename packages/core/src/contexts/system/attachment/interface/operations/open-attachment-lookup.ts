@@ -1,12 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 
-export type AttachmentLookupPort = Pick<AttachmentAdapter, "findById">
+export type AttachmentLookupPort = Readonly<{
+  readonly findById: AttachmentAdapter["findById"]
+}>
 
-export function openAttachmentLookup(
-  ...args: ConstructorParameters<typeof AttachmentAdapter>
-): AttachmentLookupPort {
-  const target = new AttachmentAdapter(...args)
-  return Object.freeze({
-    findById: target.findById.bind(target),
-  })
-}
+export const OpenAttachmentLookup: new (c: Context) => AttachmentLookupPort = AttachmentAdapter

@@ -1,6 +1,7 @@
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
 
-type Context = Readonly<{ env: Readonly<{ ATTACHMENT_KEKS?: string }> }>
+type OperationOptions = Readonly<{ env: Readonly<{ ATTACHMENT_KEKS?: string }> }>
 
 /** 実際に使用する版の鍵を照合できるdigestを作る。鍵の原文は返さない。 */
 export class AttachmentKekFingerprintAdapter {
@@ -8,11 +9,15 @@ export class AttachmentKekFingerprintAdapter {
     Object.freeze(this)
   }
 
-  async prepare(versions: ReadonlyArray<number>) {
+  forStorage(options: OperationOptions) {
+    return Object.freeze({ prepare: this.prepare.bind(this, options) })
+  }
+
+  async prepare(options: OperationOptions, versions: ReadonlyArray<number>) {
     if (versions.some((version) => !Number.isSafeInteger(version) || version <= 0))
       return new Error("invalid storage key version")
     if (versions.length === 0) return Object.freeze([])
-    const registry = AttachmentKekRegistry.fromEnv(this.c.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistry.fromEnv(options.env.ATTACHMENT_KEKS)
     if (registry instanceof Error) return registry
     const fingerprints = []
     for (const version of [...new Set(versions)].toSorted((left, right) => left - right)) {

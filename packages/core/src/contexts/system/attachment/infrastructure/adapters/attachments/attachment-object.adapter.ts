@@ -1,8 +1,9 @@
-import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 
-type Context = SystemAttachmentStorageContext
+type OperationOptions = SystemAttachmentStorageContext
 
 /**
  * 添付本体の保管。暗号文だけを扱い、同じキーへの上書き API を持たない（write-once）。
@@ -13,8 +14,17 @@ export class AttachmentObjectAdapter {
     Object.freeze(this)
   }
 
-  private bucket(): R2Bucket | Error {
-    const bucket = this.c.env.ATTACHMENTS
+  forStorage(options: OperationOptions) {
+    return Object.freeze({
+      put: this.put.bind(this, options),
+      get: this.get.bind(this, options),
+      exists: this.exists.bind(this, options),
+      delete: this.delete.bind(this, options),
+    })
+  }
+
+  private bucket(options: OperationOptions): R2Bucket | Error {
+    const bucket = options.env.ATTACHMENTS
 
     if (bucket === undefined) {
       return new SystemAttachmentError(
@@ -27,8 +37,12 @@ export class AttachmentObjectAdapter {
     return bucket
   }
 
-  async put(objectKey: string, ciphertext: AttachmentBytes): Promise<void | Error> {
-    const bucket = this.bucket()
+  async put(
+    options: OperationOptions,
+    objectKey: string,
+    ciphertext: AttachmentBytes,
+  ): Promise<void | Error> {
+    const bucket = this.bucket(options)
 
     if (bucket instanceof Error) return bucket
 
@@ -56,8 +70,8 @@ export class AttachmentObjectAdapter {
     }
   }
 
-  async get(objectKey: string): Promise<AttachmentBytes | Error> {
-    const bucket = this.bucket()
+  async get(options: OperationOptions, objectKey: string): Promise<AttachmentBytes | Error> {
+    const bucket = this.bucket(options)
 
     if (bucket instanceof Error) return bucket
 
@@ -83,8 +97,8 @@ export class AttachmentObjectAdapter {
     }
   }
 
-  async exists(objectKey: string): Promise<boolean | Error> {
-    const bucket = this.bucket()
+  async exists(options: OperationOptions, objectKey: string): Promise<boolean | Error> {
+    const bucket = this.bucket(options)
 
     if (bucket instanceof Error) return bucket
 
@@ -101,8 +115,8 @@ export class AttachmentObjectAdapter {
   }
 
   /** 掃除バッチと消去運用専用。通常の業務経路からは呼ばない。 */
-  async delete(objectKey: string): Promise<void | Error> {
-    const bucket = this.bucket()
+  async delete(options: OperationOptions, objectKey: string): Promise<void | Error> {
+    const bucket = this.bucket(options)
 
     if (bucket instanceof Error) return bucket
 

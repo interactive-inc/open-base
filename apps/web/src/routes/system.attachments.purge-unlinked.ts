@@ -1,6 +1,6 @@
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@open-base/core/system/attachment/domain/catalogs/attachments/unlinked-attachment-retention.catalog"
+import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@open-base/core/system/attachment/lib/unlinked-attachment-retention"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { SystemAttachmentPurgeUnavailableError, SystemForbiddenError } from "@/lib/system/errors"
@@ -38,7 +38,8 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
 
     if (stale instanceof Error) return stale
 
-    const store = new AttachmentObjectAdapter(context)
+    const attachmentObjectAdapter = new AttachmentObjectAdapter(context)
+    const store = attachmentObjectAdapter.forStorage(context)
 
     let purgedCount = 0
 

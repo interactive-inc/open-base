@@ -1,18 +1,23 @@
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
-  attachmentErasureRequestBodySchema,
   type AttachmentErasureRequestBody,
   type AttachmentErasureScope,
-} from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
+  attachmentErasureRequestBodySchema,
+} from "@open-base/core/system/attachment/lib/attachments/attachment-erasure-request-body"
 
-export const ATTACHMENT_ERASURE_OPERATION_KEY = "system.attachment.erase"
+type Props = Readonly<{ body: AttachmentErasureRequestBody }>
 
 /**
  * 添付DEKの破棄申請。申請時に破棄対象の添付を固定し、承認digestの対象にする。
  * 申請後に増えた添付は含めず、別の申請を要求する。保全中の添付は対象から外して記録する。
  */
 export class AttachmentErasureRequestValue {
-  private constructor(readonly body: AttachmentErasureRequestBody) {
+  static readonly ATTACHMENT_ERASURE_OPERATION_KEY = "system.attachment.erase"
+
+  readonly body: AttachmentErasureRequestBody
+  private constructor(props: Props) {
+    this.body = props.body
+
     Object.freeze(this)
   }
 
@@ -28,7 +33,7 @@ export class AttachmentErasureRequestValue {
   ): AttachmentErasureRequestValue | SystemAttachmentError {
     return AttachmentErasureRequestValue.restore({
       ...input,
-      operation: ATTACHMENT_ERASURE_OPERATION_KEY,
+      operation: AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY,
       targetAttachmentIds: [...new Set(input.targetAttachmentIds)].sort(),
       preservedAttachmentIds: [...new Set(input.preservedAttachmentIds)].sort(),
     })
@@ -42,7 +47,7 @@ export class AttachmentErasureRequestValue {
         "attachment_erasure_request_invalid",
         "消去申請の内容が不正です",
       )
-    return new AttachmentErasureRequestValue(parsed.data)
+    return new AttachmentErasureRequestValue({ body: parsed.data })
   }
 
   /** 同じ対象への重複申請を見分けるための範囲key。 */

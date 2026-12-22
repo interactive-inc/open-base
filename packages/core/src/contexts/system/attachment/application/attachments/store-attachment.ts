@@ -1,22 +1,44 @@
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   AttachmentStorageCommand,
   StoredAttachment,
-} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-storage.definition"
+} from "@open-base/core/system/attachment/interface/ports/attachment-storage"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { validateAttachmentContent } from "@open-base/core/system/attachment/domain/policies/attachment-content.policy"
+import { AttachmentContentService } from "@open-base/core/system/attachment/domain/services/attachment-content.service"
 import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
-import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 
-type Context = SystemDatabaseContext & SystemAttachmentStorageContext & SystemAttachmentScanContext
+const attachmentContentService = new AttachmentContentService()
+
+type OperationOptions = SystemAttachmentStorageContext & SystemAttachmentScanContext
+
+type Deps = Readonly<{
+  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
+  writer: Readonly<{
+    run: (
+      options: OperationOptions,
+      command: AttachmentStorageCommand,
+    ) => Promise<StoredAttachment | Error>
+  }>
+}>
+
+type Props = Readonly<{
+  ownerAccountId: string
+  fileName: string
+  contentType: string
+  content: AttachmentStorageCommand["content"]
+  now: Date
+}>
 
 /**
  * 添付を暗号化して保管する。行を先に予約してから本体を書き、最後に pending へ進めるため、
  * 途中で失敗しても object storage 側に行の無い孤児が残らない。
  */
 export class StoreAttachment {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
@@ -36,15 +58,15 @@ export class StoreAttachment {
     )
   }
 
-  async run(command: AttachmentStorageCommand): Promise<StoredAttachment | Error> {
-    const violation = validateAttachmentContent({
-      contentType: command.contentType,
-      byteSize: command.content.byteLength,
-      fileName: command.fileName,
+  async execute(props: Props): Promise<StoredAttachment | Error> {
+    const violation = attachmentContentService.validate({
+      contentType: props.contentType,
+      byteSize: props.content.byteLength,
+      fileName: props.fileName,
     })
 
     if (violation !== null) return StoreAttachment.toViolationError(violation)
 
-    return new StoreEncryptedAttachmentAdapter(this.c).run(command)
+    return this.deps.writer.run(this.deps.storage, props)
   }
 }

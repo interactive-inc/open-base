@@ -1,12 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { VerifyAttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/verify-attachment-content.adapter"
 
-export type VerifyAttachmentContentPort = Pick<VerifyAttachmentContentAdapter, "execute">
+export type VerifyAttachmentContentPort = Readonly<{
+  readonly execute: ReturnType<VerifyAttachmentContentAdapter["forStorage"]>["execute"]
+}>
 
-export function openVerifyAttachmentContent(
-  ...args: ConstructorParameters<typeof VerifyAttachmentContentAdapter>
-): VerifyAttachmentContentPort {
-  const target = new VerifyAttachmentContentAdapter(...args)
-  return Object.freeze({
-    execute: target.execute.bind(target),
-  })
-}
+export const OpenVerifyAttachmentContent: new (c: Context) => {
+  readonly forStorage: VerifyAttachmentContentAdapter["forStorage"]
+} = VerifyAttachmentContentAdapter

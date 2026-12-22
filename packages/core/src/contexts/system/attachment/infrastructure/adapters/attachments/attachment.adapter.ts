@@ -1,10 +1,10 @@
-import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-status.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { AttachmentStatus } from "@open-base/core/system/attachment/lib/attachments/attachment-status"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
   type SystemAttachmentRow,
   systemAttachments,
 } from "@open-base/core/database/schema/system/attachment/system-attachment"
-import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm"
 
 export type NewAttachment = Readonly<{
@@ -21,7 +21,6 @@ export type NewAttachment = Readonly<{
   kekVersion: number
   createdAt: Date
 }>
-type Context = SystemDatabaseContext
 
 /** 添付メタデータの永続化。本体の所在と復号鍵を持つ唯一の場所。 */
 export class AttachmentAdapter {

@@ -1,7 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { openSystemAttachmentObjects } from "@/lib/system/operations/open-system-attachment-objects"
 import { openSystemAttachments } from "@/lib/system/operations/open-system-attachments"
-import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@open-base/core/system/attachment/domain/catalogs/attachments/unlinked-attachment-retention.catalog"
-import { openSystemAttachmentDatabase } from "@/lib/system/operations/open-system-attachment-database"
+import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@open-base/core/system/attachment/lib/unlinked-attachment-retention"
 import type { Bindings } from "@/bindings"
 
 /** 一回の定期起動で回収する上限。残りは次回の起動が拾う。 */
@@ -27,10 +27,9 @@ export async function runScheduledAttachmentPurge(
 
   const now = input.clock()
   const threshold = new Date(now.getTime() - UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS)
-  const repository = openSystemAttachments({
-    var: { database: openSystemAttachmentDatabase(input.env.DB) },
-  })
-  const store = openSystemAttachmentObjects({ env: { ATTACHMENTS: input.env.ATTACHMENTS } })
+  const c = createContext(input)
+  const repository = openSystemAttachments(c)
+  const store = openSystemAttachmentObjects(c, { env: { ATTACHMENTS: input.env.ATTACHMENTS } })
 
   const stale = await repository.listStaleUnlinked(threshold, PURGE_LIMIT, now)
   if (stale instanceof Error) return stale

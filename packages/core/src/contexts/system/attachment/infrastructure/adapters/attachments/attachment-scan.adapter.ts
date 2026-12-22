@@ -1,17 +1,21 @@
 import type {
+  AttachmentContentScanInput,
+  SystemAttachmentScanContext,
+} from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type {
   AttachmentScan,
   AttachmentScanState,
-} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-scan.definition"
+} from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/policies/attachment-scan.policy"
+import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
 import {
   type SystemAttachmentScanRow,
   systemAttachmentScans,
 } from "@open-base/core/database/schema/system/attachment/system-attachment"
-import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
 import { and, eq, inArray } from "drizzle-orm"
 
-type Context = SystemDatabaseContext
+const attachmentScanPolicy = new AttachmentScanPolicy()
 
 /** 添付ごとの内容の検査の状態。行は添付の予約の時に trigger が pending で作る。 */
 export class AttachmentScanAdapter {
@@ -20,7 +24,7 @@ export class AttachmentScanAdapter {
   }
 
   private static toScan(row: SystemAttachmentScanRow): AttachmentScan | SystemAttachmentError {
-    if (!AttachmentScanPolicy.isState(row.state))
+    if (!attachmentScanPolicy.isState(row.state))
       return new SystemAttachmentError(
         "unexpected",
         "attachment_scan_unreadable",
@@ -87,7 +91,7 @@ export class AttachmentScanAdapter {
     reasonCode: string | null,
     at: Date,
   ): Promise<AttachmentScan | SystemAttachmentError> {
-    if (!AttachmentScanPolicy.canTransition(from.state, to))
+    if (!attachmentScanPolicy.canTransition(from.state, to))
       return new SystemAttachmentError(
         "validation",
         "attachment_scan_transition_invalid",
@@ -127,5 +131,46 @@ export class AttachmentScanAdapter {
         { cause },
       )
     }
+  }
+
+  /**
+   * pending の検査を一つ進める。検査器があれば判定を記録し、実行できなければ failed にする。
+   * 検査器が無ければ、検査を構成しない明示があるときだけ unscanned にし、無ければ pending のまま返す。
+   */
+  async record(
+    props: Readonly<{
+      scan: SystemAttachmentScanContext
+      pending: AttachmentScan
+      content: AttachmentContentScanInput
+      notConfigured: boolean
+      at: Date
+    }>,
+  ): Promise<AttachmentScan | SystemAttachmentError> {
+    if (props.pending.state !== "pending")
+      return new SystemAttachmentError(
+        "validation",
+        "attachment_scan_transition_invalid",
+        "検査を待つ添付ではありません",
+      )
+    const scanner = props.scan.var?.attachmentScanner
+    if (scanner === undefined)
+      return props.notConfigured
+        ? this.transition(props.pending, "unscanned", null, props.at)
+        : props.pending
+    const result = await (async () => {
+      try {
+        return await scanner.scan(props.content)
+      } catch (cause) {
+        return new Error("attachment scanner threw", { cause })
+      }
+    })()
+    if (result instanceof Error || (result.verdict !== "clean" && result.verdict !== "infected"))
+      return this.transition(props.pending, "failed", "scanner_unavailable", props.at)
+    return this.transition(
+      props.pending,
+      result.verdict,
+      attachmentScanPolicy.normalizeReasonCode(result.reasonCode),
+      props.at,
+    )
   }
 }
