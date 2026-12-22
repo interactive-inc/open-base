@@ -1,18 +1,12 @@
-import { readCatalogSnapshot } from "@open-base/core/lib/d1/read-catalog-snapshot"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { counterpartyCatalogRevisions as counterparties } from "@open-base/core/database/schema/external/counterparty/counterparties"
-import {
-  customerCommandSchema,
-  type CustomerCommand,
-} from "@open-base/core/external/counterparty/domain/customer-command"
+import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import type { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 const storage = { table: counterparties, target: "customer" }
 
@@ -21,11 +15,10 @@ const subjectTaken = (id: string, subjectId: string) =>
   sql`EXISTS (SELECT 1 FROM ${counterparties} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.subject.id') = ${subjectId})`
 
 export class CustomerRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   list(query: CatalogQuery) {
-    return readCatalogRevisions<CustomerCommand>(
-      this.c,
+    return this.c.var.revisions.read<CustomerChangeValue>(
       {
         ...storage,
         predicate: (search) =>
@@ -40,32 +33,53 @@ export class CustomerRepository {
    * 合わないので、無いものとして扱う。最新の版は移行で主体を持つので、版の競合として断る。
    */
   load(id: string, revision: number) {
-    return readCatalogSnapshot(this.c, counterparties, { id, revision }, (value) => {
-      const parsed = customerCommandSchema.safeParse(value)
+    return this.c.var.revisions.snapshot(counterparties, { id, revision }, (value) => {
+      const parsed = CustomerChangeValue.schema.safeParse(value)
       return parsed.success ? parsed.data : null
     })
   }
 
   /** 別の取引先が同じ組織か人物を指しているか。 */
   async isSubjectTaken(id: string, subjectId: string) {
-    const [result] = await this.c.db.batch<{ taken: number }>([
-      toD1Statement(this.c.db, sql`SELECT ${subjectTaken(id, subjectId)} AS taken`),
-      ...this.c.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<{ taken: number }>([
+        toD1Statement(this.c.env.DB, sql`SELECT ${subjectTaken(id, subjectId)} AS taken`),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return result?.results[0]?.taken === 1
   }
 
   /** 別の取引先が同じ組織か人物を指していないことを、保存と同じバッチで確かめる文。 */
   requireSubjectFree(id: string, subjectId: string) {
-    return batchGuard(this.c.db, sql`NOT ${subjectTaken(id, subjectId)}`)
+    return batchGuard(this.c.env.DB, sql`NOT ${subjectTaken(id, subjectId)}`)
   }
 
   save(entity: CustomerEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: entity.command, key, references })
+    const command = {
+      id: entity.id,
+      expected_revision: entity.baseRevision,
+      name: entity.name,
+      aliases: entity.aliases,
+      subject: entity.subject,
+      status: entity.status,
+      party_type: entity.partyType,
+      relationships: entity.relationships,
+      reason: entity.reason,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references,
+    })
   }
 
   /** 取引先を全ての版ごと消し、消したことを同じバッチで監査に残す。他の業務からの参照は `references` で確かめる。 */
-  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
-    return deleteCatalogRecord(this.c, storage, { ...command, references })
+  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      references,
+    })
   }
 }

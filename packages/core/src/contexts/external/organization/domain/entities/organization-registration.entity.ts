@@ -7,10 +7,10 @@ export type OrganizationRegistrationResult = Readonly<{
   outcome: OrganizationRegistrationOutcome
 }>
 
-type Snapshot = Readonly<{
-  idempotency_key: string
-  request_digest: string
-  organization_id: string
+type Props = Readonly<{
+  idempotencyKey: string
+  requestDigest: string
+  organizationId: string
   revision: number
   outcome: OrganizationRegistrationOutcome
 }>
@@ -20,16 +20,29 @@ type Snapshot = Readonly<{
  * 版を同じ結果として返す。要約が違えば冪等キーの使い回しとして拒否する。
  */
 export class OrganizationRegistrationEntity {
-  constructor(readonly snapshot: Snapshot) {
+  readonly idempotencyKey
+  readonly requestDigest
+  readonly organizationId
+  readonly revision
+  readonly outcome
+
+  constructor(props: Props) {
+    this.idempotencyKey = props.idempotencyKey
+    this.requestDigest = props.requestDigest
+    this.organizationId = props.organizationId
+    this.revision = props.revision
+    this.outcome = props.outcome
     Object.freeze(this)
   }
 
   get result(): OrganizationRegistrationResult {
-    const { organization_id, revision, outcome } = this.snapshot
+    const organization_id = this.organizationId
+    const revision = this.revision
+    const outcome = this.outcome
     return { id: organization_id, revision, outcome }
   }
 
   replay(requestDigest: string): OrganizationRegistrationResult | "idempotency_key_reused" {
-    return this.snapshot.request_digest === requestDigest ? this.result : "idempotency_key_reused"
+    return this.requestDigest === requestDigest ? this.result : "idempotency_key_reused"
   }
 }

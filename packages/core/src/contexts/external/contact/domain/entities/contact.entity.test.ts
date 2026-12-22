@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
-import { contactOf, eventOn } from "@open-base/core/external/contact/domain/contact.test-support"
+import { contactOf, eventOn } from "@open-base/core/external/contact/test/contact.test-support"
 
 const first = contactOf({ marketing_email: { consent: eventOn("2027-04-01"), refusal: null } })
 const next = { ...first, expected_revision: 1 }

@@ -1,30 +1,26 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { personNoteRevisions as notes } from "@open-base/core/database/schema/external/person/people"
 import {
-  personNoteCommandSchema,
+  PersonChangeValue,
   type PersonNoteCommand,
-} from "@open-base/core/external/person/domain/person-command"
+} from "@open-base/core/external/person/domain/values/person-change.value"
 import type { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 const storage = { table: notes, target: "person_note" }
 const parse = (row: { snapshot_json: string }) =>
-  personNoteCommandSchema.parse(JSON.parse(row.snapshot_json))
+  PersonChangeValue.personNoteCommandSchema.parse(JSON.parse(row.snapshot_json))
 
 export type PersonNoteQuery = Omit<CatalogQuery, "search">
 
 export class PersonNoteRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 人物のメモを一覧する。本文で検索しない。読んだメモの識別子と版だけを監査に残す。 */
   list(personId: string, query: PersonNoteQuery) {
-    return readCatalogRevisions<PersonNoteCommand>(
-      this.c,
+    return this.c.var.revisions.read<PersonNoteCommand>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -35,11 +31,13 @@ export class PersonNoteRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, notes, {
+    const loaded = await this.c.var.revisions.load(notes, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -47,13 +45,26 @@ export class PersonNoteRepository {
   }
 
   save(note: PersonNoteEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: note.snapshot, key, references })
+    const command = {
+      id: note.id,
+      expected_revision: note.baseRevision,
+      person_id: note.personId,
+      body: note.body,
+      status: note.status,
+      reason: note.reason,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references,
+    })
   }
 
   /** 人物のメモを全ての版ごと消し、消したことを同じバッチで監査に残す。別の人物のメモは無いものとして扱う。 */
-  delete(command: CatalogDeletionCommand, personId: string) {
-    return deleteCatalogRecord(this.c, storage, {
-      ...command,
+  delete(command: RevisionToDelete, personId: string) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
       owner: sql`json_extract(${notes.snapshotJson}, '$.person_id') = ${personId}`,
     })
   }

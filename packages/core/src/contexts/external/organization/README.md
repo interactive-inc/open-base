@@ -4,10 +4,10 @@
 
 ## 版と記録
 
-- `organization_revisions` に組織の版を追記する。名称、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）を持つ。法人番号は `domain/values/corporate-number.value` が検査用数字で確かめ、別の組織の最新の版が持つ番号は読んで確かめてから、保存と同じバッチでも確かめる。
+- `organization_revisions` に組織の版を追記する。名称、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）を持つ。法人番号は `lib/corporate-number-rules` が検査用数字で確かめ、別の組織の最新の版が持つ番号は読んで確かめてから、保存と同じバッチでも確かめる。
 - `organization_department_revisions` に部署の版を追記する。組織（`organization_id`）は最初の版から変えない。期間（`periods`）は開始日を含み終了日を含まない半開区間で、隙間なく続き、最後の期間だけが終了日を省ける。期間ごとに名称と親の部署を持ち、改称と親の付け替えは新しい期間で表す。終わり方（`ending`）は廃止（`closed`）か統合（`merged`、`into_id`）で、最後の期間に終了日があるときだけ持つ。
 - `organization_note_revisions` に組織か部署へのメモの版を追記する。対象は最初の版から変えず、取り下げ（`retracted`）たメモには版を足さない。
-- `organization_heads` に組織ごとの最新の版を一行で持つ。`0070_catalog_heads.sql` のtriggerが、版を足すと最新の版の次だけを受け付けて一つ進め、組織を消すと消す。最新の版は戻らない。一覧、版の読み込み、最新の版の確かめ、削除、法人番号の重なりの確かめ、`readOrganizationCorporateNumber` は、版の最大を求めずにこの表と結ぶ（`.docs/decisions/014-catalog-heads.md`）。
+- `organization_heads` に組織ごとの最新の版を一行で持つ。`0070_catalog_heads.sql` のtriggerが、版を足すと最新の版の次だけを受け付けて一つ進め、組織を消すと消す。最新の版は戻らない。一覧、版の読み込み、最新の版の確かめ、削除、法人番号の重なりの確かめ、`ReadOrganizationCorporateNumber` は、版の最大を求めずにこの表と結ぶ（`.docs/decisions/014-catalog-heads.md`）。
 
 ## 外部リンクと登録
 
@@ -20,9 +20,9 @@
 
 ## 部署の木
 
-`domain/policies/check-department-tree.policy` が組織のすべての部署を受け取り、親と統合先が同じ組織にあること、子の期間が親の期間に隙間なく覆われること（`periodsContainPeriod`）、統合先が統合した日に存在すること、どの日にも循環しないこと（`parentMapHasCycle`）を確かめる。親の対応は期間の開始日でだけ変わるので、すべての開始日で循環を確かめる。深さに上限は置かない。
+`domain/services/check-department-tree.service` が組織のすべての部署を受け取り、親と統合先が同じ組織にあること、子の期間が親の期間に隙間なく覆われること（`periodsContainPeriod`）、統合先が統合した日に存在すること、どの日にも循環しないこと（`parentMapHasCycle`）を確かめる。親の対応は期間の開始日でだけ変わるので、すべての開始日で循環を確かめる。深さに上限は置かない。
 
-`application/save-organization-department` は、組織の部署を一度に読み（上限は500）、保存する版に差し替えた木を確かめる。読んだ時点の組織の部署の版の数を `requireTreeUnchanged` で保存と同じバッチに並べ、別の要求が先に部署を変えていればバッチ全体を取り消す。
+`application/record-organization-department` は、組織の部署を一度に読み（上限は500）、保存する版に差し替えた木を確かめる。読んだ時点の組織の部署の版の数を `requireTreeUnchanged` で保存と同じバッチに並べ、別の要求が先に部署を変えていればバッチ全体を取り消す。
 
 ある日の組織図は `departmentChartOn` が、その日に存在する部署をその日の名称と親で返す。
 
@@ -36,11 +36,11 @@
 
 ## 削除
 
-組織、部署、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-organization`、`delete-organization-department`、`delete-organization-note`）。`0069_loosen_commerce_external_records.sql`が、部署かメモが指す組織と、別の部署の親か統合先、メモが指す部署の削除をtriggerで拒否し、消した版の外部リンクの写しと登録の受付を版と一緒に消すtriggerを足した。部署とメモは経路の組織のものだけを消す。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、合成側（`apps/web/src/api/http/prepare-organization-actor.ts`）が各所有者の `interface/queries/require-*-unreferenced` の文を削除と同じバッチに並べて確かめる。
+組織、部署、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-organization`、`delete-organization-department`、`delete-organization-note`）。`0069_loosen_commerce_external_records.sql`が、部署かメモが指す組織と、別の部署の親か統合先、メモが指す部署の削除をtriggerで拒否し、消した版の外部リンクの写しと登録の受付を版と一緒に消すtriggerを足した。部署とメモは経路の組織のものだけを消す。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、合成側（`apps/web/src/api/http/organization-references.ts`）が各所有者の `interface/queries/require-*-unreferenced` の文を削除と同じバッチに並べて確かめる。
 
 ## 他の所有者から指すこと
 
-所属は `external/affiliation`、組織と部署の連絡先は `external/contact`、取引先の主体は `external/counterparty` が持ち、部署の期間と版は `interface/queries` の公開操作で渡す。組織の最新の版の法人番号は `interface/queries/read-organization-corporate-number` の `readOrganizationCorporateNumber` で読み、読んだ値が保存の時にも同じことを `requireOrganizationCorporateNumber` の文で確かめる。問い合わせの台帳にいない相手を法人番号の一致で組織に結び付けるときに合成側が使う。法人どうしの関係は採用していない提案で、持たない。
+所属は `external/affiliation`、組織と部署の連絡先は `external/contact`、取引先の主体は `external/counterparty` が持ち、部署の期間と版は `interface/queries` の公開操作で渡す。組織の最新の版の法人番号は `interface/queries/read-organization-corporate-number` の `ReadOrganizationCorporateNumber` で読み、読んだ値が保存の時にも同じことを `RequireOrganizationCorporateNumber` の文で確かめる。問い合わせの台帳にいない相手を法人番号の一致で組織に結び付けるときに合成側が使う。法人どうしの関係は採用していない提案で、持たない。
 
 ## 検証
 

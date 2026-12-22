@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, ne, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
@@ -5,37 +6,29 @@ import {
   organizationLinks as links,
   organizationRevisions as organizations,
 } from "@open-base/core/database/schema/external/organization/organizations"
-import {
-  organizationCommandSchema,
-  type OrganizationCommand,
-} from "@open-base/core/external/organization/domain/organization-command"
+import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import type { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 const storage = { table: organizations, target: "organization", head: heads }
 const parse = (row: { snapshot_json: string }) =>
-  organizationCommandSchema.parse(JSON.parse(row.snapshot_json))
+  OrganizationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
 export class OrganizationRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 検索語は名称、別名、法人番号に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ組織だけを返す。読んだ
    * 識別子と版を監査に残し、外部リンクは残さない。
    */
   list(query: CatalogQuery & { link?: ExternalLink }) {
-    const { link } = query
-    return readCatalogRevisions<OrganizationCommand>(
-      this.c,
+    const link = query.link
+    return this.c.var.revisions.read<OrganizationChangeValue>(
       {
         ...storage,
         scope: link
@@ -53,12 +46,14 @@ export class OrganizationRepository {
 
   /** 同じ冪等キーで記録した版と最新の版を読む。 */
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, organizations, {
+    const loaded = await this.c.var.revisions.load(organizations, {
       id,
       key,
       compare: "latest",
       head: heads,
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -69,7 +64,7 @@ export class OrganizationRepository {
   async findByLinks(wanted: readonly ExternalLink[]) {
     if (wanted.length === 0) return []
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .selectDistinct({ snapshot_json: organizations.snapshotJson })
         .from(links)
@@ -85,18 +80,23 @@ export class OrganizationRepository {
         )
         .orderBy(asc(organizations.recordId)),
     )
-    const [result] = await this.c.db.batch<{ snapshot_json: string }>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return (result?.results ?? []).map(parse)
   }
 
   /** 組織の最新の版が読んだ版のままであることを、保存と同じバッチで確かめる文。 */
   requireLatestRevision(id: string, revision: number) {
-    return batchGuard(this.c.db, isLatestCatalogRevision(storage, { recordId: id, revision }))
+    return batchGuard(this.c.env.DB, isLatestCatalogRevision(storage, { recordId: id, revision }))
   }
 
   /** 保存せずに返す組織の識別子と版を監査に残す。外部リンクは残さない。 */
   disclose(records: ReadonlyArray<{ id: string; revision: number }>) {
-    return this.c.disclose(storage.target, records)
+    return this.c.var.revisions.access.disclose(storage.target, records)
   }
 
   /**
@@ -105,30 +105,37 @@ export class OrganizationRepository {
    */
   async exists(id: string) {
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       new QueryBuilder()
         .select({ one: sql<number>`1` })
         .from(organizations)
         .where(eq(organizations.recordId, id))
         .limit(1),
     )
-    const [result] = await this.c.db.batch([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
+    )[0]
     return (result?.results.length ?? 0) > 0
   }
 
   /** 別の組織の最新の版が同じ法人番号を持つか。 */
   async isCorporateNumberTaken(id: string, corporateNumber: string) {
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`SELECT EXISTS ${this.taken(id, corporateNumber)} AS taken`,
     )
-    const [result] = await this.c.db.batch<{ taken: number }>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<{ taken: number }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return result?.results[0]?.taken === 1
   }
 
   /** 別の組織の最新の版が同じ法人番号を持たないことを、保存と同じバッチで確かめる文。 */
   requireCorporateNumberFree(id: string, corporateNumber: string) {
-    return batchGuard(this.c.db, sql`NOT EXISTS ${this.taken(id, corporateNumber)}`)
+    return batchGuard(this.c.env.DB, sql`NOT EXISTS ${this.taken(id, corporateNumber)}`)
   }
 
   private taken(id: string, corporateNumber: string) {
@@ -151,8 +158,18 @@ export class OrganizationRepository {
     references: readonly D1PreparedStatement[],
     after: readonly D1PreparedStatement[] = [],
   ) {
-    return saveCatalogRevision(this.c, storage, {
-      command: organization.snapshot,
+    const command = {
+      id: organization.id,
+      expected_revision: organization.baseRevision,
+      name: organization.name,
+      aliases: organization.aliases,
+      corporate_number: organization.corporateNumber,
+      status: organization.status,
+      links: organization.links,
+      reason: organization.reason,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
       key,
       references,
       after,
@@ -163,7 +180,11 @@ export class OrganizationRepository {
    * 組織を全ての版ごと消し、消したことを同じバッチで監査に残す。部署とメモが指す組織は trigger が拒否し、他の業務からの
    * 参照は `references` で確かめる。消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
    */
-  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
-    return deleteCatalogRecord(this.c, storage, { ...command, references })
+  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      references,
+    })
   }
 }

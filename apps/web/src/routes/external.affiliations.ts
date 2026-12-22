@@ -1,15 +1,14 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { affiliationFailure, prepareAffiliationActor } from "@/api/http/prepare-affiliation-actor"
-import { affiliationCommandSchema } from "@open-base/core/external/affiliation/domain/affiliation-command"
-import { saveAffiliation } from "@open-base/core/external/affiliation/application/save-affiliation"
+import { affiliationFailure, AffiliationReferences } from "@/api/http/affiliation-references"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { RecordAffiliation } from "@open-base/core/external/affiliation/application/record-affiliation"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 
-const factory = createFactory<HonoEnv>()
 const uuid = z.uuid().lowercase().optional()
 const querySchema = z
   .strictObject({
@@ -32,9 +31,16 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareAffiliationActor(c, "affiliation:read")
+    const actor = await c.var.requireEmployedActor(
+      "affiliation:read",
+      "person:read",
+      "organization:read",
+    )
+    c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const data = await new AffiliationRepository(actor).list(query)
+    const affiliationRepository = new AffiliationRepository(context)
+    const data = await affiliationRepository.list(query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -45,18 +51,25 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と所属の変更、人物、組織の参照権限を検査し、人物と組織と部署の期間を公開操作で確かめ、同じ組織と部署の期間の重なりを拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", affiliationCommandSchema),
+  zValidator("json", AffiliationChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareAffiliationActor(c, "affiliation:write")
-    const result = await saveAffiliation(
-      { affiliations: new AffiliationRepository(actor) },
-      command,
-      key.data,
-      actor.references,
+    const actor = await c.var.requireEmployedActor(
+      "affiliation:write",
+      "affiliation:read",
+      "person:read",
+      "organization:read",
     )
+    const references = new AffiliationReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const affiliationsRepository = new AffiliationRepository(context)
+    const recordAffiliation = new RecordAffiliation(context, {
+      affiliationsRepository,
+      ...references.parties,
+    })
+    const result = await recordAffiliation.execute({ ...command, key: key.data })
     if (typeof result === "string") affiliationFailure(result)
     return c.json(result)
   },

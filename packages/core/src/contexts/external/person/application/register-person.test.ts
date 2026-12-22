@@ -1,16 +1,23 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
+import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
 import { expect, test } from "vitest"
-import { registerPerson } from "@open-base/core/external/person/application/register-person"
+import { RegisterPerson } from "@open-base/core/external/person/application/register-person"
 import type { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 import type { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
 import type {
-  PersonCommand,
+  PersonChangeValue,
   PersonRegistration,
-} from "@open-base/core/external/person/domain/person-command"
+} from "@open-base/core/external/person/domain/values/person-change.value"
 
 const newId = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 const mail = { kind: "email", id: "you@example.com" }
 const crm = { kind: "crm-contact", id: "C-1" }
-const person: PersonCommand = {
+const person: Readonly<PersonChangeValue> = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   expected_revision: 0,
   name: "Alex Example",
@@ -28,32 +35,32 @@ const registrationOf = (extra: Partial<PersonRegistration> = {}): PersonRegistra
   ...extra,
 })
 
-function fake(state: { matches?: PersonCommand[]; receipt?: PersonRegistrationEntity } = {}) {
+function fake(state: { matches?: PersonChangeValue[]; receipt?: PersonRegistrationEntity } = {}) {
   const saved: PersonEntity[] = []
   const receipts: PersonRegistrationEntity[] = []
   const prepared: PersonRegistrationEntity[] = []
   const context = {
-    people: {
+    peopleRepository: repositoryFake(PersonRepository, {
       findByLinks: async () => state.matches ?? [],
       load: async () => ({ replay: null, latest: null }),
-      requireLatestRevision: () => ({}) as D1PreparedStatement,
+      requireLatestRevision: () => fakeWriteEffect({}),
       disclose: async () => {},
       save: async (entity: PersonEntity) => {
         saved.push(entity)
-        return { id: entity.snapshot.id, revision: entity.snapshot.expected_revision + 1 }
+        return { id: entity.id, revision: entity.baseRevision + 1 }
       },
-    },
-    registrations: {
+    }),
+    registrationsRepository: repositoryFake(PersonRegistrationRepository, {
       find: async () => state.receipt ?? null,
       prepareSave: (receipt: PersonRegistrationEntity) => {
         prepared.push(receipt)
-        return {} as D1PreparedStatement
+        return fakeWriteEffect({})
       },
       save: async (receipt: PersonRegistrationEntity) => {
         receipts.push(receipt)
         return receipt.result
       },
-    },
+    }),
     newId: () => newId,
   }
   return { context, saved, receipts, prepared }
@@ -62,14 +69,15 @@ function fake(state: { matches?: PersonCommand[]; receipt?: PersonRegistrationEn
 test("外部リンクを持つ人物が無ければ、読みを含めて最初の版を作る", async () => {
   const { context, saved } = fake()
   expect(
-    await registerPerson(
-      context,
-      // メールの外部リンクは小文字にそろえてから照合し、保存する。
-      registrationOf({ kana: "Arekkusu", links: [{ kind: "email", id: "You@Example.com" }] }),
-      "key",
-    ),
+    await new RegisterPerson(unitContext, context).execute({
+      ...registrationOf({
+        kana: "Arekkusu",
+        links: [{ kind: "email", id: "You@Example.com" }],
+      }),
+      key: "key",
+    }),
   ).toEqual({ id: newId, revision: 1, outcome: "created" })
-  expect(saved[0]?.snapshot).toMatchObject({
+  expect(saved[0]).toMatchObject({
     id: newId,
     kana: "Arekkusu",
     aliases: [],
@@ -82,13 +90,12 @@ test("外部リンクで見つけた人物に足りない外部リンクと氏�
   const current = { ...person, kana: "Arekkusu", links: [mail] }
   const { context, saved } = fake({ matches: [current] })
   expect(
-    await registerPerson(
-      context,
-      registrationOf({ name: "A. Example", kana: "Other", links: [mail, crm] }),
-      "key",
-    ),
+    await new RegisterPerson(unitContext, context).execute({
+      ...registrationOf({ name: "A. Example", kana: "Other", links: [mail, crm] }),
+      key: "key",
+    }),
   ).toEqual({ id: person.id, revision: 2, outcome: "updated" })
-  expect(saved[0]?.snapshot).toMatchObject({
+  expect(saved[0]).toMatchObject({
     name: "Alex Example",
     kana: "Arekkusu",
     aliases: ["A. Example"],
@@ -99,7 +106,12 @@ test("外部リンクで見つけた人物に足りない外部リンクと氏�
 test("足すものが無ければ版を足さず、別々の人物に付いた外部リンクでは選ばない", async () => {
   const current = { ...person, aliases: [], links: [mail] }
   const unchanged = fake({ matches: [current] })
-  expect(await registerPerson(unchanged.context, registrationOf(), "key")).toEqual({
+  expect(
+    await new RegisterPerson(unitContext, unchanged.context).execute({
+      ...registrationOf(),
+      key: "key",
+    }),
+  ).toEqual({
     id: person.id,
     revision: 1,
     outcome: "unchanged",
@@ -109,21 +121,35 @@ test("足すものが無ければ版を足さず、別々の人物に付いた�
   const other = { ...person, id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", links: [crm] }
   const ambiguous = fake({ matches: [current, other] })
   expect(
-    await registerPerson(ambiguous.context, registrationOf({ links: [mail, crm] }), "key"),
+    await new RegisterPerson(unitContext, ambiguous.context).execute({
+      ...registrationOf({ links: [mail, crm] }),
+      key: "key",
+    }),
   ).toEqual({ failure: "person_ambiguous", person_ids: [person.id, other.id] })
   expect(ambiguous.saved).toEqual([])
 })
 
 test("同じ冪等キーの再送は受付の結果を返し、内容が違えば拒否する", async () => {
   const first = fake()
-  await registerPerson(first.context, registrationOf(), "key")
+  await new RegisterPerson(unitContext, first.context).execute({
+    ...registrationOf(),
+    key: "key",
+  })
   const replayed = fake({ receipt: first.prepared[0]! })
-  expect(await registerPerson(replayed.context, registrationOf(), "key")).toEqual({
+  expect(
+    await new RegisterPerson(unitContext, replayed.context).execute({
+      ...registrationOf(),
+      key: "key",
+    }),
+  ).toEqual({
     id: newId,
     revision: 1,
     outcome: "created",
   })
-  expect(await registerPerson(replayed.context, registrationOf({ kana: "Other" }), "key")).toBe(
-    "idempotency_key_reused",
-  )
+  expect(
+    await new RegisterPerson(unitContext, replayed.context).execute({
+      ...registrationOf({ kana: "Other" }),
+      key: "key",
+    }),
+  ).toBe("idempotency_key_reused")
 })

@@ -1,15 +1,16 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareOrganizationActor } from "@/api/http/prepare-organization-actor"
-import { departmentChartOn } from "@open-base/core/external/organization/domain/policies/check-department-tree.policy"
+import { OrganizationReferences } from "@/api/http/organization-references"
+import { CheckDepartmentTreeService } from "@open-base/core/external/organization/domain/services/check-department-tree.service"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 
-const factory = createFactory<HonoEnv>()
+const checkDepartmentTreeService = new CheckDepartmentTreeService()
+
 const params = z.strictObject({ organization: z.uuid().lowercase() })
 const querySchema = z.strictObject({ on: z.iso.date().optional() })
 
@@ -19,15 +20,19 @@ export const GET = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareOrganizationActor(c, "organization:read")
+    const actor = await c.var.requireEmployedActor("organization:read")
+    const references = new OrganizationReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
     const { organization } = c.req.valid("param")
-    const on = c.req.valid("query").on ?? actor.today
-    if (!(await new OrganizationRepository(actor).exists(organization)))
-      throw new HTTPException(404, { message: "organization_not_found" })
-    const tree = await new OrganizationDepartmentRepository(actor).readTree(organization)
+    const on = c.req.valid("query").on ?? references.today
+    const organizationRepository = new OrganizationRepository(context)
+    const existing = await organizationRepository.exists(organization)
+    if (!existing) throw new HTTPException(404, { message: "organization_not_found" })
+    const organizationDepartmentRepository = new OrganizationDepartmentRepository(context)
+    const tree = await organizationDepartmentRepository.readTree(organization)
     if (tree === "overflow")
       throw new HTTPException(409, { message: "organization_department_limit" })
-    const data = departmentChartOn(tree.departments, on)
+    const data = checkDepartmentTreeService.departmentChartOn(tree.departments, on)
     const revisions = new Map(tree.departments.map((item) => [item.id, item.expected_revision + 1]))
     await actor.disclose(
       "organization_department",

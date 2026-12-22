@@ -1,16 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import {
-  organizationFailure,
-  prepareOrganizationActor,
-} from "@/api/http/prepare-organization-actor"
-import { deleteOrganization } from "@open-base/core/external/organization/application/delete-organization"
+import { organizationFailure, OrganizationReferences } from "@/api/http/organization-references"
+import { DeleteOrganization } from "@open-base/core/external/organization/application/delete-organization"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ organization: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -22,12 +18,18 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareOrganizationActor(c, "organization:write")
-    const result = await deleteOrganization(
-      { organizations: new OrganizationRepository(actor) },
-      { id: c.req.valid("param").organization, ...c.req.valid("query") },
-      actor.deletion,
-    )
+    const actor = await c.var.requireEmployedActor("organization:write", "organization:read")
+    const references = new OrganizationReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const organizationsRepository = new OrganizationRepository(context)
+    const deleteOrganization = new DeleteOrganization(context, {
+      organizationsRepository,
+      ...references.deletion,
+    })
+    const result = await deleteOrganization.execute({
+      id: c.req.valid("param").organization,
+      ...c.req.valid("query"),
+    })
     if (typeof result === "string") organizationFailure(result)
     return c.json(result)
   },

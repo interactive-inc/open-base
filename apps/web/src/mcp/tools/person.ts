@@ -1,12 +1,9 @@
+import { personRegistrationSchema } from "@open-base/core/external/person/interface/person-registration.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
-import {
-  personCommandSchema,
-  personNoteCommandSchema,
-  personRegistrationSchema,
-} from "@open-base/core/external/person/domain/person-command"
+import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 import {
   externalLinkIdSchema,
   externalLinkKindSchema,
@@ -40,7 +37,7 @@ export function registerPersonTools(server: McpServer) {
   server.tool(
     "external_person_save",
     "Register or correct a person outside your company only with explicit user intent. Expected revision 0 registers them. Links are kind and ID pairs naming the same person in another system; no other person may hold the same link. Omit aliases or links to keep the previous version's values, or send an empty list to remove them all. Never merge people because names or email addresses match, and never link them to employees automatically. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: personCommandSchema },
+    { idempotency_key: z.uuid(), record: PersonChangeValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -72,7 +69,7 @@ export function registerPersonTools(server: McpServer) {
   server.tool(
     "external_person_note_save",
     "Write, correct or retract a note on a person outside your company only with explicit user intent. The person never changes and a retracted note takes no further versions. Do not put personal numbers or sensitive personal data in notes. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: personNoteCommandSchema },
+    { idempotency_key: z.uuid(), record: PersonChangeValue.personNoteCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

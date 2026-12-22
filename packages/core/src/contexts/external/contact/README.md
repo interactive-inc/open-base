@@ -12,13 +12,13 @@
 
 ## 宣伝のメールの同意と拒否
 
-メールアドレスの連絡先だけが、宣伝のメールの同意（`consent`）と拒否（`refusal`）を、日付と根拠（申込みの画面、書面、メール、口頭、名刺、その他と、任意の参照）とともに持つ。法令の記録の置き場なので、一度記録した同意と拒否は消さず、日を前に戻さない。`domain/policies/may-send-marketing-email.policy` は、ある日に送ってよい記録があるかを返し、同意の後や同じ日の拒否を優先する。送るかどうかの判断と、送信する側の表示の義務はこのcontextの外にある。
+メールアドレスの連絡先だけが、宣伝のメールの同意（`consent`）と拒否（`refusal`）を、日付と根拠（申込みの画面、書面、メール、口頭、名刺、その他と、任意の参照）とともに持つ。法令の記録の置き場なので、一度記録した同意と拒否は消さず、日を前に戻さない。`domain/services/may-send-marketing-email.service` は、ある日に送ってよい記録があるかを返し、同意の後や同じ日の拒否を優先する。送るかどうかの判断と、送信する側の表示の義務はこのcontextの外にある。
 
 ## 他のcontextへの公開
 
-`interface/queries/read-person-contact` は、連絡先がある人物の連絡先であるかを読む `isPersonContact` と、同じ条件を保存と同じバッチで確かめる文を返す `requirePersonContact` を持つ。持ち主は最初の版から変えないので、最初の版の持ち主で判断する。問い合わせの相手に人物の連絡先を添えるときに合成側が使う。
+`interface/queries/read-person-contact` は、連絡先がある人物の連絡先であるかを読む `IsPersonContact` と、同じ条件を保存と同じバッチで確かめる文を返す `RequirePersonContact` を持つ。持ち主は最初の版から変えないので、最初の版の持ち主で判断する。問い合わせの相手に人物の連絡先を添えるときに合成側が使う。
 
-`interface/queries/read-subject-contact` は、連絡先が社外の人物か組織の使える連絡先かを読む `isSubjectContact` と、同じ条件を保存と同じバッチで確かめる文を返す `requireSubjectContact` を持つ。人物は人物の連絡先、組織は組織とその部署の連絡先に限り、所属の連絡先は含めない。指す版が最新で、取り消されておらず、指定の日に有効期間に入ることも確かめる。請求書が送る相手の連絡先を指すときに合成側が使う。
+`interface/queries/read-subject-contact` は、連絡先が社外の人物か組織の使える連絡先かを読む `IsSubjectContact` と、同じ条件を保存と同じバッチで確かめる文を返す `RequireSubjectContact` を持つ。人物は人物の連絡先、組織は組織とその部署の連絡先に限り、所属の連絡先は含めない。指す版が最新で、取り消されておらず、指定の日に有効期間に入ることも確かめる。請求書が送る相手の連絡先を指すときに合成側が使う。
 
 ## 閲覧と監査
 
@@ -34,7 +34,7 @@
 
 ## 削除
 
-連絡先の中身は、理由を省いて直せ、全ての版ごと消せる（`application/delete-contact`）。宣伝のメールの同意か拒否をどれかの版に持つ連絡先は、同意を証する記録として消さず（`contact_consent_retained`）、`0069_loosen_commerce_external_records.sql`のtriggerも削除を拒否する。同意と拒否は後の版でも外せないので、そうした連絡先は取消で残す。請求書と問い合わせからの参照は、合成側（`apps/web/src/api/http/prepare-contact-actor.ts`）が `accounting/invoice` と `support/inquiry` の `interface/queries` の文を削除と同じバッチに並べて確かめる（`contact_referenced`）。旧い社外担当者の表と、承認の申請の本文に写した連絡先は参照として数えない。人物、所属、組織、部署を消すときは、`interface/queries/require-owner-unreferenced` が、連絡先のどの版もそれを持ち主にしていないことを確かめる文を返す。
+連絡先の中身は、理由を省いて直せ、全ての版ごと消せる（`application/delete-contact`）。宣伝のメールの同意か拒否をどれかの版に持つ連絡先は、同意を証する記録として消さず（`contact_consent_retained`）、`0069_loosen_commerce_external_records.sql`のtriggerも削除を拒否する。同意と拒否は後の版でも外せないので、そうした連絡先は取消で残す。請求書と問い合わせからの参照は、合成側（`apps/web/src/api/http/contact-references.ts`）が `accounting/invoice` と `support/inquiry` の `interface/queries` の文を削除と同じバッチに並べて確かめる（`contact_referenced`）。旧い社外担当者の表と、承認の申請の本文に写した連絡先は参照として数えない。人物、所属、組織、部署を消すときは、`interface/queries/require-owner-unreferenced-by-contacts` が、連絡先のどの版もそれを持ち主にしていないことを確かめる文を返す。
 
 ## 検証
 

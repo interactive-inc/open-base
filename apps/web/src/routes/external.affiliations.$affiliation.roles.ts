@@ -1,16 +1,15 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { affiliationFailure, prepareAffiliationActor } from "@/api/http/prepare-affiliation-actor"
-import { affiliationRoleCommandSchema } from "@open-base/core/external/affiliation/domain/affiliation-command"
-import { saveAffiliationRole } from "@open-base/core/external/affiliation/application/save-affiliation-role"
+import { affiliationFailure, AffiliationReferences } from "@/api/http/affiliation-references"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { RecordAffiliationRole } from "@open-base/core/external/affiliation/application/record-affiliation-role"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ affiliation: z.uuid().lowercase() })
 const querySchema = z
   .strictObject({
@@ -30,10 +29,17 @@ export const GET = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await prepareAffiliationActor(c, "affiliation:read")
+    const actor = await c.var.requireEmployedActor(
+      "affiliation:read",
+      "person:read",
+      "organization:read",
+    )
+    c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, actor)
     const { affiliation } = c.req.valid("param")
     const query = c.req.valid("query")
-    const data = await new AffiliationRoleRepository(actor).list(affiliation, query)
+    const affiliationRoleRepository = new AffiliationRoleRepository(context)
+    const data = await affiliationRoleRepository.list(affiliation, query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -45,23 +51,32 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
-  zValidator("json", affiliationRoleCommandSchema),
+  zValidator("json", AffiliationChangeValue.affiliationRoleCommandSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.affiliation_id !== c.req.valid("param").affiliation)
       throw new HTTPException(400, { message: "affiliation_mismatch" })
-    const actor = await prepareAffiliationActor(c, "affiliation:write")
-    const result = await saveAffiliationRole(
-      {
-        affiliations: new AffiliationRepository(actor),
-        roles: new AffiliationRoleRepository(actor),
-      },
-      command,
-      key.data,
-      actor.today,
+    const actor = await c.var.requireEmployedActor(
+      "affiliation:write",
+      "affiliation:read",
+      "person:read",
+      "organization:read",
     )
+    const references = new AffiliationReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const affiliationsRepository = new AffiliationRepository(context)
+    const rolesRepository = new AffiliationRoleRepository(context)
+    const recordAffiliationRole = new RecordAffiliationRole(context, {
+      affiliationsRepository,
+      rolesRepository,
+    })
+    const result = await recordAffiliationRole.execute({
+      ...command,
+      key: key.data,
+      today: references.today,
+    })
     if (typeof result === "string") affiliationFailure(result)
     return c.json(result)
   },

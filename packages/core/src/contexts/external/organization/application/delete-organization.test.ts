@@ -1,9 +1,15 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { expect, test } from "vitest"
-import { deleteOrganization } from "@open-base/core/external/organization/application/delete-organization"
+import { DeleteOrganization } from "@open-base/core/external/organization/application/delete-organization"
 
 const id = crypto.randomUUID()
 const command = { id, expected_revision: 2 }
-const unreferenced = {} as D1PreparedStatement
+const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 
 function fake(
   result:
@@ -15,12 +21,12 @@ function fake(
 ) {
   const deleted: unknown[] = []
   const context = {
-    organizations: {
-      delete: async (command: unknown, references: readonly D1PreparedStatement[]) => {
+    organizationsRepository: repositoryFake(OrganizationRepository, {
+      delete: async (command: unknown, references: readonly object[]) => {
         deleted.push({ command, references })
         return result
       },
-    },
+    }),
   }
   return { context, deleted }
 }
@@ -28,7 +34,10 @@ function fake(
 test("理由も参照の確かめも削除と同じバッチに並べて、全ての版ごと消す", async () => {
   const { context, deleted } = fake()
   expect(
-    await deleteOrganization(context, command, { unreferenced: () => [unreferenced] }),
+    await new DeleteOrganization(unitContext, {
+      ...context,
+      unreferenced: () => [unreferenced],
+    }).execute(command),
   ).toEqual({
     id,
     deleted_revisions: 2,
@@ -38,30 +47,33 @@ test("理由も参照の確かめも削除と同じバッチに並べて、全�
 
 test("無い記録、古い版、参照が残る記録を符号で分ける", async () => {
   expect(
-    await deleteOrganization(fake("catalog_record_unavailable").context, command, {
+    await new DeleteOrganization(unitContext, {
+      ...fake("catalog_record_unavailable").context,
       unreferenced: () => [unreferenced],
-    }),
+    }).execute(command),
   ).toBe("organization_not_found")
   expect(
-    await deleteOrganization(fake("catalog_revision_conflict").context, command, {
+    await new DeleteOrganization(unitContext, {
+      ...fake("catalog_revision_conflict").context,
       unreferenced: () => [unreferenced],
-    }),
+    }).execute(command),
   ).toBe("organization_revision_conflict")
   expect(
-    await deleteOrganization(fake("catalog_record_referenced").context, command, {
+    await new DeleteOrganization(unitContext, {
+      ...fake("catalog_record_referenced").context,
       unreferenced: () => [unreferenced],
-    }),
+    }).execute(command),
   ).toBe("organization_referenced")
   expect(
-    await deleteOrganization(fake("reference_unavailable").context, command, {
+    await new DeleteOrganization(unitContext, {
+      ...fake("reference_unavailable").context,
       unreferenced: () => [unreferenced],
-    }),
+    }).execute(command),
   ).toBe("organization_referenced")
   await expect(
-    deleteOrganization(
-      fake().context,
-      { id: "not-a-uuid", expected_revision: 1 },
-      { unreferenced: () => [unreferenced] },
-    ),
+    new DeleteOrganization(unitContext, {
+      ...fake().context,
+      unreferenced: () => [unreferenced],
+    }).execute({ id: "not-a-uuid", expected_revision: 1 }),
   ).rejects.toThrow()
 })

@@ -1,16 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import {
-  organizationFailure,
-  prepareOrganizationActor,
-} from "@/api/http/prepare-organization-actor"
-import { deleteOrganizationNote } from "@open-base/core/external/organization/application/delete-organization-note"
+import { organizationFailure } from "@/api/http/organization-references"
+import { DeleteOrganizationNote } from "@open-base/core/external/organization/application/delete-organization-note"
 import { OrganizationNoteRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-note.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ organization: z.uuid().lowercase(), note: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -22,13 +18,23 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareOrganizationActor(c, "organization:note:write")
-    const { organization, note } = c.req.valid("param")
-    const result = await deleteOrganizationNote(
-      { notes: new OrganizationNoteRepository(actor) },
-      { id: note, ...c.req.valid("query") },
-      organization,
+    const actor = await c.var.requireEmployedActor(
+      "organization:note:write",
+      "organization:read",
+      "organization:note:read",
     )
+    c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, actor)
+    const { organization, note } = c.req.valid("param")
+    const notesRepository = new OrganizationNoteRepository(context)
+    const deleteOrganizationNote = new DeleteOrganizationNote(context, {
+      notesRepository,
+    })
+    const result = await deleteOrganizationNote.execute({
+      id: note,
+      ...c.req.valid("query"),
+      organizationId: organization,
+    })
     if (typeof result === "string") organizationFailure(result)
     return c.json(result)
   },

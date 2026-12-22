@@ -1,0 +1,12 @@
+import { expect, test } from "vitest"
+import { receiptOf } from "@open-base/core/external/organization/lib/registration/utils"
+
+test.each(["created", "updated", "unchanged"] as const)(
+  "登録結果 %s の版と再送用の要約を保持する",
+  (outcome) => {
+    const receipt = receiptOf({ key: "key", digest: "digest" }, "target", 3, outcome)
+    expect(receipt.idempotencyKey).toBe("key")
+    expect(receipt.replay("digest")).toEqual({ id: "target", revision: 3, outcome })
+    expect(receipt.replay("other")).toBe("idempotency_key_reused")
+  },
+)

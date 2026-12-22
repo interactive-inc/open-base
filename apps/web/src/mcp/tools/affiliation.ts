@@ -2,11 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
-import {
-  affiliationCommandSchema,
-  affiliationNoteCommandSchema,
-  affiliationRoleCommandSchema,
-} from "@open-base/core/external/affiliation/domain/affiliation-command"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 
 const root = "/external/affiliations"
 const path = (id: string, resource: string) => `${root}/${segment(id)}/${resource}`
@@ -38,7 +34,7 @@ export function registerAffiliationTools(server: McpServer) {
   server.tool(
     "external_affiliation_save",
     "Record or correct an affiliation only with explicit user intent. Expected revision 0 records it. Concurrent posts are allowed, but the same person, organization and department cannot overlap in time. A department must exist in that organization for the whole period. Person, organization and department never change: record a transfer by adding the next affiliation first, then ending this one on the day the next starts with ending transferred. Void a mistaken affiliation instead of deleting it. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: affiliationCommandSchema },
+    { idempotency_key: z.uuid(), record: AffiliationChangeValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -56,7 +52,7 @@ export function registerAffiliationTools(server: McpServer) {
   server.tool(
     "external_affiliation_role_save",
     "Record, correct or retract a decision role on an affiliation only with explicit user intent. State the evidence and the date you checked it, never later than today. One active record per role and affiliation; the affiliation and role never change and a retracted role takes no further versions. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: affiliationRoleCommandSchema },
+    { idempotency_key: z.uuid(), record: AffiliationChangeValue.affiliationRoleCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -78,7 +74,7 @@ export function registerAffiliationTools(server: McpServer) {
   server.tool(
     "external_affiliation_note_save",
     "Write, correct or retract a note on an affiliation only with explicit user intent. The affiliation never changes and a retracted note takes no further versions. Do not put personal numbers or sensitive personal data in notes. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: affiliationNoteCommandSchema },
+    { idempotency_key: z.uuid(), record: AffiliationChangeValue.affiliationNoteCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

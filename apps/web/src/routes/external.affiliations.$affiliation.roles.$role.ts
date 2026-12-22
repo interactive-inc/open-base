@@ -1,13 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { affiliationFailure, prepareAffiliationActor } from "@/api/http/prepare-affiliation-actor"
-import { deleteAffiliationRole } from "@open-base/core/external/affiliation/application/delete-affiliation-role"
+import { affiliationFailure } from "@/api/http/affiliation-references"
+import { DeleteAffiliationRole } from "@open-base/core/external/affiliation/application/delete-affiliation-role"
 import { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ affiliation: z.uuid().lowercase(), role: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -19,13 +18,24 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareAffiliationActor(c, "affiliation:write")
-    const { affiliation, role } = c.req.valid("param")
-    const result = await deleteAffiliationRole(
-      { roles: new AffiliationRoleRepository(actor) },
-      { id: role, ...c.req.valid("query") },
-      affiliation,
+    const actor = await c.var.requireEmployedActor(
+      "affiliation:write",
+      "affiliation:read",
+      "person:read",
+      "organization:read",
     )
+    c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, actor)
+    const { affiliation, role } = c.req.valid("param")
+    const rolesRepository = new AffiliationRoleRepository(context)
+    const deleteAffiliationRole = new DeleteAffiliationRole(context, {
+      rolesRepository,
+    })
+    const result = await deleteAffiliationRole.execute({
+      id: role,
+      ...c.req.valid("query"),
+      affiliationId: affiliation,
+    })
     if (typeof result === "string") affiliationFailure(result)
     return c.json(result)
   },

@@ -1,22 +1,32 @@
-import {
-  catalogDeletionCommandSchema,
-  type CatalogDeletionCommand,
-} from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { OrganizationNoteRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-note.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-type Context = Readonly<{ notes: Pick<OrganizationNoteRepository, "delete"> }>
+type Deps = Readonly<{
+  notesRepository: OrganizationNoteRepository
+}>
+
+type Props = Readonly<{ id: string; expected_revision: number; organizationId: string }>
 
 /**
  * 社外の組織へのメモを全ての版ごと消す。取り下げたメモも消せる。指定の組織のメモでなければ無いメモとして扱う。読んだ
  * 最新の版を前提にし、消したことは監査に残し、本文は残さない。再送は無いメモとして返す。
  */
-export async function deleteOrganizationNote(
-  c: Context,
-  input: CatalogDeletionCommand,
-  organizationId: string,
-) {
-  const result = await c.notes.delete(catalogDeletionCommandSchema.parse(input), organizationId)
-  if (result === "catalog_record_unavailable") return "organization_note_not_found"
-  if (typeof result === "string") return "organization_note_revision_conflict"
-  return result
+export class DeleteOrganizationNote {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const result = await this.deps.notesRepository.delete(
+      new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
+      props.organizationId,
+    )
+    if (result === "catalog_record_unavailable") return "organization_note_not_found"
+    if (typeof result === "string") return "organization_note_revision_conflict"
+    return result
+  }
 }

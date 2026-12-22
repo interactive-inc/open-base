@@ -1,27 +1,61 @@
-import {
-  affiliationCommandSchema,
-  type AffiliationCommand,
-} from "@open-base/core/external/affiliation/domain/affiliation-command"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 
 export type AffiliationFailure =
   | "affiliation_revision_conflict"
   | "affiliation_subject_fixed"
   | "affiliation_voided"
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  personId: string
+  organizationId: string
+  departmentId: string | null
+  title: string | null
+  startsOn: string
+  endsOn: string | null
+  ending: { type: "left" } | { type: "transferred"; next_id: string } | { type: "unknown" } | null
+  status: "active" | "voided"
+  reason: string | undefined
+}>
+
 /**
  * 所属の版。人物、組織、部署は最初の版から変えない。異動は次の所属を足し、この所属の終了日と終わり方で記録する
  * ので、人物と組織の版は増えない。取り消した所属には版を足さない。
  */
 export class AffiliationEntity {
-  private constructor(readonly snapshot: Readonly<AffiliationCommand>) {
+  readonly id
+  readonly baseRevision
+  readonly personId
+  readonly organizationId
+  readonly departmentId
+  readonly title
+  readonly startsOn
+  readonly endsOn
+  readonly ending
+  readonly status
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.personId = props.personId
+    this.organizationId = props.organizationId
+    this.departmentId = props.departmentId
+    this.title = props.title
+    this.startsOn = props.startsOn
+    this.endsOn = props.endsOn
+    this.ending = props.ending
+    this.status = props.status
+    this.reason = props.reason
     Object.freeze(this)
   }
 
   static change(
-    previous: AffiliationCommand | null,
-    input: AffiliationCommand,
+    previous: AffiliationChangeValue | null,
+    input: AffiliationChangeValue,
   ): AffiliationEntity | AffiliationFailure {
-    const next = Object.freeze(affiliationCommandSchema.parse(input))
+    const next = new AffiliationChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "affiliation_revision_conflict"
     if (previous?.status === "voided") return "affiliation_voided"
@@ -33,6 +67,18 @@ export class AffiliationEntity {
         previous.department_id !== next.department_id)
     )
       return "affiliation_subject_fixed"
-    return new AffiliationEntity(next)
+    return new AffiliationEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      personId: next.person_id,
+      organizationId: next.organization_id,
+      departmentId: next.department_id,
+      title: next.title,
+      startsOn: next.starts_on,
+      endsOn: next.ends_on,
+      ending: next.ending,
+      status: next.status,
+      reason: next.reason,
+    })
   }
 }

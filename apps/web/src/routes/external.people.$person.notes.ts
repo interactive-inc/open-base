@@ -1,16 +1,15 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { personFailure, preparePersonActor } from "@/api/http/prepare-person-actor"
-import { personNoteCommandSchema } from "@open-base/core/external/person/domain/person-command"
-import { savePersonNote } from "@open-base/core/external/person/application/save-person-note"
+import { personFailure } from "@/api/http/person-references"
+import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
+import { RecordPersonNote } from "@open-base/core/external/person/application/record-person-note"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ person: z.uuid().lowercase() })
 const querySchema = z
   .strictObject({
@@ -30,10 +29,12 @@ export const GET = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", querySchema),
   async (c) => {
-    const actor = await preparePersonActor(c, "person:note:read")
+    const actor = await c.var.requireEmployedActor("person:note:read", "person:read")
+    const context = withRevisionAccess(c, actor)
     const { person } = c.req.valid("param")
     const query = c.req.valid("query")
-    const data = await new PersonNoteRepository(actor).list(person, query)
+    const personNoteRepository = new PersonNoteRepository(context)
+    const data = await personNoteRepository.list(person, query)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -45,19 +46,26 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
-  zValidator("json", personNoteCommandSchema),
+  zValidator("json", PersonChangeValue.personNoteCommandSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.person_id !== c.req.valid("param").person)
       throw new HTTPException(400, { message: "person_mismatch" })
-    const actor = await preparePersonActor(c, "person:note:write")
-    const result = await savePersonNote(
-      { people: new PersonRepository(actor), notes: new PersonNoteRepository(actor) },
-      command,
-      key.data,
+    const actor = await c.var.requireEmployedActor(
+      "person:note:write",
+      "person:read",
+      "person:note:read",
     )
+    const context = withRevisionAccess(c, actor)
+    const peopleRepository = new PersonRepository(context)
+    const notesRepository = new PersonNoteRepository(context)
+    const recordPersonNote = new RecordPersonNote(context, {
+      peopleRepository,
+      notesRepository,
+    })
+    const result = await recordPersonNote.execute({ ...command, key: key.data })
     if (typeof result === "string") personFailure(result)
     return c.json(result)
   },

@@ -1,13 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { affiliationFailure, prepareAffiliationActor } from "@/api/http/prepare-affiliation-actor"
-import { deleteAffiliationNote } from "@open-base/core/external/affiliation/application/delete-affiliation-note"
+import { affiliationFailure } from "@/api/http/affiliation-references"
+import { DeleteAffiliationNote } from "@open-base/core/external/affiliation/application/delete-affiliation-note"
 import { AffiliationNoteRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ affiliation: z.uuid().lowercase(), note: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -19,13 +18,25 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareAffiliationActor(c, "affiliation:note:write")
-    const { affiliation, note } = c.req.valid("param")
-    const result = await deleteAffiliationNote(
-      { notes: new AffiliationNoteRepository(actor) },
-      { id: note, ...c.req.valid("query") },
-      affiliation,
+    const actor = await c.var.requireEmployedActor(
+      "affiliation:note:write",
+      "affiliation:read",
+      "person:read",
+      "organization:read",
+      "affiliation:note:read",
     )
+    c.var.businessDateOf(actor.now.toISOString())
+    const context = withRevisionAccess(c, actor)
+    const { affiliation, note } = c.req.valid("param")
+    const notesRepository = new AffiliationNoteRepository(context)
+    const deleteAffiliationNote = new DeleteAffiliationNote(context, {
+      notesRepository,
+    })
+    const result = await deleteAffiliationNote.execute({
+      id: note,
+      ...c.req.valid("query"),
+      affiliationId: affiliation,
+    })
     if (typeof result === "string") affiliationFailure(result)
     return c.json(result)
   },

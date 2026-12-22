@@ -1,13 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { affiliationFailure, prepareAffiliationActor } from "@/api/http/prepare-affiliation-actor"
-import { deleteAffiliation } from "@open-base/core/external/affiliation/application/delete-affiliation"
+import { affiliationFailure, AffiliationReferences } from "@/api/http/affiliation-references"
+import { DeleteAffiliation } from "@open-base/core/external/affiliation/application/delete-affiliation"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ affiliation: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -19,12 +18,23 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareAffiliationActor(c, "affiliation:write")
-    const result = await deleteAffiliation(
-      { affiliations: new AffiliationRepository(actor) },
-      { id: c.req.valid("param").affiliation, ...c.req.valid("query") },
-      actor.deletion,
+    const actor = await c.var.requireEmployedActor(
+      "affiliation:write",
+      "affiliation:read",
+      "person:read",
+      "organization:read",
     )
+    const references = new AffiliationReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
+    const affiliationsRepository = new AffiliationRepository(context)
+    const deleteAffiliation = new DeleteAffiliation(context, {
+      affiliationsRepository,
+      ...references.deletion,
+    })
+    const result = await deleteAffiliation.execute({
+      id: c.req.valid("param").affiliation,
+      ...c.req.valid("query"),
+    })
     if (typeof result === "string") affiliationFailure(result)
     return c.json(result)
   },

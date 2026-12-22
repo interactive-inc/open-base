@@ -1,21 +1,18 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql, type SQL } from "drizzle-orm"
 import { contactRevisions as contacts } from "@open-base/core/database/schema/external/contact/contacts"
 import {
-  contactCommandSchema,
-  type ContactCommand,
+  ContactChangeValue,
   type ContactOwner,
-} from "@open-base/core/external/contact/domain/contact-command"
+} from "@open-base/core/external/contact/domain/values/contact-change.value"
 import type { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 const storage = { table: contacts, target: "contact" }
 const parse = (row: { snapshot_json: string }) =>
-  contactCommandSchema.parse(JSON.parse(row.snapshot_json))
+  ContactChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
 export type ContactQuery = CatalogQuery & Readonly<{ owner?: ContactOwner }>
 
@@ -36,16 +33,16 @@ function ownedBy(owner: ContactOwner): SQL {
 }
 
 export class ContactRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 連絡先の版を一覧する。持ち主で絞り、検索語はメールアドレスと電話番号に一致させる。読んだ識別子と版だけを監査に
    * 残し、アドレス、番号、検索語は残さない。
    */
   list(query: ContactQuery) {
-    const { owner, ...page } = query
-    return readCatalogRevisions<ContactCommand>(
-      this.c,
+    const owner = query.owner
+    const page = omitKeys(query, ["owner"])
+    return this.c.var.revisions.read<ContactChangeValue>(
       {
         ...storage,
         predicate: (search) =>
@@ -57,11 +54,13 @@ export class ContactRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, contacts, {
+    const loaded = await this.c.var.revisions.load(contacts, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -69,14 +68,34 @@ export class ContactRepository {
   }
 
   save(contact: ContactEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: contact.snapshot, key, references })
+    const command = {
+      id: contact.id,
+      expected_revision: contact.baseRevision,
+      owner: contact.owner,
+      channel: contact.channel,
+      purpose: contact.purpose,
+      valid_from: contact.validFrom,
+      valid_until: contact.validUntil,
+      marketing_email: contact.marketingEmail,
+      status: contact.status,
+      reason: contact.reason,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references,
+    })
   }
 
   /**
    * 連絡先を全ての版ごと消し、消したことを同じバッチで監査に残す。宣伝のメールの同意か拒否を記録した連絡先は trigger が
    * 拒否し、請求書と問い合わせからの参照は `references` で確かめる。
    */
-  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
-    return deleteCatalogRecord(this.c, storage, { ...command, references })
+  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      references,
+    })
   }
 }

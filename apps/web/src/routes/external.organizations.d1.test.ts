@@ -1,3 +1,4 @@
+import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
@@ -242,15 +243,17 @@ test("読んだ部署の木が保存までに変われば、保存のバッチ�
   const organization = organizationOf()
   expect(await status(root, organization)).toBe(200)
   const id = organization.id as string
-  const repository = new OrganizationDepartmentRepository({
-    db,
-    guards: [],
-    accountId: person.accountId,
-    requestId: "request",
-    now: new Date(),
-    disclose: async () => {},
-    audit: () => [],
-  })
+  const repository = new OrganizationDepartmentRepository(
+    withRevisionAccess(createContext(db), {
+      db,
+      guards: [],
+      accountId: person.accountId,
+      requestId: "request",
+      now: new Date(),
+      disclose: async () => {},
+      audit: () => [],
+    }),
+  )
   const stale = await repository.readTree(id)
   if (stale === "overflow") throw new Error(stale)
   expect(await status(departments(id), departmentOf(id, [period("2027-04-01", null)]))).toBe(200)

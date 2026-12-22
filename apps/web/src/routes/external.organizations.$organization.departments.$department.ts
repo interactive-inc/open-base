@@ -1,16 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import {
-  organizationFailure,
-  prepareOrganizationActor,
-} from "@/api/http/prepare-organization-actor"
-import { deleteOrganizationDepartment } from "@open-base/core/external/organization/application/delete-organization-department"
+import { organizationFailure, OrganizationReferences } from "@/api/http/organization-references"
+import { DeleteOrganizationDepartment } from "@open-base/core/external/organization/application/delete-organization-department"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({
   organization: z.uuid().lowercase(),
   department: z.uuid().lowercase(),
@@ -25,14 +21,20 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareOrganizationActor(c, "organization:write")
+    const actor = await c.var.requireEmployedActor("organization:write", "organization:read")
+    const references = new OrganizationReferences(c, actor)
+    const context = withRevisionAccess(c, actor)
     const { organization, department } = c.req.valid("param")
-    const result = await deleteOrganizationDepartment(
-      { departments: new OrganizationDepartmentRepository(actor) },
-      { id: department, ...c.req.valid("query") },
-      organization,
-      actor.departmentDeletion,
-    )
+    const departmentsRepository = new OrganizationDepartmentRepository(context)
+    const deleteOrganizationDepartment = new DeleteOrganizationDepartment(context, {
+      departmentsRepository,
+      ...references.departmentDeletion,
+    })
+    const result = await deleteOrganizationDepartment.execute({
+      id: department,
+      ...c.req.valid("query"),
+      organizationId: organization,
+    })
     if (typeof result === "string") organizationFailure(result)
     return c.json(result)
   },

@@ -2,14 +2,14 @@ import { expect, test } from "vitest"
 import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
-import type { OrganizationNoteCommand } from "@open-base/core/external/organization/domain/organization-command"
+import type { OrganizationNoteCommand } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import {
   departmentOf,
   organizationId,
   organizationOf,
   otherOrganizationId,
   periodOf,
-} from "@open-base/core/external/organization/domain/organization.test-support"
+} from "@open-base/core/external/organization/test/organization.test-support"
 
 const departmentId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 
@@ -18,12 +18,12 @@ test("組織の版は一つずつ足し、新しく持たせた法人番号だ�
   if (typeof first === "string") throw new Error(first)
   expect(first.claimedCorporateNumber(null)).toBe("9999999999990")
   const renamed = OrganizationEntity.change(
-    first.snapshot,
+    toOrganizationRecord(first),
     organizationOf({ expected_revision: 1, name: "Renamed" }),
   )
   if (typeof renamed === "string") throw new Error(renamed)
-  expect(renamed.claimedCorporateNumber(first.snapshot)).toBeNull()
-  expect(OrganizationEntity.change(first.snapshot, organizationOf())).toBe(
+  expect(renamed.claimedCorporateNumber(toOrganizationRecord(first))).toBeNull()
+  expect(OrganizationEntity.change(toOrganizationRecord(first), organizationOf())).toBe(
     "organization_revision_conflict",
   )
   expect(OrganizationEntity.change(null, organizationOf({ expected_revision: 1 }))).toBe(
@@ -39,7 +39,7 @@ test("部署の組織は最初の版から変えない", () => {
   if (typeof first === "string") throw new Error(first)
   expect(
     DepartmentEntity.change(
-      first.snapshot,
+      toDepartmentRecord(first),
       departmentOf(departmentId, [periodOf("2027-04-01", null)], {
         expected_revision: 1,
         organization_id: otherOrganizationId,
@@ -48,7 +48,7 @@ test("部署の組織は最初の版から変えない", () => {
   ).toBe("department_organization_fixed")
   expect(
     DepartmentEntity.change(
-      first.snapshot,
+      toDepartmentRecord(first),
       departmentOf(departmentId, [periodOf("2027-04-01", null)]),
     ),
   ).toBe("department_revision_conflict")
@@ -67,21 +67,24 @@ test("メモの対象は変えず、取り下げたメモには版を足さな�
   const first = OrganizationNoteEntity.change(null, note)
   if (typeof first === "string") throw new Error(first)
   expect(
-    OrganizationNoteEntity.change(first.snapshot, {
+    OrganizationNoteEntity.change(toOrganizationNoteRecord(first), {
       ...note,
       expected_revision: 1,
       department_id: departmentId,
     }),
   ).toBe("organization_note_subject_fixed")
-  const retracted = OrganizationNoteEntity.change(first.snapshot, {
+  const retracted = OrganizationNoteEntity.change(toOrganizationNoteRecord(first), {
     ...note,
     expected_revision: 1,
     status: "retracted",
   })
   if (typeof retracted === "string") throw new Error(retracted)
-  expect(OrganizationNoteEntity.change(retracted.snapshot, { ...note, expected_revision: 2 })).toBe(
-    "organization_note_retracted",
-  )
+  expect(
+    OrganizationNoteEntity.change(toOrganizationNoteRecord(retracted), {
+      ...note,
+      expected_revision: 2,
+    }),
+  ).toBe("organization_note_retracted")
 })
 
 test("外部リンクを省いた版は前の版の外部リンクを引き継ぎ、空の並びで外し、新しい外部リンクだけを確かめ直す", () => {
@@ -91,27 +94,27 @@ test("外部リンクを省いた版は前の版の外部リンクを引き継�
   if (typeof first === "string") throw new Error(first)
   expect(first.claimedLinks(null)).toEqual([crm])
   const renamed = OrganizationEntity.change(
-    first.snapshot,
+    toOrganizationRecord(first),
     organizationOf({ expected_revision: 1, name: "Renamed" }),
   )
   if (typeof renamed === "string") throw new Error(renamed)
-  expect(renamed.snapshot.links).toEqual([crm])
+  expect(renamed.links).toEqual([crm])
   const linked = OrganizationEntity.change(
-    renamed.snapshot,
+    toOrganizationRecord(renamed),
     organizationOf({ expected_revision: 2, links: [crm, page] }),
   )
   if (typeof linked === "string") throw new Error(linked)
-  expect(linked.claimedLinks(renamed.snapshot)).toEqual([page])
+  expect(linked.claimedLinks(toOrganizationRecord(renamed))).toEqual([page])
   const cleared = OrganizationEntity.change(
-    linked.snapshot,
+    toOrganizationRecord(linked),
     organizationOf({ expected_revision: 3, links: [] }),
   )
   if (typeof cleared === "string") throw new Error(cleared)
-  expect(cleared.snapshot.links).toEqual([])
-  expect(OrganizationEntity.isSameRequest(first.snapshot, organizationOf())).toBe(true)
-  expect(OrganizationEntity.isSameRequest(first.snapshot, organizationOf({ links: [] }))).toBe(
-    false,
-  )
+  expect(cleared.links).toEqual([])
+  expect(OrganizationEntity.isSameRequest(toOrganizationRecord(first), organizationOf())).toBe(true)
+  expect(
+    OrganizationEntity.isSameRequest(toOrganizationRecord(first), organizationOf({ links: [] })),
+  ).toBe(false)
 })
 
 test("登録は名称を別名から除いて作り、名称の一致では足さず、足すものが無ければ版を足さない", () => {
@@ -122,7 +125,9 @@ test("登録は名称を別名から除いて作り、名称の一致では足�
     links: [crm],
     reason: "Import",
   }
-  expect(OrganizationEntity.register(organizationId, registration).snapshot).toMatchObject({
+  expect(
+    toOrganizationRecord(OrganizationEntity.register(organizationId, registration)),
+  ).toMatchObject({
     name: "Example",
     aliases: ["Ex"],
     links: [crm],
@@ -131,10 +136,46 @@ test("登録は名称を別名から除いて作り、名称の一致では足�
   expect(OrganizationEntity.absorb(current, registration)).toBeNull()
   const absorbed = OrganizationEntity.absorb(organizationOf(), registration)
   if (absorbed === null || typeof absorbed === "string") throw new Error("not absorbed")
-  expect(absorbed.snapshot).toMatchObject({
+  expect(toOrganizationRecord(absorbed)).toMatchObject({
     name: "Example Holdings",
     aliases: ["Example", "Ex"],
     links: [crm],
     expected_revision: 1,
   })
 })
+
+function toOrganizationNoteRecord(value: OrganizationNoteEntity) {
+  return {
+    id: value.id,
+    expected_revision: value.baseRevision,
+    organization_id: value.organizationId,
+    department_id: value.departmentId,
+    body: value.body,
+    status: value.status,
+    reason: value.reason,
+  }
+}
+
+function toDepartmentRecord(value: DepartmentEntity) {
+  return {
+    id: value.id,
+    expected_revision: value.baseRevision,
+    organization_id: value.organizationId,
+    periods: value.periods,
+    ending: value.ending,
+    reason: value.reason,
+  }
+}
+
+function toOrganizationRecord(value: OrganizationEntity) {
+  return {
+    id: value.id,
+    expected_revision: value.baseRevision,
+    name: value.name,
+    aliases: value.aliases,
+    corporate_number: value.corporateNumber,
+    status: value.status,
+    links: value.links,
+    reason: value.reason,
+  }
+}

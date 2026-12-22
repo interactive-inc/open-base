@@ -1,10 +1,16 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 import { expect, test } from "vitest"
-import { deleteOrganizationDepartment } from "@open-base/core/external/organization/application/delete-organization-department"
+import { DeleteOrganizationDepartment } from "@open-base/core/external/organization/application/delete-organization-department"
 
 const id = crypto.randomUUID()
 const organizationId = crypto.randomUUID()
 const command = { id, expected_revision: 1 }
-const unreferenced = {} as D1PreparedStatement
+const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 const preparation = { unreferenced: () => [unreferenced] }
 
 type Result =
@@ -17,28 +23,38 @@ type Result =
 function fake(result: Result = { id, deleted_revisions: 1 }) {
   const calls: unknown[] = []
   const departments = {
-    delete: async (
-      command: unknown,
-      organization: string,
-      references: readonly D1PreparedStatement[],
-    ) => {
+    delete: async (command: unknown, organization: string, references: readonly object[]) => {
       calls.push({ command, organization, references })
       return result
     },
   }
-  return { context: { departments }, calls }
+  return {
+    context: {
+      departmentsRepository: repositoryFake(OrganizationDepartmentRepository, departments),
+    },
+    calls,
+  }
 }
 test("組織の部署だけを、所属と連絡先の参照の確かめと同じバッチで消す", async () => {
   const { context, calls } = fake()
-  expect(await deleteOrganizationDepartment(context, command, organizationId, preparation)).toEqual(
-    { id, deleted_revisions: 1 },
-  )
+  expect(
+    await new DeleteOrganizationDepartment(unitContext, { ...context, ...preparation }).execute({
+      ...command,
+      organizationId,
+    }),
+  ).toEqual({ id, deleted_revisions: 1 })
   expect(calls).toEqual([{ command, organization: organizationId, references: [unreferenced] }])
 })
 
 test("別の組織の部署は無い部署、親や統合先や他の業務の参照が残る部署は参照として返す", async () => {
   const run = (result: Result) =>
-    deleteOrganizationDepartment(fake(result).context, command, organizationId, preparation)
+    new DeleteOrganizationDepartment(unitContext, {
+      ...fake(result).context,
+      ...preparation,
+    }).execute({
+      ...command,
+      organizationId,
+    })
   expect(await run("catalog_record_unavailable")).toBe("department_not_found")
   expect(await run("catalog_revision_conflict")).toBe("department_revision_conflict")
   expect(await run("catalog_record_referenced")).toBe("department_referenced")

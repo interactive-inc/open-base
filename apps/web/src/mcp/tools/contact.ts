@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
-import { contactCommandSchema } from "@open-base/core/external/contact/domain/contact-command"
+import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 
 const root = "/external/contacts"
 
@@ -28,7 +28,7 @@ export function registerContactTools(server: McpServer) {
   server.tool(
     "external_contact_save",
     "Record or correct a contact point only with explicit user intent. Expected revision 0 records it. The owner and the channel type never change. Marketing email consent and refusal are kept for email only: record the date and evidence, never remove a recorded consent or refusal or move its date back, and record a new consent after a refusal with a later date. A refusal on or after the latest consent forbids marketing email. Never merge people because addresses match. Void a mistaken contact instead of deleting it. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: contactCommandSchema },
+    { idempotency_key: z.uuid(), record: ContactChangeValue.schema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

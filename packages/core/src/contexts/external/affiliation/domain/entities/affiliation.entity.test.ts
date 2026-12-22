@@ -8,13 +8,13 @@ import {
   nextId,
   noteOf,
   roleOf,
-} from "@open-base/core/external/affiliation/domain/affiliation.test-support"
+} from "@open-base/core/external/affiliation/test/affiliation.test-support"
 
 test("所属は版を一つずつ足し、人物、組織、部署を変えず、取り消した所属に版を足さない", () => {
   const affiliation = affiliationOf()
   const first = AffiliationEntity.change(null, affiliation)
   if (typeof first === "string") throw new Error(first)
-  expect(AffiliationEntity.change(first.snapshot, affiliation)).toBe(
+  expect(AffiliationEntity.change(toAffiliationRecord(first), affiliation)).toBe(
     "affiliation_revision_conflict",
   )
   const next = { ...affiliation, expected_revision: 1 }
@@ -23,10 +23,10 @@ test("所属は版を一つずつ足し、人物、組織、部署を変えず�
     { organization_id: nextId() },
     { department_id: departmentId },
   ])
-    expect(AffiliationEntity.change(first.snapshot, { ...next, ...moved })).toBe(
+    expect(AffiliationEntity.change(toAffiliationRecord(first), { ...next, ...moved })).toBe(
       "affiliation_subject_fixed",
     )
-  const ended = AffiliationEntity.change(first.snapshot, {
+  const ended = AffiliationEntity.change(toAffiliationRecord(first), {
     ...next,
     ends_on: "2027-10-01",
     ending: { type: "left" },
@@ -74,3 +74,19 @@ test("所属のメモは所属を変えず、取り下げたメモに版を足�
     "affiliation_note_retracted",
   )
 })
+
+function toAffiliationRecord(value: AffiliationEntity) {
+  return {
+    id: value.id,
+    expected_revision: value.baseRevision,
+    person_id: value.personId,
+    organization_id: value.organizationId,
+    department_id: value.departmentId,
+    title: value.title,
+    starts_on: value.startsOn,
+    ends_on: value.endsOn,
+    ending: value.ending,
+    status: value.status,
+    reason: value.reason,
+  }
+}

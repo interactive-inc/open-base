@@ -1,13 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { personFailure, preparePersonActor } from "@/api/http/prepare-person-actor"
-import { deletePersonNote } from "@open-base/core/external/person/application/delete-person-note"
+import { personFailure } from "@/api/http/person-references"
+import { DeletePersonNote } from "@open-base/core/external/person/application/delete-person-note"
 import { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ person: z.uuid().lowercase(), note: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -19,13 +18,22 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await preparePersonActor(c, "person:note:write")
-    const { person, note } = c.req.valid("param")
-    const result = await deletePersonNote(
-      { notes: new PersonNoteRepository(actor) },
-      { id: note, ...c.req.valid("query") },
-      person,
+    const actor = await c.var.requireEmployedActor(
+      "person:note:write",
+      "person:read",
+      "person:note:read",
     )
+    const context = withRevisionAccess(c, actor)
+    const { person, note } = c.req.valid("param")
+    const notesRepository = new PersonNoteRepository(context)
+    const deletePersonNote = new DeletePersonNote(context, {
+      notesRepository,
+    })
+    const result = await deletePersonNote.execute({
+      id: note,
+      ...c.req.valid("query"),
+      personId: person,
+    })
     if (typeof result === "string") personFailure(result)
     return c.json(result)
   },

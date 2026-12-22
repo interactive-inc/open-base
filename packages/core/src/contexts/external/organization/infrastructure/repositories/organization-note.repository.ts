@@ -1,26 +1,23 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { organizationNoteRevisions as notes } from "@open-base/core/database/schema/external/organization/organizations"
 import {
-  organizationNoteCommandSchema,
+  OrganizationChangeValue,
   type OrganizationNoteCommand,
-} from "@open-base/core/external/organization/domain/organization-command"
+} from "@open-base/core/external/organization/domain/values/organization-change.value"
 import type { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 const storage = { table: notes, target: "organization_note" }
 const parse = (row: { snapshot_json: string }) =>
-  organizationNoteCommandSchema.parse(JSON.parse(row.snapshot_json))
+  OrganizationChangeValue.organizationNoteCommandSchema.parse(JSON.parse(row.snapshot_json))
 
 export type OrganizationNoteQuery = Omit<CatalogQuery, "search"> &
   Readonly<{ department_id?: string }>
 
 export class OrganizationNoteRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 組織のメモを一覧する。本文で検索しない。読んだメモの識別子と版だけを監査に残す。 */
   list(organizationId: string, query: OrganizationNoteQuery) {
@@ -28,8 +25,7 @@ export class OrganizationNoteRepository {
       query.department_id === undefined
         ? sql``
         : sql` AND json_extract(current.snapshot_json, '$.department_id') = ${query.department_id}`
-    return readCatalogRevisions<OrganizationNoteCommand>(
-      this.c,
+    return this.c.var.revisions.read<OrganizationNoteCommand>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -40,11 +36,13 @@ export class OrganizationNoteRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, notes, {
+    const loaded = await this.c.var.revisions.load(notes, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -52,13 +50,27 @@ export class OrganizationNoteRepository {
   }
 
   save(note: OrganizationNoteEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: note.snapshot, key, references })
+    const command = {
+      id: note.id,
+      expected_revision: note.baseRevision,
+      organization_id: note.organizationId,
+      department_id: note.departmentId,
+      body: note.body,
+      status: note.status,
+      reason: note.reason,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references,
+    })
   }
 
   /** 組織のメモを全ての版ごと消し、消したことを同じバッチで監査に残す。別の組織のメモは無いものとして扱う。 */
-  delete(command: CatalogDeletionCommand, organizationId: string) {
-    return deleteCatalogRecord(this.c, storage, {
-      ...command,
+  delete(command: RevisionToDelete, organizationId: string) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
       owner: sql`json_extract(${notes.snapshotJson}, '$.organization_id') = ${organizationId}`,
     })
   }

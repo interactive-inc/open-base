@@ -1,13 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { contactFailure, prepareContactActor } from "@/api/http/prepare-contact-actor"
-import { deleteContact } from "@open-base/core/external/contact/application/delete-contact"
+import { contactFailure, ContactReferences } from "@/api/http/contact-references"
+import { DeleteContact } from "@open-base/core/external/contact/application/delete-contact"
 import { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ contact: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -19,12 +18,24 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareContactActor(c, "contact:write")
-    const result = await deleteContact(
-      { contacts: new ContactRepository(actor) },
-      { id: c.req.valid("param").contact, ...c.req.valid("query") },
-      actor.deletion,
+    const actor = await c.var.requireEmployedActor(
+      "contact:write",
+      "contact:read",
+      "person:read",
+      "organization:read",
+      "affiliation:read",
     )
+    const context = withRevisionAccess(c, actor)
+    const references = new ContactReferences(context)
+    const contactsRepository = new ContactRepository(context)
+    const deleteContact = new DeleteContact(context, {
+      contactsRepository,
+      ...references.deletion,
+    })
+    const result = await deleteContact.execute({
+      id: c.req.valid("param").contact,
+      ...c.req.valid("query"),
+    })
     if (typeof result === "string") contactFailure(result)
     return c.json(result)
   },
