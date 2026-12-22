@@ -1,9 +1,29 @@
+import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
+import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
+import { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
+import type { AnnouncementRecipient } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 import { expect, test } from "vitest"
-import { acknowledgeAnnouncement } from "@open-base/core/knowledge/announcement/application/acknowledge-announcement"
-import { remindAnnouncement } from "@open-base/core/knowledge/announcement/application/remind-announcement"
+import { AcknowledgeAnnouncement } from "@open-base/core/knowledge/announcement/application/acknowledge-announcement"
+import { RemindAnnouncement } from "@open-base/core/knowledge/announcement/application/remind-announcement"
 import type { AnnouncementSnapshot } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
-import type { AnnouncementAcknowledgment } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
-import type { AnnouncementReminder } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
+
+type AnnouncementAcknowledgment = Readonly<{
+  announcement_id: string
+  revision: number
+  employee_id: string
+  acknowledged_at: string
+}>
+
+type AnnouncementReminder = Readonly<{
+  id: string
+  announcement_id: string
+  revision: number
+  reason: string | null
+  sent_at: string
+  recipients: readonly AnnouncementRecipient[]
+}>
 
 const reader = { employee_id: crypto.randomUUID(), account_id: crypto.randomUUID() }
 const other = { employee_id: crypto.randomUUID(), account_id: crypto.randomUUID() }
@@ -39,34 +59,49 @@ function acknowledgmentStore(state: {
   const saved: unknown[] = []
   return {
     saved,
-    announcements: {
+    announcementsRepository: repositoryFake(AnnouncementRepository, {
       latest: async () =>
         state.latest === null ? null : { snapshot: state.latest ?? announcement, revision: 2 },
-    },
-    acknowledgments: {
+    }),
+    acknowledgmentsRepository: repositoryFake(AnnouncementAcknowledgmentRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
       list: async () => state.list ?? [],
       save: async (input: { id: string; revision: number; employeeId: string }) => {
         saved.push(input)
         return { ...acknowledged, revision: input.revision }
       },
-    },
+    }),
   }
 }
 
 test("対象者の確認を記録し、同じ版の二度目の確認と再送は記録済みの確認を返す", async () => {
   const fresh = acknowledgmentStore({})
   expect(
-    await acknowledgeAnnouncement(fresh, announcement.id, { revision: 2 }, "key", viewer),
+    await new AcknowledgeAnnouncement(unitContext, fresh).execute({
+      id: announcement.id,
+      revision: 2,
+      key: "key",
+      viewer,
+    }),
   ).toEqual(acknowledged)
   expect(fresh.saved).toHaveLength(1)
   const again = acknowledgmentStore({ existing: acknowledged })
   expect(
-    await acknowledgeAnnouncement(again, announcement.id, { revision: 2 }, "other", viewer),
+    await new AcknowledgeAnnouncement(unitContext, again).execute({
+      id: announcement.id,
+      revision: 2,
+      key: "other",
+      viewer,
+    }),
   ).toEqual(acknowledged)
   const replay = acknowledgmentStore({ replay: acknowledged })
   expect(
-    await acknowledgeAnnouncement(replay, crypto.randomUUID(), { revision: 2 }, "key", viewer),
+    await new AcknowledgeAnnouncement(unitContext, replay).execute({
+      id: crypto.randomUUID(),
+      revision: 2,
+      key: "key",
+      viewer,
+    }),
   ).toBe("idempotency_key_reused")
   expect([...again.saved, ...replay.saved]).toEqual([])
 })
@@ -74,13 +109,23 @@ test("対象者の確認を記録し、同じ版の二度目の確認と再送�
 test("対象者でない人と古い本文の版の確認は記録しない", async () => {
   const store = acknowledgmentStore({})
   expect(
-    await acknowledgeAnnouncement(store, announcement.id, { revision: 2 }, "key", {
-      ...viewer,
-      employeeId: crypto.randomUUID(),
+    await new AcknowledgeAnnouncement(unitContext, store).execute({
+      id: announcement.id,
+      revision: 2,
+      key: "key",
+      viewer: {
+        ...viewer,
+        employeeId: crypto.randomUUID(),
+      },
     }),
   ).toBe("announcement_not_found")
   expect(
-    await acknowledgeAnnouncement(store, announcement.id, { revision: 1 }, "key", viewer),
+    await new AcknowledgeAnnouncement(unitContext, store).execute({
+      id: announcement.id,
+      revision: 1,
+      key: "key",
+      viewer,
+    }),
   ).toBe("announcement_revision_conflict")
   expect(store.saved).toEqual([])
 })
@@ -92,47 +137,55 @@ test("未確認の人だけに知らせ、同じ冪等キーの再送では二�
   let replay: AnnouncementReminder | null = null
   const store = {
     ...base,
-    reminders: {
+    remindersRepository: repositoryFake(AnnouncementReminderRepository, {
       replay: async () => replay,
       save: async (reminder: Omit<AnnouncementReminder, "sent_at">) => {
         saved.push(reminder)
         return { ...reminder, sent_at: "2027-04-10T00:00:00.000Z" }
       },
-    },
+    }),
   }
-  const preparation = {
+  const delivery = {
     today: "2027-04-10",
-    notify: (_: AnnouncementSnapshot, __: string, recipients: readonly unknown[]) => {
-      notified.push(recipients)
-      return []
-    },
+    at: new Date("2027-04-10"),
+    notificationAdapter: repositoryFake(AnnouncementNotificationAdapter, {
+      notify: (_at, input) => {
+        notified.push(input.accountIds)
+        return []
+      },
+    }),
   }
   const input = { revision: 2, reason: "Due this week" }
-  const result = await remindAnnouncement(store, announcement.id, input, "key", preparation)
+  const result = await new RemindAnnouncement(unitContext, { ...store, ...delivery }).execute({
+    id: announcement.id,
+    ...input,
+    key: "key",
+  })
   expect(result).toMatchObject({ announcement_id: announcement.id, recipients: [other] })
-  expect(notified).toEqual([[other]])
+  expect(notified).toEqual([[other.account_id]])
   replay = result as AnnouncementReminder
-  expect(await remindAnnouncement(store, announcement.id, input, "key", preparation)).toEqual(
-    result,
-  )
   expect(
-    await remindAnnouncement(
-      store,
-      announcement.id,
-      { ...input, reason: "Other" },
-      "key",
-      preparation,
-    ),
+    await new RemindAnnouncement(unitContext, { ...store, ...delivery }).execute({
+      id: announcement.id,
+      ...input,
+      key: "key",
+    }),
+  ).toEqual(result)
+  expect(
+    await new RemindAnnouncement(unitContext, { ...store, ...delivery }).execute({
+      id: announcement.id,
+      ...input,
+      reason: "Other",
+      key: "key",
+    }),
   ).toBe("idempotency_key_reused")
   expect(saved).toHaveLength(1)
   replay = null
   expect(
-    await remindAnnouncement(
-      { ...store, announcements: { latest: async () => null } },
-      announcement.id,
-      input,
-      "next",
-      preparation,
-    ),
+    await new RemindAnnouncement(unitContext, {
+      ...store,
+      announcementsRepository: repositoryFake(AnnouncementRepository, { latest: async () => null }),
+      ...delivery,
+    }).execute({ id: announcement.id, ...input, key: "next" }),
   ).toBe("announcement_not_found")
 })

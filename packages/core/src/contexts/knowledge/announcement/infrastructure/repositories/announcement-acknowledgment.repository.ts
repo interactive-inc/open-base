@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import {
@@ -6,7 +7,6 @@ import {
 } from "@open-base/core/database/schema/knowledge/announcement/announcements"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 
 export type AnnouncementAcknowledgment = Readonly<{
   announcement_id: string
@@ -38,21 +38,25 @@ const toAcknowledgment = (row: Row): AnnouncementAcknowledgment => ({
 
 /** 確認の記録。追記だけで、同じ人が同じ本文の版を確認した記録は一つ。 */
 export class AnnouncementAcknowledgmentRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 同じ冪等キーで記録した確認と、同じ人が同じ版を確認した記録を一度に読む。 */
   async load(input: Readonly<{ id: string; revision: number; employeeId: string; key: string }>) {
-    const { db, guards, accountId } = this.c
-    const [replay, existing] = await db.batch<Row>([
+    const batch2 = await this.c.env.DB.batch<Row>([
       toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select(columns)
           .from(ack)
-          .where(and(eq(ack.actorAccountId, accountId), eq(ack.idempotencyKey, input.key))),
+          .where(
+            and(
+              eq(ack.actorAccountId, this.c.var.revisions.access.accountId),
+              eq(ack.idempotencyKey, input.key),
+            ),
+          ),
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         new QueryBuilder()
           .select(columns)
           .from(ack)
@@ -64,8 +68,10 @@ export class AnnouncementAcknowledgmentRepository {
             ),
           ),
       ),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const replay = batch2[0]
+    const existing = batch2[1]
     const saved = replay?.results[0]
     const found = existing?.results[0]
     return {
@@ -76,18 +82,19 @@ export class AnnouncementAcknowledgmentRepository {
 
   /** 告知のすべての確認。古い本文の版の確認も返す。 */
   async list(id: string) {
-    const { db, guards } = this.c
-    const [result] = await db.batch<Row>([
-      toD1Statement(
-        db,
-        new QueryBuilder()
-          .select(columns)
-          .from(ack)
-          .where(eq(ack.announcementId, id))
-          .orderBy(asc(ack.employeeId), asc(ack.contentRevision)),
-      ),
-      ...guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<Row>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select(columns)
+            .from(ack)
+            .where(eq(ack.announcementId, id))
+            .orderBy(asc(ack.employeeId), asc(ack.contentRevision)),
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("announcement_acknowledgments_unavailable")
     return result.results.map(toAcknowledgment)
   }
@@ -100,11 +107,10 @@ export class AnnouncementAcknowledgmentRepository {
     input: Readonly<{ id: string; revision: number; employeeId: string; today: string }>,
     key: string,
   ): Promise<AnnouncementAcknowledgment | "idempotency_key_reused" | "announcement_changed"> {
-    const { db, guards, accountId, requestId, now } = this.c
     const head = alias(announcementRevisions, "head")
     const latest = alias(announcementRevisions, "latest")
     const onDisplay = batchGuard(
-      db,
+      this.c.env.DB,
       sql`EXISTS (SELECT 1 FROM ${announcementRevisions} ${head}
         WHERE ${head.recordId} = ${input.id}
           AND ${head.revision} = (SELECT max(${latest.revision}) FROM ${announcementRevisions} ${latest} WHERE ${latest.recordId} = ${input.id})
@@ -113,20 +119,24 @@ export class AnnouncementAcknowledgmentRepository {
           AND json_extract(${head.snapshotJson}, '$.published_on') <= ${input.today}
           AND json_extract(${head.snapshotJson}, '$.ends_on') >= ${input.today})`,
     )
-    const acknowledgedAt = now.toISOString()
+    const acknowledgedAt = this.c.var.revisions.access.now.toISOString()
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${ack} (${sql.identifier(ack.announcementId.name)}, ${sql.identifier(ack.contentRevision.name)},
         ${sql.identifier(ack.employeeId.name)}, ${sql.identifier(ack.actorAccountId.name)}, ${sql.identifier(ack.requestId.name)},
         ${sql.identifier(ack.idempotencyKey.name)}, ${sql.identifier(ack.acknowledgedAt.name)})
-        VALUES (${input.id}, ${input.revision}, ${input.employeeId}, ${accountId}, ${requestId}, ${key}, ${acknowledgedAt})`,
+        VALUES (${input.id}, ${input.revision}, ${input.employeeId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${acknowledgedAt})`,
     )
     try {
-      await db.batch([
-        ...guards,
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
         onDisplay,
         insert,
-        ...this.c.audit("announcement_acknowledgment", input.id, input.revision),
+        ...this.c.var.revisions.access.audit(
+          "announcement_acknowledgment",
+          input.id,
+          input.revision,
+        ),
       ])
       return {
         announcement_id: input.id,
@@ -135,7 +145,9 @@ export class AnnouncementAcknowledgmentRepository {
         acknowledged_at: acknowledgedAt,
       }
     } catch (error) {
-      const { replay, existing } = await this.load({ ...input, key })
+      const loaded = await this.load({ ...input, key })
+      const replay = loaded.replay
+      const existing = loaded.existing
       if (replay)
         return replay.announcement_id === input.id &&
           replay.revision === input.revision &&
@@ -155,7 +167,7 @@ export class AnnouncementAcknowledgmentRepository {
   /** 告知を消すときに、その告知の確認の記録を全て消す文。告知の削除と同じバッチに並べる。 */
   prepareDelete(announcementId: string) {
     return toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`DELETE FROM ${ack} WHERE ${ack.announcementId} = ${announcementId}`,
     )
   }

@@ -1,18 +1,14 @@
 import { z } from "zod"
-import {
-  articleContentSchema,
-  articleCommandSchema,
-  type ArticleCommand,
-} from "@open-base/core/knowledge/document/domain/article-command"
+import { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
 
 export const articleSnapshotSchema = z.strictObject({
   id: z.uuid(),
   expected_revision: z.number().int().nonnegative(),
   owner_id: z.uuid(),
-  action: articleCommandSchema.shape.action,
+  action: ArticleChangeValue.schema.shape.action,
   reason: z.string().optional(),
   editor_id: z.uuid(),
-  content: articleContentSchema,
+  content: ArticleChangeValue.articleContentSchema,
   content_revision: z.number().int().positive(),
   status: z.enum(["draft", "published", "withdrawn"]),
   verification: z.enum(["unchecked", "verified", "disputed"]),
@@ -27,16 +23,78 @@ export type ArticleSnapshot = z.infer<typeof articleSnapshotSchema>
 export function isDecisionArticle(content: Readonly<{ kind: string }> | undefined) {
   return content?.kind === "decision"
 }
+type ArticleContent = z.infer<typeof ArticleChangeValue.articleContentSchema>
+
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  ownerId: string
+  action: "draft" | "publish" | "verify" | "dispute" | "withdraw"
+  editorId: string
+  content: ArticleContent
+  contentRevision: number
+  status: "withdrawn" | "draft" | "published"
+  verification: "verified" | "unchecked" | "disputed"
+  reviewerId: string | null
+  reason: string | undefined
+}>
 
 export class ArticleEntity {
-  private constructor(readonly snapshot: Readonly<ArticleSnapshot>) {}
+  readonly id
+  readonly baseRevision
+  readonly ownerId
+  readonly action
+  readonly editorId
+  readonly content
+  readonly contentRevision
+  readonly status
+  readonly verification
+  readonly reviewerId
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.ownerId = props.ownerId
+    this.action = props.action
+    this.editorId = props.editorId
+    this.content = props.content
+    this.contentRevision = props.contentRevision
+    this.status = props.status
+    this.verification = props.verification
+    this.reviewerId = props.reviewerId
+    this.reason = props.reason
+    Object.freeze(this)
+  }
+  private static fromVersion(fields: ArticleSnapshot) {
+    const version = articleSnapshotSchema.parse(fields)
+    return new ArticleEntity({
+      id: version.id,
+      baseRevision: version.expected_revision,
+      ownerId: version.owner_id,
+      action: version.action,
+      editorId: version.editor_id,
+      content: version.content,
+      contentRevision: version.content_revision,
+      status: version.status,
+      verification: version.verification,
+      reviewerId: version.reviewer_id,
+      reason: version.reason,
+    })
+  }
+
   static change(
     previous: ArticleSnapshot | null,
-    input: ArticleCommand,
+    input: ArticleChangeValue,
     employeeId: string,
     canVerify: boolean,
   ) {
-    const { id, expected_revision, action, content, reason } = articleCommandSchema.parse(input)
+    const parsed = new ArticleChangeValue(input)
+    const id = parsed.id
+    const expected_revision = parsed.expected_revision
+    const action = parsed.action
+    const content = parsed.content
+    const reason = parsed.reason
     if (
       previous
         ? previous.id !== id ||
@@ -67,7 +125,7 @@ export class ArticleEntity {
         )
       )
         return null
-      return new ArticleEntity({
+      return ArticleEntity.fromVersion({
         ...change,
         owner_id: employeeId,
         content,
@@ -86,7 +144,7 @@ export class ArticleEntity {
         previous.status !== "published"
       )
         return null
-      return new ArticleEntity({
+      return ArticleEntity.fromVersion({
         ...previous,
         ...change,
         verification: action === "verify" ? "verified" : "disputed",
@@ -95,8 +153,8 @@ export class ArticleEntity {
     }
     if (employeeId !== previous.owner_id) return null
     if (action === "withdraw")
-      return new ArticleEntity({ ...previous, ...change, status: "withdrawn" })
+      return ArticleEntity.fromVersion({ ...previous, ...change, status: "withdrawn" })
     if (action !== "publish" || previous.status !== "draft") return null
-    return new ArticleEntity({ ...previous, ...change, status: "published" })
+    return ArticleEntity.fromVersion({ ...previous, ...change, status: "published" })
   }
 }

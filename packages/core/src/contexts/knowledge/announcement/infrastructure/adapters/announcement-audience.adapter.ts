@@ -1,0 +1,65 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
+import type { AnnouncementAudience } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
+import {
+  SelectAnnouncementRecipientsService,
+  type AnnouncementCandidate,
+} from "@open-base/core/knowledge/announcement/domain/services/select-announcement-recipients.service"
+
+const selectAnnouncementRecipientsService = new SelectAnnouncementRecipientsService()
+
+const PAGE = 100
+/** 対象者を選ぶために読む在籍者の上限。これを超える会社では、件数の多い告知を拒否する。 */
+const MAX_CANDIDATES = 5000
+
+/**
+ * 告知の対象を、掲載する日の在籍と主務の組織で対象者に解決する。従業員の名簿とアカウントの対応は Company の
+ * 公開操作で読む。読んだ後に Company が変われば、主体の準備で作った検査が保存のバッチを取り消す。
+ */
+export class AnnouncementAudienceAdapter {
+  constructor(private readonly c: Context) {}
+  async resolve(audience: AnnouncementAudience, date: string) {
+    const today = CalendarDateValue.restore(date)
+    const directory = new OpenCompanyEmployeeDirectory(this.c)
+    const candidates: AnnouncementCandidate[] = []
+    for (let offset = 0; ; offset += PAGE) {
+      const page = await directory.list(
+        {
+          query: null,
+          organizationUnit: null,
+          status: "active",
+          limit: PAGE,
+          offset,
+        },
+        today,
+      )
+      if (page instanceof Error) return "employee_directory_unavailable" as const
+      if (page.total > MAX_CANDIDATES) return "announcement_audience_too_large" as const
+      for (const employee of page.employees)
+        if (employee.employment?.status === "ACTIVE")
+          candidates.push({
+            employeeId: employee.id,
+            organizationUnitId: employee.primaryAssignment?.organizationUnitId ?? null,
+          })
+      if (offset + PAGE >= page.total) break
+    }
+    const selected = selectAnnouncementRecipientsService.selectAnnouncementRecipients(
+      audience,
+      candidates,
+    )
+    if (typeof selected === "string") return selected
+    const accountLinks = new ReadCompanyAccountEmployeeLinks(this.c)
+    const links = await accountLinks.findMany({
+      employeeIds: selected,
+      asOf: today,
+    })
+    if (links instanceof Error) return "employee_directory_unavailable" as const
+    const accounts = new Map<string, string>(links.map((link) => [link.employeeId, link.accountId]))
+    return selected.map((employeeId) => ({
+      employee_id: employeeId,
+      account_id: accounts.get(employeeId) ?? null,
+    }))
+  }
+}

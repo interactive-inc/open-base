@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { documentCatalogRevisions } from "@open-base/core/database/schema/knowledge/document/documents"
@@ -7,12 +9,9 @@ import {
   type ArticleEntity,
   type ArticleSnapshot,
 } from "@open-base/core/knowledge/document/domain/entities/article.entity"
-import type { ArticleCommand } from "@open-base/core/knowledge/document/domain/article-command"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: documentCatalogRevisions, target: "article" }
 function audience(row: string, who: string) {
@@ -38,17 +37,12 @@ function sourcesVisible(sources: SQL, who: string, day: string) {
  ))`
 }
 export class ArticleRepository {
-  constructor(
-    private readonly context: CatalogStorageContext,
-    private readonly employeeId: string,
-    private readonly today: string,
-  ) {}
+  constructor(private readonly c: Context) {}
   async list(query: CatalogQuery & { as_of?: string; subject?: string }) {
-    const day = query.as_of ?? this.today
-    const who = this.employeeId
+    const day = query.as_of ?? this.c.var.revisions.today
+    const who = this.c.var.revisions.employeeId
     const subject = query.subject ?? ""
-    const rows = await readCatalogRevisions<ArticleSnapshot>(
-      this.context,
+    const rows = await this.c.var.revisions.read<ArticleSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -67,15 +61,17 @@ export class ArticleRepository {
       query,
     )
     return rows.map((row) => {
-      if (row.owner_id === this.employeeId) return row
-      const { readers: _readers, ...content } = row.content
+      if (row.owner_id === this.c.var.revisions.employeeId) return row
+      const content = omitKeys(row.content, ["readers"])
       return { ...row, content }
     })
   }
-  async load(command: ArticleCommand, key: string) {
-    const { db, guards, accountId } = this.context
+  async load(command: ArticleChangeValue, key: string) {
+    const db = this.c.env.DB
+    const guards = this.c.var.revisions.access.guards
+    const accountId = this.c.var.revisions.access.accountId
     const table = documentCatalogRevisions
-    const [replay, latest] = await db.batch<{ snapshot_json: string; revision: number }>([
+    const batch2 = await db.batch<{ snapshot_json: string; revision: number }>([
       toD1Statement(
         db,
         new QueryBuilder()
@@ -85,7 +81,7 @@ export class ArticleRepository {
             and(
               eq(table.actorAccountId, accountId),
               eq(table.idempotencyKey, key),
-              sql`json_extract(${table.snapshotJson},'$.editor_id')=${this.employeeId}`,
+              sql`json_extract(${table.snapshotJson},'$.editor_id')=${this.c.var.revisions.employeeId}`,
             ),
           ),
       ),
@@ -93,10 +89,12 @@ export class ArticleRepository {
         db,
         sql`SELECT revision,snapshot_json FROM ${table} current WHERE record_id=${command.id}
  AND revision=(SELECT max(revision) FROM ${table} WHERE record_id=${command.id})
- AND ${audience("current", this.employeeId)}`,
+ AND ${audience("current", this.c.var.revisions.employeeId)}`,
       ),
       ...guards,
     ])
+    const replay = batch2[0]
+    const latest = batch2[1]
     const saved = replay?.results[0],
       current = latest?.results[0]
     const parse = (row: { snapshot_json: string }) =>
@@ -107,36 +105,51 @@ export class ArticleRepository {
     }
   }
   save(article: ArticleEntity, key: string) {
-    const { snapshot } = article
-    if (snapshot.editor_id !== this.employeeId) throw new Error("invalid_editor")
+    const snapshot = {
+      id: article.id,
+      expected_revision: article.baseRevision,
+      owner_id: article.ownerId,
+      action: article.action,
+      editor_id: article.editorId,
+      content: article.content,
+      content_revision: article.contentRevision,
+      status: article.status,
+      verification: article.verification,
+      reviewer_id: article.reviewerId,
+      ...(article.reason === undefined ? {} : { reason: article.reason }),
+    }
+    if (snapshot.editor_id !== this.c.var.revisions.employeeId) throw new Error("invalid_editor")
     const references =
       snapshot.action === "withdraw" || !snapshot.content.sources.length
         ? []
         : [
             toD1Statement(
-              this.context.db,
+              this.c.env.DB,
               sql`SELECT CASE WHEN ${sourcesVisible(
                 sql`${JSON.stringify(snapshot.content.sources)}`,
-                this.employeeId,
-                this.today,
+                this.c.var.revisions.employeeId,
+                this.c.var.revisions.today,
               )} THEN 1 ELSE json_extract('', '$') END AS ok`,
             ),
           ]
-    return saveCatalogRevision(this.context, storage, { command: snapshot, key, references })
+    return this.c.var.revisions.save(storage, { command: snapshot, key, references })
   }
   /** 作成した人に見える最新の版。消す前に、決定の記録かと読んだ版を確かめる。 */
   async latest(id: string) {
-    const { db, guards } = this.context
+    const db = this.c.env.DB
+    const guards = this.c.var.revisions.access.guards
     const table = documentCatalogRevisions
-    const [result] = await db.batch<{ snapshot_json: string; revision: number }>([
-      toD1Statement(
-        db,
-        sql`SELECT revision,snapshot_json FROM ${table} current WHERE record_id=${id}
+    const result = (
+      await db.batch<{ snapshot_json: string; revision: number }>([
+        toD1Statement(
+          db,
+          sql`SELECT revision,snapshot_json FROM ${table} current WHERE record_id=${id}
  AND revision=(SELECT max(revision) FROM ${table} WHERE record_id=${id})
- AND json_extract(current.snapshot_json,'$.owner_id')=${this.employeeId}`,
-      ),
-      ...guards,
-    ])
+ AND json_extract(current.snapshot_json,'$.owner_id')=${this.c.var.revisions.employeeId}`,
+        ),
+        ...guards,
+      ])
+    )[0]
     const row = result?.results[0]
     return row
       ? {
@@ -149,10 +162,11 @@ export class ArticleRepository {
    * 作成した人の資料を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の資料は無いものとして扱う。決定の記録と、
    * 他の資料が出典に挙げる資料は、triggerが削除を拒否する。
    */
-  delete(command: CatalogDeletionCommand) {
-    return deleteCatalogRecord(this.context, storage, {
-      ...command,
-      owner: sql`json_extract(${documentCatalogRevisions.snapshotJson},'$.owner_id')=${this.employeeId}`,
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      owner: sql`json_extract(${documentCatalogRevisions.snapshotJson},'$.owner_id')=${this.c.var.revisions.employeeId}`,
     })
   }
 }

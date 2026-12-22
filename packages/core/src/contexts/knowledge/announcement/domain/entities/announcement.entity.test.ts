@@ -3,17 +3,14 @@ import {
   AnnouncementEntity,
   type AnnouncementSnapshot,
 } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
-import {
-  announcementCommandSchema,
-  type AnnouncementCommand,
-} from "@open-base/core/knowledge/announcement/domain/announcement-command"
+import { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
 const today = "2027-04-01"
 const recipients = [
   { employee_id: crypto.randomUUID(), account_id: crypto.randomUUID() },
   { employee_id: crypto.randomUUID(), account_id: null },
 ]
-const drafted: AnnouncementCommand = {
+const drafted: Readonly<AnnouncementChangeValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   title: "Office closure",
@@ -27,7 +24,7 @@ const drafted: AnnouncementCommand = {
 
 function apply(
   previous: AnnouncementSnapshot | null,
-  command: AnnouncementCommand,
+  command: Readonly<AnnouncementChangeValue>,
   context: { today?: string; recipients?: typeof recipients | null } = {},
 ) {
   const result = AnnouncementEntity.change(previous, command, {
@@ -39,7 +36,7 @@ function apply(
 }
 
 function published() {
-  const draft = apply(null, drafted).snapshot
+  const draft = recordOf(apply(null, drafted))
   return apply(
     draft,
     { ...drafted, expected_revision: 1, change: { type: "published" }, reason: "Publish" },
@@ -49,7 +46,7 @@ function published() {
 
 test("下書きは最初の版だけで、掲載するまで対象者を持たない", () => {
   const draft = apply(null, drafted)
-  expect(draft.snapshot).toMatchObject({ status: "draft", published_on: null, recipients: null })
+  expect(recordOf(draft)).toMatchObject({ status: "draft", published_on: null, recipients: null })
   expect(draft.notification).toBeNull()
   expect(
     AnnouncementEntity.change(
@@ -61,17 +58,17 @@ test("下書きは最初の版だけで、掲載するまで対象者を持た�
   expect(
     AnnouncementEntity.change(null, { ...drafted, expected_revision: 1 }, { today, recipients }),
   ).toBe("announcement_revision_conflict")
-  const revised = apply(draft.snapshot, {
+  const revised = apply(recordOf(draft), {
     ...drafted,
     expected_revision: 1,
     audience: { type: "employees", employee_ids: [recipients[0]!.employee_id] },
     change: { type: "revised" },
   })
-  expect(revised.snapshot.audience.type).toBe("employees")
+  expect(revised.audience.type).toBe("employees")
 })
 
 test("掲載は今日を開始日にし、対象者と本文の版を固定して対象者に知らせる", () => {
-  const draft = apply(null, drafted).snapshot
+  const draft = recordOf(apply(null, drafted))
   const command = {
     ...drafted,
     expected_revision: 1,
@@ -79,13 +76,14 @@ test("掲載は今日を開始日にし、対象者と本文の版を固定し�
     reason: "Publish",
   } as const
   const result = apply(draft, command, { recipients })
-  expect(result.snapshot).toMatchObject({
+  expect(recordOf(result)).toMatchObject({
     status: "published",
     published_on: today,
     content_revision: 2,
     recipients,
   })
   expect(result.notification).toBe("published")
+  expect(result.publication([])?.accountIds).toEqual([recipients[0]!.account_id])
   expect(AnnouncementEntity.change(draft, command, { today, recipients: [] })).toBe(
     "invalid_announcement_transition",
   )
@@ -95,7 +93,7 @@ test("掲載は今日を開始日にし、対象者と本文の版を固定し�
 })
 
 test("掲載した後は題名、本文、終了日だけを訂正し、本文を変えたときだけ確認の版を改める", () => {
-  const first = published().snapshot
+  const first = recordOf(published())
   const amended = {
     ...drafted,
     expected_revision: 2,
@@ -104,20 +102,34 @@ test("掲載した後は題名、本文、終了日だけを訂正し、本文�
     reason: "Wrong day",
   } as const
   const rewritten = apply(first, amended)
-  expect(rewritten.snapshot).toMatchObject({
+  expect(recordOf(rewritten)).toMatchObject({
     content_revision: 3,
     published_on: today,
     recipients,
   })
   expect(rewritten.notification).toBe("amended")
-  const extended = apply(rewritten.snapshot, {
+  expect(rewritten.publication([])?.accountIds).toEqual([])
+  expect(
+    rewritten.publication([
+      recipients[0]!,
+      recipients[0]!,
+      recipients[1]!,
+      { employee_id: crypto.randomUUID() },
+    ]),
+  ).toMatchObject({
+    kind: "amended",
+    publicationKey: `${drafted.id}:3`,
+    accountIds: [recipients[0]!.account_id],
+  })
+  const extended = apply(recordOf(rewritten), {
     ...amended,
     expected_revision: 3,
     ends_on: "2027-05-31",
     reason: "Extend",
   })
-  expect(extended.snapshot.content_revision).toBe(3)
+  expect(extended.contentRevision).toBe(3)
   expect(extended.notification).toBeNull()
+  expect(extended.publication(recipients)).toBeNull()
   for (const invalid of [
     { audience: { type: "employees", employee_ids: [recipients[0]!.employee_id] } },
     { requires_acknowledgment: false },
@@ -125,7 +137,7 @@ test("掲載した後は題名、本文、終了日だけを訂正し、本文�
     { change: { type: "revised" } },
   ])
     expect(
-      AnnouncementEntity.change(first, { ...amended, ...invalid } as AnnouncementCommand, {
+      AnnouncementEntity.change(first, { ...amended, ...invalid } as AnnouncementChangeValue, {
         today,
         recipients: null,
       }),
@@ -143,14 +155,18 @@ test("掲載した後は題名、本文、終了日だけを訂正し、本文�
 })
 
 test("取り下げは内容を変えずに行い、取り下げた告知には版を足せない", () => {
-  const first = published().snapshot
+  const first = recordOf(published())
   const withdrawn = apply(first, {
     ...drafted,
     expected_revision: 2,
     change: { type: "withdrawn" },
     reason: "Cancelled",
   })
-  expect(withdrawn.snapshot).toMatchObject({ status: "withdrawn", recipients, content_revision: 2 })
+  expect(recordOf(withdrawn)).toMatchObject({
+    status: "withdrawn",
+    recipients,
+    content_revision: 2,
+  })
   expect(
     AnnouncementEntity.change(
       first,
@@ -160,17 +176,17 @@ test("取り下げは内容を変えずに行い、取り下げた告知には�
   ).toBe("invalid_announcement_transition")
   expect(
     AnnouncementEntity.change(
-      withdrawn.snapshot,
+      recordOf(withdrawn),
       { ...drafted, expected_revision: 3, change: { type: "amended" }, body: "Again" },
       { today, recipients: null },
     ),
   ).toBe("announcement_withdrawn")
-  const discarded = apply(apply(null, drafted).snapshot, {
+  const discarded = apply(recordOf(apply(null, drafted)), {
     ...drafted,
     expected_revision: 1,
     change: { type: "withdrawn" },
   })
-  expect(discarded.snapshot).toMatchObject({ status: "withdrawn", published_on: null })
+  expect(recordOf(discarded)).toMatchObject({ status: "withdrawn", published_on: null })
 })
 
 test("題名の制御文字と、対象の重複を拒否する", () => {
@@ -179,17 +195,37 @@ test("題名の制御文字と、対象の重複を拒否する", () => {
     { audience: { type: "organization_units", organization_unit_ids: [drafted.id, drafted.id] } },
     { audience: { type: "employees", employee_ids: [] } },
   ])
-    expect(announcementCommandSchema.safeParse({ ...drafted, ...invalid }).success).toBe(false)
+    expect(AnnouncementChangeValue.schema.safeParse({ ...drafted, ...invalid }).success).toBe(false)
 })
 
 test("理由は省け、取り下げの版に前の版の理由を引き継がない", () => {
-  const draft = apply(null, drafted).snapshot
+  const draft = recordOf(apply(null, drafted))
   const { reason: _reason, ...withoutReason } = drafted
-  const withdrawn = apply(draft, {
-    ...withoutReason,
-    expected_revision: 1,
-    change: { type: "withdrawn" },
-  }).snapshot
+  const withdrawn = recordOf(
+    apply(draft, {
+      ...withoutReason,
+      expected_revision: 1,
+      change: { type: "withdrawn" },
+    }),
+  )
   expect(withdrawn.status).toBe("withdrawn")
   expect(withdrawn).not.toHaveProperty("reason")
 })
+
+function recordOf(entity: AnnouncementEntity) {
+  return {
+    id: entity.id,
+    expected_revision: entity.baseRevision,
+    title: entity.title,
+    body: entity.body,
+    audience: entity.audience,
+    ends_on: entity.endsOn,
+    requires_acknowledgment: entity.requiresAcknowledgment,
+    change: entity.change,
+    status: entity.status,
+    published_on: entity.publishedOn,
+    content_revision: entity.contentRevision,
+    recipients: entity.recipients,
+    ...(entity.reason === undefined ? {} : { reason: entity.reason }),
+  }
+}

@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { z } from "zod"
@@ -8,11 +9,10 @@ import {
 } from "@open-base/core/database/schema/knowledge/announcement/announcements"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import {
-  announcementRecipientSchema,
+  AnnouncementChangeValue,
   type AnnouncementRecipient,
-} from "@open-base/core/knowledge/announcement/domain/policies/select-announcement-recipients.policy"
+} from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
 export type AnnouncementReminder = Readonly<{
   id: string
@@ -49,43 +49,52 @@ const toReminder = (row: Row): AnnouncementReminder => ({
   revision: row.content_revision,
   reason: row.reason,
   sent_at: row.sent_at,
-  recipients: z.array(announcementRecipientSchema).parse(JSON.parse(row.recipients_json)),
+  recipients: z
+    .array(AnnouncementChangeValue.announcementRecipientSchema)
+    .parse(JSON.parse(row.recipients_json)),
 })
 
 /** 未確認の人に知らせた記録。誰が、どの版について、誰に、なぜ知らせたかを追記する。 */
 export class AnnouncementReminderRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   async replay(key: string) {
-    const { db, guards, accountId } = this.c
-    const [result] = await db.batch<Row>([
-      toD1Statement(
-        db,
-        new QueryBuilder()
-          .select(columns)
-          .from(table)
-          .where(and(eq(table.actorAccountId, accountId), eq(table.idempotencyKey, key))),
-      ),
-      ...guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<Row>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select(columns)
+            .from(table)
+            .where(
+              and(
+                eq(table.actorAccountId, this.c.var.revisions.access.accountId),
+                eq(table.idempotencyKey, key),
+              ),
+            ),
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = result?.results[0]
     return row ? toReminder(row) : null
   }
 
   /** 告知に送った通知の記録。新しい順。 */
   async list(id: string) {
-    const { db, guards } = this.c
-    const [result] = await db.batch<Row>([
-      toD1Statement(
-        db,
-        new QueryBuilder()
-          .select(columns)
-          .from(table)
-          .where(eq(table.announcementId, id))
-          .orderBy(desc(table.sentAt), desc(table.id)),
-      ),
-      ...guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<Row>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select(columns)
+            .from(table)
+            .where(eq(table.announcementId, id))
+            .orderBy(desc(table.sentAt), desc(table.id)),
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     if (!result) throw new Error("announcement_reminders_unavailable")
     return result.results.map((row) => ({
       ...toReminder(row),
@@ -101,13 +110,12 @@ export class AnnouncementReminderRepository {
     reminder: Omit<AnnouncementReminder, "sent_at">,
     input: Readonly<{ key: string; today: string; notifications: readonly D1PreparedStatement[] }>,
   ): Promise<AnnouncementReminder | "idempotency_key_reused" | "announcement_changed"> {
-    const { db, guards, accountId, requestId, now } = this.c
     const head = alias(announcementRevisions, "head")
     const latest = alias(announcementRevisions, "latest")
     const ack = announcementAcknowledgments
     const employees = JSON.stringify(reminder.recipients.map((item) => item.employee_id))
     const unchanged = batchGuard(
-      db,
+      this.c.env.DB,
       sql`EXISTS (SELECT 1 FROM ${announcementRevisions} ${head}
         WHERE ${head.recordId} = ${reminder.announcement_id}
           AND ${head.revision} = (SELECT max(${latest.revision}) FROM ${announcementRevisions} ${latest} WHERE ${latest.recordId} = ${reminder.announcement_id})
@@ -120,7 +128,7 @@ export class AnnouncementReminderRepository {
             AND ${ack.contentRevision} = ${reminder.revision}
             AND ${ack.employeeId} IN (SELECT value FROM json_each(${employees})))`,
     )
-    const sentAt = now.toISOString()
+    const sentAt = this.c.var.revisions.access.now.toISOString()
     const names = [
       table.id,
       table.announcementId,
@@ -136,27 +144,31 @@ export class AnnouncementReminderRepository {
       reminder.id,
       reminder.announcement_id,
       reminder.revision,
-      accountId,
-      requestId,
+      this.c.var.revisions.access.accountId,
+      this.c.var.revisions.access.requestId,
       input.key,
       sentAt,
       reminder.reason,
       JSON.stringify(reminder.recipients),
     ]
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${table} (${sql.join(names, sql`, `)}) VALUES (${sql.join(
         values.map((value) => sql`${value}`),
         sql`, `,
       )})`,
     )
     try {
-      await db.batch([
-        ...guards,
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
         unchanged,
         ...input.notifications,
         insert,
-        ...this.c.audit("announcement_reminder", reminder.id, reminder.revision),
+        ...this.c.var.revisions.access.audit(
+          "announcement_reminder",
+          reminder.id,
+          reminder.revision,
+        ),
       ])
       return { ...reminder, sent_at: sentAt }
     } catch (error) {
@@ -179,7 +191,7 @@ export class AnnouncementReminderRepository {
   /** 告知を消すときに、その告知に送った通知の記録を全て消す文。告知の削除と同じバッチに並べる。 */
   prepareDelete(announcementId: string) {
     return toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`DELETE FROM ${table} WHERE ${table.announcementId} = ${announcementId}`,
     )
   }

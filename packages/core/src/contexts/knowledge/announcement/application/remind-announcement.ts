@@ -1,75 +1,78 @@
-import {
-  reminderCommandSchema,
-  type ReminderCommand,
-} from "@open-base/core/knowledge/announcement/domain/announcement-command"
-import { pendingRecipients } from "@open-base/core/knowledge/announcement/domain/announcement-acknowledgment"
-import type { AnnouncementSnapshot } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
-import type { AnnouncementRecipient } from "@open-base/core/knowledge/announcement/domain/policies/select-announcement-recipients.policy"
+import type { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { AnnouncementAcknowledgmentService } from "@open-base/core/knowledge/announcement/domain/services/announcement-acknowledgment.service"
 
-type Store = Readonly<{
-  announcements: Pick<AnnouncementRepository, "latest">
-  acknowledgments: Pick<AnnouncementAcknowledgmentRepository, "list">
-  reminders: Pick<AnnouncementReminderRepository, "replay" | "save">
-}>
+const announcementAcknowledgmentService = new AnnouncementAcknowledgmentService()
 
-export type ReminderPreparation = Readonly<{
+type Deps = Readonly<{
+  announcementsRepository: AnnouncementRepository
+  acknowledgmentsRepository: AnnouncementAcknowledgmentRepository
+  remindersRepository: AnnouncementReminderRepository
   today: string
-  /** 版の追記と同じバッチに並べる通知の文。 */
-  notify: (
-    announcement: AnnouncementSnapshot,
-    reminderId: string,
-    recipients: readonly AnnouncementRecipient[],
-  ) => readonly D1PreparedStatement[]
+  notificationAdapter: AnnouncementNotificationAdapter
+  at: Date
 }>
+
+type Props = Readonly<{ revision: number; reason?: string | undefined; id: string; key: string }>
 
 /**
  * 最新の本文の版をまだ確認していない対象者に知らせ、知らせた相手を記録する。同じ冪等キーの再送は記録済みの
  * 通知を返し、二度は送らない。
  */
-export async function remindAnnouncement(
-  store: Store,
-  id: string,
-  input: ReminderCommand,
-  key: string,
-  preparation: ReminderPreparation,
-) {
-  const command = reminderCommandSchema.parse(input)
-  const prior = await store.reminders.replay(key)
-  if (prior)
-    return prior.announcement_id === id &&
-      prior.revision === command.revision &&
-      prior.reason === (command.reason ?? null)
-      ? prior
-      : "idempotency_key_reused"
-  const latest = await store.announcements.latest(id)
-  if (!latest) return "announcement_not_found"
-  const acknowledged = new Set(
-    (await store.acknowledgments.list(id))
-      .filter((item) => item.revision === command.revision)
-      .map((item) => item.employee_id),
-  )
-  const recipients = pendingRecipients(latest.snapshot, {
-    revision: command.revision,
-    today: preparation.today,
-    acknowledged,
-  })
-  if (typeof recipients === "string") return recipients
-  const reminderId = crypto.randomUUID()
-  return store.reminders.save(
-    {
-      id: reminderId,
-      announcement_id: id,
-      revision: command.revision,
-      reason: command.reason ?? null,
-      recipients,
-    },
-    {
-      key,
-      today: preparation.today,
-      notifications: preparation.notify(latest.snapshot, reminderId, recipients),
-    },
-  )
+export class RemindAnnouncement {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const prior = await this.deps.remindersRepository.replay(props.key)
+    if (prior)
+      return prior.announcement_id === props.id &&
+        prior.revision === props.revision &&
+        prior.reason === (props.reason ?? null)
+        ? prior
+        : "idempotency_key_reused"
+    const latest = await this.deps.announcementsRepository.latest(props.id)
+    if (!latest) return "announcement_not_found"
+    const acknowledged = new Set(
+      (await this.deps.acknowledgmentsRepository.list(props.id))
+        .filter((item) => item.revision === props.revision)
+        .map((item) => item.employee_id),
+    )
+    const recipients = announcementAcknowledgmentService.pendingRecipients(latest.snapshot, {
+      revision: props.revision,
+      today: this.deps.today,
+      acknowledged,
+    })
+    if (typeof recipients === "string") return recipients
+    const reminderId = this.c.var.uuid()
+    const notifications = this.deps.notificationAdapter.notify(this.deps.at, {
+      kind: "reminded",
+      announcementId: latest.snapshot.id,
+      title: latest.snapshot.title,
+      publicationKey: `${latest.snapshot.id}:reminder:${reminderId}`,
+      accountIds: recipients.flatMap((recipient) => recipient.account_id ?? []),
+    })
+    if (typeof notifications === "string") return notifications
+    return this.deps.remindersRepository.save(
+      {
+        id: reminderId,
+        announcement_id: props.id,
+        revision: props.revision,
+        reason: props.reason ?? null,
+        recipients,
+      },
+      {
+        key: props.key,
+        today: this.deps.today,
+        notifications,
+      },
+    )
+  }
 }

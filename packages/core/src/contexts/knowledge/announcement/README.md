@@ -13,10 +13,10 @@
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存せず、SystemとCompanyへの依存も合成側（`apps/web/src/api/http/prepare-announcement-actor.ts`）が持つ。applicationは `AnnouncementPreparation` と `ReminderPreparation` で受け取る。
+Companyの公開操作から候補者を読み、Systemに通知を依頼する。通知先は告知の版と確認済みの記録から決める。
 
-- 対象者は `apps/web/src/api/http/prepare-announcement-audience.ts` が、Companyの `open-company-employee-directory` で掲載する日の在籍と主務の組織を、`open-company-account-employee-links-read` でアカウントとの対応を読み、`domain/policies/select-announcement-recipients.policy.ts` が選ぶ。読んだ後にCompanyが変われば、主体の準備で作った検査が保存のバッチを取り消す。
-- 通知は `apps/web/src/api/http/prepare-announcement-notifications.ts` が、Systemの `prepare-system-notification-publication-batch` で題名だけの通知を作り、版や記録の追記と同じバッチに並べる。公開の鍵で同じ版の通知を一度にする。
+- 対象者は `infrastructure/adapters/announcement-audience.adapter.ts` が、Companyの `open-company-employee-directory` で掲載する日の在籍と主務の組織を、`open-company-account-employee-links-read` でアカウントとの対応を読み、`domain/services/select-announcement-recipients.service.ts` が選ぶ。読んだ後にCompanyが変われば、主体の準備で作った検査が保存のバッチを取り消す。
+- 通知は `infrastructure/adapters/announcement-notification.adapter.ts` が、Systemの `system-notification-publication-batch` で題名だけの通知を作り、版や記録の追記と同じバッチに並べる。公開の鍵で同じ版の通知を一度にする。
 
 ## 閲覧の範囲
 
@@ -24,4 +24,4 @@
 
 ## 検証
 
-版の遷移、対象者の選び方、確認と未確認の判定は `domain` の隣の単体試験、確認の順序と同じバッチに並べる文は `application` の型付きの偽物で、Companyからの対象者の解決は `apps/web/src/api/http/prepare-announcement-audience.d1.test.ts`、保存、権限、閲覧の範囲、通知、trigger は `apps/web/src/routes/knowledge.announcements.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移、対象者の選び方、確認と未確認の判定は `domain` の隣の単体試験、確認の順序と同じバッチに並べる文は `application` の型付きの偽物で、Companyからの対象者の解決は `apps/web/src/api/http/announcement-audience-directory.d1.test.ts`、保存、権限、閲覧の範囲、通知、trigger は `apps/web/src/routes/knowledge.announcements.d1.test.ts` でローカルD1に対して確かめる。

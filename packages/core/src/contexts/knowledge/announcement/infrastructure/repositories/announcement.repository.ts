@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import {
@@ -9,13 +11,9 @@ import {
   type AnnouncementEntity,
   type AnnouncementSnapshot,
 } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 const storage = { table: announcementRevisions, target: "announcement" }
 const parse = (row: { snapshot_json: string }) =>
@@ -25,7 +23,7 @@ const parse = (row: { snapshot_json: string }) =>
 export type AnnouncementViewer = Readonly<{ employeeId: string; manages: boolean; today: string }>
 
 export class AnnouncementRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 告知を一覧する。`pending` は自分が対象者で、最新の本文の版をまだ確認していない掲載中の告知に絞る。
@@ -46,8 +44,7 @@ export class AnnouncementRepository {
       AND NOT EXISTS (SELECT 1 FROM ${ack} WHERE ${ack.announcementId} = ${current.recordId}
         AND ${ack.contentRevision} = json_extract(${current.snapshotJson}, '$.content_revision')
         AND ${ack.employeeId} = ${viewer.employeeId}))`
-    const rows = await readCatalogRevisions<AnnouncementSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<AnnouncementSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -63,7 +60,20 @@ export class AnnouncementRepository {
     )
     const mine = await this.acknowledgedAt(rows, viewer.employeeId)
     return rows.map((row) => {
-      const { recipients, audience, reason, change, actor_account_id, request_id, ...content } = row
+      const recipients = row.recipients
+      const audience = row.audience
+      const reason = row.reason
+      const change = row.change
+      const actor_account_id = row.actor_account_id
+      const request_id = row.request_id
+      const content = omitKeys(row, [
+        "recipients",
+        "audience",
+        "reason",
+        "change",
+        "actor_account_id",
+        "request_id",
+      ])
       const recipient = recipients?.some((item) => item.employee_id === viewer.employeeId) ?? false
       const acknowledged_at = recipient
         ? (mine.get(`${row.id}:${row.content_revision}`) ?? null)
@@ -88,29 +98,31 @@ export class AnnouncementRepository {
     const ids = [...new Set(rows.map((row) => row.id))]
     if (!ids.length) return new Map<string, string>()
     const ack = announcementAcknowledgments
-    const [result] = await this.c.db.batch<{
-      announcement_id: string
-      content_revision: number
-      acknowledged_at: string
-    }>([
-      toD1Statement(
-        this.c.db,
-        new QueryBuilder()
-          .select({
-            announcement_id: ack.announcementId,
-            content_revision: ack.contentRevision,
-            acknowledged_at: ack.acknowledgedAt,
-          })
-          .from(ack)
-          .where(
-            and(
-              eq(ack.employeeId, employeeId),
-              sql`${ack.announcementId} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+    const result = (
+      await this.c.env.DB.batch<{
+        announcement_id: string
+        content_revision: number
+        acknowledged_at: string
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select({
+              announcement_id: ack.announcementId,
+              content_revision: ack.contentRevision,
+              acknowledged_at: ack.acknowledgedAt,
+            })
+            .from(ack)
+            .where(
+              and(
+                eq(ack.employeeId, employeeId),
+                sql`${ack.announcementId} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+              ),
             ),
-          ),
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return new Map(
       (result?.results ?? []).map((row) => [
         `${row.announcement_id}:${row.content_revision}`,
@@ -120,11 +132,13 @@ export class AnnouncementRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, announcementRevisions, {
+    const loaded = await this.c.var.revisions.load(announcementRevisions, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -134,35 +148,52 @@ export class AnnouncementRepository {
   /** 最新の版。確認と未確認の人への通知の前に読む。 */
   async latest(id: string) {
     const table = announcementRevisions
-    const [result] = await this.c.db.batch<{ snapshot_json: string; revision: number }>([
-      toD1Statement(
-        this.c.db,
-        new QueryBuilder()
-          .select({ revision: table.revision, snapshot_json: table.snapshotJson })
-          .from(table)
-          .where(eq(table.recordId, id))
-          .orderBy(desc(table.revision))
-          .limit(1),
-      ),
-      ...this.c.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string; revision: number }>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select({ revision: table.revision, snapshot_json: table.snapshotJson })
+            .from(table)
+            .where(eq(table.recordId, id))
+            .orderBy(desc(table.revision))
+            .limit(1),
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = result?.results[0]
     return row ? { snapshot: parse(row), revision: row.revision } : null
   }
 
   save(announcement: AnnouncementEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, {
-      command: announcement.snapshot,
-      key,
-      references,
-    })
+    const command = {
+      id: announcement.id,
+      expected_revision: announcement.baseRevision,
+      title: announcement.title,
+      body: announcement.body,
+      audience: announcement.audience,
+      ends_on: announcement.endsOn,
+      requires_acknowledgment: announcement.requiresAcknowledgment,
+      change: announcement.change,
+      status: announcement.status,
+      published_on: announcement.publishedOn,
+      content_revision: announcement.contentRevision,
+      recipients: announcement.recipients,
+      ...(announcement.reason === undefined ? {} : { reason: announcement.reason }),
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 
   /**
    * 告知を全ての版ごと消し、消したことを同じバッチで監査に残す。読んだ版が今も最新であることを同じバッチで確かめる。
    * `dependents` は版より先に消す確認と通知の記録の文。
    */
-  delete(command: CatalogDeletionCommand, dependents: readonly D1PreparedStatement[]) {
-    return deleteCatalogRecord(this.c, storage, { ...command, dependents })
+  delete(command: RevisionToDelete, dependents: readonly D1PreparedStatement[]) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      dependents,
+    })
   }
 }

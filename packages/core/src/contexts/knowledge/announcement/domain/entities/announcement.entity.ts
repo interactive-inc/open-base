@@ -1,24 +1,21 @@
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { z } from "zod"
 import {
-  announcementCommandSchema,
-  MAX_ANNOUNCEMENT_RECIPIENTS,
-  type AnnouncementCommand,
-} from "@open-base/core/knowledge/announcement/domain/announcement-command"
-import {
-  announcementRecipientSchema,
+  AnnouncementChangeValue,
+  type AnnouncementAudience,
   type AnnouncementRecipient,
-} from "@open-base/core/knowledge/announcement/domain/policies/select-announcement-recipients.policy"
+} from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
-export const announcementSnapshotSchema = announcementCommandSchema.extend({
+export const announcementSnapshotSchema = AnnouncementChangeValue.schema.extend({
   status: z.enum(["draft", "published", "withdrawn"]),
   /** 掲載した日（会社の暦日）。掲載の開始日で、後から変えない。 */
   published_on: z.iso.date().nullable(),
   /** 確認の対象になる本文の版。掲載と、題名か本文を変えた訂正の版。 */
   content_revision: z.number().int().positive().nullable(),
   recipients: z
-    .array(announcementRecipientSchema)
+    .array(AnnouncementChangeValue.announcementRecipientSchema)
     .min(1)
-    .max(MAX_ANNOUNCEMENT_RECIPIENTS)
+    .max(AnnouncementChangeValue.MAX_ANNOUNCEMENT_RECIPIENTS)
     .nullable(),
 })
 export type AnnouncementSnapshot = z.infer<typeof announcementSnapshotSchema>
@@ -34,24 +31,44 @@ const RECORD_FIELDS = new Set(["expected_revision", "change", "reason"])
 /** 掲載した後に訂正できる項目。対象と確認の要否は掲載した版のまま変えない。 */
 const AMENDABLE = new Set(["title", "body", "ends_on"])
 
-function sameContent(a: AnnouncementCommand, b: AnnouncementCommand, allowed = new Set<string>()) {
-  const content = (value: AnnouncementCommand) =>
+function sameContent(
+  a: AnnouncementChangeValue,
+  b: AnnouncementChangeValue,
+  allowed = new Set<string>(),
+) {
+  const content = (value: AnnouncementChangeValue) =>
     JSON.stringify(
-      Object.entries(value).filter(([key]) => !RECORD_FIELDS.has(key) && !allowed.has(key)),
+      Object.entries(value).filter(
+        (entry) => !RECORD_FIELDS.has(entry[0]) && !allowed.has(entry[0]),
+      ),
     )
   return content(a) === content(b)
 }
 
-function commandOf(snapshot: AnnouncementSnapshot): AnnouncementCommand {
-  const {
-    status: _status,
-    published_on: _published,
-    content_revision: _content,
-    recipients: _recipients,
-    ...command
-  } = snapshot
+function commandOf(snapshot: AnnouncementSnapshot): Readonly<AnnouncementChangeValue> {
+  const command = omitKeys(snapshot, ["status", "published_on", "content_revision", "recipients"])
   return command
 }
+type AnnouncementTransition = {
+  type: "withdrawn" | "published" | "drafted" | "revised" | "amended"
+}
+
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  title: string
+  body: string
+  audience: AnnouncementAudience
+  endsOn: string
+  requiresAcknowledgment: boolean
+  change: AnnouncementTransition
+  status: "withdrawn" | "draft" | "published"
+  publishedOn: string | null
+  contentRevision: number | null
+  recipients: AnnouncementRecipient[] | null
+  reason: string | undefined
+  notification: "published" | "amended" | null
+}>
 
 /**
  * 告知の版。下書きは何度でも直せ、掲載した日の在籍と所属で決めた対象者を版に固定する。掲載した後の
@@ -59,21 +76,87 @@ function commandOf(snapshot: AnnouncementSnapshot): AnnouncementCommand {
  * 版を足せない。
  */
 export class AnnouncementEntity {
-  private constructor(
-    readonly snapshot: Readonly<AnnouncementSnapshot>,
-    /** この版で知らせる相手。掲載は対象者、本文の訂正は確認した人。 */
-    readonly notification: "published" | "amended" | null,
-  ) {
+  readonly id
+  readonly baseRevision
+  readonly title
+  readonly body
+  readonly audience
+  readonly endsOn
+  readonly requiresAcknowledgment
+  readonly change
+  readonly status
+  readonly publishedOn
+  readonly contentRevision
+  readonly recipients
+  readonly reason
+  readonly notification
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.title = props.title
+    this.body = props.body
+    this.audience = props.audience
+    this.endsOn = props.endsOn
+    this.requiresAcknowledgment = props.requiresAcknowledgment
+    this.change = props.change
+    this.status = props.status
+    this.publishedOn = props.publishedOn
+    this.contentRevision = props.contentRevision
+    this.recipients = props.recipients
+    this.reason = props.reason
+    this.notification = props.notification
     Object.freeze(this)
+  }
+  /** 掲載時は全対象者、本文の訂正時は過去の版を確認済みの対象者に通知する。 */
+  publication(acknowledged: readonly { employee_id: string }[]) {
+    if (this.notification === null || this.recipients === null) return null
+    const accounts = new Map(
+      this.recipients.map((recipient) => [recipient.employee_id, recipient.account_id]),
+    )
+    const employees =
+      this.notification === "published"
+        ? [...accounts.keys()]
+        : [...new Set(acknowledged.map((item) => item.employee_id))]
+    return {
+      kind: this.notification,
+      announcementId: this.id,
+      publicationKey: `${this.id}:${this.baseRevision + 1}`,
+      title: this.title,
+      accountIds: employees.flatMap((employeeId) => accounts.get(employeeId) ?? []),
+    }
+  }
+
+  private static fromVersion(
+    fields: AnnouncementSnapshot,
+    notification: "published" | "amended" | null,
+  ) {
+    const version = announcementSnapshotSchema.parse(fields)
+    return new AnnouncementEntity({
+      id: version.id,
+      baseRevision: version.expected_revision,
+      title: version.title,
+      body: version.body,
+      audience: version.audience,
+      endsOn: version.ends_on,
+      requiresAcknowledgment: version.requires_acknowledgment,
+      change: version.change,
+      status: version.status,
+      publishedOn: version.published_on,
+      contentRevision: version.content_revision,
+      recipients: version.recipients,
+      reason: version.reason,
+      notification,
+    })
   }
 
   /** 前の版に照らして告知を変える。`recipients` は掲載するときだけ合成側が解決して渡す。 */
   static change(
     previous: AnnouncementSnapshot | null,
-    input: AnnouncementCommand,
+    input: AnnouncementChangeValue,
     context: Readonly<{ today: string; recipients: readonly AnnouncementRecipient[] | null }>,
   ): AnnouncementEntity | AnnouncementFailure {
-    const next = announcementCommandSchema.parse(input)
+    const next = new AnnouncementChangeValue(input)
     const revision = next.expected_revision + 1
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "announcement_revision_conflict"
@@ -82,31 +165,52 @@ export class AnnouncementEntity {
     const type = next.change.type
     if (!previous)
       return type === "drafted"
-        ? new AnnouncementEntity(AnnouncementEntity.draft(next), null)
+        ? AnnouncementEntity.fromVersion(AnnouncementEntity.draft(next), null)
         : "invalid_announcement_transition"
     const before = commandOf(previous)
     // 理由は版ごとに書くので、取り下げの版に前の版の理由を引き継がない。
-    const { reason: _reason, ...kept } = previous
+    const kept = omitKeys(previous, ["reason"])
     if (type === "withdrawn")
       return sameContent(before, next)
-        ? new AnnouncementEntity(
-            announcementSnapshotSchema.parse({ ...kept, ...next, status: "withdrawn" }),
+        ? AnnouncementEntity.fromVersion(
+            {
+              ...kept,
+              id: next.id,
+              expected_revision: next.expected_revision,
+              title: next.title,
+              body: next.body,
+              audience: next.audience,
+              ends_on: next.ends_on,
+              requires_acknowledgment: next.requires_acknowledgment,
+              change: next.change,
+              ...(next.reason === undefined ? {} : { reason: next.reason }),
+              status: "withdrawn",
+            },
             null,
           )
         : "invalid_announcement_transition"
     if (previous.status === "draft") {
-      if (type === "revised") return new AnnouncementEntity(AnnouncementEntity.draft(next), null)
+      if (type === "revised")
+        return AnnouncementEntity.fromVersion(AnnouncementEntity.draft(next), null)
       if (type !== "published" || !context.recipients?.length)
         return "invalid_announcement_transition"
       if (next.ends_on < context.today) return "announcement_ended"
-      return new AnnouncementEntity(
-        announcementSnapshotSchema.parse({
-          ...next,
+      return AnnouncementEntity.fromVersion(
+        {
+          id: next.id,
+          expected_revision: next.expected_revision,
+          title: next.title,
+          body: next.body,
+          audience: next.audience,
+          ends_on: next.ends_on,
+          requires_acknowledgment: next.requires_acknowledgment,
+          change: next.change,
+          ...(next.reason === undefined ? {} : { reason: next.reason }),
           status: "published",
           published_on: context.today,
           content_revision: revision,
-          recipients: context.recipients,
-        }),
+          recipients: [...context.recipients],
+        },
         "published",
       )
     }
@@ -115,21 +219,37 @@ export class AnnouncementEntity {
     if (next.ends_on < context.today || next.ends_on < (previous.published_on ?? ""))
       return "announcement_ended"
     const rewritten = before.title !== next.title || before.body !== next.body
-    return new AnnouncementEntity(
-      announcementSnapshotSchema.parse({
-        ...next,
+    return AnnouncementEntity.fromVersion(
+      {
+        id: next.id,
+        expected_revision: next.expected_revision,
+        title: next.title,
+        body: next.body,
+        audience: next.audience,
+        ends_on: next.ends_on,
+        requires_acknowledgment: next.requires_acknowledgment,
+        change: next.change,
+        ...(next.reason === undefined ? {} : { reason: next.reason }),
         status: "published",
         published_on: previous.published_on,
         content_revision: rewritten ? revision : previous.content_revision,
         recipients: previous.recipients,
-      }),
+      },
       rewritten ? "amended" : null,
     )
   }
 
-  private static draft(command: AnnouncementCommand): AnnouncementSnapshot {
+  private static draft(command: AnnouncementChangeValue): AnnouncementSnapshot {
     return announcementSnapshotSchema.parse({
-      ...command,
+      id: command.id,
+      expected_revision: command.expected_revision,
+      title: command.title,
+      body: command.body,
+      audience: command.audience,
+      ends_on: command.ends_on,
+      requires_acknowledgment: command.requires_acknowledgment,
+      change: command.change,
+      ...(command.reason === undefined ? {} : { reason: command.reason }),
       status: "draft",
       published_on: null,
       content_revision: null,

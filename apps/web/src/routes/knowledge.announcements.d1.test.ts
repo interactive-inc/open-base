@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
 const root = "knowledge/announcements"
 const manage = ["announcement:read", "announcement:acknowledge", "announcement:write"]
@@ -33,7 +33,7 @@ async function setup() {
         .bind(crypto.randomUUID(), reader.accountId, role),
     ),
   ])
-  const today = resolveCompanyBusinessDate({
+  const today = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.context.env.NOW!,
     timeZone: "Asia/Tokyo",
   }) as string
