@@ -199,3 +199,10 @@ test("Systemのpackage名による参照は製品の識別子として扱わず�
     ),
   ).toHaveLength(1)
 })
+
+test("Companyの公開済みの語彙だけをHTTP合成に許可する", () => {
+  const shared = 'import "@open-base/core/company/kernel/lib/workforce-id"'
+  const internal = 'import "@open-base/core/company/kernel/lib/workforce-id-private"'
+  expect(inspectImports("x.ts", shared, "api", false)).toEqual([])
+  expect(inspectImports("x.ts", internal, "api", false)).toHaveLength(1)
+})

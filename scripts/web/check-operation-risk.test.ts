@@ -15,7 +15,7 @@ const base = (overrides: Partial<OperationRiskInput> = {}): OperationRiskInput =
   featureSlugs: ["example"],
   features: new Map([["example", "medium"]]),
   handlers: new Map(),
-  approvalApplications: ["saveExample"],
+  approvalApplications: ["RecordExample"],
   ...overrides,
 })
 
@@ -80,8 +80,11 @@ describe("操作の危険度の宣言", () => {
     ])
   })
 
-  test("承認を確かめる処理の呼び出しと承認の宣言の不一致を失敗にする", () => {
-    const handlers = new Map([["POST /example/items", "await saveExample(store, command)"]])
+  test.each([
+    "await new RecordExample(store).execute(command)",
+    "const service = new RecordExample(store); await service.execute(command)",
+  ])("承認を確かめる処理の呼び出しと承認の宣言の不一致を失敗にする %s", (body) => {
+    const handlers = new Map([["POST /example/items", body]])
     expect(reasons(base({ handlers }))).toEqual([
       "POST /example/items: Systemの承認を確かめる処理を呼びますが、宣言が承認を求めていません",
     ])
@@ -94,12 +97,22 @@ describe("操作の危険度の宣言", () => {
       reasons(
         base({
           catalog: { ...base().catalog, "POST /example/items": approved },
-          handlers: new Map([["POST /example/items", "await saveOther(store)"]]),
+          handlers: new Map([["POST /example/items", "new RecordExample(store)"]]),
         }),
       ),
     ).toEqual([
       "POST /example/items: 承認を宣言していますが、route は承認を確かめる処理を呼びません",
     ])
+  })
+
+  test("別スコープの同名変数を承認処理と誤認しない", () => {
+    const handlers = new Map([
+      [
+        "POST /example/items",
+        "const service = new RecordExample(store); async function run(service) { await service.execute(command) }",
+      ],
+    ])
+    expect(reasons(base({ handlers }))).toEqual([])
   })
 
   test("人の判断の宣言と route の画面への誘導の不一致を失敗にする", () => {

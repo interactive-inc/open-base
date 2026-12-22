@@ -35,6 +35,7 @@ const LIB_ROOT_DIRECTORIES = new Set([
   "d1",
   "database",
   "http",
+  "object",
   "period",
   "text",
   "validation",
@@ -97,10 +98,10 @@ export function inspectContextRootLibrarySource(
       violations.push({ file, reason: moduleSpecifier.message })
     } else if (
       moduleSpecifier !== null &&
-      (/^@\/contexts\/[^/]+\/[^/]+\/(?:application|configuration|infrastructure|interface)(?:\/|$)/.test(
+      (/^@\/contexts\/[^/]+\/[^/]+\/(?:application|permissions|infrastructure|interface)(?:\/|$)/.test(
         moduleSpecifier,
       ) ||
-        /^@system\/(?:application|configuration|infrastructure|interface)(?:\/|$)/.test(
+        /^@system\/(?:application|permissions|infrastructure|interface)(?:\/|$)/.test(
           moduleSpecifier,
         ) ||
         /^(?:hono|drizzle-orm|xlsx|xlsx-js-style)(?:\/|$)/.test(moduleSpecifier) ||
@@ -334,6 +335,21 @@ export function inspectLibPath(file: string): ContextBoundaryViolation[] {
       ]
 }
 
+/** 他の業務とHTTP合成から参照できるCompanyの語彙と純粋な検証・変換だけを許可する。 */
+const sharedCompanyLibraries = new Set([
+  "@/contexts/company/audit/lib/audit-csv",
+  "@/contexts/company/audit/lib/audit-cursor",
+  "@/contexts/company/employment/lib/employment-status",
+  "@/contexts/company/kernel/lib/company-organization-identity",
+  "@/contexts/company/kernel/lib/opaque-workforce-id",
+  "@/contexts/company/kernel/lib/workforce-id",
+  "@/contexts/company/kernel/lib/workforce-id-validation",
+  "@/contexts/company/organization/lib/company-procedure-workflow",
+  "@/contexts/company/personnel/lib/lifecycle-types",
+  "@/contexts/company/workforce/lib/employee-identity",
+  "@/contexts/company/workforce/lib/iam/company-permission-key",
+])
+
 function canUse(source: string, target: string) {
   if (source === target || target.startsWith("system/") || target === "system") return true
   if (source.startsWith("system/") || source === "system") return false
@@ -393,7 +409,7 @@ export function inspectImports(file: string, text: string, owner: string | null,
           !owner?.startsWith("company") &&
           (layer === "infrastructure" ||
             layer === "application" ||
-            layer === "lib" ||
+            (layer === "lib" && !sharedCompanyLibraries.has(path)) ||
             (layer === "domain" && part === "entities"))
         )
           deny("会社の内部実装への依存: " + ref)
@@ -494,7 +510,9 @@ export function checkContextBoundaries() {
         if (
           !path.startsWith("contexts/") ||
           !owners.includes(owner) ||
-          !["configuration", "lib", "test", ...CONTEXT_LAYERS].includes(layer) ||
+          (!["lib", "test", ...CONTEXT_LAYERS].includes(layer) &&
+            logicalPath !== owner + "/permissions.ts") ||
+          logicalPath.split("/").includes("configuration") ||
           name === "request" ||
           name.endsWith("-compatibility")
         )

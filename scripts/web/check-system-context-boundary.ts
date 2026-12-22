@@ -13,7 +13,7 @@ const systemRoots = owners
   .map((name) => resolve(contextsRoot, name))
 const CONTEXT_FIRST_LAYERS = [
   "application",
-  "configuration",
+  "permissions.ts",
   "domain",
   "infrastructure",
   "interface",
@@ -22,7 +22,7 @@ const CONTEXT_FIRST_LAYERS = [
 const SYSTEM_CAPABILITY_LAYERS = ["application", "infrastructure"] as const
 const PRODUCT_NEUTRAL_SYSTEM_LAYERS = [
   "application",
-  "configuration",
+  "permissions.ts",
   "domain",
   "interface",
   "lib",
@@ -51,7 +51,7 @@ const API_ROOT_MODULE =
   /^@\/(?:api\/(?:context(?:-module\.registry)?|help-assets|index)|configuration|database|iam|navigation|API composition)(?:\/|$)/
 const COMPOSITION_MODULE = /^@\/(?:api\/)?composition(?:\/|$)/
 const CONTEXT_MODULE = new RegExp(
-  `^@\\/contexts\\/(${domains.join("|")})\\/[^/]+\\/(?:application|configuration|domain|infrastructure|interface|lib)(?:\\/|$)`,
+  `^@\\/contexts\\/(${domains.join("|")})\\/[^/]+\\/(?:application|permissions|domain|infrastructure|interface|lib)(?:\\/|$)`,
 )
 export type SystemBoundaryViolation = Readonly<{
   file: string

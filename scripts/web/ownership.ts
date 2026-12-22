@@ -34,6 +34,7 @@ export const httpOwners: Readonly<Record<string, string>> = {
   system: "system",
   company: "company",
   review: "talent/review",
+  journal: "accounting/journal",
   project: "work/project",
   task: "work/task",
   routine: "work/routine",

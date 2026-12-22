@@ -27,17 +27,17 @@ test("評価は台帳の公開操作を使い、従業員の実体と永続化�
 test("同じ分類の別業務と基盤からの逆依存を検出する", () => {
   expect(
     inspectDependencies(
-      "work/task/domain/example.ts",
+      "work/task/domain/values/example.value.ts",
       'import("@/contexts/work/project/domain/project")',
     ),
   ).toHaveLength(1)
   expect(
     inspectDependencies(
-      "system/identity/domain/example.ts",
+      "system/identity/domain/values/example.value.ts",
       'import "@/contexts/company/personnel/application/transfer"',
     ),
   ).toHaveLength(1)
-  expect(inspectDependencies("company/unknown/domain/example.ts", "")).toHaveLength(1)
+  expect(inspectDependencies("company/unknown/domain/values/example.value.ts", "")).toHaveLength(1)
 })
 
 test("共有の定義、版、雇用から上位業務への逆参照を拒否する", () => {
@@ -60,7 +60,7 @@ test("公開操作を呼べるのはドメインの外側で、永続化実装�
   const path = "system/workflow/"
   expect(
     inspectDependencies(
-      path + "domain/example.ts",
+      path + "domain/values/example.value.ts",
       'import "@/contexts/system/authorization/interface/operations/read"',
     ),
   ).toHaveLength(1)
@@ -108,7 +108,7 @@ test("他業務に公開する文の準備処理は実行と逆依存を持た�
 })
 
 test("物理スキーマへの依存は永続化の境界に限る", () => {
-  for (const layer of ["domain", "application"]) {
+  for (const layer of ["domain/values", "application"]) {
     expect(
       inspectDependencies(
         "company/employment/" + layer + "/test.ts",
@@ -131,6 +131,18 @@ test("物理スキーマへの依存は永続化の境界に限る", () => {
 })
 
 test("組織の整合性検査を経由しない台帳書き込みを禁止する", () => {
+  const consumer = "company/employment/application/create-employments.ts"
+  const repository =
+    "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
+  expect(
+    inspectDependencies(
+      consumer,
+      `import type { OpenCompanyRevisionRepository } from "${repository}"`,
+    ),
+  ).toEqual([])
+  expect(
+    inspectDependencies(consumer, `import { OpenCompanyRevisionRepository } from "${repository}"`),
+  ).toHaveLength(1)
   const source =
     'import "@/contexts/company/revision/interface/operations/open-company-revision-repository"'
   expect(
@@ -171,7 +183,7 @@ test("package名で書いた参照もcore内の別名と同じ所有境界で判
       'import type { Employee } from "@open-base/core/company/workforce/domain/entities/employee"',
     ),
   ).toHaveLength(1)
-  for (const layer of ["domain", "application"]) {
+  for (const layer of ["domain/values", "application"]) {
     expect(
       inspectDependencies(
         "company/employment/" + layer + "/test.ts",
@@ -192,6 +204,41 @@ test("package名で書いた参照もcore内の別名と同じ所有境界で判
     ),
   ).toHaveLength(1)
   expect(
-    inspectDependencies("work/task/domain/example.ts", 'import "@open-base/core/lib/errors"'),
+    inspectDependencies(
+      "work/task/domain/values/example.value.ts",
+      'import "@open-base/core/lib/errors"',
+    ),
   ).toEqual([])
+})
+
+test("業務の値と入力を検証ライブラリ別のディレクトリに集めない", () => {
+  for (const folder of ["schemas", "catalogs", "definitions", "policies"]) {
+    expect(
+      inspectDependencies("accounting/budget/domain/" + folder + "/example.ts", ""),
+    ).toHaveLength(1)
+  }
+  expect(
+    inspectDependencies("accounting/budget/domain/values/example.definition.ts", ""),
+  ).toHaveLength(1)
+  expect(inspectDependencies("accounting/budget/domain/values/example.value.ts", "")).toEqual([])
+  expect(inspectDependencies("accounting/budget/application/commands/example.ts", "")).toEqual([])
+})
+
+test("計算ライブラリは同じ業務の台帳や保存処理にも依存しない", () => {
+  const file = "accounting/tax/lib/consumption-tax/example.ts"
+  expect(inspectDependencies(file, 'import "./tax-rate.rule"')).toEqual([])
+  expect(inspectDependencies(file, 'import "../../domain/entities/example.entity"')).toHaveLength(1)
+  expect(
+    inspectDependencies(file, 'import "@open-base/core/accounting/tax/application/example"'),
+  ).toHaveLength(1)
+})
+
+test("公開ライブラリでも所有者間の依存方向を守り、内部の補助処理は公開しない", () => {
+  const company = "company/workforce/domain/values/example.value.ts"
+  const shared = 'import "@open-base/core/company/kernel/lib/workforce-id"'
+  expect(inspectDependencies(company, shared)).toEqual([])
+  expect(inspectDependencies("system/identity/application/example.ts", shared)).toHaveLength(1)
+  expect(
+    inspectDependencies(company, 'import "@open-base/core/company/kernel/lib/internal"'),
+  ).toHaveLength(1)
 })

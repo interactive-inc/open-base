@@ -12,7 +12,7 @@
  * - route が `requireSystemStepUp` を使う handler は、宣言でも常に再認証を求める。route の中で
  *   `verifySystemStepUp` を呼ばない（本文で決まる再認証は宣言の `variants` が共通の入口で強制する）。
  * - 申請番号でSystemの承認を確かめる業務の処理（application で `application_number` を
- *   `authorize` へ渡すもの）を呼ぶ handler だけが承認を宣言する。`requireBrowserDecision` を使う
+ *   `authorize` または `VerifyApprovedSubmission` へ渡すもの）を呼ぶ handler だけが承認を宣言する。`requireBrowserDecision` を使う
  *   handler だけが人の判断を宣言する。
  *
  * 宣言と実際の統制の一致は静的な検査で、実行時の強制の代わりではない。強制は
@@ -20,6 +20,7 @@
  */
 import { globSync, readFileSync } from "node:fs"
 import { basename, resolve } from "node:path"
+import ts from "typescript"
 import { routeFiles, routeUrls } from "./flat-routes"
 import { parseMethodDeclarations } from "./check-route-authorization"
 import {
@@ -29,10 +30,10 @@ import {
 } from "@/api/http/risk/operation-risk.catalog"
 import { routeOperations } from "@/api/route-operations"
 import {
+  type RiskLevel,
   RISK_LEVELS,
   RISK_LEVEL_LABELS,
-  type RiskLevel,
-} from "@open-base/core/system/authorization/domain/definitions/operation-risk.definition"
+} from "@open-base/core/system/authorization/lib/access/operation-risk"
 
 const ROOT = resolve(import.meta.dirname, "../..")
 const ROUTES = resolve(ROOT, "apps/web/src/routes")
@@ -114,9 +115,7 @@ export function inspectOperationRisk(input: OperationRiskInput): OperationRiskVi
       report(operation, "route の中で再認証を確かめず、宣言の variants で共通の入口に任せます")
     if (/\brequireSystemStepUp\b/.test(body) && !requiresStepUp(entry))
       report(operation, "route は再認証を求めますが、宣言が再認証を求めていません")
-    const approves = input.approvalApplications.some((name) =>
-      new RegExp(`\\b${name}\\b`).test(body),
-    )
+    const approves = callsApprovalApplication(body, input.approvalApplications)
     if (write && approves && !declaresApproval(entry))
       report(operation, "Systemの承認を確かめる処理を呼びますが、宣言が承認を求めていません")
     if (declaresApproval(entry) && !approves)
@@ -167,13 +166,71 @@ function readHandlers(): Map<string, string> {
   return handlers
 }
 
+function callsApprovalApplication(body: string, applications: readonly string[]) {
+  if (!applications.some((name) => body.includes(name))) return false
+  const source = ts.createSourceFile("handler.ts", body, ts.ScriptTarget.Latest, true)
+  // 同名の変数を別のブロックや引数で隠す場合も、実際の参照先だけを調べる。
+  const options = { noLib: true, noResolve: true }
+  const host = ts.createCompilerHost(options)
+  host.getSourceFile = (name) => (name === source.fileName ? source : undefined)
+  const checker = ts.createProgram([source.fileName], options, host).getTypeChecker()
+  function isApprovalInstance(target: ts.Expression): boolean {
+    if (ts.isParenthesizedExpression(target)) return isApprovalInstance(target.expression)
+    if (ts.isNewExpression(target))
+      return ts.isIdentifier(target.expression) && applications.includes(target.expression.text)
+    if (!ts.isIdentifier(target)) return false
+    const declaration = checker.getSymbolAtLocation(target)?.valueDeclaration
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer)
+      return false
+    const initializer = declaration.initializer
+    return ts.isNewExpression(initializer) && isApprovalInstance(initializer)
+  }
+  function calls(node: ts.Node): boolean {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "execute"
+    ) {
+      if (isApprovalInstance(node.expression.expression)) return true
+    }
+    return ts.forEachChild(node, calls) === true
+  }
+  return calls(source)
+}
+
 function readApprovalApplications(): string[] {
-  return globSync("*/*/application/**/*.ts", { cwd: CONTEXTS }).flatMap((file) => {
-    if (file.endsWith(".test.ts")) return []
-    const source = readFileSync(resolve(CONTEXTS, file), "utf8")
-    if (!/\bauthorize\(/.test(source) || !/\bapplication_number\b/.test(source)) return []
-    return [...source.matchAll(/^export async function (\w+)/gm)].map((match) => match[1] ?? "")
-  })
+  const sources = new Map<string, string>()
+  for (const file of globSync("*/*/{application,lib}/**/*.ts", { cwd: CONTEXTS })) {
+    if (!file.endsWith(".test.ts"))
+      sources.set(
+        "@open-base/core/" + file.slice(0, -3),
+        readFileSync(resolve(CONTEXTS, file), "utf8"),
+      )
+  }
+  const checksApproval = (source: string) =>
+    /\bapplication_number\b/.test(source) &&
+    (/\bauthorize\(/.test(source) ||
+      (/\bapproval:\s*VerifyApprovedSubmission\b/.test(source) &&
+        /\bthis\.deps\.approval\.execute\(/.test(source)))
+  const applications: string[] = []
+  for (const [file, source] of sources) {
+    if (!file.includes("/application/")) continue
+    const name = source.match(/^export class (\w+)/m)?.[1]
+    if (!name) continue
+    // 仕訳など、保存と一括処理が同じ承認検査を使う場合は、呼び出した共通処理も調べる。
+    const usesApproval = [
+      ...source.matchAll(/import \{([^{}]+)\} from "([^"]+\/lib\/[^"]+)"/g),
+    ].some(
+      ([, names, path]) =>
+        checksApproval(sources.get(path ?? "") ?? "") &&
+        names?.split(",").some((value) => {
+          const fn = value.trim()
+          return /^\w+$/.test(fn) && source.includes(fn + "(")
+        }),
+    )
+    if (checksApproval(source) || usesApproval) applications.push(name)
+  }
+  return applications
 }
 
 export function collectOperationRiskViolations(): OperationRiskViolation[] {
