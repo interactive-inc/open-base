@@ -1,10 +1,10 @@
-import type { Vehicle } from "@open-base/core/asset/vehicle/domain/vehicle-command"
+import type { VehicleChangeValue } from "@open-base/core/asset/vehicle/domain/values/vehicle-change.value"
 
 export const today = "2027-04-10"
 export const vehicleId = "b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1"
 
 /** 登録番号は実在しない架空の値。 */
-export function vehicleOf(patch: Partial<Vehicle> = {}): Vehicle {
+export function vehicleOf(patch: Partial<VehicleChangeValue> = {}): Readonly<VehicleChangeValue> {
   return {
     id: vehicleId,
     expected_revision: 0,

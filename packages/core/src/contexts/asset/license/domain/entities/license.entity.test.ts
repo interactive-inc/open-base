@@ -1,9 +1,10 @@
+import type { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
+import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import { expect, test } from "vitest"
 import { LicenseEntity } from "@open-base/core/asset/license/domain/entities/license.entity"
-import type { LicenseCommand } from "@open-base/core/asset/license/domain/license-command"
 
 const owner = crypto.randomUUID()
-const registered: LicenseCommand = {
+const registered: Readonly<LicenseChangeValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Example Editor",
@@ -17,16 +18,17 @@ const registered: LicenseCommand = {
 }
 const contract = { id: crypto.randomUUID(), revision: 1, counterparty_id: crypto.randomUUID() }
 
-function saved(command: LicenseCommand) {
+function saved(command: Readonly<LicenseChangeValue>) {
   const entity = LicenseEntity.change(null, command, { assigned: 0 })
   if (typeof entity === "string") throw new Error(entity)
-  return entity.snapshot
+  return LicenseRepository.revisionOf(entity)
 }
 
 test("登録は版0の register だけで、担当者と新しい契約の参照を確かめる", () => {
   const entity = LicenseEntity.change(null, { ...registered, contract }, { assigned: 0 })
   expect(entity).toMatchObject({
-    snapshot: { status: "active", seats: 3 },
+    status: "active",
+    seats: 3,
     checksContract: true,
     checksOwner: true,
   })
@@ -45,7 +47,8 @@ test("変更は席数を割当の数より減らせず、変えない契約と�
     "license_seats_below_assigned",
   )
   expect(LicenseEntity.change(previous, { ...amend, seats: 2 }, { assigned: 2 })).toMatchObject({
-    snapshot: { seats: 2, status: "active" },
+    seats: 2,
+    status: "active",
     checksContract: false,
     checksOwner: false,
   })
@@ -76,13 +79,13 @@ test("終了は割当が残らず内容を変えないときだけで、終了�
   const ended = LicenseEntity.change(previous, end, { assigned: 0 })
   if (typeof ended === "string") throw new Error(ended)
   expect(ended).toMatchObject({
-    snapshot: { status: "ended" },
+    status: "ended",
     checksContract: false,
     checksOwner: false,
   })
   expect(
     LicenseEntity.change(
-      ended.snapshot,
+      LicenseRepository.revisionOf(ended),
       { ...registered, expected_revision: 2, action: "amend" },
       { assigned: 0 },
     ),

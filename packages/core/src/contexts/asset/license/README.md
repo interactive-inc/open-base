@@ -17,7 +17,7 @@
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存せず、SystemとCompanyと契約の台帳への依存は合成側（`apps/web/src/api/http/prepare-license-actor.ts`）が持つ。applicationは `LicensePreparation` と `LicenseAssignmentPreparation` で受け取る。
+契約の参照はWebで契約台帳の公開操作に接続し、従業員の在籍はCompanyの公開操作で調べる。
 
 - 担当者と割り当てる従業員は、Companyの `open-company-employee-directory` で今日在籍しているかを読む。読んだ後にCompanyが変われば、主体の準備で作った検査が保存のバッチを取り消す。回収は従業員の在籍を問わない。
 - 参照する契約の版は、契約の台帳の `require-active-contract` で、取引先と版と今日が契約の期間の中にあることを版の追記と同じバッチで確かめる。契約の参照権限が無いか、契約の機能が無効なら403にする。照合するのは登録と、参照する契約を変えるときだけで、契約を解約した後も担当者や席数の変更はできる。

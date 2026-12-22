@@ -1,15 +1,22 @@
+import type { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import type { WriteEffect } from "@open-base/core/lib/database/execution-context"
+import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import { expect, test } from "vitest"
 import {
-  saveLicense,
-  type LicensePreparation,
-} from "@open-base/core/asset/license/application/save-license"
+  RecordLicense,
+  type LicenseReferences,
+} from "@open-base/core/asset/license/application/record-license"
 import type {
   LicenseEntity,
   LicenseSnapshot,
 } from "@open-base/core/asset/license/domain/entities/license.entity"
-import type { LicenseCommand } from "@open-base/core/asset/license/domain/license-command"
 
-const command: LicenseCommand = {
+const command: Readonly<LicenseChangeValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Example Editor",
@@ -22,7 +29,7 @@ const command: LicenseCommand = {
   reason: "Subscribed",
 }
 const stored: LicenseSnapshot = { ...command, status: "active" }
-const check = {} as D1PreparedStatement
+const check = fakeWriteEffect({ name: "check" })
 
 function fake(state: {
   replay?: { snapshot: LicenseSnapshot; revision: number }
@@ -33,23 +40,19 @@ function fake(state: {
   const saved: Array<{ license: LicenseEntity; references: readonly unknown[] }> = []
   const owners: string[] = []
   const context = {
-    licenses: {
+    licenseRepository: repositoryFake(LicenseRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
-      save: async (
-        license: LicenseEntity,
-        _key: string,
-        references: readonly D1PreparedStatement[],
-      ) => {
+      save: async (license: LicenseEntity, _key: string, references: readonly object[]) => {
         saved.push({ license, references })
-        return { id: license.snapshot.id, revision: license.snapshot.expected_revision + 1 }
+        return { id: license.id, revision: license.expectedRevision + 1 }
       },
-    },
+    }),
     assignments: {
       countActive: async (ids: readonly string[]) =>
         new Map(ids.map((id) => [id, state.assigned ?? 0])),
     },
   }
-  const preparation: LicensePreparation = {
+  const preparation: LicenseReferences<WriteEffect> = {
     isActiveEmployee: async (id) => {
       owners.push(id)
       return state.active ?? true
@@ -61,7 +64,12 @@ function fake(state: {
 
 test("登録は担当者の在籍を確かめ、契約の照合を版の追記と同じバッチに並べる", async () => {
   const { context, preparation, saved, owners } = fake({})
-  expect(await saveLicense(context, command, "key", preparation)).toEqual({
+  expect(
+    await new RecordLicense(unitContext, { ...context, ...preparation }).execute({
+      ...command,
+      key: "key",
+    }),
+  ).toEqual({
     id: command.id,
     revision: 1,
   })
@@ -71,22 +79,39 @@ test("登録は担当者の在籍を確かめ、契約の照合を版の追記�
 
 test("在籍していない担当者と、割当より少ない席数は保存しない", async () => {
   const absent = fake({ active: false })
-  expect(await saveLicense(absent.context, command, "key", absent.preparation)).toBe(
-    "license_owner_unavailable",
-  )
+  expect(
+    await new RecordLicense(unitContext, {
+      ...absent.context,
+      ...absent.preparation,
+    }).execute({
+      ...command,
+      key: "key",
+    }),
+  ).toBe("license_owner_unavailable")
   expect(absent.saved).toEqual([])
   const crowded = fake({ latest: stored, assigned: 2 })
   const amend = { ...command, expected_revision: 1, action: "amend" as const, seats: 1 }
-  expect(await saveLicense(crowded.context, amend, "key", crowded.preparation)).toBe(
-    "license_seats_below_assigned",
-  )
+  expect(
+    await new RecordLicense(unitContext, {
+      ...crowded.context,
+      ...crowded.preparation,
+    }).execute({
+      ...amend,
+      key: "key",
+    }),
+  ).toBe("license_seats_below_assigned")
   expect(crowded.saved).toEqual([])
 })
 
 test("同じ契約と担当者のままの変更は、照合をし直さない", async () => {
   const { context, preparation, saved, owners } = fake({ latest: stored, assigned: 1 })
   const amend = { ...command, expected_revision: 1, action: "amend" as const, seats: 5 }
-  expect(await saveLicense(context, amend, "key", preparation)).toEqual({
+  expect(
+    await new RecordLicense(unitContext, { ...context, ...preparation }).execute({
+      ...amend,
+      key: "key",
+    }),
+  ).toEqual({
     id: command.id,
     revision: 2,
   })
@@ -96,12 +121,27 @@ test("同じ契約と担当者のままの変更は、照合をし直さない",
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
   const replayed = fake({ replay: { snapshot: stored, revision: 1 } })
-  expect(await saveLicense(replayed.context, command, "key", replayed.preparation)).toEqual({
+  expect(
+    await new RecordLicense(unitContext, {
+      ...replayed.context,
+      ...replayed.preparation,
+    }).execute({
+      ...command,
+      key: "key",
+    }),
+  ).toEqual({
     id: command.id,
     revision: 1,
   })
   expect(
-    await saveLicense(replayed.context, { ...command, seats: 9 }, "key", replayed.preparation),
+    await new RecordLicense(unitContext, {
+      ...replayed.context,
+      ...replayed.preparation,
+    }).execute({
+      ...command,
+      seats: 9,
+      key: "key",
+    }),
   ).toBe("idempotency_key_reused")
   expect(replayed.saved).toEqual([])
 })

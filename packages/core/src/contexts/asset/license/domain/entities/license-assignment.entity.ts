@@ -1,13 +1,12 @@
-import { z } from "zod"
+import { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
 import {
+  assignmentFieldsSchema,
   isOrderedAssignment,
-  licenseAssignmentCommandSchema,
-  licenseAssignmentFieldsSchema,
-  type LicenseAssignmentCommand,
-} from "@open-base/core/asset/license/domain/license-command"
+} from "@open-base/core/asset/license/lib/license-constraints"
+import { z } from "zod"
 import type { LicenseSnapshot } from "@open-base/core/asset/license/domain/entities/license.entity"
 
-export const licenseAssignmentSnapshotSchema = licenseAssignmentFieldsSchema
+export const licenseAssignmentSnapshotSchema = assignmentFieldsSchema
   .extend({
     /** 割り当てた担当者の従業員。 */
     assigned_by: z.uuid(),
@@ -41,21 +40,52 @@ export type LicenseAssignmentContext = Readonly<{
   employeeId: string
 }>
 
+type Props = Readonly<{
+  id: string
+  expectedRevision: 0 | 1
+  licenseId: string
+  employeeId: string
+  assignedOn: string
+  revokedOn: string | null
+  assignedBy: string
+  revokedBy: string | null
+  reason: string | undefined
+}>
+
 /**
  * 従業員への割当。割り当てるときは契約が有効で、空いた席があり、同じ従業員に回収していない割当が無いことを確かめる。
  * 回収は割り当てた内容を変えずに、回収した日と担当者を足す。
  */
 export class LicenseAssignmentEntity {
-  private constructor(readonly snapshot: Readonly<LicenseAssignmentSnapshot>) {
+  readonly id
+  readonly expectedRevision
+  readonly licenseId
+  readonly employeeId
+  readonly assignedOn
+  readonly revokedOn
+  readonly assignedBy
+  readonly revokedBy
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.licenseId = props.licenseId
+    this.employeeId = props.employeeId
+    this.assignedOn = props.assignedOn
+    this.revokedOn = props.revokedOn
+    this.assignedBy = props.assignedBy
+    this.revokedBy = props.revokedBy
+    this.reason = props.reason
     Object.freeze(this)
   }
 
   static assign(
-    input: LicenseAssignmentCommand,
+    input: LicenseAssignmentChangeValue,
     usage: LicenseSeatUsage,
     context: LicenseAssignmentContext,
   ): LicenseAssignmentEntity | LicenseAssignmentFailure {
-    const next = licenseAssignmentCommandSchema.parse(input)
+    const next = new LicenseAssignmentChangeValue(input)
     if (next.expected_revision !== 0) return "license_assignment_revision_conflict"
     if (next.revoked_on !== null || next.assigned_on > context.today)
       return "invalid_license_assignment"
@@ -63,17 +93,36 @@ export class LicenseAssignmentEntity {
       return "license_unavailable"
     if (usage.held) return "license_already_assigned"
     if (usage.assigned >= usage.license.seats) return "license_seats_exhausted"
-    return new LicenseAssignmentEntity(
-      Object.freeze({ ...next, assigned_by: context.employeeId, revoked_by: null }),
-    )
+    const fields: Readonly<LicenseAssignmentSnapshot> = Object.freeze({
+      id: next.id,
+      expected_revision: next.expected_revision,
+      license_id: next.license_id,
+      employee_id: next.employee_id,
+      assigned_on: next.assigned_on,
+      revoked_on: next.revoked_on,
+      ...(next.reason === undefined ? {} : { reason: next.reason }),
+      assigned_by: context.employeeId,
+      revoked_by: null,
+    })
+    return new LicenseAssignmentEntity({
+      id: fields.id,
+      expectedRevision: fields.expected_revision,
+      licenseId: fields.license_id,
+      employeeId: fields.employee_id,
+      assignedOn: fields.assigned_on,
+      revokedOn: fields.revoked_on,
+      assignedBy: fields.assigned_by,
+      revokedBy: fields.revoked_by,
+      reason: fields.reason,
+    })
   }
 
   static revoke(
     previous: LicenseAssignmentSnapshot | null,
-    input: LicenseAssignmentCommand,
+    input: LicenseAssignmentChangeValue,
     context: LicenseAssignmentContext,
   ): LicenseAssignmentEntity | LicenseAssignmentFailure {
-    const next = licenseAssignmentCommandSchema.parse(input)
+    const next = new LicenseAssignmentChangeValue(input)
     if (!previous || previous.expected_revision + 1 !== next.expected_revision)
       return "license_assignment_revision_conflict"
     if (
@@ -86,12 +135,27 @@ export class LicenseAssignmentEntity {
       next.revoked_on > context.today
     )
       return "invalid_license_assignment"
-    return new LicenseAssignmentEntity(
-      Object.freeze({
-        ...next,
-        assigned_by: previous.assigned_by,
-        revoked_by: context.employeeId,
-      }),
-    )
+    const fields: Readonly<LicenseAssignmentSnapshot> = Object.freeze({
+      id: next.id,
+      expected_revision: next.expected_revision,
+      license_id: next.license_id,
+      employee_id: next.employee_id,
+      assigned_on: next.assigned_on,
+      revoked_on: next.revoked_on,
+      ...(next.reason === undefined ? {} : { reason: next.reason }),
+      assigned_by: previous.assigned_by,
+      revoked_by: context.employeeId,
+    })
+    return new LicenseAssignmentEntity({
+      id: fields.id,
+      expectedRevision: fields.expected_revision,
+      licenseId: fields.license_id,
+      employeeId: fields.employee_id,
+      assignedOn: fields.assigned_on,
+      revokedOn: fields.revoked_on,
+      assignedBy: fields.assigned_by,
+      revokedBy: fields.revoked_by,
+      reason: fields.reason,
+    })
   }
 }

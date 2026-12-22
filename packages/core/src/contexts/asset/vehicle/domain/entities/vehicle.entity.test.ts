@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { VehicleEntity } from "@open-base/core/asset/vehicle/domain/entities/vehicle.entity"
-import { today, vehicleOf } from "@open-base/core/asset/vehicle/domain/vehicle.test-support"
+import { today, vehicleOf } from "@open-base/core/asset/vehicle/test/vehicle.test-support"
 
 const context = { today }
 
@@ -30,7 +30,7 @@ test("二つ目からの版も理由を省け、種類は変えず、手放し�
   const first = vehicleOf()
   const amended = VehicleEntity.change(first, vehicleOf({ expected_revision: 1 }), context)
   expect(amended).toBeInstanceOf(VehicleEntity)
-  expect(amended instanceof VehicleEntity && amended.snapshot.reason).toBeNull()
+  expect(amended instanceof VehicleEntity && amended.reason).toBeNull()
   expect(
     VehicleEntity.change(
       first,

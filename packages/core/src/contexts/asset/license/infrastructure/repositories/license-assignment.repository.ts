@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import {
   licenseAssignmentRevisions as assignments,
@@ -10,13 +11,9 @@ import {
   type LicenseAssignmentSnapshot,
   type LicenseSeatUsage,
 } from "@open-base/core/asset/license/domain/entities/license-assignment.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: assignments, target: "license_assignment" }
 const parse = (row: { snapshot_json: string }) =>
@@ -33,7 +30,21 @@ export type LicenseAssignmentQuery = CatalogQuery &
   Readonly<{ license_id?: string; employee_id?: string; active?: boolean }>
 
 export class LicenseAssignmentRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  static revisionOf(entity: LicenseAssignmentEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.expectedRevision,
+      license_id: entity.licenseId,
+      employee_id: entity.employeeId,
+      assigned_on: entity.assignedOn,
+      revoked_on: entity.revokedOn,
+      assigned_by: entity.assignedBy,
+      revoked_by: entity.revokedBy,
+      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
+    }
+  }
+
+  constructor(private readonly c: Context) {}
 
   /** 契約か従業員で絞る。`active` は回収していない割当だけを返す。 */
   list(query: LicenseAssignmentQuery) {
@@ -43,8 +54,7 @@ export class LicenseAssignmentRepository {
     if (query.employee_id !== undefined)
       conditions.push(sql`json_extract(current.snapshot_json,'$.employee_id')=${query.employee_id}`)
     if (query.active === true) conditions.push(unrevoked("current"))
-    return readCatalogRevisions<LicenseAssignmentSnapshot>(
-      this.c,
+    return this.c.var.revisions.read<LicenseAssignmentSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -56,11 +66,13 @@ export class LicenseAssignmentRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, assignments, {
+    const loaded = await this.c.var.revisions.load(assignments, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -69,26 +81,28 @@ export class LicenseAssignmentRepository {
 
   /** 割り当てる前に、契約の最新版、回収していない割当の数、同じ従業員の割当の有無を一度に読む。 */
   async usage(licenseId: string, employeeId: string): Promise<LicenseSeatUsage> {
-    const { db, guards } = this.c
-    const [license, assigned, held] = await db.batch<Record<string, unknown>>([
+    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT snapshot_json FROM ${licenses} WHERE record_id = ${licenseId}
           ORDER BY revision DESC LIMIT 1`,
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT count(*) AS assigned FROM ${assignments} held
           WHERE json_extract(held.snapshot_json, '$.license_id') = ${licenseId} AND ${unrevoked("held")}`,
       ),
       toD1Statement(
-        db,
+        this.c.env.DB,
         sql`SELECT count(*) AS held FROM ${assignments} held
           WHERE json_extract(held.snapshot_json, '$.license_id') = ${licenseId}
             AND json_extract(held.snapshot_json, '$.employee_id') = ${employeeId} AND ${unrevoked("held")}`,
       ),
-      ...guards,
+      ...this.c.var.revisions.access.guards,
     ])
+    const license = batch2[0]
+    const assigned = batch2[1]
+    const held = batch2[2]
     const row = license?.results[0] as { snapshot_json: string } | undefined
     return {
       license: row ? licenseSnapshotSchema.parse(JSON.parse(row.snapshot_json)) : null,
@@ -101,18 +115,20 @@ export class LicenseAssignmentRepository {
   async countActive(licenseIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
     const unique = [...new Set(licenseIds)]
     if (unique.length === 0) return new Map()
-    const { db, guards } = this.c
-    const [result] = await db.batch<{ license_id: string; assigned: number }>([
-      toD1Statement(
-        db,
-        sql`SELECT json_extract(held.snapshot_json, '$.license_id') AS license_id, count(*) AS assigned
+
+    const result = (
+      await this.c.env.DB.batch<{ license_id: string; assigned: number }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT json_extract(held.snapshot_json, '$.license_id') AS license_id, count(*) AS assigned
           FROM ${assignments} held
           WHERE json_extract(held.snapshot_json, '$.license_id') IN (SELECT value FROM json_each(${JSON.stringify(unique)}))
             AND ${unrevoked("held")}
           GROUP BY 1`,
-      ),
-      ...guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return new Map((result?.results ?? []).map((row) => [row.license_id, Number(row.assigned)]))
   }
 
@@ -121,10 +137,14 @@ export class LicenseAssignmentRepository {
     key: string,
     references: readonly D1PreparedStatement[],
   ) {
-    return saveCatalogRevision(this.c, storage, { command: assignment.snapshot, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: LicenseAssignmentRepository.revisionOf(assignment),
+      key,
+      references,
+    })
   }
   /** 割当を回収の版も含めて全ての版ごと消し、消したことを同じバッチで監査に残す。消した割当の席は空く。 */
-  delete(command: CatalogDeletionCommand) {
-    return deleteCatalogRecord(this.c, storage, command)
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, command)
   }
 }

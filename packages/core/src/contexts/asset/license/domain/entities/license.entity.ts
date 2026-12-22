@@ -1,10 +1,9 @@
+import { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
+import { licenseChange } from "@open-base/core/asset/license/lib/license-constraints"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { z } from "zod"
-import {
-  licenseCommandSchema,
-  type LicenseCommand,
-} from "@open-base/core/asset/license/domain/license-command"
 
-export const licenseSnapshotSchema = licenseCommandSchema.extend({
+export const licenseSnapshotSchema = licenseChange.extend({
   status: z.enum(["active", "ended"]),
 })
 export type LicenseSnapshot = z.infer<typeof licenseSnapshotSchema>
@@ -19,29 +18,68 @@ export type LicenseFailure =
 /** 版を足す時点の割当の状況。合成側が読み、データベースのtriggerも同じ条件で確かめる。 */
 export type LicenseUsage = Readonly<{ assigned: number }>
 
-const sameContract = (left: LicenseCommand["contract"], right: LicenseCommand["contract"]) =>
-  JSON.stringify(left) === JSON.stringify(right)
+const sameContract = (
+  left: LicenseChangeValue["contract"],
+  right: LicenseChangeValue["contract"],
+) => JSON.stringify(left) === JSON.stringify(right)
+
+type Props = Readonly<{
+  id: string
+  expectedRevision: number
+  name: string
+  unit: string
+  seats: number
+  renewsOn: string | null
+  ownerId: string
+  contract: { id: string; revision: number; counterparty_id: string } | null
+  action: "register" | "amend" | "end"
+  status: "active" | "ended"
+  reason: string | undefined
+  checksContract: boolean
+  checksOwner: boolean
+}>
 
 /**
  * ソフトウェアの契約の版。席数は割当の数を下回れず、割当が残る契約は終了できない。終了した契約には版を足さない。
  */
 export class LicenseEntity {
-  private constructor(
-    readonly snapshot: Readonly<LicenseSnapshot>,
-    /** 新しく参照する契約の版を、保存と同じバッチで確かめるか。 */
-    readonly checksContract: boolean,
-    /** 担当者が今日在籍しているかを確かめるか。 */
-    readonly checksOwner: boolean,
-  ) {
+  readonly id
+  readonly expectedRevision
+  readonly name
+  readonly unit
+  readonly seats
+  readonly renewsOn
+  readonly ownerId
+  readonly contract
+  readonly action
+  readonly status
+  readonly reason
+  readonly checksContract
+  readonly checksOwner
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.expectedRevision = props.expectedRevision
+    this.name = props.name
+    this.unit = props.unit
+    this.seats = props.seats
+    this.renewsOn = props.renewsOn
+    this.ownerId = props.ownerId
+    this.contract = props.contract
+    this.action = props.action
+    this.status = props.status
+    this.reason = props.reason
+    this.checksContract = props.checksContract
+    this.checksOwner = props.checksOwner
     Object.freeze(this)
   }
 
   static change(
     previous: LicenseSnapshot | null,
-    input: LicenseCommand,
+    input: LicenseChangeValue,
     usage: LicenseUsage,
   ): LicenseEntity | LicenseFailure {
-    const next = licenseCommandSchema.parse(input)
+    const next = new LicenseChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "license_revision_conflict"
     if (previous?.status === "ended") return "license_ended"
@@ -50,8 +88,8 @@ export class LicenseEntity {
     } else {
       if (previous.id !== next.id || next.action === "register") return "invalid_license_transition"
       if (next.action === "end") {
-        const { action: _a, reason: _r, expected_revision: _e, ...kept } = next
-        const { action: _pa, reason: _pr, expected_revision: _pe, status: _s, ...before } = previous
+        const kept = omitKeys(next, ["action", "reason", "expected_revision"])
+        const before = omitKeys(previous, ["action", "reason", "expected_revision", "status"])
         if (JSON.stringify(kept) !== JSON.stringify(before)) return "invalid_license_transition"
         if (usage.assigned > 0) return "license_assignments_remaining"
       }
@@ -62,10 +100,33 @@ export class LicenseEntity {
       next.contract !== null &&
       (!previous || !sameContract(previous.contract, next.contract))
     const checksOwner = next.action !== "end" && previous?.owner_id !== next.owner_id
-    return new LicenseEntity(
-      Object.freeze({ ...next, status: next.action === "end" ? "ended" : "active" }),
+    const fields: Readonly<LicenseSnapshot> = Object.freeze({
+      id: next.id,
+      expected_revision: next.expected_revision,
+      name: next.name,
+      unit: next.unit,
+      seats: next.seats,
+      renews_on: next.renews_on,
+      owner_id: next.owner_id,
+      contract: next.contract,
+      action: next.action,
+      ...(next.reason === undefined ? {} : { reason: next.reason }),
+      status: next.action === "end" ? "ended" : "active",
+    })
+    return new LicenseEntity({
+      id: fields.id,
+      expectedRevision: fields.expected_revision,
+      name: fields.name,
+      unit: fields.unit,
+      seats: fields.seats,
+      renewsOn: fields.renews_on,
+      ownerId: fields.owner_id,
+      contract: fields.contract,
+      action: fields.action,
+      status: fields.status,
+      reason: fields.reason,
       checksContract,
       checksOwner,
-    )
+    })
   }
 }

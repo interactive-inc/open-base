@@ -1,17 +1,15 @@
+import { licenseContract } from "@/api/http/license-contract"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareLicenseActor } from "@/api/http/prepare-license-actor"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { licenseCommandSchema } from "@open-base/core/asset/license/domain/license-command"
-import { saveLicense } from "@open-base/core/asset/license/application/save-license"
+import { licenseInputSchema } from "@open-base/core/asset/license/interface/license-input"
+import { RecordLicense } from "@open-base/core/asset/license/application/record-license"
 import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 在籍とソフトウェアの契約の参照権限を検査し、読んだ版を監査に残す
 export const GET = factory.createHandlers(
@@ -23,10 +21,15 @@ export const GET = factory.createHandlers(
       .refine((query) => !query.history || query.renews_by === undefined),
   ),
   async (c) => {
-    const actor = await prepareLicenseActor(c, "license:read")
+    const actor = await c.var.requireEmployedActor("license:read")
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const rows = await new LicenseRepository(actor).list(query)
-    const assigned = await new LicenseAssignmentRepository(actor).countActive(
+    const licenseRepository = new LicenseRepository(context)
+    const rows = await licenseRepository.list(query)
+    const licenseAssignmentRepository = new LicenseAssignmentRepository(context)
+    const assigned = await licenseAssignmentRepository.countActive(
       query.history ? [] : rows.map((row) => row.id),
     )
     /** 割当の数は今の数なので、過去の版には付けない。 */
@@ -44,21 +47,24 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍とソフトウェアの契約の変更権限を検査し、担当者の在籍と、参照する契約の版を契約の参照権限で同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", licenseCommandSchema),
+  zValidator("json", licenseInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareLicenseActor(c, "license:write")
-    const result = await saveLicense(
-      {
-        licenses: new LicenseRepository(actor),
-        assignments: new LicenseAssignmentRepository(actor),
-      },
-      command,
-      key.data,
-      actor.license,
-    )
+    const actor = await c.var.requireEmployedActor("license:write", "license:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
+    const licenseRepository = new LicenseRepository(context)
+    const assignments = new LicenseAssignmentRepository(context)
+    const recordLicense = new RecordLicense(context, {
+      licenseRepository,
+      assignments,
+      contract: (reference) => licenseContract(c, actor, today, reference),
+      isActiveEmployee: async (id) => (await c.var.employees.activeOn([id], today)).has(id),
+    })
+    const result = await recordLicense.execute({ ...command, key: key.data })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

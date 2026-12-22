@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapplicationとrepositoryを組み立てて使う。削除の `application/delete-vehicle` は `VehicleDeletionPreparation` で、運転の記録が車両を指していないことを確かめる文を受け取る。
+HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapplicationとrepositoryを組み立てて使う。削除の `application/delete-vehicle` は `Deps` で、運転の記録が車両を指していないことを確かめる文を受け取る。
 
 ## 記録
 

@@ -1,17 +1,19 @@
+import type { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import { expect, test } from "vitest"
 import {
-  saveLicenseAssignment,
-  type LicenseAssignmentPreparation,
-} from "@open-base/core/asset/license/application/save-license-assignment"
+  RecordLicenseAssignment,
+  type LicenseAssignmentReferences,
+} from "@open-base/core/asset/license/application/record-license-assignment"
 import type {
   LicenseAssignmentEntity,
   LicenseAssignmentSnapshot,
   LicenseSeatUsage,
 } from "@open-base/core/asset/license/domain/entities/license-assignment.entity"
-import type { LicenseAssignmentCommand } from "@open-base/core/asset/license/domain/license-command"
 
 const licenseId = crypto.randomUUID()
-const command: LicenseAssignmentCommand = {
+const command: Readonly<LicenseAssignmentChangeValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   license_id: licenseId,
@@ -53,10 +55,10 @@ function fake(state: {
     usage: async () => state.usage ?? usage,
     save: async (assignment: LicenseAssignmentEntity) => {
       saved.push(assignment)
-      return { id: assignment.snapshot.id, revision: assignment.snapshot.expected_revision + 1 }
+      return { id: assignment.id, revision: assignment.expectedRevision + 1 }
     },
   }
-  const preparation: LicenseAssignmentPreparation = {
+  const preparation: LicenseAssignmentReferences = {
     today: "2027-01-10",
     employeeId: actor,
     isActiveEmployee: async (id) => {
@@ -69,45 +71,88 @@ function fake(state: {
 
 test("割り当てるときは席の空きと従業員の在籍を確かめる", async () => {
   const ok = fake({})
-  expect(await saveLicenseAssignment(ok.store, command, "key", ok.preparation)).toEqual({
+  expect(
+    await new RecordLicenseAssignment(unitContext, {
+      licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, ok.store),
+      ...ok.preparation,
+    }).execute({ ...command, key: "key" }),
+  ).toEqual({
     id: command.id,
     revision: 1,
   })
   expect(ok.checked).toEqual([command.employee_id])
   const full = fake({ usage: { ...usage, assigned: 1 } })
-  expect(await saveLicenseAssignment(full.store, command, "key", full.preparation)).toBe(
-    "license_seats_exhausted",
-  )
+  expect(
+    await new RecordLicenseAssignment(unitContext, {
+      licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, full.store),
+      ...full.preparation,
+    }).execute({ ...command, key: "key" }),
+  ).toBe("license_seats_exhausted")
   expect(full.checked).toEqual([])
   const absent = fake({ active: false })
-  expect(await saveLicenseAssignment(absent.store, command, "key", absent.preparation)).toBe(
-    "license_assignee_unavailable",
-  )
+  expect(
+    await new RecordLicenseAssignment(unitContext, {
+      licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, absent.store),
+      ...absent.preparation,
+    }).execute({ ...command, key: "key" }),
+  ).toBe("license_assignee_unavailable")
   expect(absent.saved).toEqual([])
 })
 
 test("回収は在籍を問わず、割り当てた担当者を残して回収した担当者を足す", async () => {
   const { store, preparation, saved, checked } = fake({ latest: assigned, active: false })
   const revoke = { ...command, expected_revision: 1 as const, revoked_on: "2027-01-10" }
-  expect(await saveLicenseAssignment(store, revoke, "key", preparation)).toEqual({
+  expect(
+    await new RecordLicenseAssignment(unitContext, {
+      licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, store),
+      ...preparation,
+    }).execute({
+      ...revoke,
+      key: "key",
+    }),
+  ).toEqual({
     id: command.id,
     revision: 2,
   })
   expect(checked).toEqual([])
-  expect(saved[0]?.snapshot).toMatchObject({ assigned_by: actor, revoked_by: actor })
-  expect(await saveLicenseAssignment(fake({}).store, revoke, "key", preparation)).toBe(
-    "license_assignment_revision_conflict",
-  )
+  expect(LicenseAssignmentRepository.revisionOf(saved[0]!)).toMatchObject({
+    assigned_by: actor,
+    revoked_by: actor,
+  })
+  expect(
+    await new RecordLicenseAssignment(unitContext, {
+      licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, fake({}).store),
+      ...preparation,
+    }).execute({
+      ...revoke,
+      key: "key",
+    }),
+  ).toBe("license_assignment_revision_conflict")
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
   const { store, preparation, saved } = fake({ replay: { snapshot: assigned, revision: 1 } })
-  expect(await saveLicenseAssignment(store, command, "key", preparation)).toEqual({
+  expect(
+    await new RecordLicenseAssignment(unitContext, {
+      licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, store),
+      ...preparation,
+    }).execute({
+      ...command,
+      key: "key",
+    }),
+  ).toEqual({
     id: command.id,
     revision: 1,
   })
   expect(
-    await saveLicenseAssignment(store, { ...command, reason: "Other" }, "key", preparation),
+    await new RecordLicenseAssignment(unitContext, {
+      licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, store),
+      ...preparation,
+    }).execute({
+      ...command,
+      reason: "Other",
+      key: "key",
+    }),
   ).toBe("idempotency_key_reused")
   expect(saved).toEqual([])
 })

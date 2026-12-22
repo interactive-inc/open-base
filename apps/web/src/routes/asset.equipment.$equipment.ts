@@ -1,14 +1,13 @@
+import { FacilityGuards } from "@/api/http/facility-guards"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareAssetActor } from "@/api/http/prepare-asset-actor"
-import { deleteAsset } from "@open-base/core/asset/equipment/application/delete-asset"
+import { DeleteAsset } from "@open-base/core/asset/equipment/application/delete-asset"
 import { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ equipment: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,14 +19,18 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareAssetActor(c, "equipment:write")
+    const actor = await c.var.requireEmployedActor("equipment:write", "equipment:read")
+
+    const facilities = new FacilityGuards(c, actor.now)
+    const context = withRevisionAccess(c, actor)
     const { equipment: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteAsset(
-      new AssetRepository(actor),
-      { id, expected_revision },
-      actor.unreferenced,
-    )
+    const assetRepository = new AssetRepository(context)
+    const deleteAsset = new DeleteAsset(context, {
+      assetRepository,
+      unreferenced: facilities.unreferenced,
+    })
+    const result = await deleteAsset.execute({ id, expected_revision })
     if (result === "asset_unavailable") throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)

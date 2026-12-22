@@ -1,15 +1,21 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 import { expect, test } from "vitest"
-import { deleteAsset } from "@open-base/core/asset/equipment/application/delete-asset"
+import { DeleteAsset } from "@open-base/core/asset/equipment/application/delete-asset"
 
-type Result = Awaited<ReturnType<Parameters<typeof deleteAsset>[0]["delete"]>>
-const unreferenced = {} as D1PreparedStatement
+type Result = Awaited<ReturnType<AssetRepository["delete"]>>
+const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 
 function fake(result: Result) {
   const calls: unknown[] = []
   return {
     calls,
     repository: {
-      delete: async (command: unknown, references: readonly D1PreparedStatement[]) => {
+      delete: async (command: unknown, references: readonly object[]) => {
         calls.push({ command, references })
         return result
       },
@@ -23,10 +29,13 @@ test("備品か施設を、予約の参照が無いことを同じバッチで�
   const deleted = fake({ id: command.id, deleted_revisions: 3 })
   const asked: string[] = []
   expect(
-    await deleteAsset(deleted.repository, command, (id) => {
-      asked.push(id)
-      return [unreferenced]
-    }),
+    await new DeleteAsset(unitContext, {
+      assetRepository: repositoryFake(AssetRepository, deleted.repository),
+      unreferenced: (id) => {
+        asked.push(id)
+        return [unreferenced]
+      },
+    }).execute(command),
   ).toEqual({ id: command.id, deleted_revisions: 3 })
   expect(asked).toEqual([command.id])
   expect(deleted.calls).toEqual([{ command, references: [unreferenced] }])
@@ -40,5 +49,10 @@ test("無い記録、古い版、予約が指す施設を符号で分けて断�
     ["catalog_record_referenced", "asset_referenced"],
     ["reference_unavailable", "asset_referenced"],
   ] as const)
-    expect(await deleteAsset(fake(result).repository, command, none)).toBe(code)
+    expect(
+      await new DeleteAsset(unitContext, {
+        assetRepository: repositoryFake(AssetRepository, fake(result).repository),
+        unreferenced: none,
+      }).execute(command),
+    ).toBe(code)
 })

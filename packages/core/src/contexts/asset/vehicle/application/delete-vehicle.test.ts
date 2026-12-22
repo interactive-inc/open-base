@@ -1,20 +1,26 @@
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
 import { expect, test } from "vitest"
-import { deleteVehicle } from "@open-base/core/asset/vehicle/application/delete-vehicle"
+import { DeleteVehicle } from "@open-base/core/asset/vehicle/application/delete-vehicle"
 
-type Result = Awaited<ReturnType<Parameters<typeof deleteVehicle>[0]["vehicles"]["delete"]>>
-const unreferenced = {} as D1PreparedStatement
+type Result = Awaited<ReturnType<VehicleRepository["delete"]>>
+const unreferenced = fakeWriteEffect({ name: "unreferenced" })
 
 function fake(result: Result) {
   const calls: unknown[] = []
   return {
     calls,
     context: {
-      vehicles: {
-        delete: async (command: unknown, references: readonly D1PreparedStatement[]) => {
+      vehicleRepository: repositoryFake(VehicleRepository, {
+        delete: async (command: unknown, references: readonly object[]) => {
           calls.push({ command, references })
           return result
         },
-      },
+      }),
     },
   }
 }
@@ -24,7 +30,9 @@ const preparation = { unreferenced: () => [unreferenced] }
 
 test("運転の記録の参照が無いことを同じバッチで確かめて車両を消す", async () => {
   const deleted = fake({ id: command.id, deleted_revisions: 2 })
-  expect(await deleteVehicle(deleted.context, command, preparation)).toEqual({
+  expect(
+    await new DeleteVehicle(unitContext, { ...deleted.context, ...preparation }).execute(command),
+  ).toEqual({
     id: command.id,
     deleted_revisions: 2,
   })
@@ -37,5 +45,9 @@ test("無い車両、古い版、運転の記録が指す車両を符号で分�
     ["catalog_revision_conflict", "vehicle_revision_conflict"],
     ["reference_unavailable", "vehicle_referenced"],
   ] as const)
-    expect(await deleteVehicle(fake(result).context, command, preparation)).toBe(code)
+    expect(
+      await new DeleteVehicle(unitContext, { ...fake(result).context, ...preparation }).execute(
+        command,
+      ),
+    ).toBe(code)
 })

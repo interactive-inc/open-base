@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareLicenseActor } from "@/api/http/prepare-license-actor"
-import { deleteLicense } from "@open-base/core/asset/license/application/delete-license"
+import { DeleteLicense } from "@open-base/core/asset/license/application/delete-license"
 import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ license: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,10 +18,20 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareLicenseActor(c, "license:write")
+    const actor = await c.var.requireEmployedActor("license:write", "license:read")
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
     const { license: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteLicense(new LicenseRepository(actor), { id, expected_revision })
+    const licenseRepository = new LicenseRepository(context)
+    const deleteLicense = new DeleteLicense(context, {
+      licenseRepository,
+    })
+    const result = await deleteLicense.execute({
+      id,
+      expected_revision,
+    })
     if (result === "license_unavailable") throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)

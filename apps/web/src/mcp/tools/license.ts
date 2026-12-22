@@ -3,9 +3,9 @@ import { z } from "zod"
 import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import {
-  licenseAssignmentCommandSchema,
-  licenseCommandSchema,
-} from "@open-base/core/asset/license/domain/license-command"
+  licenseInputSchema,
+  licenseAssignmentInputSchema,
+} from "@open-base/core/asset/license/interface/license-input"
 
 /** ソフトウェアの契約と割当。外部のサービスのアカウントは作らず止めない。 */
 export function registerLicenseTools(server: McpServer) {
@@ -26,7 +26,7 @@ export function registerLicenseTools(server: McpServer) {
   server.tool(
     "license_save",
     "Register, amend or end a software subscription only with explicit user intent. Expected revision 0 registers it. The owner must be an active employee. A referenced contract must be active today with the given counterparty. Seats cannot go below the seats currently assigned, and a subscription can only be ended after every assignment is revoked. Ending is final; to remove a subscription entirely use license_delete. The reason is optional. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: licenseCommandSchema },
+    { idempotency_key: z.uuid(), record: licenseInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -56,7 +56,7 @@ export function registerLicenseTools(server: McpServer) {
   server.tool(
     "license_assignment_save",
     "Assign a seat of an active subscription to an active employee, or revoke an assignment, only with explicit user intent. Expected revision 0 assigns, with an assignment date not after today; expected revision 1 revokes with the revocation date, keeping the assignment unchanged. To remove a mistaken assignment entirely use license_assignment_delete. The reason is optional. Assignments beyond the seats or a second unrevoked assignment for the same employee are rejected. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: licenseAssignmentCommandSchema },
+    { idempotency_key: z.uuid(), record: licenseAssignmentInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
