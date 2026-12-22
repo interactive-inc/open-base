@@ -1,6 +1,6 @@
-import { personnelActionKindSchema } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
-import { personnelActionSummarySchema } from "@open-base/core/company/personnel/domain/definitions/personnel-action-summary.definition"
-import { nextCalendarDate } from "@open-base/core/company/kernel/domain/definitions/next-calendar-date.definition"
+import { personnelActionKindSchema } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { personnelActionSummarySchema } from "@open-base/core/company/personnel/lib/personnel-action-summary"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 
@@ -28,7 +28,28 @@ export type CompanyEmploymentEffect = Readonly<{
 
 /** 記録時点・発効日・訂正元を区別した、追記済み人事発令。 */
 export class CompanyPersonnelEventEntity {
-  private constructor(readonly props: Props) {
+  readonly sequence
+  readonly id
+  readonly employeeId
+  readonly kind
+  readonly eventOn
+  readonly recordedAt
+  readonly fingerprint
+  readonly correctsActionId
+  readonly correctedByActionId
+  readonly summary
+
+  private constructor(props: Props) {
+    this.sequence = props.sequence
+    this.id = props.id
+    this.employeeId = props.employeeId
+    this.kind = props.kind
+    this.eventOn = props.eventOn
+    this.recordedAt = props.recordedAt
+    this.fingerprint = props.fingerprint
+    this.correctsActionId = props.correctsActionId
+    this.correctedByActionId = props.correctedByActionId
+    this.summary = props.summary
     Object.freeze(this)
   }
 
@@ -57,7 +78,7 @@ export class CompanyPersonnelEventEntity {
   }
 
   employmentEffect(): CompanyEmploymentEffect | null | CompanyValidationError {
-    const summary = this.props.summary
+    const summary = this.summary
     const kind = summary.kind === "corrected" ? summary.replacementKind : summary.kind
     if (kind !== "hire" && kind !== "rehire" && kind !== "retired") return null
     const eventOn = summary.kind === "corrected" ? summary.replacementEventOn : summary.eventOn
@@ -67,7 +88,8 @@ export class CompanyPersonnelEventEntity {
         "personnel_action_invalid_transition",
       )
     if (kind !== "retired") return { kind, eventOn, effectiveOn: eventOn }
-    const effectiveOn = nextCalendarDate(eventOn)
+    const eventDate = CalendarDateValue.create(eventOn)
+    const effectiveOn = eventDate instanceof Error ? eventDate : eventDate.next()
     if (effectiveOn instanceof Error)
       return new CompanyValidationError(
         "退職日の翌日を解決できません",

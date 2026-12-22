@@ -1,10 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PersonnelAnnotationEntity } from "@open-base/core/company/personnel/domain/entities/personnel-annotation.entity"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import { personnelAnnotations } from "@open-base/core/database/schema/company/personnel/personnel-annotation"
 import { and, count, desc, eq, sql } from "drizzle-orm"
 import type { SQL } from "drizzle-orm"
-
-type Context = CompanyContext
 
 export class PersonnelAnnotationRepository {
   constructor(private readonly c: Context) {

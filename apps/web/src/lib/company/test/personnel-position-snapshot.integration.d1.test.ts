@@ -1,14 +1,14 @@
-import { DirectPersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
-import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { fingerprintPersonnelAction } from "@open-base/core/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
+import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
+import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@/lib/company/test/company-grade-assignment.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { resolvePersonnelActionInput } from "@/lib/company/operations/resolve-personnel-action-input"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("旧役職台帳の撤去後も確認した会社版と発効日の役職を解決し、改名後の再送で変えない", async () => {
   const f = await createCompanyGradeAssignmentTestContext()
@@ -30,7 +30,7 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
           id: "position:coordinator",
           revision: index + 1,
           state: "active",
-          effectiveFrom: restoreCalendarDate(effectiveFrom),
+          effectiveFrom: CalendarDateValue.restore(effectiveFrom),
           effectiveTo: null,
           attributes: { code: "COORDINATOR", officialName: name, jobId: null },
         },
@@ -92,7 +92,7 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
         id: "position:distinct",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2030-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2030-01-01"),
         effectiveTo: null,
         attributes: { code: "DISTINCT", officialName: "Lead Coordinator", jobId: null },
       },
@@ -110,13 +110,23 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
   if (second instanceof Error) throw second
   expect(first).toMatchObject({ positionTitle: "Lead Coordinator" })
   expect(second).toMatchObject({ positionTitle: "Lead Coordinator" })
-  expect(await fingerprintPersonnelAction(f.people[0]!.employeeId, first, latest + 1)).not.toBe(
-    await fingerprintPersonnelAction(f.people[0]!.employeeId, second, latest + 1),
+  expect(
+    await new FingerprintPersonnelActionService().fingerprint(
+      f.people[0]!.employeeId,
+      first,
+      latest + 1,
+    ),
+  ).not.toBe(
+    await new FingerprintPersonnelActionService().fingerprint(
+      f.people[0]!.employeeId,
+      second,
+      latest + 1,
+    ),
   )
   if (first.kind !== "position_changed" || first.positionReference === undefined)
     throw new Error("Position reference missing")
   const employeeId = f.people[0]!.employeeId
-  const revisions = await new EmployeeLifecycleAdapter(f.context).loadRevisions(employeeId)
+  const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(employeeId)
   if (revisions instanceof Error) throw revisions
   const command = {
     session: {
@@ -125,13 +135,13 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
       hasPermission: () => true,
     },
     employeeId,
-    input: first,
+    ...first,
     idempotencyKey: "position:confirmed-execution",
     expectedCompanyRevision: latest + 1,
     expectedEmployeeRevision: revisions.employeeRevision,
     expectedOrganizationRevision: revisions.organizationRevision,
   }
-  const adapter = new DirectPersonnelActionAdapter(f.context)
+  const applyAction = createDirectPersonnelAction(f.context, [])
   const before = await f.persisted()
   for (const changed of [
     { ...first, positionTitle: "Forged name" },
@@ -141,15 +151,15 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
     { ...first, positionReference: { ...first.positionReference, organizationRevision: latest } },
     { ...first, positionReference: { ...first.positionReference, effectiveOn: "2030-06-01" } },
   ]) {
-    expect(await adapter.apply({ ...command, input: changed })).toMatchObject({
+    expect(await applyAction.execute({ ...command, ...changed })).toMatchObject({
       code: "invalid_change",
     })
     expect(await f.persisted()).toEqual(before)
   }
-  const applied = await adapter.apply(command)
+  const applied = await applyAction.execute(command)
   if (applied instanceof Error) throw applied
   expect(applied.replayed).toBe(false)
-  expect(await adapter.apply(command)).toMatchObject({ replayed: true })
+  expect(await applyAction.execute(command)).toMatchObject({ replayed: true })
   const audit = await f.database
     .prepare(
       "SELECT metadata_json FROM system_audit_events WHERE json_extract(metadata_json, '$.positionReference.resourceId') = ? AND action = 'employee.lifecycle.applied'",

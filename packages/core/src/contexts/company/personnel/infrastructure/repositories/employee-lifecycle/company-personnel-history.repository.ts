@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { personnelActions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
@@ -33,7 +34,6 @@ const sourceSchema = z
     (source) => (source.source_type === "application") === (source.source_application_id !== null),
   )
 
-type Context = { env: { DB: D1Database } }
 type Query = {
   employeeId: string | null
   id: string | null
@@ -120,7 +120,19 @@ export class CompanyPersonnelHistoryRepository {
         })
         if (event instanceof Error) throw event
         const source = sourceSchema.parse(row)
-        data.push({ ...event.props, ...source })
+        data.push({
+          sequence: event.sequence,
+          id: event.id,
+          employeeId: event.employeeId,
+          kind: event.kind,
+          eventOn: event.eventOn,
+          recordedAt: event.recordedAt,
+          fingerprint: event.fingerprint,
+          correctsActionId: event.correctsActionId,
+          correctedByActionId: event.correctedByActionId,
+          summary: event.summary,
+          ...source,
+        })
       }
       const last = data.at(-1)
       const nextCursor =

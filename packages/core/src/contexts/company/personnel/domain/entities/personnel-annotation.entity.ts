@@ -13,22 +13,41 @@ const personnelAnnotationPropsSchema = z.object({
 
 export type PersonnelAnnotationProps = z.infer<typeof personnelAnnotationPropsSchema>
 
+type Props = Readonly<{
+  id: string
+  employeeId: string
+  kind: string
+  effectiveDate: string
+  fromDepartmentCode: string | null
+  toDepartmentCode: string | null
+  note: string | null
+  createdAt: string
+}>
+
 /** 旧人事注記の原記録。文字列を補正せず、確定した発令へ読み替えない。 */
 export class PersonnelAnnotationEntity {
-  private static parse(props: unknown): PersonnelAnnotationProps {
-    const parsed = personnelAnnotationPropsSchema.parse(props)
-    return parsed
-  }
+  readonly id
+  readonly employeeId
+  readonly kind
+  readonly effectiveDate
+  readonly fromDepartmentCode
+  readonly toDepartmentCode
+  readonly note
+  readonly createdAt
 
-  private constructor(private readonly props: PersonnelAnnotationProps) {
+  private constructor(props: Props) {
+    this.id = props.id
+    this.employeeId = props.employeeId
+    this.kind = props.kind
+    this.effectiveDate = props.effectiveDate
+    this.fromDepartmentCode = props.fromDepartmentCode
+    this.toDepartmentCode = props.toDepartmentCode
+    this.note = props.note
+    this.createdAt = props.createdAt
     Object.freeze(this)
   }
 
   static restore(props: unknown): PersonnelAnnotationEntity {
-    return new PersonnelAnnotationEntity(PersonnelAnnotationEntity.parse(props))
-  }
-
-  toProps(): PersonnelAnnotationProps {
-    return this.props
+    return new PersonnelAnnotationEntity(personnelAnnotationPropsSchema.parse(props))
   }
 }

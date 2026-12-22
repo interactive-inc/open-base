@@ -1,15 +1,19 @@
+import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@/lib/company/test/company-grade-assignment.test-support"
-import { DirectPersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
-import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 async function fixture() {
   const f = await createCompanyGradeAssignmentTestContext()
   const employeeId = f.people[0]!.employeeId
-  const context = { ...f.context, env: { ...f.context.env, NOW: "2030-06-01T00:00:00Z" } }
-  const revisions = await new EmployeeLifecycleAdapter(context).loadRevisions(employeeId)
+  const context = {
+    ...f.context,
+    env: f.context.env,
+    var: { ...f.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
+  }
+  const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
   if (revisions instanceof Error) throw revisions
   const command = {
     session: {
@@ -22,13 +26,11 @@ async function fixture() {
     expectedEmployeeRevision: revisions.employeeRevision,
     expectedOrganizationRevision: revisions.organizationRevision,
     expectedCompanyRevision: await f.companyRevision(),
-    input: {
-      kind: "retired" as const,
-      employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
-    },
+    kind: "retired" as const,
+    employeeCode: "EMPLOYEE-001",
+    retirementOn: CalendarDateValue.restore("2030-06-30"),
   }
-  return { ...f, command, adapter: new DirectPersonnelActionAdapter(context) }
+  return { ...f, command, applyAction: createDirectPersonnelAction(context, []) }
 }
 
 test("確認済み会社版の変更で人事発令全体を拒否し、同じ確認条件の再送だけを許可する", async () => {
@@ -36,24 +38,27 @@ test("確認済み会社版の変更で人事発令全体を拒否し、同じ�
   const before = await f.persisted()
   for (const revision of [-1, 0.5, f.command.expectedCompanyRevision - 1]) {
     expect(
-      await f.adapter.apply({ ...f.command, expectedCompanyRevision: revision }),
+      await f.applyAction.execute({ ...f.command, expectedCompanyRevision: revision }),
     ).toBeInstanceOf(Error)
     expect(await f.persisted()).toEqual(before)
   }
-  const applied = await f.adapter.apply(f.command)
+  const applied = await f.applyAction.execute(f.command)
   if (applied instanceof Error) throw applied
   expect(applied.replayed).toBe(false)
   const after = await f.persisted()
-  expect(await f.adapter.apply(f.command)).toMatchObject({
+  expect(await f.applyAction.execute(f.command)).toMatchObject({
     replayed: true,
     action: { id: applied.action.id },
   })
   expect(
-    await f.adapter.apply({ ...f.command, expectedCompanyRevision: await f.companyRevision() }),
+    await f.applyAction.execute({
+      ...f.command,
+      expectedCompanyRevision: await f.companyRevision(),
+    }),
   ).toMatchObject({ code: "idempotency_conflict" })
-  expect(await f.adapter.apply({ ...f.command, expectedCompanyRevision: undefined })).toMatchObject(
-    { code: "idempotency_conflict" },
-  )
+  expect(
+    await f.applyAction.execute({ ...f.command, expectedCompanyRevision: undefined }),
+  ).toMatchObject({ code: "idempotency_conflict" })
   expect(await f.persisted()).toEqual(after)
   const audit = await f.database
     .prepare(
@@ -118,7 +123,7 @@ test("保存準備後の会社版変更でも発令・雇用・等級・監査�
     return originalBatch(statements)
   }
   try {
-    expect(await f.adapter.apply(f.command)).toMatchObject({ code: "personnel_action_stale" })
+    expect(await f.applyAction.execute(f.command)).toMatchObject({ code: "personnel_action_stale" })
     expect(injected).toBe(true)
     if (beforeCommit === undefined) throw new Error("Concurrent write was not injected")
     expect(await persistedWithAudit()).toEqual(beforeCommit)

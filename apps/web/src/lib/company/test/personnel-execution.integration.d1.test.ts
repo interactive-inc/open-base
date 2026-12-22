@@ -1,19 +1,22 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { describe, expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/revalidate-personnel-action-execution.adapter"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
-import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/definitions/personnel-action-request-record.definition"
-import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/definitions/company-personnel-session.definition"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
+import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
+import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { createSystemDecisionTask } from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+
+const decisionTaskService = new DecisionTaskService()
 
 async function createFixture(delegated = false) {
   const c = await createGovernanceTaskTestContext()
@@ -69,7 +72,7 @@ async function createFixture(delegated = false) {
       scope: null,
     },
   }))
-  const policy = createCompanyProcedureDecisionPolicy({
+  const policy = CompanyProcedureDecisionValue.create({
     approverRoles: [],
     workflow: { version: 1, steps },
   })
@@ -81,13 +84,13 @@ async function createFixture(delegated = false) {
     category: "company",
     description: null,
     inputSchema: { fields: [] },
-    decisionPolicy: policy,
+    decisionPolicy: { ...policy },
     completionOperationKey: "company.personnel-action.apply",
     createdByAccountId: c.creator.accountId,
     createdAt: c.at,
   })
   if (definition instanceof Error) throw definition
-  const published = await new SystemProcedureRepository(c.context).publish(definition, 0)
+  const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
   if (published !== true) throw published
   const action: PersonnelActionRequestRecord["action"] = {
     kind: "leave_started",
@@ -112,8 +115,8 @@ async function createFixture(delegated = false) {
   const finalTask = resolved[1]
   if (firstTask === undefined || finalTask === undefined)
     throw new Error("execution tasks are missing")
-  const writer = new SystemD1WorkflowAdapter(c.context)
-  const started = await new StartSystemProcedure({ writer }).run({
+  const writer = new SystemD1WorkflowAdapter(c.context).withGuards({})
+  const started = await new StartSystemProcedure(createContext(c.database), { writer }).execute({
     seriesId: crypto.randomUUID(),
     version: 1,
     procedureKey: definition.key,
@@ -125,7 +128,7 @@ async function createFixture(delegated = false) {
     firstTask,
   })
   if (started instanceof Error) throw started
-  const next = createSystemDecisionTask({
+  const next = decisionTaskService.create({
     task: finalTask,
     caseId: started.workflowCase.id,
     createdByAccountId: c.creator.accountId,
@@ -143,7 +146,7 @@ async function createFixture(delegated = false) {
   }
   for (const task of [firstTask, finalTask]) {
     const represented = task.key === firstTask.key ? first : last
-    const approved = await new ApproveSystemTask(writer).execute({
+    const approved = await new ApproveSystemTask(createContext(c.database), { writer }).execute({
       caseId: started.workflowCase.id,
       taskKey: task.key,
       round: 1,

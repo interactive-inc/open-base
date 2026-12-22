@@ -1,5 +1,6 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { expect, test } from "vitest"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { CompanyPersonnelEventRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-event.repository"
@@ -12,12 +13,12 @@ test("退職日までは在籍し、翌日から雇用終了の効果を解決�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "event:retire",
   )
   if (retired instanceof Error) throw retired
-  const events = new CompanyPersonnelEventRepository({ env: { DB: f.database } })
+  const events = new CompanyPersonnelEventRepository(createContext(f.database))
   expect(await events.findEmploymentEffect(retired.action.id, "2030-06-30")).toMatchObject({
     status: "future",
     effect: { effectiveOn: "2030-07-01" },
@@ -35,7 +36,7 @@ test("訂正日と訂正後の退職日を区別し、元の発令を配送対�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "event:original",
   )
@@ -43,23 +44,23 @@ test("訂正日と訂正後の退職日を区別し、元の発令を配送対�
   const corrected = await f.personnel(
     {
       kind: "corrected",
-      eventOn: restoreCalendarDate("2030-06-01"),
+      eventOn: CalendarDateValue.restore("2030-06-01"),
       correctsActionId: retired.action.id,
       reason: "Correct retirement date",
       replacementAction: {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-07-31"),
+        retirementOn: CalendarDateValue.restore("2030-07-31"),
       },
     },
     "event:correction",
   )
   if (corrected instanceof Error) throw corrected
   expect(corrected.action.summary).toMatchObject({
-    eventOn: restoreCalendarDate("2030-06-01"),
+    eventOn: CalendarDateValue.restore("2030-06-01"),
     replacementEventOn: "2030-07-31",
   })
-  const events = new CompanyPersonnelEventRepository({ env: { DB: f.database } })
+  const events = new CompanyPersonnelEventRepository(createContext(f.database))
   expect(await events.findEmploymentEffect(retired.action.id, "2030-07-01")).toMatchObject({
     status: "superseded",
   })
@@ -79,19 +80,19 @@ test("再入社後に古い退職を配送せず、読取後の人事更新で�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "event:exit",
   )
   if (retired instanceof Error) throw retired
-  const events = new CompanyPersonnelEventRepository({ env: { DB: f.database } })
+  const events = new CompanyPersonnelEventRepository(createContext(f.database))
   const snapshot = await events.findEmploymentEffect(retired.action.id, "2030-09-01")
   if (snapshot === null || snapshot instanceof Error) throw new Error("snapshot missing")
   const rehire = await f.personnel(
     {
       kind: "rehire",
       employeeCode: "EMPLOYEE-001",
-      eventOn: restoreCalendarDate("2030-09-01"),
+      eventOn: CalendarDateValue.restore("2030-09-01"),
       employmentType: "FULL_TIME",
     },
     "event:rehire",
@@ -126,14 +127,14 @@ test("発効日の欠けた過去の訂正を、訂正記録日から推測し�
     id: "action:correction",
     employeeId: "b4b9edaa-1e08-46d5-b0bc-1798cc369fd1",
     kind: "corrected",
-    eventOn: restoreCalendarDate("2030-06-01"),
+    eventOn: CalendarDateValue.restore("2030-06-01"),
     recordedAt: 1,
     fingerprint: "a".repeat(64),
     correctsActionId: "action:original",
     correctedByActionId: null,
     summary: {
       kind: "corrected",
-      eventOn: restoreCalendarDate("2030-06-01"),
+      eventOn: CalendarDateValue.restore("2030-06-01"),
       correctsActionId: "action:original",
       replacementKind: "retired",
     },

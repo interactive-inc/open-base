@@ -1,11 +1,11 @@
 import { listCompanyPersonnelActionRequests } from "@/lib/company/operations/list-company-personnel-action-requests"
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import type {
   PersonnelActionRequestRecord,
   PersonnelActionRequestStatus,
-} from "@open-base/core/company/personnel/domain/definitions/personnel-action-request-record.definition"
-import { personnelActionInputSchema } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
-import type { Context } from "@/bindings"
+} from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
+import { personnelActionInputSchema } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import { UnexpectedError } from "@open-base/core/lib/errors"
 import { readSystemWorkflowReferences } from "@/lib/system/operations/read-system-workflow-references"
@@ -27,29 +27,22 @@ export class ListPersonnelActionRequests {
     filters: Filters,
   ): Promise<ReadonlyArray<PersonnelActionRequestRecord> | UnexpectedError> {
     try {
-      const rows = await listCompanyPersonnelActionRequests(this.c.env.DB)
+      const rows = await listCompanyPersonnelActionRequests(this.c)
       if (rows instanceof Error) {
         return new UnexpectedError("人事変更申請の一覧を取得できません", { cause: rows })
       }
-      const workflows = await readSystemWorkflowReferences(
-        {
-          env: { DB: this.c.env.DB },
-        },
-        {
-          numbers: rows.map((row) => row.application_id),
-          actorAccountId: session.accountId,
-          includeAll: session.hasPermission("employee:lifecycle:read:all"),
-          at: new Date(this.c.env.NOW ?? Date.now()),
-        },
-      )
+      const workflows = await readSystemWorkflowReferences(this.c, {
+        numbers: rows.map((row) => row.application_id),
+        actorAccountId: session.accountId,
+        includeAll: session.hasPermission("employee:lifecycle:read:all"),
+        at: new Date(this.c.env.NOW ?? Date.now()),
+      })
       if (workflows instanceof Error) {
         return new UnexpectedError("人事変更申請の一覧を取得できません", { cause: workflows })
       }
       const workflowByNumber = new Map(workflows.map((workflow) => [workflow.number, workflow]))
       const visibleRows = rows.filter((row) => workflowByNumber.has(row.application_id))
-      const employees = await openCompanyEmployeeDirectory({
-        env: this.c.env,
-      }).findForEmployeeIds(
+      const employees = await new OpenCompanyEmployeeDirectory(this.c).findForEmployeeIds(
         visibleRows.flatMap((row) =>
           row.target_employee_id === null
             ? [row.requested_by_employee_id]

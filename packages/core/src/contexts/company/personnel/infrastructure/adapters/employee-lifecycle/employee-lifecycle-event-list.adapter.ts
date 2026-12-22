@@ -1,9 +1,9 @@
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import { decodeEmployeeLifecycleEventCursor } from "@open-base/core/company/personnel/domain/definitions/decode-employee-lifecycle-event-cursor.definition"
-import { encodeEmployeeLifecycleEventCursor } from "@open-base/core/company/personnel/domain/definitions/encode-employee-lifecycle-event-cursor.definition"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { decodeEmployeeLifecycleEventCursor } from "@open-base/core/company/personnel/lib/decode-employee-lifecycle-event-cursor"
+import { EncodeEmployeeLifecycleEventCursorService } from "@open-base/core/company/personnel/domain/services/encode-employee-lifecycle-event-cursor.service"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import {
   CompanyOperationError,
   CompanyUnavailableError,
@@ -17,8 +17,6 @@ import {
 export type EmployeeLifecycleEvent = PersonnelActionListRecord & {
   displayStatus: "correction" | "corrected" | "scheduled" | "confirmed"
 }
-
-type Context = CompanyContext
 
 /** ひとりの従業員について確定済み人事発令をページングして読む。 */
 export class EmployeeLifecycleEventListAdapter {
@@ -37,8 +35,8 @@ export class EmployeeLifecycleEventListAdapter {
     | CompanyOperationError
   > {
     if (
-      (input.from !== null && !isCalendarDate(input.from)) ||
-      (input.to !== null && !isCalendarDate(input.to)) ||
+      (input.from !== null && !CalendarDateValue.isValid(input.from)) ||
+      (input.to !== null && !CalendarDateValue.isValid(input.to)) ||
       (input.from !== null && input.to !== null && input.from > input.to) ||
       !Number.isInteger(input.limit) ||
       input.limit < 1 ||
@@ -83,8 +81,8 @@ export class EmployeeLifecycleEventListAdapter {
     })
     if (rows instanceof CompanyOperationError) return rows
 
-    const businessDate = resolveCompanyBusinessDate({
-      now: this.c.env.NOW ?? new Date().toISOString(),
+    const businessDate = new ResolveCompanyBusinessDateService().resolve({
+      now: this.c.var.now().toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
     if (typeof businessDate !== "string") {
@@ -110,7 +108,7 @@ export class EmployeeLifecycleEventListAdapter {
     const nextCursor =
       rows.length <= input.limit || last === undefined
         ? null
-        : encodeEmployeeLifecycleEventCursor({
+        : new EncodeEmployeeLifecycleEventCursorService().encode({
             version: 1,
             employeeId: input.employeeId,
             from: input.from,

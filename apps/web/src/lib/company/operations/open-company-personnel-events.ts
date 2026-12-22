@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { CompanyPersonnelEventRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-event.repository"
 
 export type CompanyPersonnelEvents = Pick<
@@ -9,5 +10,5 @@ export type CompanyPersonnelEvents = Pick<
 export function openCompanyPersonnelEvents(
   c: ConstructorParameters<typeof CompanyPersonnelEventRepository>[0],
 ): CompanyPersonnelEvents {
-  return new CompanyPersonnelEventRepository(c)
+  return new CompanyPersonnelEventRepository(createContext(c))
 }

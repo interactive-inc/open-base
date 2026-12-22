@@ -1,23 +1,20 @@
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import type { PersonnelPositionReference } from "@open-base/core/company/personnel/lib/personnel-position-reference"
 import {
-  openCompanyResources,
-  type CompanyResourcesPort,
-} from "@open-base/core/company/revision/interface/operations/open-company-resources"
-import type { PersonnelPositionReference } from "@open-base/core/company/personnel/domain/definitions/personnel-position-reference.definition"
-import {
+  type PersonnelActionInput,
   nonCorrectionPersonnelActionInputSchema,
   personnelActionInputSchema,
-  type PersonnelActionInput,
-} from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+} from "@open-base/core/company/personnel/lib/lifecycle-types"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const code = z.string().trim().min(1).max(64)
 const date = z.string().date()
@@ -132,7 +129,7 @@ type NonCorrectionWireInput = z.infer<typeof nonCorrectionWireSchema>
 export type WirePersonnelActionInput = z.infer<typeof wirePersonnelActionInputSchema>
 
 async function resolvePosition(
-  repository: CompanyResourcesPort,
+  repository: ReadCompanyResources,
   reference: { code: string | null | undefined; effectiveOn: string; organizationRevision: number },
 ): Promise<
   { title: string; reference: PersonnelPositionReference } | null | CompanyOperationError
@@ -141,7 +138,7 @@ async function resolvePosition(
   const snapshot = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     organizationRevision: reference.organizationRevision,
-    effectiveOn: restoreCalendarDate(reference.effectiveOn),
+    effectiveOn: CalendarDateValue.restore(reference.effectiveOn),
     types: ["position"],
     codes: [reference.code],
   })
@@ -173,7 +170,7 @@ async function resolvePosition(
 }
 
 async function resolveNonCorrection(
-  repository: CompanyResourcesPort,
+  repository: ReadCompanyResources,
   action: NonCorrectionWireInput,
   organizationRevision: number,
 ): Promise<unknown> {
@@ -225,11 +222,11 @@ async function resolveNonCorrection(
 
 /** HTTPの役職codeをCompanyの正規な役職名へ解決し、発令入力を確定する。 */
 export async function resolvePersonnelActionInput(
-  context: CompanyContext,
+  context: Context,
   wire: WirePersonnelActionInput,
   organizationRevision: number,
 ): Promise<PersonnelActionInput | CompanyOperationError> {
-  const repository = openCompanyResources({ database: context.env.DB })
+  const repository = new ReadCompanyResources(context)
   if (wire.kind === "corrected") {
     const replacement = await resolveNonCorrection(
       repository,

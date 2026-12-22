@@ -1,8 +1,7 @@
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CompanyPersonnelHistoryRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-history.repository"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -10,15 +9,13 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - 既定organizationのemployee:attributes:readまたはemployee:writeで確定した人事発令を読む
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "query",
     z
@@ -53,10 +50,13 @@ export const GET = factory.createHandlers(
     )
       throw new CompanyReadForbiddenError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const query = context.req.valid("query")
-    const result = await new CompanyPersonnelHistoryRepository({
-      env: { DB: context.env.DB },
-    }).list({
+    const companyPersonnelHistoryRepository = new CompanyPersonnelHistoryRepository({
+      env: { ...context.env, DB: context.env.DB },
+      var: context.var,
+    })
+    const result = await companyPersonnelHistoryRepository.list({
       employeeId: query.employee_id ?? null,
       id: query.id ?? null,
       from: query.from ?? null,
@@ -66,14 +66,16 @@ export const GET = factory.createHandlers(
     })
     if (result instanceof CompanyValidationError) throw new CompanyQueryInvalidError(result)
     if (result instanceof Error) throw new CompanyReadUnavailableError(result)
-    const employees = await new CompanyEmployeeDirectoryReadAdapter({
+    const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectoryReadAdapter({
+      ...c,
       env: {
         DB: context.env.DB,
         NOW: context.env.NOW,
         COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
       },
-    }).findForEmployeeIds(
-      result.data.map((event) => restoreWorkforceId("employee", event.employeeId)),
+    })
+    const employees = await companyEmployeeDirectoryReadAdapter.findForEmployeeIds(
+      result.data.map((event) => restoreOpaqueWorkforceId("employee", event.employeeId)),
     )
     if (employees instanceof Error) throw new CompanyReadUnavailableError(employees)
     const employeeById = new Map(employees.map((employee) => [String(employee.id), employee]))

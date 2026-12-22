@@ -1,4 +1,3 @@
-/** /company/employee-lifecycle/:code/events */
 import { EmployeeLifecycleEventListAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-event-list.adapter"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
@@ -11,15 +10,12 @@ import {
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
 
-const factory = createFactory<CompanyHttpEnvironment>()
-
 // @authorization permission - 本人またはemployee:attributes:read・employee:writeで人事発令履歴を読む
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) })),
   zValidator(
     "query",
@@ -45,9 +41,10 @@ export const GET = factory.createHandlers(
         COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
         NOW: context.env.NOW,
       },
-      var: { database: context.var.database, auditContext: context.var.auditContext },
+      var: context.var,
     }
-    const employee = await new EmployeeRepository(companyContext).find({
+    const employeeRepository = new EmployeeRepository(companyContext)
+    const employee = await employeeRepository.find({
       code: context.req.valid("param").code,
     })
     if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
@@ -59,7 +56,8 @@ export const GET = factory.createHandlers(
       throw new CompanyReadForbiddenError()
     }
     const query = context.req.valid("query")
-    const result = await new EmployeeLifecycleEventListAdapter(companyContext).list({
+    const employeeLifecycleEventListAdapter = new EmployeeLifecycleEventListAdapter(companyContext)
+    const result = await employeeLifecycleEventListAdapter.list({
       employeeId: employee.id,
       from: query.from ?? null,
       to: query.to ?? null,

@@ -1,4 +1,5 @@
 /** /company/personnel-action-executions */
+import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
 import {
@@ -11,22 +12,19 @@ import {
   CompanyIdempotencyKeyRequiredError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import { dispatchPersonnelAction } from "@/lib/company/operations/dispatch-personnel-action"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
 import {
   resolvePersonnelActionInput,
   wirePersonnelActionInputSchema,
 } from "@/lib/company/operations/resolve-personnel-action-input"
 import { toCompanyPersonnelSession } from "@/lib/company/operations/to-company-personnel-session"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-import { prepareSystemHumanOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-human-operation-authorization"
-import { SystemMachineOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
+import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 
-const factory = createFactory<CompanyHttpEnvironment>()
 const requestSchema = z.object({
   action: wirePersonnelActionInputSchema,
   expected_company_revision: z.number().int().nonnegative(),
@@ -35,7 +33,7 @@ const requestSchema = z.object({
 })
 
 // @authorization permission - employee:writeへ写像済みの発令権限を各Applicationで検証する
-export const POST = factory.createHandlers(
+export const POST = companyFactory.createHandlers(
   zValidator("json", requestSchema, (validation) => {
     if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
   }),
@@ -61,39 +59,35 @@ export const POST = factory.createHandlers(
     }
     const machineActor = context.var.accountMachineActor
     const now = context.var.companyClock?.() ?? new Date(context.env.NOW ?? Date.now())
-    const authorization =
-      machineActor == null
-        ? await prepareSystemHumanOperationAuthorization({
-            database: context.env.DB,
-            accountId: actor.accountId,
-            tokenVersion: context.var.accountTokenVersion,
-            sessionFamilyId: context.var.accountSessionFamilyId ?? null,
-            permissions: ["employee:write"],
-            now,
-          })
-        : await new SystemMachineOperationAuthorizationAdapter({
-            env: { DB: context.env.DB },
-          }).prepare({
-            actor: machineActor,
-            resource: null,
-            permissions: ["employee:write"],
-            now,
-          })
-    if (authorization === "forbidden") throw new CompanyAccessDeniedError()
-    if (authorization instanceof Error) throw new CompanyReadUnavailableError(authorization)
     const companyContext = {
       env: {
         DB: context.env.DB,
         COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
         NOW: context.env.NOW,
       },
-      var: {
-        database: context.var.database,
-        auditContext: context.var.auditContext,
-        directPersonnelActionAssertions:
-          "assertions" in authorization ? authorization.assertions : authorization,
-      },
+      var: context.var,
     }
+    let authorization
+    if (machineActor == null) {
+      const authorizeHumanOperation = new AuthorizeHumanOperation(companyContext)
+      authorization = await authorizeHumanOperation.execute({
+        accountId: actor.accountId,
+        tokenVersion: context.var.accountTokenVersion,
+        sessionFamilyId: context.var.accountSessionFamilyId ?? null,
+        permissions: ["employee:write"],
+        now,
+      })
+    } else {
+      const authorizeMachineOperation = new AuthorizeMachineOperation(companyContext)
+      authorization = await authorizeMachineOperation.prepare({
+        actor: machineActor,
+        resource: null,
+        permissions: ["employee:write"],
+        now,
+      })
+    }
+    if (authorization === "forbidden") throw new CompanyAccessDeniedError()
+    if (authorization instanceof Error) throw new CompanyReadUnavailableError(authorization)
     const body = context.req.valid("json")
     const action = await resolvePersonnelActionInput(
       companyContext,
@@ -103,15 +97,22 @@ export const POST = factory.createHandlers(
     if (action instanceof CompanyOperationError) throw toHttpException(action)
     const employeeCode =
       action.kind === "corrected" ? action.replacementAction.employeeCode : action.employeeCode
-    const employee = await new EmployeeRepository(companyContext).find({ code: employeeCode })
+    const employeeRepository = new EmployeeRepository(companyContext)
+    const employee = await employeeRepository.find({
+      code: employeeCode,
+    })
     if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
     if (employee === null) {
       throw new CompanyEmployeeNotFoundError()
     }
-    const result = await dispatchPersonnelAction(companyContext, {
+    const directPersonnelAction = createDirectPersonnelAction(
+      companyContext,
+      "assertions" in authorization ? authorization.assertions : authorization,
+    )
+    const result = await directPersonnelAction.execute({
       session,
       employeeId: employee.id,
-      input: action,
+      ...action,
       idempotencyKey,
       expectedCompanyRevision: body.expected_company_revision,
       expectedEmployeeRevision: body.expected_employee_revision,

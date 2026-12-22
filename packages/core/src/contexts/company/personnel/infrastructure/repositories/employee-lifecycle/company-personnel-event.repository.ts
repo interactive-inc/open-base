@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   employeeLifecycleRevisions,
@@ -10,7 +11,6 @@ import {
 } from "@open-base/core/company/personnel/domain/entities/company-personnel-event.entity"
 import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
 
-type Context = Readonly<{ env: Readonly<{ DB: D1Database }> }>
 type Row = Readonly<{
   sequence: number
   id: string
@@ -101,7 +101,7 @@ export class CompanyPersonnelEventRepository {
     try {
       const employeeRevision = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT revision FROM ${employeeLifecycleRevisions} WHERE employee_id = ${event.props.employeeId}`,
+        sql`SELECT revision FROM ${employeeLifecycleRevisions} WHERE employee_id = ${event.employeeId}`,
       ).first<number>("revision")
       if (employeeRevision === null) return this.unavailable()
       const effect = event.employmentEffect()
@@ -109,14 +109,14 @@ export class CompanyPersonnelEventRepository {
       if (effect instanceof Error)
         return { ...base, effect: null, period: null, status: "unresolved" }
       if (effect === null) return { ...base, effect, period: null, status: "unrelated" }
-      if (event.props.correctedByActionId !== null)
+      if (event.correctedByActionId !== null)
         return { ...base, effect, period: null, status: "superseded" }
       if (effect.effectiveOn > observedOn)
         return { ...base, effect, period: null, status: "future" }
       const source = await toD1Statement(
         this.c.env.DB,
         sql`SELECT DISTINCT period_id FROM company_employment_period_versions
-        WHERE employee_id = ${event.props.employeeId} AND recorded_by_action_id = ${event.props.id} AND is_void = 0
+        WHERE employee_id = ${event.employeeId} AND recorded_by_action_id = ${event.id} AND is_void = 0
           AND ((${effect.kind} = 'retired' AND ends_on = ${effect.effectiveOn}) OR (${effect.kind} <> 'retired' AND starts_on = ${effect.effectiveOn}))`,
       ).all<{ period_id: string }>()
       if (!source.success) return this.unavailable()
@@ -139,7 +139,7 @@ export class CompanyPersonnelEventRepository {
       const active = await toD1Statement(
         this.c.env.DB,
         sql`SELECT count(*) AS total FROM company_employment_period_versions period
-        WHERE employee_id = ${event.props.employeeId} AND is_void = 0 AND starts_on <= ${observedOn} AND (ends_on IS NULL OR ${observedOn} < ends_on)
+        WHERE employee_id = ${event.employeeId} AND is_void = 0 AND starts_on <= ${observedOn} AND (ends_on IS NULL OR ${observedOn} < ends_on)
           AND revision = (SELECT max(current.revision) FROM company_employment_period_versions current WHERE current.period_id = period.period_id)`,
       ).first<number>("total")
       if (active === null) return this.unavailable()
@@ -159,8 +159,8 @@ export class CompanyPersonnelEventRepository {
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (
       SELECT 1 FROM ${personnelActions} action JOIN ${employeeLifecycleRevisions} employee ON employee.employee_id = action.employee_id
-      WHERE action.id = ${snapshot.event.props.id} AND action.employee_id = ${snapshot.event.props.employeeId} AND action.payload_fingerprint = ${snapshot.event.props.fingerprint} AND employee.revision = ${snapshot.employeeRevision}
-        AND (SELECT correction.id FROM ${personnelActions} correction WHERE correction.corrects_action_id = action.id) IS ${snapshot.event.props.correctedByActionId}
+      WHERE action.id = ${snapshot.event.id} AND action.employee_id = ${snapshot.event.employeeId} AND action.payload_fingerprint = ${snapshot.event.fingerprint} AND employee.revision = ${snapshot.employeeRevision}
+        AND (SELECT correction.id FROM ${personnelActions} correction WHERE correction.corrects_action_id = action.id) IS ${snapshot.event.correctedByActionId}
         AND (${snapshot.period?.period_id ?? null} IS NULL OR (SELECT max(revision) FROM company_employment_period_versions WHERE period_id = ${snapshot.period?.period_id ?? null}) = ${snapshot.period?.revision ?? null})
       ) THEN 1 ELSE json_extract('{}', 'company_personnel_event_changed') END AS ok`,
     )

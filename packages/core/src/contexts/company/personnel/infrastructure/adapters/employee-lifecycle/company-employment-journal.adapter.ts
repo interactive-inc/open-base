@@ -1,9 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { workforceChanges } from "@open-base/core/database/statements/company/workforce/workforce-changes"
-import { openPublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/open-published-initial-workforce"
+import { OpenPublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/open-published-initial-workforce"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import { openCompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-history"
+import { OpenCompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-history"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-journal-change.value"
@@ -14,8 +15,8 @@ import {
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const bindingRow = z.object({
   organization_id: z.string(),
@@ -37,7 +38,6 @@ export type PreparedCompanyEmploymentJournal = Readonly<{
   /** 公開履歴からの投影が期間と雇用の表を書く雇用。 */
   projectedEmploymentIds?: ReadonlyArray<string>
 }>
-type Context = D1Database
 
 /** 人事発令で更新する期間を公開履歴へ反映し、同じEmployeeの版を一緒に進める。 */
 export class CompanyEmploymentJournalAdapter {
@@ -49,18 +49,18 @@ export class CompanyEmploymentJournalAdapter {
     props: PersonnelActionPersistenceProps,
   ): Promise<PreparedCompanyEmploymentJournal | CompanyOperationError> {
     try {
-      const snapshot = await this.c.batch([
+      const snapshot = await this.c.env.DB.batch([
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT organization_id, resource_revision, lifecycle_revision
           FROM company_workforce_resource_bindings WHERE resource_type = 'employee' AND resource_id = ${props.action.employeeId}`,
         ),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT revision FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
         ),
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT resource_id, organization_id, resource_revision, lifecycle_revision
           FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND employee_id = ${props.action.employeeId}`,
         ),
@@ -90,7 +90,7 @@ export class CompanyEmploymentJournalAdapter {
           const expectedRevision = revision.data?.revision
           if (expectedRevision === undefined)
             return new CompanyUnexpectedError("公開Companyの会社版を参照できません")
-          const published = await openPublishedInitialWorkforce(this.c).prepare({
+          const published = await new OpenPublishedInitialWorkforce(this.c).prepare({
             employeeId: props.action.employeeId,
             employmentId: period.employmentId,
             officialName: props.prospectiveEmployee.name,
@@ -99,13 +99,13 @@ export class CompanyEmploymentJournalAdapter {
             phone: null,
             employmentType: props.projection.newEmploymentType,
             status: "active",
-            effectiveOn: restoreCalendarDate(period.startsOn),
+            effectiveOn: CalendarDateValue.restore(period.startsOn),
             accountLink:
               props.prospectiveEmployee.accountId === undefined
                 ? undefined
                 : {
                     accountId: props.prospectiveEmployee.accountId,
-                    effectiveOn: restoreCalendarDate(
+                    effectiveOn: CalendarDateValue.restore(
                       props.businessDate < period.startsOn ? period.startsOn : props.businessDate,
                     ),
                   },
@@ -135,7 +135,7 @@ export class CompanyEmploymentJournalAdapter {
         // 接続の完了を記録した会社では、未接続の従業員への発令は旧台帳だけを変える経路になる。
         // 公開履歴と食い違う記録を作らないよう拒否し、記録の前なら保存時にも同じ条件を再検査する。
         const completed = await toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT 1 FROM company_workforce_connection_completions WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
         ).first()
         if (completed !== null)
@@ -146,7 +146,7 @@ export class CompanyEmploymentJournalAdapter {
         return {
           statements: [
             toD1Statement(
-              this.c,
+              this.c.env.DB,
               sql`SELECT CASE WHEN EXISTS (
               SELECT 1 FROM company_workforce_connection_completions
               WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}
@@ -177,14 +177,14 @@ export class CompanyEmploymentJournalAdapter {
       const bindings: D1PreparedStatement[] = []
       const statements: D1PreparedStatement[] = [
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           workforceChanges.checkWorkforceRevision({
             employeeId: props.action.employeeId,
             resourceRevision: employee.data.resource_revision,
             lifecycleRevision: props.revisions.employeeRevision,
           }),
         ),
-        abortWhenPreviousStatementChangedNoRows(this.c),
+        abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       ]
       const affected = new Set(
         props.projection.mutations.flatMap((mutation) =>
@@ -205,7 +205,7 @@ export class CompanyEmploymentJournalAdapter {
           .filter((candidate) => candidate.employmentId === employmentId)
           .toSorted((left, right) => right.revision - left.revision)[0]
         if (period === undefined) return new CompanyUnexpectedError("変更後の雇用期間がありません")
-        const history = await openCompanyEmploymentResourceHistory(this.c).read({
+        const history = await new OpenCompanyEmploymentResourceHistory(this.c).read({
           organizationId,
           id: employmentId,
         })
@@ -256,7 +256,7 @@ export class CompanyEmploymentJournalAdapter {
           return new CompanyUnexpectedError("公開雇用の結果revisionがありません")
         bindings.push(
           toD1Statement(
-            this.c,
+            this.c.env.DB,
             workforceChanges.bindEmployment({
               resourceId: employmentId,
               organizationId,
@@ -267,11 +267,11 @@ export class CompanyEmploymentJournalAdapter {
             }),
           ),
         )
-        bindings.push(abortWhenPreviousStatementChangedNoRows(this.c))
+        bindings.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
       }
       bindings.push(
         toD1Statement(
-          this.c,
+          this.c.env.DB,
           workforceChanges.advanceWorkforceRevision({
             lifecycleRevision: props.revisions.employeeRevision + 1,
             employeeId: props.action.employeeId,

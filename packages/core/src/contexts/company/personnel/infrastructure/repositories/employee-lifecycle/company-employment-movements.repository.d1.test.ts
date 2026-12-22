@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { CompanyEmploymentMovementsRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-employment-movements.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
@@ -73,7 +74,7 @@ async function fixture() {
 
 test("後続の訂正・取消があっても指定した会社版の集計を返す", async () => {
   const database = await fixture()
-  const repository = new CompanyEmploymentMovementsRepository({ env: { DB: database } })
+  const repository = new CompanyEmploymentMovementsRepository(createContext(database))
   expect(await repository.find(query)).toEqual({ joinCount: 1, retireCount: 1 })
   expect(await repository.find({ ...query, organizationRevision: 2 })).toEqual({
     joinCount: 1,
@@ -87,7 +88,7 @@ test("後続の訂正・取消があっても指定した会社版の集計を�
 
 test("別会社の履歴を混ぜず、存在しない会社と未来の版を拒否する", async () => {
   const database = await fixture()
-  const repository = new CompanyEmploymentMovementsRepository({ env: { DB: database } })
+  const repository = new CompanyEmploymentMovementsRepository(createContext(database))
   expect(
     await repository.find({ ...query, organizationId: "01900060-0000-7000-8000-12268fccf2cc" }),
   ).toEqual({
@@ -103,7 +104,7 @@ test("別会社の履歴を混ぜず、存在しない会社と未来の版を�
 
 test("壊れた保存内容や読取失敗をゼロ件に読み替えない", async () => {
   const database = await fixture()
-  const repository = new CompanyEmploymentMovementsRepository({ env: { DB: database } })
+  const repository = new CompanyEmploymentMovementsRepository(createContext(database))
   await database
     .prepare(
       "UPDATE company_resource_revisions SET attributes_json = 'invalid' WHERE organization_id = '01900060-0000-7000-8000-027c16aed276' AND revision = 1",
@@ -116,7 +117,7 @@ test("壊れた保存内容や読取失敗をゼロ件に読み替えない", as
 
 test("既存契約の一部でも公開履歴へ未接続なら部分集計を返さない", async () => {
   const database = await fixture()
-  const repository = new CompanyEmploymentMovementsRepository({ env: { DB: database } })
+  const repository = new CompanyEmploymentMovementsRepository(createContext(database))
   await database
     .prepare(
       "INSERT INTO company_employments VALUES ('employment:unconnected', '9e174baf-3240-4253-9cba-16bc3e431cca')",
@@ -134,7 +135,7 @@ test("既存契約の一部でも公開履歴へ未接続なら部分集計を�
 
 test("後の会社版で採用・再雇用を追加しても過去版の集計を再取得できる", async () => {
   const database = await createLocalD1Database({ schema })
-  const repository = new CompanyEmploymentMovementsRepository({ env: { DB: database } })
+  const repository = new CompanyEmploymentMovementsRepository(createContext(database))
   const originalEmployeeId = "9e174baf-3240-4253-9cba-16bc3e431cca"
   for (const [id, employeeId, organizationRevision, from, through] of [
     ["employment:original", originalEmployeeId, 1, "2026-06-01", "2026-06-05"],

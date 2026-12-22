@@ -1,11 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { CompanyEmploymentMovementsValue } from "@open-base/core/company/employment/domain/values/company-employment-movements.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const rowSchema = z.object({
   resource_id: z.string(),
@@ -15,7 +16,7 @@ const rowSchema = z.object({
   effective_to: z.string().nullable(),
   attributes_json: z.string(),
 })
-type Context = { env: { DB: D1Database } }
+
 type Props = Readonly<{
   organizationId: string
   organizationRevision: number
@@ -87,8 +88,9 @@ export class CompanyEmploymentMovementsRepository {
           id: row.resource_id,
           revision: row.revision,
           state: row.state,
-          effectiveFrom: restoreCalendarDate(row.effective_from),
-          effectiveTo: row.effective_to === null ? null : restoreCalendarDate(row.effective_to),
+          effectiveFrom: CalendarDateValue.restore(row.effective_from),
+          effectiveTo:
+            row.effective_to === null ? null : CalendarDateValue.restore(row.effective_to),
           attributes: attributes.data,
         })
         histories.set(row.resource_id, history)

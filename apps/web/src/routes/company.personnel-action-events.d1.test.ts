@@ -3,11 +3,11 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET } from "@/routes/company.personnel-action-events"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("人事イベントを記録順に再開でき、訂正元と訂正後の発効日を返す", async () => {
   const f = await createCompanyAssignmentResourceTestContext()
@@ -16,7 +16,7 @@ test("人事イベントを記録順に再開でき、訂正元と訂正後の�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "feed:original",
   )
@@ -24,13 +24,13 @@ test("人事イベントを記録順に再開でき、訂正元と訂正後の�
   const correction = await f.personnel(
     {
       kind: "corrected",
-      eventOn: restoreCalendarDate("2030-06-01"),
+      eventOn: CalendarDateValue.restore("2030-06-01"),
       correctsActionId: retired.action.id,
       reason: "Correct retirement date",
       replacementAction: {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-07-31"),
+        retirementOn: CalendarDateValue.restore("2030-07-31"),
       },
     },
     "feed:correction",

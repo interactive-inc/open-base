@@ -1,8 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employeeLifecycleRevisions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
-import { companyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
@@ -12,9 +12,9 @@ import type {
   EmploymentId,
   OrganizationUnitId,
   WorkforcePeriodId,
-} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { EmployeeLifecycleState } from "@open-base/core/company/workforce/domain/definitions/employee-lifecycle-state.definition"
+} from "@open-base/core/company/kernel/lib/workforce-id"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { EmployeeLifecycleState } from "@open-base/core/company/workforce/domain/values/employee-lifecycle-state.value"
 
 type EmployeeRow = {
   id: EmployeeId
@@ -60,8 +60,6 @@ function contains(row: { starts_on: string; ends_on: string | null }, asOf: stri
   return row.starts_on <= asOf && (row.ends_on === null || asOf < row.ends_on)
 }
 
-type Context = CompanyContext
-
 export class EmployeeLifecycleReadAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -79,11 +77,10 @@ export class EmployeeLifecycleReadAdapter {
     )
 
     try {
-      const [employeeRows, employmentRows, statusRows, assignmentRows, responsibilityRows] =
-        await Promise.all([
-          toD1Statement(
-            this.c.env.DB,
-            sql`${companyEmploymentStateSql(asOf)} SELECT employee.id, employee.employee_code AS code,
+      const results2 = await Promise.all([
+        toD1Statement(
+          this.c.env.DB,
+          sql`${new CompanyEmploymentStateSql().execute(asOf)} SELECT employee.id, employee.employee_code AS code,
                       COALESCE(revision.revision, 0) AS employee_revision,
                       COALESCE((SELECT revision FROM company_organization_lifecycle_states WHERE id = 1), 0)
                         AS organization_revision
@@ -91,10 +88,10 @@ export class EmployeeLifecycleReadAdapter {
                LEFT JOIN ${employeeLifecycleRevisions} AS revision
                  ON revision.employee_id = employee.id
                WHERE employee.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
-          ).all<EmployeeRow>(),
-          toD1Statement(
-            this.c.env.DB,
-            sql`SELECT current.period_id, current.employee_id, current.starts_on, current.ends_on
+        ).all<EmployeeRow>(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.period_id, current.employee_id, current.starts_on, current.ends_on
                FROM company_employment_period_versions AS current
                WHERE current.employee_id IN (${idList})
                  AND current.revision = (
@@ -103,10 +100,10 @@ export class EmployeeLifecycleReadAdapter {
                    WHERE candidate.period_id = current.period_id
                  )
                  AND current.is_void = 0`,
-          ).all<EmploymentRow>(),
-          toD1Statement(
-            this.c.env.DB,
-            sql`SELECT current.period_id, current.employment_period_id, current.employee_id,
+        ).all<EmploymentRow>(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.period_id, current.employment_period_id, current.employee_id,
                       current.status, current.starts_on, current.ends_on
                FROM company_employee_status_period_versions AS current
                WHERE current.employee_id IN (${idList})
@@ -116,10 +113,10 @@ export class EmployeeLifecycleReadAdapter {
                    WHERE candidate.period_id = current.period_id
                  )
                  AND current.is_void = 0`,
-          ).all<StatusRow>(),
-          toD1Statement(
-            this.c.env.DB,
-            sql`SELECT current.period_id, current.employment_id AS employment_period_id,
+        ).all<StatusRow>(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.period_id, current.employment_id AS employment_period_id,
                       current.employee_id, current.organization_unit_id,
                       (
                         SELECT unit.code
@@ -167,10 +164,10 @@ export class EmployeeLifecycleReadAdapter {
                    WHERE candidate.period_id = current.period_id
                  )
                  AND current.is_void = 0`,
-          ).all<AssignmentRow>(),
-          toD1Statement(
-            this.c.env.DB,
-            sql`SELECT current.period_id, current.employment_id AS employment_period_id,
+        ).all<AssignmentRow>(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.period_id, current.employment_id AS employment_period_id,
                       current.employee_id, current.organization_unit_id,
                       (
                         SELECT unit.code
@@ -197,8 +194,13 @@ export class EmployeeLifecycleReadAdapter {
                    WHERE candidate.period_id = current.period_id
                  )
                  AND current.is_void = 0`,
-          ).all<ResponsibilityRow>(),
-        ])
+        ).all<ResponsibilityRow>(),
+      ])
+      const employeeRows = results2[0]
+      const employmentRows = results2[1]
+      const statusRows = results2[2]
+      const assignmentRows = results2[3]
+      const responsibilityRows = results2[4]
       const states = new Map<EmployeeId, EmployeeLifecycleState>()
 
       for (const employee of employeeRows.results) {
@@ -225,9 +227,12 @@ export class EmployeeLifecycleReadAdapter {
               contains(row, asOf),
           )
           .map((row) => ({
-            periodId: restoreWorkforceId("period", row.period_id),
-            employmentPeriodId: restoreWorkforceId("employment", row.employment_period_id),
-            organizationUnitId: restoreWorkforceId("organization_unit", row.organization_unit_id),
+            periodId: restoreOpaqueWorkforceId("period", row.period_id),
+            employmentPeriodId: restoreOpaqueWorkforceId("employment", row.employment_period_id),
+            organizationUnitId: restoreOpaqueWorkforceId(
+              "organization_unit",
+              row.organization_unit_id,
+            ),
             departmentCode: row.department_code,
             departmentName: row.department_name,
             assignmentType: row.assignment_type,
@@ -251,7 +256,7 @@ export class EmployeeLifecycleReadAdapter {
           employmentPeriodId:
             employment === undefined
               ? null
-              : restoreWorkforceId("employment", employment.period_id),
+              : restoreOpaqueWorkforceId("employment", employment.period_id),
           primaryAssignment:
             assignments.find((assignment) => assignment.assignmentType === "primary") ?? null,
           concurrentAssignments: assignments.filter(
@@ -260,9 +265,12 @@ export class EmployeeLifecycleReadAdapter {
           responsibilities: responsibilityRows.results
             .filter((row) => row.employee_id === employee.id && contains(row, asOf))
             .map((row) => ({
-              periodId: restoreWorkforceId("period", row.period_id),
-              employmentPeriodId: restoreWorkforceId("employment", row.employment_period_id),
-              organizationUnitId: restoreWorkforceId("organization_unit", row.organization_unit_id),
+              periodId: restoreOpaqueWorkforceId("period", row.period_id),
+              employmentPeriodId: restoreOpaqueWorkforceId("employment", row.employment_period_id),
+              organizationUnitId: restoreOpaqueWorkforceId(
+                "organization_unit",
+                row.organization_unit_id,
+              ),
               departmentCode: row.department_code,
               startsOn: row.starts_on,
               endsOn: row.ends_on,

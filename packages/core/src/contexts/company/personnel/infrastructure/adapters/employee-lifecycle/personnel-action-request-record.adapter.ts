@@ -1,9 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { personnelActionRequests } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-
-type Context = D1Database
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 export type PersonnelActionRequestRecord = Readonly<{
   id: string
@@ -53,7 +52,7 @@ export class PersonnelActionRequestRecordAdapter {
    */
   prepareInsert(record: PersonnelActionRequestRecord): D1PreparedStatement {
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`INSERT INTO ${personnelActionRequests}
              (id, application_id, system_proposal_series_id, target_employee_id,
               subject_snapshot_json, target_department_code, kind, payload_json,
@@ -68,7 +67,7 @@ export class PersonnelActionRequestRecordAdapter {
   async list(): Promise<ReadonlyArray<PersonnelActionRequestRow> | Error> {
     try {
       const rows = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT request.id, request.application_id, request.system_proposal_series_id,
                 request.target_employee_id, request.target_department_code,
                 json_extract(request.subject_snapshot_json, '$.employeeCode')

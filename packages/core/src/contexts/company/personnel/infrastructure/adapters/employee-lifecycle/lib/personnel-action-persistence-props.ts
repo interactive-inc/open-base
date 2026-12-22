@@ -1,7 +1,7 @@
-import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/definitions/direct-personnel-action-command.definition"
-import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import type { PersonnelActionProjection } from "@open-base/core/company/personnel/domain/policies/project-personnel-action.policy"
+import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/values/direct-personnel-action-command.value"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { PersonnelActionProjection } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
 import type { PersonnelActionRecord } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
 
 /**

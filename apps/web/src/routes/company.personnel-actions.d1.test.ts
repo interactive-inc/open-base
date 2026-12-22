@@ -1,3 +1,4 @@
+import { setCompanyExecution } from "@/lib/company/test/company-execution.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
@@ -5,13 +6,13 @@ import { z } from "zod"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET } from "@/routes/company.personnel-actions"
 import { GET as LEGACY_GET } from "@/routes/company.legacy-personnel-action-records"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function fixture() {
   const f = await createCompanyAssignmentResourceTestContext()
@@ -23,6 +24,7 @@ async function fixture() {
   })
   const app = new Hono<CompanyHttpEnvironment>()
     .use("*", async (c, next) => {
+      setCompanyExecution(c, f.database, f.context.var.now)
       if (actor !== undefined) c.set("companyActor", actor)
       await next()
     })
@@ -59,7 +61,7 @@ test("実際の退職・訂正を対象と来歴付きで読み、追記中も�
     {
       kind: "retired",
       employeeCode: "EMPLOYEE-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     },
     "history:retire",
   )
@@ -90,13 +92,13 @@ test("実際の退職・訂正を対象と来歴付きで読み、追記中も�
   const corrected = await f.personnel(
     {
       kind: "corrected",
-      eventOn: restoreCalendarDate("2030-06-01"),
+      eventOn: CalendarDateValue.restore("2030-06-01"),
       correctsActionId: retired.action.id,
       reason: "Correct retirement date",
       replacementAction: {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-07-31"),
+        retirementOn: CalendarDateValue.restore("2030-07-31"),
       },
     },
     "history:correction",
@@ -176,7 +178,9 @@ test("会社台帳の読取権限だけ・別organization・未認証では発�
         "/actions",
         {
           method: "POST",
-          headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID },
+          headers: {
+            "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          },
         },
         f.context.env,
       )
@@ -206,7 +210,7 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
         id: "legacy:1",
         revision: 1,
         state: "active",
-        effectiveFrom: restoreCalendarDate("2030-01-01"),
+        effectiveFrom: CalendarDateValue.restore("2030-01-01"),
         effectiveTo: null,
         attributes: { actionType: "transfer" },
       },
@@ -220,13 +224,22 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
   const before = await f.persisted()
   const retired = await f.app.request(
     "/actions",
-    { method: "POST", headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID } },
+    {
+      method: "POST",
+      headers: {
+        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      },
+    },
     f.context.env,
   )
   expect(retired.status).toBe(404)
   const legacy = await f.app.request(
     "/legacy",
-    { headers: { "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID } },
+    {
+      headers: {
+        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      },
+    },
     f.context.env,
   )
   expect(legacy.status).toBe(200)

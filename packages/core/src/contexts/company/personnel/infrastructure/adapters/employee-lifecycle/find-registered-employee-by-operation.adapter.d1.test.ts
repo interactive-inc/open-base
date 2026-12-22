@@ -1,9 +1,10 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { InitialAccountProfileStatementAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
 import { FindRegisteredEmployeeByOperationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/find-registered-employee-by-operation.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function createDatabase(): Promise<D1Database> {
   const database = await createLocalD1Database({ schema: "" })
@@ -48,7 +49,9 @@ async function createDatabase(): Promise<D1Database> {
 }
 
 test("冪等keyで確定済みの入社発令と、登録時に公開した値、対応するAccountを返す", async () => {
-  const adapter = new FindRegisteredEmployeeByOperationAdapter(await createDatabase())
+  const adapter = new FindRegisteredEmployeeByOperationAdapter(
+    createContext(await createDatabase()),
+  )
 
   expect(await adapter.find("operation-1")).toEqual({
     kind: "hire",
@@ -63,7 +66,7 @@ test("冪等keyで確定済みの入社発令と、登録時に公開した値�
 
 test("保存先を参照できない場合は未登録として扱わず失敗を返す", async () => {
   const adapter = new FindRegisteredEmployeeByOperationAdapter(
-    await createLocalD1Database({ schema: "" }),
+    createContext(await createLocalD1Database({ schema: "" })),
   )
 
   expect(await adapter.find("operation-1")).toBeInstanceOf(Error)
@@ -72,7 +75,7 @@ test("保存先を参照できない場合は未登録として扱わず失敗�
 test("表示名の初期保存は作成時刻と更新時刻へ同じ時刻を保存する", async () => {
   const database = await createDatabase()
   await database.batch([
-    new InitialAccountProfileStatementAdapter(database).prepare({
+    new InitialAccountProfileStatementAdapter(createContext(database)).prepare({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       accountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
       displayName: "Example Person",

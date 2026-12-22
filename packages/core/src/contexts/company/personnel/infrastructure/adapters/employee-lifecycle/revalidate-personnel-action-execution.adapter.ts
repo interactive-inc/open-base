@@ -1,10 +1,9 @@
-import { openRevalidateCompanyProcedureExecution } from "@open-base/core/company/organization/interface/operations/open-revalidate-company-procedure-execution"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
-import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/definitions/company-personnel-session.definition"
-import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/definitions/personnel-action-request-record.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OpenRevalidateCompanyProcedureExecution } from "@open-base/core/company/organization/interface/operations/open-revalidate-company-procedure-execution"
+import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
+import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 
-type Context = CompanyContext
 type Input = Readonly<{
   request: PersonnelActionRequestRecord
   session: CompanyPersonnelSession
@@ -18,7 +17,7 @@ export class RevalidatePersonnelActionExecutionAdapter {
   }
 
   async prepare(input: Input): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
-    return openRevalidateCompanyProcedureExecution(this.c).prepare({
+    return new OpenRevalidateCompanyProcedureExecution(this.c).prepare({
       applicationId: input.request.applicationId,
       expectedCaseId: input.request.systemCaseId,
       expectedSeriesId: input.request.systemProposalSeriesId,

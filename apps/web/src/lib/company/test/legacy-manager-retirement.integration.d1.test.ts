@@ -3,11 +3,11 @@ import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
+import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
-import { PersonnelActionCompletionPreparationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion-preparation.adapter"
-import { fingerprintPersonnelAction } from "@open-base/core/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion.adapter"
+import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 async function fixture() {
   const base = await createCompanyAssignmentResourceTestContext()
@@ -46,7 +46,7 @@ async function fixture() {
       "UPDATE company_organization_change_operations SET status = 'COMPLETED' WHERE id = '58d585a9-e426-485a-82a9-51843a004ecf'",
     ),
   ])
-  const lifecycle = new EmployeeLifecycleAdapter(base.context)
+  const lifecycle = new ReadEmployeeLifecycle(base.context)
   const request = async () => {
     const revisions = await lifecycle.loadRevisions(managerId)
     if (revisions instanceof Error) throw revisions
@@ -55,7 +55,7 @@ async function fixture() {
         action: {
           kind: "retired",
           employeeCode: "MANAGER-001",
-          retirementOn: restoreCalendarDate("2030-06-30"),
+          retirementOn: CalendarDateValue.restore("2030-06-30"),
         },
         expected_company_revision: await base.companyRevision(),
         expected_employee_revision: revisions.employeeRevision,
@@ -108,12 +108,12 @@ describe("未接続所属を持つ上長の退職保存", () => {
         {
           kind: "corrected",
           correctsActionId: action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Confirm corrected retirement date",
           replacementAction: {
             kind: "retired",
             employeeCode: "MANAGER-001",
-            retirementOn: restoreCalendarDate("2030-07-31"),
+            retirementOn: CalendarDateValue.restore("2030-07-31"),
           },
         },
         "legacy:manager-exit-correction",
@@ -139,7 +139,7 @@ describe("未接続所属を持つ上長の退職保存", () => {
         {
           kind: "rehire",
           employeeCode: "MANAGER-001",
-          eventOn: restoreCalendarDate("2030-09-01"),
+          eventOn: CalendarDateValue.restore("2030-09-01"),
           employmentType: "FULL_TIME",
         },
         "legacy:manager-rehire",
@@ -180,7 +180,7 @@ describe("未接続所属を持つ上長の退職保存", () => {
         {
           kind: "position_changed",
           employeeCode: "EMPLOYEE-001",
-          eventOn: restoreCalendarDate("2030-09-01"),
+          eventOn: CalendarDateValue.restore("2030-09-01"),
           departmentCode: context.code,
           assignmentType: "primary",
           positionTitle: "Lead",
@@ -195,12 +195,12 @@ describe("未接続所属を持つ上長の退職保存", () => {
         {
           kind: "corrected",
           correctsActionId: action.id,
-          eventOn: restoreCalendarDate("2030-06-01"),
+          eventOn: CalendarDateValue.restore("2030-06-01"),
           reason: "Recheck date",
           replacementAction: {
             kind: "retired",
             employeeCode: "MANAGER-001",
-            retirementOn: restoreCalendarDate("2030-07-31"),
+            retirementOn: CalendarDateValue.restore("2030-07-31"),
           },
         },
         "legacy:stale-correction",
@@ -226,12 +226,12 @@ describe("未接続所属を持つ上長の退職保存", () => {
       requestedByEmployeeId: context.creator.employeeId,
       expectedEmployeeRevision: request.json.expected_employee_revision,
       expectedOrganizationRevision: request.json.expected_organization_revision,
-      expectedPayloadFingerprint: await fingerprintPersonnelAction(
+      expectedPayloadFingerprint: await new FingerprintPersonnelActionService().fingerprint(
         context.managerId,
         request.json.action,
       ),
     }
-    const adapter = new PersonnelActionCompletionPreparationAdapter(context.context)
+    const adapter = new PersonnelActionCompletionAdapter(context.context)
     const prepared = await adapter.prepare(command)
     if (prepared instanceof Error) throw prepared
     expect(
@@ -261,27 +261,29 @@ describe("未接続所属を持つ上長の退職保存", () => {
     const original = captureMethod(PersonnelActionPersistenceAdapter.prototype, "write")
     const intercepted = vi
       .spyOn(PersonnelActionPersistenceAdapter.prototype, "write")
-      .mockImplementationOnce(async function (this: PersonnelActionPersistenceAdapter, props) {
-        expect(
-          await context.personnel(
-            {
-              kind: "position_changed",
-              employeeCode: "EMPLOYEE-001",
-              eventOn: restoreCalendarDate("2030-09-01"),
-              departmentCode: context.code,
-              assignmentType: "primary",
-              positionTitle: "Lead",
-              changeType: "promotion",
-            },
-            "legacy:raced-worker-edit",
-          ),
-        ).toMatchObject({ replayed: false })
-        return original(this, props)
-      })
+      .mockImplementationOnce(
+        async function (this: PersonnelActionPersistenceAdapter, props, assertions) {
+          expect(
+            await context.personnel(
+              {
+                kind: "position_changed",
+                employeeCode: "EMPLOYEE-001",
+                eventOn: CalendarDateValue.restore("2030-09-01"),
+                departmentCode: context.code,
+                assignmentType: "primary",
+                positionTitle: "Lead",
+                changeType: "promotion",
+              },
+              "legacy:raced-worker-edit",
+            ),
+          ).toMatchObject({ replayed: false })
+          return original(this, props, assertions)
+        },
+      )
     const retirement = {
       kind: "retired",
       employeeCode: "MANAGER-001",
-      retirementOn: restoreCalendarDate("2030-06-30"),
+      retirementOn: CalendarDateValue.restore("2030-06-30"),
     } satisfies Parameters<typeof context.personnel>[0]
     try {
       expect(

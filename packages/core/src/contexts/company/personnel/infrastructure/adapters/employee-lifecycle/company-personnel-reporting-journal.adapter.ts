@@ -1,15 +1,16 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@open-base/core/database/statements/company/organization/assignment-changes"
-import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import type { OrganizationRelation } from "@open-base/core/company/organization/domain/definitions/organization-relation.definition"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import type { OrganizationRelation } from "@open-base/core/company/organization/domain/values/organization-relation.value"
 import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/organization/domain/values/company-personnel-reporting-change.value"
 import { CompanyReportingEmploymentChangeValue } from "@open-base/core/company/organization/domain/values/company-reporting-employment-change.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import {
   CompanyConflictError,
@@ -18,8 +19,8 @@ import {
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
-import type { PersonnelActionSummary } from "@open-base/core/company/personnel/domain/definitions/personnel-action-summary.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { PersonnelActionSummary } from "@open-base/core/company/personnel/lib/personnel-action-summary"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const bindingSchema = z.object({
   resource_id: z.string(),
@@ -29,7 +30,7 @@ const bindingSchema = z.object({
   assignment_type: z.enum(["PRIMARY", "CONCURRENT"]),
 })
 type Binding = z.infer<typeof bindingSchema>
-type Context = D1Database
+
 type Prepared = Readonly<{
   resources: ReadonlyArray<ResourceRevisionValue>
   bindings: ReadonlyArray<D1PreparedStatement>
@@ -50,12 +51,13 @@ export class CompanyPersonnelReportingJournalAdapter {
     if (organizationRevision === null)
       return { resources: [], bindings: [], summary: props.action.summary }
     try {
-      const history = await openCompanyResources({
-        database: this.c,
-      }).findReportingRelationHistory(COMPANY_DEFAULT_ORGANIZATION_ID, organizationRevision)
+      const history = await new ReadCompanyResources(this.c).findReportingRelationHistory(
+        COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationRevision,
+      )
       if (history instanceof Error) throw history
       const selected = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT * FROM company_personnel_reporting_bindings WHERE employee_id = ${props.action.employeeId}`,
       ).all()
       if (!selected.success) throw new Error("Reporting bindings are unavailable")
@@ -79,7 +81,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         if (scopes.some((scope) => this.matches(scope, period))) continue
         if (period.managerEmployeeId === null) continue
         scopes.push({
-          resource_id: crypto.randomUUID(),
+          resource_id: this.c.var.uuid(),
           employee_id: period.employeeId,
           employment_id: period.employmentPeriodId,
           organization_unit_id: period.organizationUnitId,
@@ -129,13 +131,13 @@ export class CompanyPersonnelReportingJournalAdapter {
             )[0]
           const managerId =
             previous?.state === "active" &&
-            previous.contains(restoreCalendarDate(replacement.startsOn))
+            previous.contains(CalendarDateValue.restore(replacement.startsOn))
               ? previous.readText("managerEmployeeId")
               : null
           summary = {
             ...summary,
             previousManagerEmployeeCode:
-              [...props.employeeCodes].find(([id]) => id === managerId)?.[1] ?? null,
+              [...props.employeeCodes].find((entry) => entry[0] === managerId)?.[1] ?? null,
           }
         }
         const change = CompanyPersonnelReportingChangeValue.create({
@@ -169,7 +171,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         if (!existing.includes(scope) && change.resources.length > 0)
           bindings.push(
             toD1Statement(
-              this.c,
+              this.c.env.DB,
               assignmentChanges.bindReportingRelation({
                 resourceId: scope.resource_id,
                 employeeId: scope.employee_id,
@@ -247,8 +249,8 @@ export class CompanyPersonnelReportingJournalAdapter {
 
   private period(period: Readonly<{ startsOn: string; endsOn: string | null }>) {
     return {
-      startsOn: restoreCalendarDate(period.startsOn),
-      endsOn: period.endsOn === null ? null : restoreCalendarDate(period.endsOn),
+      startsOn: CalendarDateValue.restore(period.startsOn),
+      endsOn: period.endsOn === null ? null : CalendarDateValue.restore(period.endsOn),
     }
   }
 
@@ -277,7 +279,7 @@ export class CompanyPersonnelReportingJournalAdapter {
     if (actionId === null) return []
     const prefix = `lifecycle:${actionId}:`
     const result = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT resource_id, revision FROM company_resource_revisions
       WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'reporting-relation'
         AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
@@ -298,7 +300,7 @@ export class CompanyPersonnelReportingJournalAdapter {
     if (timeline instanceof Error)
       return new CompanyValidationError("指揮命令の履歴が不正です", "lifecycle_projection_mismatch")
     const selected = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT period_id, employee_id, manager_employee_id,
       organization_unit_id, starts_on, ends_on FROM company_organization_assignment_period_versions period
       WHERE period.revision = (SELECT max(latest.revision) FROM company_organization_assignment_period_versions latest
@@ -353,7 +355,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         "lifecycle_projection_mismatch",
       )
     const employment = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT employee_id, starts_on, ends_on FROM company_employment_period_versions period
       WHERE period.revision = (SELECT max(latest.revision) FROM company_employment_period_versions latest
         WHERE latest.period_id = period.period_id) AND period.is_void = 0`,
@@ -385,7 +387,7 @@ export class CompanyPersonnelReportingJournalAdapter {
       ),
     ]
     const connected = await toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT resource_id FROM company_workforce_resource_bindings
       WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'employee'
         AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(managers)}))`,

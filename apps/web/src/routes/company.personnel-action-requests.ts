@@ -1,4 +1,4 @@
-import { CreatePersonnelActionRequest } from "@/api/http/personnel-action-requests/create-personnel-action-request"
+import { CreatePersonnelActionRequest } from "@/lib/company/operations/create-personnel-action-request"
 import { ListPersonnelActionRequests } from "@/api/http/personnel-action-requests/list-personnel-action-requests"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/verify-bearer"
@@ -36,7 +36,8 @@ export const GET = factory.createHandlers(
     const session = context.var.session
     if (session === null) throw new UnauthorizedError()
     const query = context.req.valid("query")
-    const requests = await new ListPersonnelActionRequests(context).execute(session, {
+    const listPersonnelActionRequests = new ListPersonnelActionRequests(context)
+    const requests = await listPersonnelActionRequests.execute(session, {
       targetEmployeeCode: query.target_employee_code,
       status: query.status,
       limit: query.limit,
@@ -85,9 +86,10 @@ export const POST = factory.createHandlers(
       body.base_company_revision,
     )
     if (input instanceof CompanyOperationError) throw toCompanyHttpException(input)
-    const result = await new CreatePersonnelActionRequest(context).execute({
+    const createPersonnelActionRequest = CreatePersonnelActionRequest.create(context)
+    const result = await createPersonnelActionRequest.execute({
       idempotencyKey,
-      input,
+      ...input,
       baseCompanyRevision: body.base_company_revision,
       baseEmployeeRevision: body.base_employee_revision,
       baseOrganizationRevision: body.base_organization_revision,

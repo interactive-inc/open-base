@@ -1,19 +1,19 @@
 import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
-import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-workforce-state"
-import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
 import type {
   EmployeeLifecycleState,
   LifecycleAssignmentState,
-} from "@open-base/core/company/workforce/domain/definitions/employee-lifecycle-state.definition"
+} from "@open-base/core/company/workforce/domain/values/employee-lifecycle-state.value"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
 import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
-import { resolveWorkforceManagementRelations } from "@open-base/core/company/organization/domain/policies/resolve-workforce-management-relations.policy"
+import { ResolveWorkforceManagementRelationsService } from "@open-base/core/company/organization/domain/services/resolve-workforce-management-relations.service"
 import { EmployeeLifecycleWorkforceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/employee-lifecycle-workforce.adapter"
-import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { toEmployeeLifecycleState } from "@open-base/core/company/workforce/lib/workforce/to-employee-lifecycle-state"
 import {
   CompanyOperationError,
@@ -23,7 +23,7 @@ import {
   CompanyUnavailableError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
 type LifecycleAssignmentWithManagers = LifecycleAssignmentState & {
   managerEmployeeIds: ReadonlyArray<EmployeeId>
@@ -39,7 +39,7 @@ type LifecycleStateWithManagers = Omit<
 }
 
 export class GetLifecycleState {
-  constructor(private readonly c: CompanyContext) {
+  constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
@@ -49,7 +49,7 @@ export class GetLifecycleState {
   }): Promise<LifecycleStateWithManagers | CompanyOperationError> {
     let asOf: CalendarDate
     if (props.asOf === undefined) {
-      const resolved = resolveCompanyBusinessDate({
+      const resolved = new ResolveCompanyBusinessDateService().resolve({
         now: this.c.env.NOW ?? new Date().toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
@@ -63,15 +63,13 @@ export class GetLifecycleState {
         )
       }
       asOf = resolved
-    } else if (!isCalendarDate(props.asOf)) {
+    } else if (!CalendarDateValue.isValid(props.asOf)) {
       return new CompanyValidationError("as_of が不正です", "personnel_action_invalid_transition")
     } else {
       asOf = props.asOf
     }
 
-    const reporting = await new CompanyReportingRelationsReadAdapter(this.c.env.DB).readSnapshot(
-      asOf,
-    )
+    const reporting = await new CompanyReportingRelationsReadAdapter(this.c).readSnapshot(asOf)
     if (!reporting.ok) {
       return new CompanyUnavailableError(
         "上長関係を読み直してください。",
@@ -82,7 +80,7 @@ export class GetLifecycleState {
 
     const workforce = await new ReadWorkforceState({
       workforce: new EmployeeLifecycleWorkforceAdapter(this.c),
-      organization: new OrganizationUnitReadAdapter(this.c.var.database),
+      organization: new ReadOrganizationUnits(this.c),
     }).execute({ employeeId: props.employeeId, asOf })
 
     if (workforce.kind === "not_found") {
@@ -133,9 +131,7 @@ export class GetLifecycleState {
       )
     }
 
-    const organization = await new OrganizationUnitReadAdapter(this.c.var.database).readSnapshot(
-      asOf,
-    )
+    const organization = await new ReadOrganizationUnits(this.c).readSnapshot(asOf)
     if (!organization.ok) {
       return new CompanyUnavailableError(
         "組織情報を読み直してください。",
@@ -155,7 +151,7 @@ export class GetLifecycleState {
         .map((unit) => [unit.organizationUnitId, unit]),
     )
 
-    const relations = resolveWorkforceManagementRelations({
+    const relations = new ResolveWorkforceManagementRelationsService().resolve({
       states: [workforce.state],
       reportingRelations: reporting.relations.filter(
         (relation) => relation.employeeId === props.employeeId,

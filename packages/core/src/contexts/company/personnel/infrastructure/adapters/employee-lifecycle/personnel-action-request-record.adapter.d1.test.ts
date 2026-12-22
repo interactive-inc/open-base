@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-request-record.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
@@ -45,7 +46,7 @@ function record(id: string, seriesId: string, createdAt: number) {
 
 test("申請番号は同じ系列で採番された提案番号を保存し、一覧は新しい順で申請時の対象者を返す", async () => {
   const database = await createDatabase()
-  const records = new PersonnelActionRequestRecordAdapter(database)
+  const records = new PersonnelActionRequestRecordAdapter(createContext(database))
   await database.batch([
     records.prepareInsert(record("request-1", "series-1", 100)),
     records.prepareInsert(record("request-2", "series-2", 200)),
@@ -69,7 +70,7 @@ test("申請番号は同じ系列で採番された提案番号を保存し、�
 
 test("採番のない系列では申請を保存しない", async () => {
   const database = await createDatabase()
-  const records = new PersonnelActionRequestRecordAdapter(database)
+  const records = new PersonnelActionRequestRecordAdapter(createContext(database))
 
   await expect(
     database.batch([records.prepareInsert(record("request-3", "series-missing", 300))]),
@@ -79,7 +80,7 @@ test("採番のない系列では申請を保存しない", async () => {
 
 test("保存先を参照できない場合は空の一覧で補わず失敗を返す", async () => {
   const records = new PersonnelActionRequestRecordAdapter(
-    await createLocalD1Database({ schema: "" }),
+    createContext(await createLocalD1Database({ schema: "" })),
   )
 
   expect(await records.list()).toBeInstanceOf(Error)

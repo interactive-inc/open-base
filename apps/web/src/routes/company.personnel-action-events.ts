@@ -1,5 +1,4 @@
 import { CompanyPersonnelEventRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-event.repository"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -7,15 +6,13 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - 既定organizationのemployee:attributes:readまたはemployee:writeで追記順の人事発令を読む
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "query",
     z
@@ -47,7 +44,11 @@ export const GET = factory.createHandlers(
       throw new CompanyReadForbiddenError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
     const query = context.req.valid("query")
-    const events = await new CompanyPersonnelEventRepository({ env: { DB: context.env.DB } }).list({
+    const companyPersonnelEventRepository = new CompanyPersonnelEventRepository({
+      env: { ...context.env, DB: context.env.DB },
+      var: context.var,
+    })
+    const events = await companyPersonnelEventRepository.list({
       after: query.after_sequence,
       limit: query.limit,
       recordedSince: Math.ceil(Date.parse(query.recorded_since) / 1000),
@@ -58,21 +59,21 @@ export const GET = factory.createHandlers(
         data: events.map((event) => {
           const effect = event.employmentEffect()
           return {
-            sequence: event.props.sequence,
-            id: event.props.id,
-            employee_id: event.props.employeeId,
-            kind: event.props.kind,
-            event_on: event.props.eventOn,
-            recorded_at: new Date(event.props.recordedAt * 1000).toISOString(),
-            fingerprint: event.props.fingerprint,
-            corrects_action_id: event.props.correctsActionId,
-            corrected_by_action_id: event.props.correctedByActionId,
-            summary: event.props.summary,
+            sequence: event.sequence,
+            id: event.id,
+            employee_id: event.employeeId,
+            kind: event.kind,
+            event_on: event.eventOn,
+            recorded_at: new Date(event.recordedAt * 1000).toISOString(),
+            fingerprint: event.fingerprint,
+            corrects_action_id: event.correctsActionId,
+            corrected_by_action_id: event.correctedByActionId,
+            summary: event.summary,
             employment_effect: effect instanceof Error ? null : effect,
             employment_effect_unresolved: effect instanceof Error,
           }
         }),
-        next_sequence: events.at(-1)?.props.sequence ?? query.after_sequence,
+        next_sequence: events.at(-1)?.sequence ?? query.after_sequence,
       },
       200,
     )

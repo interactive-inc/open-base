@@ -1,4 +1,3 @@
-/** /company/personnel-annotations */
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { PersonnelAnnotationRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-history/personnel-annotation.repository"
 import {
@@ -9,16 +8,13 @@ import {
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
 } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { companyFactory } from "@/lib/company/request-environment/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
-
-const factory = createFactory<CompanyHttpEnvironment>()
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - 本人またはemployee:readで履歴を読む
-export const GET = factory.createHandlers(
+export const GET = companyFactory.createHandlers(
   zValidator(
     "query",
     z
@@ -38,6 +34,7 @@ export const GET = factory.createHandlers(
     const actor = context.var.companyActor
     if (actor === undefined) throw new CompanyAuthenticationRequiredError()
     if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const query = context.req.valid("query")
     if (
       !actor.organizationIds.includes(COMPANY_DEFAULT_ORGANIZATION_ID) &&
@@ -47,6 +44,7 @@ export const GET = factory.createHandlers(
     let employeeId = query.employee_id
     if (query.employee_code !== undefined) {
       const directory = new CompanyEmployeeDirectoryReadAdapter({
+        ...c,
         env: {
           DB: context.env.DB,
           COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
@@ -70,7 +68,7 @@ export const GET = factory.createHandlers(
       throw new CompanyReadForbiddenError()
     const repository = new PersonnelAnnotationRepository({
       env: { DB: context.env.DB },
-      var: { database: context.var.database, auditContext: context.var.auditContext },
+      var: context.var,
     })
     const [events, total] = await Promise.all([
       repository.findMany({
@@ -87,16 +85,15 @@ export const GET = factory.createHandlers(
     return context.json(
       {
         data: events.map((event) => {
-          const props = event.toProps()
           return {
-            id: props.id,
-            employee_id: props.employeeId,
-            kind: props.kind,
-            effective_date: props.effectiveDate,
-            from_department_code: props.fromDepartmentCode,
-            to_department_code: props.toDepartmentCode,
-            note: props.note,
-            created_at: props.createdAt,
+            id: event.id,
+            employee_id: event.employeeId,
+            kind: event.kind,
+            effective_date: event.effectiveDate,
+            from_department_code: event.fromDepartmentCode,
+            to_department_code: event.toDepartmentCode,
+            note: event.note,
+            created_at: event.createdAt,
           }
         }),
         total,

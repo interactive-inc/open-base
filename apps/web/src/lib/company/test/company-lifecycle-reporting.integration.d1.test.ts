@@ -3,7 +3,7 @@ import { expect, vi, test } from "vitest"
 import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
@@ -108,6 +108,9 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
         }),
       )
       c.set("database", f.context.var.database)
+      c.set("now", f.context.var.now)
+      c.set("wallTime", f.context.var.wallTime)
+      c.set("uuid", f.context.var.uuid)
       c.set("auditContext", f.context.var.auditContext)
       await next()
     })
@@ -136,7 +139,8 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
       .parse(await response.json())
     const organization = await new CurrentOrganizationReadModelAdapter({
       ...f.context,
-      env: { ...f.context.env, NOW: `${date}T00:00:00Z` },
+      env: f.context.env,
+      var: { ...f.context.var, now: () => new Date(`${date}T00:00:00Z`) },
     }).loadCurrentOrganization()
     if (organization instanceof Error) throw organization
     const employee = organization.employeesByCode.get("EMPLOYEE-001")

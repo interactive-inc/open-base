@@ -1,5 +1,5 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { expect, test } from "vitest"
 
@@ -57,7 +57,7 @@ test("休職、復職、退職、再入社が雇用の台帳へ書く行を固�
       {
         kind: "leave_started",
         employeeCode: "EMPLOYEE-001",
-        eventOn: restoreCalendarDate("2030-02-01"),
+        eventOn: CalendarDateValue.restore("2030-02-01"),
       },
     ],
     [
@@ -65,7 +65,7 @@ test("休職、復職、退職、再入社が雇用の台帳へ書く行を固�
       {
         kind: "returned",
         employeeCode: "EMPLOYEE-001",
-        eventOn: restoreCalendarDate("2030-03-01"),
+        eventOn: CalendarDateValue.restore("2030-03-01"),
       },
     ],
     [
@@ -73,7 +73,7 @@ test("休職、復職、退職、再入社が雇用の台帳へ書く行を固�
       {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-04-30"),
+        retirementOn: CalendarDateValue.restore("2030-04-30"),
       },
     ],
     [
@@ -82,7 +82,7 @@ test("休職、復職、退職、再入社が雇用の台帳へ書く行を固�
         kind: "rehire",
         employmentType: "PART_TIME",
         employeeCode: "EMPLOYEE-001",
-        eventOn: restoreCalendarDate("2030-05-15"),
+        eventOn: CalendarDateValue.restore("2030-05-15"),
       },
     ],
   ] as const
@@ -130,7 +130,7 @@ test("人事発令の採番で書かれた期間を持つ従業員でも、有�
       {
         kind: "leave_started",
         employeeCode: "EMPLOYEE-001",
-        eventOn: restoreCalendarDate("2030-02-01"),
+        eventOn: CalendarDateValue.restore("2030-02-01"),
       },
     ],
     [
@@ -138,7 +138,7 @@ test("人事発令の採番で書かれた期間を持つ従業員でも、有�
       {
         kind: "returned",
         employeeCode: "EMPLOYEE-001",
-        eventOn: restoreCalendarDate("2030-03-01"),
+        eventOn: CalendarDateValue.restore("2030-03-01"),
       },
     ],
     [
@@ -146,7 +146,7 @@ test("人事発令の採番で書かれた期間を持つ従業員でも、有�
       {
         kind: "retired",
         employeeCode: "EMPLOYEE-001",
-        retirementOn: restoreCalendarDate("2030-04-30"),
+        retirementOn: CalendarDateValue.restore("2030-04-30"),
       },
     ],
   ] as const
