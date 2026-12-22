@@ -79,7 +79,8 @@ wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリ�
 公開の入口は分類ごとの経路で、`@open-base/core/<分類>/<context>/<層>/...` は `src/contexts` の同じ経路のファイルを指す。`lib` と `database` は `@open-base/core/lib/...` と `@open-base/core/database/...` で参照する。
 
 - domainの値、schema、純粋な関数はそのまま呼べる。
-- applicationの操作は、使うRepositoryとAdapterを並べた `Context` をconstructorで受け取る。利用側のcomposition rootで `new XxxRepository(c)` のように組み立てて渡す。組み立ての例は `apps/web/src/routes` と `apps/web/src/api` にある。
+- Application と Infrastructure は `@open-base/core/lib/database/execution-context` の `Context` を共有し、再定義しない。Infrastructure は `constructor(private readonly c: Context)` だけを使う。Application で追加の依存を受け取る場合だけ、同じファイルに非公開の `type Deps` を定義し、第2引数を `private readonly deps: Deps` にする。
+- 共通の技術部品はリクエスト開始時に `c.var` に用意し、同じ実行環境を渡す。台帳の操作には認可済みの主体と監査を設定した `c.var.revisions` を使う。
 - 別のcontextへは各contextの `interface` が公開する操作を使う。
 - 書込みは各所有者が返すD1の文を一つの `db.batch` に並べて原子的に実行する。理由は `.docs/decisions/005-drizzle-built-d1-statements.md` にある。
 

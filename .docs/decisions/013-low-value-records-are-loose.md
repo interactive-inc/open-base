@@ -19,7 +19,7 @@
 - 他の記録が指している記録は消さない。指す側を先に消すか、指す先を変えるまで断り、断った理由を符号で返す。同じ条件をデータベースのtriggerか、削除と同じバッチの検査が確かめる。その記録だけを指す従属の記録（告知の確認と通知の記録）は、一緒に消す。
 - 削除は冪等キーを取らない。成功した後の再送は記録が無いので404を返す。消えたことは監査イベントで確かめる。
 - 権限は今の書き込みの権限を使い、新しい権限を作らない。消せる人は、その記録を直せる人に限る。
-- 共通の削除の処理は `packages/core/src/lib/d1/delete-catalog-record.ts` が持ち、命令の形は `packages/core/src/lib/validation/catalog-deletion.schema.ts` が持つ。
+- 共通の削除の処理は `packages/core/src/lib/d1/revision-store.ts` が持ち、命令の形は `packages/core/src/lib/validation/catalog-deletion.schema.ts` が持つ。
 
 ## 検討した案
 
@@ -39,7 +39,7 @@
 - 備品と施設は、予約のどれかの版が施設を指している間は消さない。施設予約の `interface/queries/require-facility-unreferenced` を削除と同じバッチに並べる。消した管理番号は使い直せる。
 - ソフトウェアの契約は、割当のどれかの版が指している間はtriggerが消さない。割当は回収の版ごと消せ、消すと席が空く。席数と重複の確かめは残す。
 - 社用車は、酒気帯びの確認と運転の日誌のどれかの版が指している間は消さない。運転の記録は法令が保存を求めるので厳しいまま変えず、`safety/driving` の `interface/queries/require-vehicle-unreferenced` を削除と同じバッチに並べる。社用車のHTTP、CLI、MCPの入口はまだ無いので、削除もapplicationとrepositoryまで持つ。種類を変えないこと、手放した車両に版を足さないこと、登録番号の重なりは残す。
-- 商品・サービスは、在庫の品目、見積、受注、案件のどれかの版が指している間は消さない。それぞれの `interface/queries/require-offering-unreferenced` を合成側が削除と同じバッチに並べる。拡張の台帳の項目（`ext:offering`）は商品の識別子を指すが、閉じられない記録なので参照に数えず、商品を消すと読めなくなる。
+- 商品・サービスは、在庫の品目、見積、受注、案件のどれかの版が指している間は消さない。各業務の `interface/queries` にある `require-offering-unreferenced-by-inventory`、`require-offering-unreferenced-by-quotations`、`require-offering-unreferenced-by-orders`、`require-offering-unreferenced-by-projects` の検査を合成側が削除と同じバッチに並べる。拡張の台帳の項目（`ext:offering`）は商品の識別子を指すが、閉じられない記録なので参照に数えず、商品を消すと読めなくなる。
 - さらに、1対1の面談（`talent/meeting`）、記名アンケート（`talent/survey`）、クライアント案件と工数（`work/project`）を緩め、予算（`accounting/budget`）、在庫（`commerce/inventory`）、知識管理（`knowledge/document`）、作業の依頼（`work/task`）は一部だけを緩めた。`0068_talent_work_records_loose.sql` が削除のtriggerを外すか、参照や確定が残るときだけ拒否するものに替え、案件、置き場、品目の版の表を作り直して理由を省けるようにする。
 - 面談とアンケートは中としていたが、業務を進めるための記録と意見の収集で、評価や人事の判断の証拠ではなく、訂正すれば済むので低に下げた。アンケートを消すと、その回答も同じバッチで消える。回答者は自分の回答を消せる。
 - 案件と工数は社内の予実の管理の記録で、請求と契約の根拠は受注と契約に残るので緩めた。工数、工程、作業報告が指す案件は消さない。工数は記録した本人だけが消せる。
