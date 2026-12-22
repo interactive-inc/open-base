@@ -21,12 +21,7 @@ describe("ExternalAssertionEntity", () => {
   })
 
   test("UUIDではない主キーとConnector・交換の参照を拒否する", () => {
-    for (const id of [
-      "assertion:1",
-      "3E5A7C9B-2D4F-4B6A-A8C0-1E3F5A7B9C2D",
-      "00000000-0000-0000-0000-000000000000",
-      "ffffffff-ffff-ffff-ffff-ffffffffffff",
-    ]) {
+    for (const id of ["assertion:1", "3E5A7C9B-2D4F-4B6A-A8C0-1E3F5A7B9C2D"]) {
       for (const field of ["id", "connectorId", "exchangeId"] as const) {
         expect(ExternalAssertionEntity.create({ ...assertion, [field]: id })).toEqual(
           expect.objectContaining({ reason: "invalid_shape" }),

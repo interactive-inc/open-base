@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 export const activityFields = {
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.number().int().min(0).max(2147483646),
   opportunity_id: z.uuid(),
   name: z.string().trim().min(1).max(200),

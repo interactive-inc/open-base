@@ -8,7 +8,7 @@ import { budgetApprovalRules } from "@open-base/core/accounting/budget/lib/budge
 
 /** 確定の版に固定する組織の単位の版。合成側がCompanyの公開操作で確定する日の状態を読む。 */
 export const budgetOrganizationUnitSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   period_id: z.string().min(1).max(200),
   period_revision: z.number().int().positive(),
   code: z.string().max(200),

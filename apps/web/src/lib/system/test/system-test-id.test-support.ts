@@ -1,5 +1,5 @@
+import { z } from "zod"
 import { createHash } from "node:crypto"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 
 /**
  * テストの Account と関連する識別子を UUID にそろえる。
@@ -15,7 +15,7 @@ export function testLiteralId(value: string): string {
 /** 数字の ID を `<prefix>-0000-7000-8000-<番号の 16 進>` の UUID にする。UUID と数字以外は testLiteralId と同じ。 */
 export function testSerialId(prefix: string, value: number | string): string {
   const text = String(value)
-  if (uuidSchema.safeParse(text).success) return text
+  if (z.uuid().lowercase().safeParse(text).success) return text
   return /^\d+$/u.test(text)
     ? `${prefix}-0000-7000-8000-${Number(text).toString(16).padStart(12, "0")}`
     : testLiteralId(text)

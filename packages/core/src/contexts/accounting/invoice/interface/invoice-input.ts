@@ -18,7 +18,7 @@ const basis = z.discriminatedUnion("type", [
 ])
 
 const contact = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   revision: invoiceFieldRules.revisionSchema,
 })
 
@@ -38,7 +38,7 @@ const change = z.discriminatedUnion("type", [
 
 export const invoiceInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: invoiceFieldRules.expectedRevisionSchema,
     kind: z.enum(["invoice", "return"]),
     original: z.strictObject({ invoice_id: z.uuid() }).nullable(),

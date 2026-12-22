@@ -24,7 +24,7 @@ const change = z.discriminatedUnion("type", [
 
 export const expenseInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: expenseFieldRules.expectedRevisionSchema,
     spent_on: expenseFieldRules.dateSchema,
     payee: ExpenseChangeValue.payeeSchema,

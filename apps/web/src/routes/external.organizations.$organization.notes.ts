@@ -15,7 +15,7 @@ import { OrganizationNoteRepository } from "@open-base/core/external/organizatio
 const params = z.strictObject({ organization: z.uuid().lowercase() })
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     department_id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])
@@ -53,7 +53,7 @@ export const POST = factory.createHandlers(
   zValidator("json", OrganizationChangeValue.organizationNoteCommandSchema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.organization_id !== c.req.valid("param").organization)
       throw new HTTPException(400, { message: "organization_mismatch" })

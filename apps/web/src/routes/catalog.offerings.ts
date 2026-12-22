@@ -34,7 +34,7 @@ export const POST = factory.createHandlers(
   zValidator("json", offeringInputSchema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const repository = new OfferingRepository(
       withRevisionAccess(c, await c.var.requireEmployedActor("offering:write")),

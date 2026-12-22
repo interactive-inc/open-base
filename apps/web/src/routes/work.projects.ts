@@ -16,7 +16,7 @@ import { ClientProjectRepository } from "@open-base/core/work/project/infrastruc
 const querySchema = z
   .strictObject({
     kind: z.enum(ClientProjectChangeValue.recordKinds),
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     project_id: z.uuid().optional(),
     customer_id: z.uuid().optional(),
     search: z.string().trim().min(1).max(200).optional(),
@@ -55,7 +55,7 @@ export const POST = factory.createHandlers(
   zValidator("json", ClientProjectChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const permission = command.kind === "effort" ? "project:record" : "project:write"
     const actor = await c.var.requireEmployedActor(permission)

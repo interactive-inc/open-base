@@ -15,7 +15,6 @@ import {
 } from "@/lib/system/errors"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { systemIntegrationExchangeResponse } from "@/lib/system/responses/system-integration-exchange-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
@@ -30,7 +29,7 @@ const systemIntegrationExchangeAuditActions = Object.freeze({
 // @authorization permission integration:read - 一つの外部交換を読む
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ exchangeId: uuidSchema })),
+  zValidator("param", z.object({ exchangeId: z.uuid().lowercase() })),
   async (context) => {
     const systemIntegrationExchangeRepository = new SystemIntegrationExchangeRepository(context)
     const exchange = await systemIntegrationExchangeRepository.find(
@@ -53,7 +52,7 @@ export const GET = systemFactory.createHandlers(
 // @authorization permission integration:write - 交換を成功・失敗・取消・retryへ進める
 export const PATCH = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ exchangeId: uuidSchema })),
+  zValidator("param", z.object({ exchangeId: z.uuid().lowercase() })),
   zValidator(
     "json",
     z.object({

@@ -1,6 +1,13 @@
 import { DatabaseSync } from "node:sqlite"
 import { describe, expect, test } from "vitest"
-import { uuidCheckPredicate, uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
+import { z } from "zod"
+import { uuidCheckPredicate } from "@open-base/core/database/schema/system/integration/uuid-check-predicate"
+
+/** 入口の検査。番兵の nil と max だけは入口を通り、保存時に断る。 */
+const inputAccepts = (value: string) =>
+  z.uuid().lowercase().safeParse(value).success &&
+  value !== "00000000-0000-0000-0000-000000000000" &&
+  value !== "ffffffff-ffff-ffff-ffff-ffffffffffff"
 
 /** 版・variant・区切り・文字種・桁の境界を網羅する入力。 */
 const uuidProbeValues: ReadonlyArray<string> = [
@@ -49,31 +56,11 @@ function sqlAccepts(values: ReadonlyArray<string>): boolean[] {
   })
 }
 
-describe("uuidSchema", () => {
-  test("RFC 9562 準拠の小文字 UUID を受け入れる", () => {
-    expect(uuidSchema.safeParse("01900000-0000-7000-8000-000000000a01").success).toBe(true)
-    expect(uuidSchema.safeParse(crypto.randomUUID()).success).toBe(true)
-  })
-
-  test("連番・独自形式・大文字・nil・max・version 0 を拒否する", () => {
-    for (const value of [
-      "1",
-      "organization:default",
-      "0195E2A1-4C3F-7ABC-8DEF-0123456789AB",
-      "00000000-0000-0000-0000-000000000000",
-      "ffffffff-ffff-ffff-ffff-ffffffffffff",
-      "10000000-0000-0000-0000-000000000001",
-    ]) {
-      expect(uuidSchema.safeParse(value).success).toBe(false)
-    }
-  })
-})
-
 describe("uuidCheckPredicate", () => {
-  test("uuidSchema と同じ集合を表す", () => {
+  test("入口の検査 と同じ集合を表す", () => {
     const sqlResults = sqlAccepts(uuidProbeValues)
     const disagreements = uuidProbeValues.filter(
-      (value, index) => uuidSchema.safeParse(value).success !== sqlResults[index],
+      (value, index) => inputAccepts(value) !== sqlResults[index],
     )
 
     expect(disagreements).toEqual([])

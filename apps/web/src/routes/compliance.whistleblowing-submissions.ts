@@ -14,7 +14,7 @@ import { WhistleblowingReportRepository } from "@open-base/core/compliance/whist
 export const POST = factory.createHandlers(
   zValidator("json", WhistleblowingSubmissionValue.schema),
   async (c) => {
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const reporter = anonymousReporter(c)
     const eventsRepository = new WhistleblowingAccessEventRepository(c)

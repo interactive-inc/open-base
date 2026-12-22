@@ -34,7 +34,7 @@ export const POST = factory.createHandlers(
   zValidator("json", bodySchema),
   async (context) => {
     const idempotencyKey = context.req.header("Idempotency-Key")
-    if (idempotencyKey === undefined || !z.uuid().safeParse(idempotencyKey).success) {
+    if (idempotencyKey === undefined || !z.uuid().lowercase().safeParse(idempotencyKey).success) {
       throw new BadRequestError("A UUID Idempotency-Key is required")
     }
     const body = context.req.valid("json")

@@ -10,7 +10,7 @@ const change = z.discriminatedUnion("type", [
 
 export const invoicePaymentInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: invoiceFieldRules.expectedRevisionSchema,
     counterparty: invoiceFieldRules.counterpartySchema,
     received_on: invoiceFieldRules.dateSchema,

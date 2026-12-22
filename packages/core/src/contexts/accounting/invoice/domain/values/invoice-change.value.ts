@@ -143,7 +143,7 @@ export class InvoiceChangeValue {
    * 持つ。
    */
   private static readonly contact = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     revision: invoiceFieldRules.revisionSchema,
   })
 
@@ -176,7 +176,7 @@ export class InvoiceChangeValue {
    * 交付した請求書は承認を受けて取り消す。`contact` は送る相手の連絡先の版で、交付した版から変えない。
    */
   static readonly fieldsSchema = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: invoiceFieldRules.expectedRevisionSchema,
     kind: z.enum(["invoice", "return"]),
     original: z.strictObject({ invoice_id: z.uuid() }).nullable(),

@@ -31,7 +31,7 @@ const systemWorkResultContentSchema = z.strictObject({
 
 const schema = systemWorkResultContentSchema
   .extend({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     digest: systemWorkFieldsRules.digest,
     submittedAt: systemWorkFieldsRules.instant,
     submittedBy: systemWorkActorRules.schema,
@@ -40,7 +40,7 @@ const schema = systemWorkResultContentSchema
 
 const systemWorkHandoverSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     to: systemWorkActorRules.systemWorkHumanSchema,
     requestedBy: systemWorkActorRules.systemWorkHumanSchema,
     requestedAt: systemWorkFieldsRules.instant,

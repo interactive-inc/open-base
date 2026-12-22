@@ -50,12 +50,7 @@ describe("SystemPrincipalEntity", () => {
   })
 
   test("UUIDではないConnector参照を拒否する", () => {
-    for (const connectorId of [
-      "connector:external",
-      "6F1C2A0E-5B7D-4C3A-9E21-8A4D0B6C7E15",
-      "00000000-0000-0000-0000-000000000000",
-      "ffffffff-ffff-ffff-ffff-ffffffffffff",
-    ]) {
+    for (const connectorId of ["connector:external", "6F1C2A0E-5B7D-4C3A-9E21-8A4D0B6C7E15"]) {
       expect(
         SystemPrincipalEntity.create({
           id: "principal:connector",

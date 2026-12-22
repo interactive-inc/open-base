@@ -70,7 +70,7 @@ export class PaymentChangeValue {
    * として残す。消し込みは版を足してやり直し、誤った記録は取り消す。送金と引き落としはしない。
    */
   static readonly fieldsSchema = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: invoiceFieldRules.expectedRevisionSchema,
     counterparty: invoiceFieldRules.counterpartySchema,
     received_on: invoiceFieldRules.dateSchema,

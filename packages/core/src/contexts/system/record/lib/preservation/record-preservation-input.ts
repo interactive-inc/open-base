@@ -3,7 +3,7 @@ import { attachmentPreservationCommandSchema } from "@open-base/core/system/atta
 
 export const preservedRecordSnapshotSchema = z
   .object({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     source: z.unknown(),
     attachmentId: z.uuid(),
     attachmentDigest: z.string().regex(/^[0-9a-f]{64}$/),
@@ -51,7 +51,7 @@ const grantSchema = z
 
 export const preservedRecordDisclosurePolicySchema = z
   .object({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     revision: z.number().int().positive().safe(),
     recordId: z.uuid(),
     status: z.enum(["active", "revoked"]),

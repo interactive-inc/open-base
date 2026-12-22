@@ -1,5 +1,4 @@
 import { InvalidSystemIntegrationError } from "@open-base/core/system/integration/domain/errors"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { z } from "zod"
 
 const digestSchema = z.string().regex(/^[0-9a-f]{64}$/u)
@@ -12,9 +11,9 @@ const itemInputSchema = z
   .strict()
 const runInputSchema = z
   .object({
-    id: uuidSchema,
-    exchangeId: uuidSchema,
-    assertionId: uuidSchema,
+    id: z.uuid().lowercase(),
+    exchangeId: z.uuid().lowercase(),
+    assertionId: z.uuid().lowercase(),
     localVersion: z.string().trim().min(1).max(255),
     createdAt: z.date(),
     items: z.array(itemInputSchema).min(1).max(10_000),

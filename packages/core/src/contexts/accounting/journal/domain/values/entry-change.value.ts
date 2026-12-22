@@ -151,7 +151,7 @@ export class EntryChangeValue {
    * 新しい仕訳（`replacement`）で行う。
    */
   static readonly fieldsSchema = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: journalFieldRules.expectedRevisionSchema,
     entry_date: journalFieldRules.dateSchema,
     description: journalFieldRules.textSchema,

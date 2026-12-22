@@ -1,16 +1,23 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
-import { uuidCheckPredicate, uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
+import { z } from "zod"
+import { uuidCheckPredicate } from "@open-base/core/database/schema/system/integration/uuid-check-predicate"
 import { type LocalD1, startLocalD1 } from "@system/test/local-d1/start-local-d1.test-support"
 
 /**
  * node:sqlite と D1 は同じ SQLite ではない。述語が D1 の CHECK として受理され、D1 上で
- * uuidSchema と同じ集合を表すことをローカル D1 (Miniflare) で確かめる。
+ * 入口の検査 と同じ集合を表すことをローカル D1 (Miniflare) で確かめる。
  * CHECK を含む migration を追加するときの前提になる。
  *
  * 長い GLOB を D1 が拒否することの対照実験はここに置かない。"pattern too complex" を
  * 起こすと同じ process で後続の D1 test の接続が切れるため、GLOB の長さの上限は
- * `uuid.schema.test.ts` で静的に検査する。
+ * `uuid-check-predicate.test.ts` で静的に検査する。
  */
+
+/** 入口の検査。番兵の nil と max だけは入口を通り、保存時に断る。 */
+const inputAccepts = (value: string) =>
+  z.uuid().lowercase().safeParse(value).success &&
+  value !== "00000000-0000-0000-0000-000000000000" &&
+  value !== "ffffffff-ffff-ffff-ffff-ffffffffffff"
 
 const probes: ReadonlyArray<string> = [
   ...Array.from({ length: 20 }, () => crypto.randomUUID()),
@@ -54,7 +61,7 @@ async function rejectionOf(operation: Promise<unknown>): Promise<string> {
 }
 
 describe("uuidCheckPredicate on local D1", () => {
-  test("D1 が CHECK として受理し、uuidSchema と同じ値だけを保存する", async () => {
+  test("D1 が CHECK として受理し、入口の検査 と同じ値だけを保存する", async () => {
     const database = await local.database("uuid-check")
     await database
       .prepare(`CREATE TABLE probe (id TEXT NOT NULL, CHECK (${uuidCheckPredicate("id")}))`)
@@ -72,7 +79,7 @@ describe("uuidCheckPredicate on local D1", () => {
       if (failure !== "" && !failure.includes("CHECK constraint failed")) {
         disagreements.push(`${value}: ${failure}`)
       }
-      if (stored !== uuidSchema.safeParse(value).success) disagreements.push(value)
+      if (stored !== inputAccepts(value)) disagreements.push(value)
     }
 
     expect(disagreements).toEqual([])

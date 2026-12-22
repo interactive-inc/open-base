@@ -45,7 +45,7 @@ export const POST = factory.createHandlers(
   zValidator("json", invoiceInputSchema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await c.var.requireEmployedActor("invoice:write", "invoice:read")
     const integration = new InvoiceIntegration(c, actor)

@@ -2,7 +2,7 @@ import { z } from "zod"
 import { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
 
 export const articleSnapshotSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative(),
   owner_id: z.uuid(),
   action: ArticleChangeValue.schema.shape.action,

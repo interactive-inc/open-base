@@ -7,7 +7,7 @@ export type SystemWorkItem = z.output<typeof schema>
 
 const schema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     commandId: z.uuid(),
     requestDigest: systemWorkFieldsRules.digest,

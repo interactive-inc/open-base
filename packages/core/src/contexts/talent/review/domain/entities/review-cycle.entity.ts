@@ -4,7 +4,7 @@ import { ReviewEvaluationPolicyValue } from "@open-base/core/talent/review/domai
 
 const date = z.iso.date()
 export const cycleSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   name: z.string().trim().min(1).max(200),
   starts_on: date,
   ends_on: date,

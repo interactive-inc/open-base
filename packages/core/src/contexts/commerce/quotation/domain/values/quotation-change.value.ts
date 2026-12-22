@@ -80,7 +80,7 @@ export class QuotationChangeValue {
     )
   static readonly schema = z
     .strictObject({
-      id: z.uuid(),
+      id: z.uuid().lowercase(),
       expected_revision: z.number().int().min(0).max(2147483646),
       name: QuotationChangeValue.text,
       opportunity_id: z.uuid(),

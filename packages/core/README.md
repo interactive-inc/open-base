@@ -41,14 +41,13 @@ TypeScriptは `moduleResolution` を `Bundler` にし、`types` に `@cloudflare
 import { drizzle } from "drizzle-orm/d1"
 import { schema } from "@open-base/core/database/schema"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 
 export default {
   async fetch(_request: Request, env: { DB: D1Database }) {
     const db = drizzle(env.DB, { schema })
     const accounts = db.select().from(schema.systemAccounts).limit(1)
     const [result] = await env.DB.batch([toD1Statement(env.DB, accounts)])
-    return Response.json({ id: uuidSchema.parse(crypto.randomUUID()), rows: result.results })
+    return Response.json({ id: crypto.randomUUID(), rows: result.results })
   },
 }
 ```

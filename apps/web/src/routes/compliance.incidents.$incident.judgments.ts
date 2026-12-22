@@ -21,7 +21,7 @@ export const POST = factory.createHandlers(
   zValidator("json", IncidentJudgmentChange.schema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.incident_id !== c.req.valid("param").incident)
       throw new HTTPException(400, { message: "incident_mismatch" })

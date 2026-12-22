@@ -72,7 +72,7 @@ export class SystemWorkChangeValue {
   }
 
   private static readonly command = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     commandId: z.uuid(),
     expectedRevision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     reason: systemWorkFieldsRules.reason,

@@ -12,7 +12,7 @@ import type { RecordCoveragePageEntity } from "@open-base/core/system/record/dom
 const digestSchema = z.string().regex(/^[0-9a-f]{64}$/)
 const receiptSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     planId: z.uuid(),
     planDigest: digestSchema,
     ordinal: z.number().int().positive().safe(),

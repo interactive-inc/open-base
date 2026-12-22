@@ -70,7 +70,7 @@ export class PeriodChangeValue {
    * 締めの解除は、申請の版を承認に回し、承認を受けた後に再認証して確定の版を足す。
    */
   static readonly fieldsSchema = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: journalFieldRules.expectedRevisionSchema,
     period: PeriodChangeValue.period,
     status: z.enum(["open", "closed"]),

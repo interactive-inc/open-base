@@ -14,7 +14,7 @@ import { PersonNoteRepository } from "@open-base/core/external/person/infrastruc
 const params = z.strictObject({ person: z.uuid().lowercase() })
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])
       .default("false")
@@ -50,7 +50,7 @@ export const POST = factory.createHandlers(
   zValidator("json", PersonChangeValue.personNoteCommandSchema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.person_id !== c.req.valid("param").person)
       throw new HTTPException(400, { message: "person_mismatch" })

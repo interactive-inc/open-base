@@ -36,7 +36,7 @@ export const POST = factory.createHandlers(
   zValidator("json", MeetingChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await c.var.requireEmployedActor("meeting:write", "meeting:read")
     c.var.businessDateOf(actor.now.toISOString())

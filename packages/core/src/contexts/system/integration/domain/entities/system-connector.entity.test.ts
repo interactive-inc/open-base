@@ -19,12 +19,7 @@ describe("SystemConnectorEntity", () => {
   })
 
   test("UUIDではない主キーを拒否する", () => {
-    for (const id of [
-      "connector:1",
-      "6F1C2A0E-5B7D-4C3A-9E21-8A4D0B6C7E15",
-      "00000000-0000-0000-0000-000000000000",
-      "ffffffff-ffff-ffff-ffff-ffffffffffff",
-    ]) {
+    for (const id of ["connector:1", "6F1C2A0E-5B7D-4C3A-9E21-8A4D0B6C7E15"]) {
       expect(SystemConnectorEntity.create({ ...connector, id })).toEqual(
         expect.objectContaining({ reason: "invalid_shape" }),
       )

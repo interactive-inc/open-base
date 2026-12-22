@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 export const orderInputSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.union([z.literal(0), z.literal(1)]),
   quotation_id: z.uuid(),
   quotation_revision: z.number().int().min(2).max(2147483647),

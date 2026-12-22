@@ -55,12 +55,7 @@ describe("ReconciliationRunEntity", () => {
     }
     expect(ReconciliationRunEntity.create(valid)).toBeInstanceOf(ReconciliationRunEntity)
 
-    for (const id of [
-      "reconciliation:1",
-      "C7E9A1B3-4D6F-4E8A-B0C2-3D5F7A9B1C4E",
-      "00000000-0000-0000-0000-000000000000",
-      "ffffffff-ffff-ffff-ffff-ffffffffffff",
-    ]) {
+    for (const id of ["reconciliation:1", "C7E9A1B3-4D6F-4E8A-B0C2-3D5F7A9B1C4E"]) {
       for (const field of ["id", "exchangeId", "assertionId"] as const) {
         expect(ReconciliationRunEntity.create({ ...valid, [field]: id })).toEqual(
           expect.objectContaining({ reason: "invalid_shape" }),

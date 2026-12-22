@@ -1,12 +1,12 @@
+import { z } from "zod"
 import { createHash } from "node:crypto"
 import { expect, test } from "vitest"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 
 test("同じ入力から同じ version 8 の UUID を作り、SHA-256 の先頭と一致する", () => {
   for (const input of ["", "a", "x".repeat(55), "x".repeat(56), "y".repeat(200), "日本語"]) {
     const id = companyId.generateCompanyId("period", input, 3)
-    expect(uuidSchema.safeParse(id).success).toBe(true)
+    expect(z.uuid().lowercase().safeParse(id).success).toBe(true)
     expect(id).toBe(companyId.generateCompanyId("period", input, 3))
     const expected = createHash("sha256").update(`period\u0000${input}\u00003`).digest("hex")
     expect(id.replaceAll("-", "").slice(0, 12)).toBe(expected.slice(0, 12))

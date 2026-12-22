@@ -5,7 +5,7 @@ import { z } from "zod"
 
 export const purchaseInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: purchaseFields.text,
     purpose: purchaseFields.note,

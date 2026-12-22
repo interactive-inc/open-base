@@ -30,12 +30,7 @@ const digestB = "b".repeat(64)
 
 /** 保存先の主キーが受け入れない値。文字列のID、大文字のUUID、nil UUID、max UUID。 */
 function rejectedIds(label: string, uuid: string): ReadonlyArray<string> {
-  return [
-    `${label}:1`,
-    uuid.toUpperCase(),
-    "00000000-0000-0000-0000-000000000000",
-    "ffffffff-ffff-ffff-ffff-ffffffffffff",
-  ]
+  return [`${label}:1`, uuid.toUpperCase()]
 }
 
 describe("System integration identifier HTTP", () => {

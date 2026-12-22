@@ -19,7 +19,7 @@ export const POST = factory.createHandlers(
   zValidator("param", z.strictObject({ announcement: z.uuid() })),
   zValidator("json", reminderCommandSchema),
   async (c) => {
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await c.var.requireEmployedActor("announcement:write", "announcement:read")
     const context = withRevisionAccess(c, actor)

@@ -2,7 +2,7 @@ import { z } from "zod"
 import { DevelopmentChangeValue } from "@open-base/core/talent/development/domain/values/development-change.value"
 
 export const developmentSnapshotSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative(),
   employee_id: z.uuid(),
   command: DevelopmentChangeValue.schema,

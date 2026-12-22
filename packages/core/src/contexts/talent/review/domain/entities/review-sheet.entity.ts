@@ -6,7 +6,7 @@ import {
 } from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
 export const goalSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   title: z.string().trim().min(1).max(500),
   success_criteria: z.string().trim().min(1).max(3000),
   weight: z.number().int().min(1).max(100),
@@ -24,7 +24,7 @@ export const selfAssessmentSchema = assessmentSchema.extend({
   actual: z.string().trim().min(1).max(3000),
 })
 export const sheetSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   cycle_id: z.uuid(),
   owner_account_id: z.uuid(),
   employee_id: z.string().min(1),

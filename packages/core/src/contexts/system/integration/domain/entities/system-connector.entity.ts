@@ -1,10 +1,9 @@
 import { InvalidSystemIntegrationError } from "@open-base/core/system/integration/domain/errors"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { z } from "zod"
 
 const connectorPropsSchema = z
   .object({
-    id: uuidSchema,
+    id: z.uuid().lowercase(),
     key: z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/u),
     name: z.string().trim().min(1).max(200),
     direction: z.enum(["inbound", "outbound", "bidirectional"]),

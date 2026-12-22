@@ -32,7 +32,7 @@ const change = z.discriminatedUnion("type", [
 
 export const taxProfileInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: text,
     subject,

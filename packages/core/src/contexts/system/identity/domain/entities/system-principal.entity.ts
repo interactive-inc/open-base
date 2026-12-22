@@ -1,6 +1,5 @@
 import { InvalidSystemPrincipalError } from "@open-base/core/system/identity/domain/errors"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { z } from "zod"
 
 const propsSchema = z
@@ -9,7 +8,7 @@ const propsSchema = z
     accountId: zAccountId,
     kind: z.enum(["human", "agent", "service", "connector"]),
     name: z.string().trim().min(1).max(200),
-    connectorId: uuidSchema.nullable(),
+    connectorId: z.uuid().lowercase().nullable(),
     revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     createdAt: z.date(),
     updatedAt: z.date(),

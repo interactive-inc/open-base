@@ -15,7 +15,6 @@ import {
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { systemPrincipalResponse } from "@/lib/system/responses/system-principal-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
@@ -27,7 +26,7 @@ const createBody = z.discriminatedUnion("kind", [
     .object({
       kind: z.literal("connector"),
       name: z.string().trim().min(1).max(200),
-      connector_id: uuidSchema,
+      connector_id: z.uuid().lowercase(),
     })
     .strict(),
 ])

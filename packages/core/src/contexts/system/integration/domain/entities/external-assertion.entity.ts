@@ -1,12 +1,11 @@
 import { InvalidSystemIntegrationError } from "@open-base/core/system/integration/domain/errors"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { z } from "zod"
 
 const assertionPropsSchema = z
   .object({
-    id: uuidSchema,
-    connectorId: uuidSchema,
-    exchangeId: uuidSchema.nullable(),
+    id: z.uuid().lowercase(),
+    connectorId: z.uuid().lowercase(),
+    exchangeId: z.uuid().lowercase().nullable(),
     externalKey: z.string().trim().min(1).max(512),
     externalVersion: z.string().trim().min(1).max(255),
     payloadDigest: z.string().regex(/^[0-9a-f]{64}$/u),

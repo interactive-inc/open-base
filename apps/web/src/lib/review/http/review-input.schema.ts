@@ -15,7 +15,7 @@ const defaultWorkflow: z.input<typeof zApplicationWorkflow> = {
   ],
 }
 export const createReviewCycleSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   name: z.string().trim().min(1).max(200),
   starts_on: z.iso.date(),
   ends_on: z.iso.date(),
@@ -25,7 +25,7 @@ export const createReviewCycleSchema = z.strictObject({
   evaluation_workflow: zApplicationWorkflow.prefault(defaultWorkflow),
 })
 export const createReviewSheetSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   cycle_id: z.uuid(),
   goals: z.array(goalSchema).max(20),
   reason: z.string().trim().min(1).max(3000),

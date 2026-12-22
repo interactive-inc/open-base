@@ -18,7 +18,7 @@ const isInquiryVisibleService = new IsInquiryVisibleService()
 const params = z.strictObject({ inquiry: z.uuid().lowercase() })
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])
       .default("false")
@@ -59,7 +59,7 @@ export const POST = factory.createHandlers(
   zValidator("json", InquiryLinkValue.schema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     if (command.inquiry_id !== c.req.valid("param").inquiry)
       throw new HTTPException(400, { message: "inquiry_mismatch" })

@@ -17,7 +17,7 @@ export const POST = factory.createHandlers(
   zValidator("json", whistleblowingFollowUpRules.schema),
   async (c) => {
     const header = c.req.header("idempotency-key")
-    const key = header === undefined ? null : z.uuid().safeParse(header)
+    const key = header === undefined ? null : z.uuid().lowercase().safeParse(header)
     if (key !== null && !key.success)
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const reporter = anonymousReporter(c)

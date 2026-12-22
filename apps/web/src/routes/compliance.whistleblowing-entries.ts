@@ -17,7 +17,7 @@ export const POST = factory.createHandlers(
   zValidator("json", WhistleblowingEntryValue.schema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const handler = await requireWhistleblowingHandler(c, "entry_appended", command.report_id)
     const reportsRepository = new WhistleblowingReportRevisionRepository(c)

@@ -2,7 +2,7 @@ import { z } from "zod"
 import { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
 
 export const surveySnapshotSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative(),
   employee_id: z.uuid(),
   command: SurveyChangeValue.schema,

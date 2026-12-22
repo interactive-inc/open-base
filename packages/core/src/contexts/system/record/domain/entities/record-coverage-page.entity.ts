@@ -5,7 +5,7 @@ import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 
 const pageSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   freezeId: z.uuid(),
   sourceNamespace: z.string().regex(/^\S{1,255}$/),
   ownerContext: z.string().regex(/^[a-z][a-z0-9-]{0,99}$/),

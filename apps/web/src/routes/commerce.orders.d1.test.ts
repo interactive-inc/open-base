@@ -101,6 +101,9 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   const config = "quotation_review@1:JPY"
   const save = (body: unknown, key = crypto.randomUUID(), procedure = config) =>
     call("commerce/orders", body, key, undefined, procedure)
+  const upper = "0195E2A1-4C3F-7ABC-8DEF-0123456789AB"
+  expect((await save({ ...order, id: upper })).status).toBe(400)
+  expect((await save(order, upper)).status).toBe(400)
   expect((await call("commerce/orders", order)).status).toBe(503)
   expect((await save(order)).status).toBe(409)
   await approve(request, 1)

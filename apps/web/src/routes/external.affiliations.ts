@@ -14,7 +14,7 @@ import { AffiliationRepository } from "@open-base/core/external/affiliation/infr
 const uuid = z.uuid().lowercase().optional()
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     search: z.string().trim().min(1).max(200).optional(),
     person_id: uuid,
     organization_id: uuid,
@@ -56,7 +56,7 @@ export const POST = factory.createHandlers(
   zValidator("json", AffiliationChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await c.var.requireEmployedActor(
       "affiliation:write",

@@ -17,11 +17,10 @@ import {
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { systemReconciliationRunResponse } from "@/lib/system/responses/system-reconciliation-run-response"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const exchangeParam = z.object({ exchangeId: uuidSchema })
+const exchangeParam = z.object({ exchangeId: z.uuid().lowercase() })
 
 // @authorization permission integration:read - 外部交換の照合履歴を読む
 export const GET = systemFactory.createHandlers(
@@ -63,10 +62,10 @@ export const POST = systemFactory.createHandlers(
   zValidator(
     "json",
     z.object({
-      id: uuidSchema,
-      connector_id: uuidSchema,
+      id: z.uuid().lowercase(),
+      connector_id: z.uuid().lowercase(),
       assertion: z.object({
-        id: uuidSchema,
+        id: z.uuid().lowercase(),
         external_key: z.string().trim().min(1).max(512),
         external_version: z.string().trim().min(1).max(255),
         payload_digest: z.string().regex(/^[0-9a-f]{64}$/),

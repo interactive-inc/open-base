@@ -2,7 +2,7 @@ import { z } from "zod"
 import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
 
 export const meetingSnapshotSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative(),
   employee_id: z.uuid(),
   command: MeetingChangeValue.schema,

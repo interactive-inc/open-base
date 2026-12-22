@@ -21,7 +21,7 @@ import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
 const deliveryBase = {
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   payload_digest: z.string().regex(/^[0-9a-f]{64}$/),
   idempotency_key: z.string().regex(/^\S{1,255}$/),
 }

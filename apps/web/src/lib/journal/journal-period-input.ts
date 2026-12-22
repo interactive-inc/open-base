@@ -30,7 +30,7 @@ const change = z.discriminatedUnion("type", [
 
 export const journalPeriodInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: journalFieldRules.expectedRevisionSchema,
     period,
     status: z.enum(["open", "closed"]),

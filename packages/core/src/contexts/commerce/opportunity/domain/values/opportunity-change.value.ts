@@ -40,7 +40,7 @@ export class OpportunityChangeValue {
 
   static readonly schema = z
     .strictObject({
-      id: z.uuid(),
+      id: z.uuid().lowercase(),
       expected_revision: z.number().int().min(0).max(2147483646),
       name: z.string().trim().min(1).max(200),
       customer_id: z.uuid().nullable(),

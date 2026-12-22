@@ -9,7 +9,7 @@ import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/valu
 const recordKindSchema = z.string().regex(/^[a-z][a-z0-9_.:-]{0,199}$/)
 const planSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     freezeId: z.uuid(),
     sourceNamespace: z.string().regex(/^\S{1,255}$/),
     ownerContext: z.string().regex(/^[a-z][a-z0-9-]{0,99}$/),

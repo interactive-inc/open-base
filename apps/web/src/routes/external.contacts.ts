@@ -17,7 +17,7 @@ import { ContactRepository } from "@open-base/core/external/contact/infrastructu
 const uuid = z.uuid().lowercase().optional()
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     search: z.string().trim().min(1).max(200).optional(),
     person_id: uuid,
     affiliation_id: uuid,
@@ -87,7 +87,7 @@ export const POST = factory.createHandlers(
   zValidator("json", ContactChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await c.var.requireEmployedActor(
       "contact:write",

@@ -1,12 +1,11 @@
 import { InvalidSystemIntegrationError } from "@open-base/core/system/integration/domain/errors"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { z } from "zod"
 
 const digestSchema = z.string().regex(/^[0-9a-f]{64}$/u)
 const exchangePropsSchema = z
   .object({
-    id: uuidSchema,
-    connectorId: uuidSchema,
+    id: z.uuid().lowercase(),
+    connectorId: z.uuid().lowercase(),
     direction: z.enum(["inbound", "outbound"]),
     operationKey: z.string().regex(/^[a-z][a-z0-9_.:-]{0,199}$/u),
     idempotencyKey: z.string().regex(/^\S{1,255}$/),

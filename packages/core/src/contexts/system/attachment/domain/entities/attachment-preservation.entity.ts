@@ -10,7 +10,7 @@ import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/
 import { z } from "zod"
 
 const attachmentPreservationReleaseCommandSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   attachmentId: z.string().min(1).max(64),
   operationId: z.uuid(),
   expectedRevision: z.literal(1),

@@ -19,7 +19,7 @@ const change = z.discriminatedUnion("type", [
 
 export const journalAccountInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: journalFieldRules.expectedRevisionSchema,
     code: journalFieldRules.codeSchema,
     name: journalFieldRules.textSchema,

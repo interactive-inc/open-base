@@ -15,7 +15,6 @@ import {
 } from "@/lib/system/errors"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { systemIntegrationExchangeResponse } from "@/lib/system/responses/system-integration-exchange-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
@@ -23,7 +22,7 @@ import { z } from "zod"
 // @authorization permission integration:read - Connector単位の外部交換履歴を読む
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("query", z.object({ connector_id: uuidSchema })),
+  zValidator("query", z.object({ connector_id: z.uuid().lowercase() })),
   async (context) => {
     const connectorId = context.req.valid("query").connector_id
     if (
@@ -47,8 +46,8 @@ export const POST = systemFactory.createHandlers(
   zValidator(
     "json",
     z.object({
-      id: uuidSchema,
-      connector_id: uuidSchema,
+      id: z.uuid().lowercase(),
+      connector_id: z.uuid().lowercase(),
       direction: z.enum(["inbound", "outbound"]),
       operation_key: z.string().regex(/^[a-z][a-z0-9_.:-]{0,199}$/),
       idempotency_key: z.string().regex(/^\S{1,255}$/),

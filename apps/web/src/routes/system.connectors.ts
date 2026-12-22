@@ -17,7 +17,6 @@ import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenti
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { systemConnectorResponse } from "@/lib/system/responses/system-connector-response"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -40,7 +39,7 @@ export const POST = systemFactory.createHandlers(
     "json",
     z
       .object({
-        id: uuidSchema,
+        id: z.uuid().lowercase(),
         key: z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/),
         name: z.string().trim().min(1).max(200),
         direction: z.enum(["inbound", "outbound", "bidirectional"]),

@@ -36,7 +36,7 @@ export const POST = factory.createHandlers(
   zValidator("param", params),
   zValidator("json", regulationAcknowledgmentCommandSchema),
   async (c) => {
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await c.var.requireEmployedActor("regulation:acknowledge")
     c.var.businessDateOf(actor.now.toISOString())

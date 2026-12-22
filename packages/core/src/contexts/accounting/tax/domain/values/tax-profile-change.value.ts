@@ -104,7 +104,7 @@ export class TaxProfileChangeValue {
    * `invoice_rounding` は自社の請求書の端数処理。登録、変更、訂正、取消を `change` で区別する。
    */
   static readonly fieldsSchema = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: TaxProfileChangeValue.text,
     subject: TaxProfileChangeValue.subject,

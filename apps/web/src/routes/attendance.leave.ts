@@ -38,7 +38,7 @@ export const POST = factory.createHandlers(
   zValidator("json", leaveInputSchema),
   async (c) => {
     const command = c.req.valid("json")
-    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await c.var.requireEmployedActor("leave:write", "leave:read")
     const zone = c.env.COMPANY_TIME_ZONE

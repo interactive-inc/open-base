@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 export const assetInputSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative().max(2147483646),
   tag: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/),
   kind: z.enum(["equipment", "facility"]),

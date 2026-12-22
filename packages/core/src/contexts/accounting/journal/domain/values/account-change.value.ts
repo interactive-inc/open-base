@@ -81,7 +81,7 @@ export class AccountChangeValue {
    * `valid_from` から `valid_until` の前日まで仕訳に使える。補助科目も同じく期間を持つ。
    */
   static readonly fieldsSchema = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: journalFieldRules.expectedRevisionSchema,
     code: journalFieldRules.codeSchema,
     name: journalFieldRules.textSchema,

@@ -32,7 +32,7 @@ export class RecognitionChangeValue {
   }
 
   static readonly schema = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: z.union([z.literal(0), z.literal(1)]),
     recipient_id: z.uuid().lowercase(),
     points: z.number().int().min(1).max(100),

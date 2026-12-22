@@ -166,7 +166,7 @@ export class ExpenseChangeValue {
    * `corrects` は、取り消した経費を直して申請し直すときに元の経費を指す。
    */
   static readonly fieldsSchema = z.strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: expenseFieldRules.expectedRevisionSchema,
     spent_on: expenseFieldRules.dateSchema,
     payee: ExpenseChangeValue.payeeSchema,

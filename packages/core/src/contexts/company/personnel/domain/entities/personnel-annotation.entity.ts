@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 const personnelAnnotationPropsSchema = z.object({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   employeeId: z.string(),
   kind: z.string(),
   effectiveDate: z.string(),

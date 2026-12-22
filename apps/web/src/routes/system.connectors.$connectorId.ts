@@ -14,7 +14,6 @@ import {
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { systemConnectorResponse } from "@/lib/system/responses/system-connector-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
@@ -23,7 +22,7 @@ import { z } from "zod"
 export const PATCH = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   requireSystemStepUp,
-  zValidator("param", z.object({ connectorId: uuidSchema }).strict()),
+  zValidator("param", z.object({ connectorId: z.uuid().lowercase() }).strict()),
   zValidator(
     "json",
     z

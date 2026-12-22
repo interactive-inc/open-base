@@ -102,7 +102,7 @@ export class CustomerChangeValue {
 
   static readonly schema = z
     .strictObject({
-      id: z.uuid(),
+      id: z.uuid().lowercase(),
       expected_revision: z.number().int().min(0).max(2147483646),
       name: CustomerChangeValue.name,
       aliases: z.array(CustomerChangeValue.name).max(20).default([]),

@@ -14,13 +14,13 @@ const change = z.discriminatedUnion("type", [
 
 export const journalEntryInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: journalFieldRules.expectedRevisionSchema,
     entry_date: journalFieldRules.dateSchema,
     description: journalFieldRules.textSchema,
     counterparty: z
       .strictObject({
-        id: z.uuid(),
+        id: z.uuid().lowercase(),
         revision: z.number().int().min(1).max(2147483647),
         name: journalFieldRules.textSchema,
       })

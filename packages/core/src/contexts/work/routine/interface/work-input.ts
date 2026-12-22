@@ -26,7 +26,7 @@ export const definitionInput = z
 const reference = z.strictObject({ kind: workSlug, id: label })
 export const executionInput = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     slug: workSlug,
     definition_revision: z.number().int().positive(),
     started_at: z.iso.datetime({ precision: 3 }),

@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 export const attachmentPreservationCommandSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   attachmentId: z.string().min(1).max(64),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   kind: z.enum(["hold", "retention"]),

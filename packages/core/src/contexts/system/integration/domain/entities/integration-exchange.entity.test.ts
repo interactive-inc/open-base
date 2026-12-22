@@ -17,12 +17,7 @@ const pending = Object.freeze({
   completedAt: null,
 })
 
-const rejectedIds = [
-  "exchange:1",
-  "B2D4F6A8-1C3E-4A5B-8C7D-9E0F1A2B3C4D",
-  "00000000-0000-0000-0000-000000000000",
-  "ffffffff-ffff-ffff-ffff-ffffffffffff",
-]
+const rejectedIds = ["exchange:1", "B2D4F6A8-1C3E-4A5B-8C7D-9E0F1A2B3C4D"]
 
 describe("IntegrationExchangeEntity", () => {
   test("同じミリ秒の失敗・retry・成功でも状態と試行の組が変わる", () => {

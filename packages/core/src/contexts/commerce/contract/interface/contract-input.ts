@@ -4,7 +4,7 @@ import { z } from "zod"
 
 export const contractInputSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: contractFields.text,
     reference: z.string().trim().min(1).max(100).nullable(),

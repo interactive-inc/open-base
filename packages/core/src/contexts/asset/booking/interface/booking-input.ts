@@ -4,7 +4,7 @@ const instant = z.iso
   .datetime({ precision: 3 })
   .refine((value) => new Date(value).toISOString() === value)
 export const bookingInputSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative().max(2147483646),
   facility_id: z.uuid().lowercase(),
   starts_at: instant,

@@ -4,7 +4,7 @@ import { z } from "zod"
 import { calendarDate } from "@open-base/core/lib/utils"
 
 export const leaveSnapshotSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative(),
   employee_id: z.uuid(),
   business_date: z.iso.date(),

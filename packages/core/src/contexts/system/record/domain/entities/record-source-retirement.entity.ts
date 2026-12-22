@@ -11,7 +11,7 @@ const identifier = z.string().trim().min(1).max(255)
 const digest = z.string().regex(/^[0-9a-f]{64}$/)
 const snapshotSchema = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuid().lowercase(),
     freezeId: z.uuid(),
     planId: z.uuid(),
     planDigest: digest,
