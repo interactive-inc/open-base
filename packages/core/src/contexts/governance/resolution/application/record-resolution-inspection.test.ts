@@ -20,12 +20,12 @@ test("記録されていない議事録と提案への請求は記録しない",
       return { id: entity.id, revision: 1 }
     },
   })
-  const preparation = { today, decidedByHuman: true }
+  const execution = { today, decidedByHuman: true }
   const minutes = inspectionOf(nextId())
   const resolutionMinutesNotFound = await new RecordResolutionInspection(unitContext, {
     inspectionsRepository: repositoryFake(ResolutionInspectionRepository, inspections(false)),
-    ...preparation,
   }).execute({
+    ...execution,
     ...minutes,
     key: "key",
   })
@@ -36,8 +36,8 @@ test("記録されていない議事録と提案への請求は記録しない",
   })
   const resolutionWrittenNotFound = await new RecordResolutionInspection(unitContext, {
     inspectionsRepository: repositoryFake(ResolutionInspectionRepository, inspections(false)),
-    ...preparation,
   }).execute({
+    ...execution,
     ...written,
     key: "key",
   })
@@ -47,8 +47,8 @@ test("記録されていない議事録と提案への請求は記録しない",
   expect(
     await new RecordResolutionInspection(unitContext, {
       inspectionsRepository: repositoryFake(ResolutionInspectionRepository, inspections(true)),
-      ...preparation,
     }).execute({
+      ...execution,
       ...minutes,
       key: "key",
     }),

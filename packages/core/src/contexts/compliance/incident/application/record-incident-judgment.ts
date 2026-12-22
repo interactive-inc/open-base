@@ -70,8 +70,6 @@ export class RecordIncidentJudgment {
       return judgment
     }
 
-    return this.deps.judgmentsRepository.save(judgment, props.key, [
-      this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
-    ])
+    return this.deps.judgmentsRepository.save(judgment, props.key)
   }
 }

@@ -1,83 +1,27 @@
 import { ForbiddenError, UnavailableError, ValidationError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { HealthRecordResealAdapter } from "@open-base/core/safety/health/infrastructure/adapters/health-record-reseal.adapter"
-import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
-import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
 import { testSealer } from "@open-base/core/safety/health/test/application.test-support"
 import { expect, test } from "vitest"
 import { ResealHealthRecords } from "@open-base/core/safety/health/application/reseal-health-records"
-import type { ResealResult, ResealSummary } from "@open-base/core/lib/crypto/reseal"
-
-type HealthAccessAction =
-  | "listed"
-  | "read"
-  | "recorded"
-  | "audit_read"
-  | "erased"
-  | "retention_read"
-  | "resealed"
-
-type HealthRecordReference = Readonly<{
-  type:
-    | "checkup"
-    | "interview"
-    | "stress_check_round"
-    | "stress_check_result"
-    | "access_event"
-    | "employee"
-  id: string
-  revision: number
-}>
-
-type HealthAccessEvent =
-  | Readonly<{
-      accountId: string
-      requestId: string
-      occurredAt: Date
-      action: Exclude<HealthAccessAction, "resealed">
-      outcome: "succeeded" | "denied"
-      scope: HealthScope | null
-      subjectEmployeeId: string | null
-      records: ReadonlyArray<HealthRecordReference>
-    }>
-  | Readonly<{
-      accountId: string
-      requestId: string
-      occurredAt: Date
-      action: "resealed"
-      reseal: ResealSummary
-    }>
-
-const statement = fakeWriteEffect({ name: "statement" })
+import type { ResealResult } from "@open-base/core/lib/crypto/reseal"
 
 function fake(result: ResealResult | UnavailableError) {
   const calls: Array<Readonly<{ fromKeyId: number; limit: number }>> = []
-  const events: HealthAccessEvent[] = []
+  const actors: object[] = []
   return {
     calls,
-    events,
+    actors,
     context: {
       sealer: testSealer,
       healthRecordResealAdapter: repositoryFake(HealthRecordResealAdapter, {
         reseal: async (
           input: Readonly<{ fromKeyId: number; limit: number }>,
-          audit: (summary: ResealSummary) => object,
+          by: Readonly<{ accountId: string; requestId: string; now: Date }>,
         ) => {
           calls.push(input)
-          if (!(result instanceof Error) && result.toKeyId !== null) {
-            audit({ fromKeyId: input.fromKeyId, toKeyId: result.toKeyId, rows: 3 })
-          }
+          actors.push(by)
           return result
-        },
-      }),
-      eventsRepository: repositoryFake(HealthAccessEventRepository, {
-        prepare: (event: HealthAccessEvent) => {
-          events.push(event)
-          return statement
         },
       }),
     },
@@ -97,8 +41,8 @@ const moved: ResealResult = {
   remaining: 0,
 }
 
-test("暗号化し直した行を、閲覧の記録の一行に鍵の識別子と行の数だけで残す", async () => {
-  const { context, calls, events } = fake(moved)
+test("暗号化し直しに、閲覧の記録に残す主体、要求、時刻を渡す", async () => {
+  const { context, calls, actors } = fake(moved)
   expect(
     await new ResealHealthRecords(unitContext, context).execute({
       fromKeyId: 1,
@@ -107,15 +51,7 @@ test("暗号化し直した行を、閲覧の記録の一行に鍵の識別子�
     }),
   ).toEqual(moved)
   expect(calls).toEqual([{ fromKeyId: 1, limit: 10 }])
-  expect(events).toEqual([
-    {
-      accountId: actor.accountId,
-      requestId: "request-1",
-      occurredAt: actor.now,
-      action: "resealed",
-      reseal: { fromKeyId: 1, toKeyId: 2, rows: 3 },
-    },
-  ])
+  expect(actors).toEqual([{ accountId: actor.accountId, requestId: "request-1", now: actor.now }])
 })
 
 test("入力が不正か人の本人でなければ、暗号化し直さない", async () => {
@@ -141,7 +77,7 @@ test("入力が不正か人の本人でなければ、暗号化し直さない",
   expect(calls).toEqual([])
 })
 
-test("暗号化し直す行が無いか開けなければ、閲覧の記録を作らない", async () => {
+test("暗号化し直す行が無いか開けなければ、その結果をそのまま返す", async () => {
   const none = fake({ fromKeyId: 1, toKeyId: null, resealed: [], remaining: 0 })
   expect(
     await new ResealHealthRecords(unitContext, none.context).execute({
@@ -155,7 +91,6 @@ test("暗号化し直す行が無いか開けなければ、閲覧の記録を�
     resealed: [],
     remaining: 0,
   })
-  expect(none.events).toEqual([])
   const failure = new UnavailableError("開けません", "sealed_json_key_unknown")
   const failed = fake(failure)
   expect(
@@ -165,5 +100,4 @@ test("暗号化し直す行が無いか開けなければ、閲覧の記録を�
       actor,
     }),
   ).toBe(failure)
-  expect(failed.events).toEqual([])
 })

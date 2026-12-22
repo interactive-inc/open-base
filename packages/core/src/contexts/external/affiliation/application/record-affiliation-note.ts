@@ -56,6 +56,6 @@ export class RecordAffiliationNote {
       return new NotFoundError("affiliation_not_found")
     }
 
-    return this.deps.notesRepository.save(note, props.key, [])
+    return this.deps.notesRepository.save(note, props.key)
   }
 }

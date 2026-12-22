@@ -1,10 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
-import type {
-  SystemAccessTokenIssuer,
-  SystemSessionMaterial,
-} from "@open-base/core/system/identity/interface/ports/system-session-issuance"
+import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
 import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
 import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
@@ -38,16 +35,21 @@ const auditContext = Object.freeze({
   authorizationJson: '{"permission":"auth:session"}',
   metadataJson: '{"client":"test"}',
 })
-const accessTokenIssuer: SystemAccessTokenIssuer = Object.freeze({
-  issue: async (input) => `access-token-${input.tokenVersion}-${input.now.toISOString()}`,
-})
+class StubAccessTokenIssuer extends SystemAccessTokenIssuer {
+  override async issue(input: Parameters<SystemAccessTokenIssuer["issue"]>[0]) {
+    return `access-token-${input.tokenVersion}-${input.now.toISOString()}`
+  }
+}
+const accessTokenIssuer = new StubAccessTokenIssuer("")
+
+type Lifetime = "sessionTtlMilliseconds" | "sessionMaxLifetimeMilliseconds"
 
 type MaterialProps = Readonly<{
   rawTokens: ReadonlyArray<string>
   tokenHashes: Readonly<Record<string, string>>
 }>
 
-function createMaterialService(props: MaterialProps): SystemSessionMaterial {
+function createMaterialService(props: MaterialProps): SystemSessionMaterialService {
   let sessionSequence = 0
   let familySequence = 0
   let rawTokenSequence = 0
@@ -82,27 +84,33 @@ async function insertAccount(
 
 function createIssueSystemSession(
   fixture: SystemSessionTestContext,
-  materialService: SystemSessionMaterial,
+  materialService: SystemSessionMaterialService,
   ttlMilliseconds = sessionTtlMilliseconds,
   maxLifetimeMilliseconds = sessionMaxLifetimeMilliseconds,
-): IssueSystemSession {
-  return new IssueSystemSession(createContext(fixture.database), {
+) {
+  const application = new IssueSystemSession(createContext(fixture.database), {
     accountRepository: new SystemAccountRepository(createContext(fixture.database)),
     sessionRepository: new SystemSessionRepository(createContext(fixture.database)),
     materialService,
     accessTokenIssuer,
-    sessionTtlMilliseconds: ttlMilliseconds,
-    sessionMaxLifetimeMilliseconds: maxLifetimeMilliseconds,
   })
+  return {
+    execute: (command: Omit<Parameters<typeof application.execute>[0], Lifetime>) =>
+      application.execute({
+        ...command,
+        sessionTtlMilliseconds: ttlMilliseconds,
+        sessionMaxLifetimeMilliseconds: maxLifetimeMilliseconds,
+      }),
+  }
 }
 
 function createRotateSystemSession(
   fixture: SystemSessionTestContext,
-  materialService: SystemSessionMaterial,
+  materialService: SystemSessionMaterialService,
   ttlMilliseconds = sessionTtlMilliseconds,
   maxLifetimeMilliseconds = sessionMaxLifetimeMilliseconds,
-): RotateSystemSession {
-  return new RotateSystemSession(createContext(fixture.database), {
+) {
+  const application = new RotateSystemSession(createContext(fixture.database), {
     accountRepository: new SystemAccountRepository(createContext(fixture.database)),
     sessionRepository: new SystemSessionRepository(createContext(fixture.database)),
     systemAuditEventRepository: new SystemAuditEventRepository(
@@ -110,14 +118,20 @@ function createRotateSystemSession(
     ),
     materialService,
     accessTokenIssuer,
-    sessionTtlMilliseconds: ttlMilliseconds,
-    sessionMaxLifetimeMilliseconds: maxLifetimeMilliseconds,
   })
+  return {
+    execute: (command: Omit<Parameters<typeof application.execute>[0], Lifetime>) =>
+      application.execute({
+        ...command,
+        sessionTtlMilliseconds: ttlMilliseconds,
+        sessionMaxLifetimeMilliseconds: maxLifetimeMilliseconds,
+      }),
+  }
 }
 
 function createAuthenticateSystemSession(
   fixture: SystemSessionTestContext,
-  materialService: SystemSessionMaterial,
+  materialService: SystemSessionMaterialService,
 ) {
   const repository = new SystemSessionRepository(createContext(fixture.database))
   return {
@@ -128,7 +142,7 @@ function createAuthenticateSystemSession(
 
 function createRevokeSystemSession(
   fixture: SystemSessionTestContext,
-  materialService: SystemSessionMaterial,
+  materialService: SystemSessionMaterialService,
 ): RevokeSystemSession {
   return new RevokeSystemSession(createContext(fixture.database), {
     sessionRepository: new SystemSessionRepository(createContext(fixture.database)),
@@ -138,7 +152,7 @@ function createRevokeSystemSession(
 
 async function issueInitialSession(
   fixture: SystemSessionTestContext,
-  materialService: SystemSessionMaterial,
+  materialService: SystemSessionMaterialService,
   ttlMilliseconds = sessionTtlMilliseconds,
 ): Promise<void> {
   const result = await createIssueSystemSession(fixture, materialService, ttlMilliseconds).execute({

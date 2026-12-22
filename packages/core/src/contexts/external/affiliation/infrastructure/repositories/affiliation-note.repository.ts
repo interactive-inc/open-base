@@ -46,7 +46,7 @@ export class AffiliationNoteRepository {
     }
   }
 
-  save(note: AffiliationNoteEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(note: AffiliationNoteEntity, key: string) {
     const command = {
       id: note.id,
       expected_revision: note.baseRevision,
@@ -59,7 +59,6 @@ export class AffiliationNoteRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 

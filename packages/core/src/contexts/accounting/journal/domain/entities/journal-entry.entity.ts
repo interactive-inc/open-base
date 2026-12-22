@@ -75,7 +75,7 @@ export type JournalEntryContext = Readonly<{
   accountId: string
   /** 計上の版で、直前の下書きの版を本文にした申請の承認。 */
   approval: ApprovedSubmission | null
-  /** 下書きと訂正の版で、合成側が消費税の公開操作で計算した税額。 */
+  /** 下書きと訂正の版で、消費税の公開操作で計算した税額。 */
   tax: unknown
   /** 行が使う勘定科目の、取り消していない最新の版。 */
   accounts: readonly JournalAccountSnapshot[]

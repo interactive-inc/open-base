@@ -46,7 +46,7 @@ export class PersonNoteRepository {
     }
   }
 
-  save(note: PersonNoteEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(note: PersonNoteEntity, key: string) {
     const command = {
       id: note.id,
       expected_revision: note.baseRevision,
@@ -59,7 +59,6 @@ export class PersonNoteRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 

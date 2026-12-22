@@ -64,6 +64,7 @@ export class AppendIncidentEntry {
 
     const entry = IncidentEntryEntity.append(omitKeys(props, ["key", "now"]), {
       status: state.incident.status,
+      incidentRevision: state.revision,
       now: props.now,
       ...correction,
     })
@@ -72,8 +73,6 @@ export class AppendIncidentEntry {
       return entry
     }
 
-    return this.deps.entriesRepository.save(entry, props.key, [
-      this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
-    ])
+    return this.deps.entriesRepository.save(entry, props.key)
   }
 }

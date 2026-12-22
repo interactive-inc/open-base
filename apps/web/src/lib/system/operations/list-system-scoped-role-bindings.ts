@@ -1,7 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { ListSystemScopedRoleBindingsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/list-system-scoped-role-bindings.adapter"
-import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/interface/ports/system-iam-read-models"
+import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/infrastructure/adapters/iam/list-system-scoped-role-bindings.adapter"
 
 /** 他contextにopaque resource上の有効なbindingと権限を公開する。 */
 export async function listSystemScopedRoleBindings(

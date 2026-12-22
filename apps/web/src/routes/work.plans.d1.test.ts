@@ -5,7 +5,7 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
-import { RequireOpenProject } from "@open-base/core/work/project/interface/queries/require-open-project"
+import { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 
 const phases = "work/plans/phases"
 const reports = "work/plans/reports"
@@ -142,31 +142,17 @@ function report(phaseId: string, extra: Json = {}) {
   }
 }
 
-/**
- * HTTP を通さずに工程の保存を呼ぶための部品。案件が開いているかの事前の読み取りは常に真を返し、保存と同じバッチの検査
- * だけで締めた案件を拒否することを確かめる。
- */
+/** HTTP を通さずに工程の保存を呼ぶための部品。 */
 function direct(db: D1Database, owner: Person) {
-  const repository = new PlanPhaseRepository(
-    withRevisionAccess(createContext(db), {
-      db,
-      guards: [],
-      accountId: owner.accountId,
-      requestId: crypto.randomUUID(),
-      now: new Date(),
-      disclose: async () => {},
-      audit: () => [],
-    }),
-  )
-  const preparation = {
-    employeeId: owner.employeeId,
-    today: "2020-04-01",
-    areActiveEmployees: async () => true,
-    isOpenProject: async () => true,
-    requireOpenProject: (projectId: string) =>
-      new RequireOpenProject(createContext(db)).execute({ projectId }),
-  }
-  return { repository, preparation }
+  return withRevisionAccess(createContext(db), {
+    db,
+    guards: [],
+    accountId: owner.accountId,
+    requestId: crypto.randomUUID(),
+    now: new Date(),
+    disclose: async () => {},
+    audit: () => [],
+  })
 }
 
 const revise = (record: ReturnType<typeof phase>, revision: number, extra: Json = {}) => ({
@@ -321,7 +307,8 @@ test("両方が循環の無い依存の図を読んだ後に保存しても、�
   for (const record of [left, right]) {
     expect((await as(owner, phases, record)).status).toBe(200)
   }
-  const { repository, preparation } = direct(db, owner)
+  const context = direct(db, owner)
+  const repository = new PlanPhaseRepository(context)
   // 二つの保存は、どちらも相手の依存を読み終えるまで保存を待つ。
   let release: () => void = () => {}
   const barrier = new Promise<void>((resolve) => {
@@ -348,12 +335,13 @@ test("両方が循環の無い依存の図を読んだ後に保存しても、�
   const results = await Promise.all(
     [revise(left, 1, { depends_on: [right.id] }), revise(right, 1, { depends_on: [left.id] })].map(
       (command) =>
-        new RecordPlanPhase(createContext(db), {
+        new RecordPlanPhase(context, {
           phasesRepository: phasesPort,
-          ...preparation,
+          isProjectOpen: new IsProjectOpen(context),
         }).execute({
           ...command,
           key: crypto.randomUUID(),
+          isAssigneeActive: true,
         }),
     ),
   )
@@ -419,12 +407,14 @@ test("作業報告は工程の担当者が今日までの日に一件だけ記�
   )
 })
 
-test("完了した案件には工程も作業報告も足せず、読んだ後に締めても保存を取り消す", async () => {
-  const { as, db, read, owner, project } = await setup()
+test("完了した案件には工程も作業報告も足せず、締める前に保存した版の再送は同じ版を返す", async () => {
+  const { as, read, owner, project } = await setup()
   const work = phase(project.id, { assignee_id: owner.employeeId })
-  expect((await as(owner, phases, work)).status).toBe(200)
+  const phaseKey = crypto.randomUUID()
+  const reportKey = crypto.randomUUID()
+  expect((await as(owner, phases, work, phaseKey)).status).toBe(200)
   const daily = report(work.id)
-  expect((await as(owner, reports, daily)).status).toBe(200)
+  expect((await as(owner, reports, daily, reportKey)).status).toBe(200)
   const completed = { ...project, expected_revision: 1, status: "completed", reason: "Done" }
   expect((await as(owner, projects, completed)).status).toBe(200)
 
@@ -442,17 +432,14 @@ test("完了した案件には工程も作業報告も足せず、読んだ後�
   expect(await read(owner, `${reports}?project_id=${project.id}`)).toHaveLength(1)
   // 無い案件にも作れない。
   expect((await as(owner, phases, phase(crypto.randomUUID()))).status).toBe(409)
-  // 読んだ後に案件が締められても、保存と同じバッチの検査が取り消す。
-  const { repository, preparation } = direct(db, owner)
-  expect(
-    await new RecordPlanPhase(createContext(db), {
-      phasesRepository: repository,
-      ...preparation,
-    }).execute({
-      ...phase(project.id),
-      key: crypto.randomUUID(),
-    }),
-  ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
+  for (const [path, record, key] of [
+    [phases, work, phaseKey],
+    [reports, daily, reportKey],
+  ] as const) {
+    const resent = await as(owner, path, record, key)
+    expect(resent.status).toBe(200)
+    expect(await resent.json()).toEqual({ id: record.id, revision: 1 })
+  }
 })
 
 test("参照、管理、記録の権限と前提の機能を分け、版の更新と参照の残る工程の削除はデータベースが拒否する", async () => {

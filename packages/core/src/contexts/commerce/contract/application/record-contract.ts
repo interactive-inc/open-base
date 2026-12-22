@@ -1,13 +1,15 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
 
 type Deps = Readonly<{
-  prepareReferences: (contract: ContractEntity) => Promise<readonly WriteEffect[]>
   contractRepository: ContractRepository
+  isPartyActive: IsPartyActive
+  isCustomerVersionCurrent: IsCustomerVersionCurrent
 }>
 
 type Props = Readonly<{
@@ -74,11 +76,12 @@ type Props = Readonly<{
     | { type: "voided" }
   reason: string
   key: string
+  today: string
 }>
 
 /**
  * 契約の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
- * 取引先と原本の照合は合成側が準備し、版の追記と同じバッチで確かめる。
+ * 取引先は保存の前に確かめ、原本の添付は版の追記と同時に紐付ける。
  */
 export class RecordContract {
   constructor(
@@ -89,6 +92,7 @@ export class RecordContract {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "today"])
     const loaded = await this.deps.contractRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -96,21 +100,39 @@ export class RecordContract {
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["deadline_on"])
 
-      return sameJson(stored, omitKeys(props, ["key"]))
+      return sameJson(stored, change)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const contract = ContractEntity.change(latest, omitKeys(props, ["key"]))
+    const contract = ContractEntity.change(latest, change)
 
     if (contract instanceof ApplicationError) {
       return contract
     }
 
-    return this.deps.contractRepository.save(
-      contract,
-      props.key,
-      await this.deps.prepareReferences(contract),
-    )
+    if (
+      contract.counterpartyCheck === "active" &&
+      !(await this.deps.isPartyActive.execute({
+        id: contract.counterpartyId,
+        role: contract.counterpartyRole,
+        date: props.today,
+      }))
+    ) {
+      return new ConflictError("contract_counterparty_inactive")
+    }
+
+    if (
+      contract.counterpartyCheck !== "none" &&
+      !(await this.deps.isCustomerVersionCurrent.execute({
+        id: contract.counterpartyId,
+        revision: contract.counterpartyRevision,
+        name: contract.counterpartyName,
+      }))
+    ) {
+      return new ConflictError("contract_counterparty_outdated")
+    }
+
+    return this.deps.contractRepository.save(contract, props.key)
   }
 }

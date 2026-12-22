@@ -1,3 +1,5 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { RegulationAttachmentAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-attachment.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
@@ -122,7 +124,21 @@ export class RegulationRepository {
     }
   }
 
-  save(regulation: RegulationEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 版を足し、新しく足す原本をSystemの添付の内容と名前で固定して、同じバッチで紐付ける。 */
+  async save(regulation: RegulationEntity, key: string) {
+    const references =
+      regulation.addedDocuments.length > 0
+        ? await new RegulationAttachmentAdapter(this.c).documents({
+            added: regulation.addedDocuments,
+            accountId: this.c.var.revisions.access.accountId,
+            now: this.c.var.revisions.access.now,
+          })
+        : []
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
     const command = {
       id: regulation.id,
       expected_revision: regulation.baseRevision,

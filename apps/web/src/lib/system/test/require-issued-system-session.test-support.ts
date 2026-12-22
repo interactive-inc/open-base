@@ -1,4 +1,4 @@
-import type { IssueSystemSessionResult } from "@open-base/core/system/identity/interface/ports/system-session-issuance"
+import type { IssueSystemSessionResult } from "@open-base/core/system/identity/application/auth/issue-system-session"
 
 type IssuedSystemSession = Extract<IssueSystemSessionResult, { kind: "issued" }>
 

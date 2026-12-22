@@ -7,7 +7,6 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { DeleteTarget } from "@open-base/core/commerce/target/application/delete-target"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
-import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 
 const params = z.strictObject({ target: z.uuid().lowercase() })
 const query = z.strictObject({
@@ -24,10 +23,8 @@ export const DELETE = factory.createHandlers(
     c.var.businessDateOf(actor.now.toISOString())
     const context = withRevisionAccess(c, actor)
     const targetRepository = new TargetRepository(context)
-    const targetSnapshotRepository = new TargetSnapshotRepository(context)
     const deleteTarget = new DeleteTarget(context, {
       targetRepository,
-      targetSnapshotRepository,
     })
     const result = await deleteTarget.execute({
       id: c.req.valid("param").target,

@@ -28,13 +28,4 @@ export class TargetScopeSql {
           AND json_extract(scope.snapshot_json, '$.scope.employee_id') = ${employeeId}))`,
     )
   }
-
-  /** 目標の最新の版が指定の版で、有効で、記録する人が登録した人か今の責任者か。`canManageTarget` と同じ条件。 */
-  static manageable(targetId: string, revision: number, employeeId: string) {
-    return TargetScopeSql.latest(
-      sql`${targetId}`,
-      sql`scope.revision = ${revision} AND json_extract(scope.snapshot_json, '$.status') = 'active'
-        AND ${TargetScopeSql.manages(employeeId)}`,
-    )
-  }
 }

@@ -130,11 +130,8 @@ export class WhistleblowingDesignationRepository {
     )
   }
 
-  save(
-    designation: WhistleblowingDesignationEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  /** 版を足す。前の版があれば、読んだ版が最新のままであることを同じバッチで確かめる。 */
+  save(designation: WhistleblowingDesignationEntity, key: string) {
     const command = {
       id: designation.id,
       expected_revision: designation.baseRevision,
@@ -146,7 +143,14 @@ export class WhistleblowingDesignationRepository {
       reason: designation.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references:
+        designation.baseRevision > 0
+          ? [this.requireRevision(designation.id, designation.baseRevision)]
+          : [],
+    })
   }
 }
 

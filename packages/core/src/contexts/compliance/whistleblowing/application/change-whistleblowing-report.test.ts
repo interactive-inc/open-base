@@ -14,8 +14,8 @@ import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowi
 import { expect, test } from "vitest"
 import { ChangeWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/change-whistleblowing-report"
 import {
-  handlerAccess,
-  guardOf,
+  handlerOf,
+  testSealer,
 } from "@open-base/core/compliance/whistleblowing/test/application.test-support"
 import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 import {
@@ -43,47 +43,42 @@ function fake(
     replay?: { snapshot: WhistleblowingReportRevision; revision: number }
   } = {},
 ) {
-  const saved: Array<readonly object[]> = []
+  const saved: WhistleblowingReportRevisionEntity[] = []
   const reports = {
     load: async () => state.replay ?? null,
     readState: async () =>
       state.current === undefined
         ? { kind: "public_interest" as const, status: "received" as const, revision: 0 }
         : state.current,
-    requireRevision: (id: string, value: number) => guardOf(`${id}:${value}`),
-    save: async (
-      entity: WhistleblowingReportRevisionEntity,
-      _key: string,
-      references: readonly object[],
-    ) => {
-      saved.push(references)
+    save: async (entity: WhistleblowingReportRevisionEntity) => {
+      saved.push(entity)
       return { id: entity.id, revision: entity.baseRevision + 1 }
     },
   }
   return {
     context: {
-      access: handlerAccess,
+      contents: testSealer,
       reportsRepository: repositoryFake(WhistleblowingReportRevisionRepository, reports),
     },
     saved,
   }
 }
 
-const human = { decidedByHuman: true }
+const human = { handler: handlerOf(), decidedByHuman: true }
 
-test("担当者は読んだ版を同じバッチで確かめて通報の版を足す", async () => {
+test("担当者は読んだ版を渡して通報の版を足す", async () => {
   const { context, saved } = fake()
   expect(
     await new ChangeWhistleblowingReport(unitContext, context).execute({
       ...revision,
       key: "key",
-      context: human,
+      ...human,
     }),
   ).toEqual({
     id: reportId,
     revision: 1,
   })
-  expect(saved).toEqual([[guardOf(`${reportId}:0`)]])
+  expect(saved.map((entity) => entity.baseRevision)).toEqual([0])
 })
 
 test("受け持たない種類と無い通報は見つからないとし、古い版と人でない要求は拒否する", async () => {
@@ -92,7 +87,7 @@ test("受け持たない種類と無い通報は見つからないとし、古�
       await new ChangeWhistleblowingReport(unitContext, fake({ current: null }).context).execute({
         ...revision,
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([NotFoundError, "whistleblowing_report_not_found"])
@@ -101,7 +96,7 @@ test("受け持たない種類と無い通報は見つからないとし、古�
       await new ChangeWhistleblowingReport(
         unitContext,
         fake({ current: { kind: "other", status: "investigating", revision: 1 } }).context,
-      ).execute({ ...revision, key: "key", context: human }),
+      ).execute({ ...revision, key: "key", ...human }),
     ),
   ).toEqual([ConflictError, "catalog_write_conflict"])
   expect(
@@ -109,9 +104,8 @@ test("受け持たない種類と無い通報は見つからないとし、古�
       await new ChangeWhistleblowingReport(unitContext, fake().context).execute({
         ...revision,
         key: "key",
-        context: {
-          decidedByHuman: false,
-        },
+        ...human,
+        decidedByHuman: false,
       }),
     ),
   ).toEqual([ForbiddenError, "whistleblowing_human_handler_required"])
@@ -120,7 +114,7 @@ test("受け持たない種類と無い通報は見つからないとし、古�
     await new ChangeWhistleblowingReport(unitContext, replayed.context).execute({
       ...revision,
       key: "key",
-      context: human,
+      ...human,
     }),
   ).toEqual({
     id: reportId,
@@ -132,7 +126,7 @@ test("受け持たない種類と無い通報は見つからないとし、古�
         ...revision,
         reason: "Other",
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([ConflictError, "idempotency_key_reused"])
@@ -158,7 +152,7 @@ test("理由を開けないか暗号化できなければ、書かずに失敗�
       ).execute({
         ...revision,
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
@@ -171,7 +165,7 @@ test("理由を開けないか暗号化できなければ、書かずに失敗�
       ).execute({
         ...revision,
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
@@ -180,7 +174,7 @@ test("理由を開けないか暗号化できなければ、書かずに失敗�
       await new ChangeWhistleblowingReport(
         unitContext,
         failing({ save: async () => new UnavailableError("whistleblowing_content_unavailable") }),
-      ).execute({ ...revision, key: "key", context: human }),
+      ).execute({ ...revision, key: "key", ...human }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
 })

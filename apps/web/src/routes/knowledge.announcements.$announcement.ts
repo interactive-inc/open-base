@@ -7,8 +7,6 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { DeleteAnnouncement } from "@open-base/core/knowledge/announcement/application/delete-announcement"
 import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
-import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
-import { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
 
 const params = z.strictObject({ announcement: z.uuid().lowercase() })
 const query = z.strictObject({
@@ -26,12 +24,8 @@ export const DELETE = factory.createHandlers(
     const { announcement: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
     const announcementsRepository = new AnnouncementRepository(context)
-    const acknowledgmentsRepository = new AnnouncementAcknowledgmentRepository(context)
-    const remindersRepository = new AnnouncementReminderRepository(context)
     const deleteAnnouncement = new DeleteAnnouncement(context, {
       announcementsRepository,
-      acknowledgmentsRepository,
-      remindersRepository,
     })
     const result = await deleteAnnouncement.execute({ id, expected_revision })
     if (result instanceof ApplicationError) {

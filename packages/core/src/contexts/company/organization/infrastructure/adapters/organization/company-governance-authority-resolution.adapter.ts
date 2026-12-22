@@ -7,7 +7,7 @@ import {
   CompanyGovernanceAuthorityService,
 } from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type { CompanyResourceReader } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 
 type Result =
   | Readonly<{ kind: "resolved"; resolution: CompanyGovernanceAuthorityResolution }>
@@ -15,7 +15,7 @@ type Result =
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
 type AuthoritySources = Readonly<{
-  repository: CompanyResourceReader
+  repository: ReadCompanyResources
   readActiveAccountIds: (accountIds: ReadonlyArray<string>) => Promise<ReadonlySet<string> | Error>
 }>
 

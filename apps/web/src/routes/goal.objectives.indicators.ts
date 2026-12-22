@@ -55,9 +55,8 @@ export const POST = factory.createHandlers(
     const recordObjectiveIndicator = new RecordObjectiveIndicator(context, {
       indicatorsRepository,
       objectivesRepository,
-      viewer,
     })
-    const result = await recordObjectiveIndicator.execute({ ...command, key: key.data })
+    const result = await recordObjectiveIndicator.execute({ ...command, key: key.data, viewer })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

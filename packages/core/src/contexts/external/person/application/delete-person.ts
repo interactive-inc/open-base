@@ -1,21 +1,18 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
   peopleRepository: PersonRepository
-}> &
-  PersonDeletionReferences<WriteEffect>
-
-/** 合成側が他の業務の公開操作から用意する。 */
-export type PersonDeletionReferences<Effect extends object> = Readonly<{
-  /** 所属、連絡先、取引先、問い合わせ、個人情報の請求、株主名簿のどの版もこの人物を指していないことを確かめる文。 */
-  unreferenced: (personId: string) => readonly Effect[]
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  /** 所属、連絡先、取引先、問い合わせ、個人情報の請求、株主名簿のどれかの版が、この人物を指しているか。上の業務のことなので、入口が確かめて渡す。 */
+  isReferenced: boolean
+}>
 
 /**
  * 社外の人物を全ての版ごと消す。人物は危険度の低い記録なので、利用停止の人物も誤って登録した人物も消せる。メモか他の
@@ -32,12 +29,16 @@ export class DeletePerson {
   }
 
   async execute(props: Props) {
-    const command = new RevisionToDelete(props)
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
 
-    const result = await this.deps.peopleRepository.delete(
-      command,
-      this.deps.unreferenced(command.id),
-    )
+    if (props.isReferenced) {
+      return new ConflictError("person_referenced")
+    }
+
+    const result = await this.deps.peopleRepository.delete(command)
 
     if (!(result instanceof ApplicationError)) {
       return result

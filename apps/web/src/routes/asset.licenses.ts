@@ -1,6 +1,7 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { licenseContract } from "@/api/http/asset/license-contract"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -46,7 +47,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍とソフトウェアの契約の変更権限を検査し、担当者の在籍と、参照する契約の版を契約の参照権限で同じバッチで照合する
+// @authorization permission - 在籍とソフトウェアの契約の変更権限を検査し、担当者の在籍と、参照する契約の版を契約の参照権限で確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", licenseInputSchema),
@@ -58,17 +59,27 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("license:write", "license:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
+    if (command.contract !== null && command.action !== "end") {
+      requireReadableFeature(c, actor, {
+        key: "contract",
+        message: "contract_reference_forbidden",
+      })
+    }
 
     const context = withRevisionAccess(c, actor)
     const licenseRepository = new LicenseRepository(context)
-    const assignments = new LicenseAssignmentRepository(context)
+    const licenseAssignmentRepository = new LicenseAssignmentRepository(context)
     const recordLicense = new RecordLicense(context, {
       licenseRepository,
-      assignments,
-      contract: (reference) => licenseContract(c, actor, today, reference),
-      isActiveEmployee: async (id) => (await c.var.employees.activeOn([id], today)).has(id),
+      licenseAssignmentRepository,
+      isContractActive: new IsContractActive(context),
     })
-    const result = await recordLicense.execute({ ...command, key: key.data })
+    const result = await recordLicense.execute({
+      ...command,
+      key: key.data,
+      today,
+      isOwnerActive: await c.var.employees.allActiveOn([command.owner_id], today),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

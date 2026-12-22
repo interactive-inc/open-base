@@ -1,9 +1,13 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
+import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import {
   announcementAcknowledgments,
+  announcementReminders,
   announcementRevisions,
 } from "@open-base/core/database/schema/knowledge/announcement/announcements"
 import {
@@ -186,7 +190,27 @@ export class AnnouncementRepository {
     return row ? { snapshot: parse(row), revision: row.revision } : null
   }
 
-  save(announcement: AnnouncementEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 版を足す。掲載と本文の訂正では、対象者への通知を同じバッチで送る。 */
+  async save(announcement: AnnouncementEntity, key: string) {
+    const acknowledged =
+      announcement.notification === "amended"
+        ? await new AnnouncementAcknowledgmentRepository(this.c).list(announcement.id)
+        : []
+
+    const publication = announcement.publication(acknowledged)
+
+    const notifications =
+      publication === null
+        ? []
+        : new AnnouncementNotificationAdapter(this.c).notify(
+            this.c.var.revisions.access.now,
+            publication,
+          )
+
+    if (notifications instanceof ApplicationError) {
+      return notifications
+    }
+
     const command = {
       id: announcement.id,
       expected_revision: announcement.baseRevision,
@@ -203,18 +227,20 @@ export class AnnouncementRepository {
       ...(announcement.reason === undefined ? {} : { reason: announcement.reason }),
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key, references: notifications })
   }
 
-  /**
-   * 告知を全ての版ごと消す。読んだ版が今も最新であることを同じバッチで確かめる。
-   * `dependents` は版より先に消す確認と通知の記録の文。
-   */
-  delete(command: RevisionToDelete, dependents: readonly D1PreparedStatement[]) {
+  /** 告知を全ての版ごと消す。確認と、未確認の人に知らせた記録も同じバッチで先に消す。 */
+  delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      dependents,
+      dependents: [announcementAcknowledgments, announcementReminders].map((table) =>
+        toD1Statement(
+          this.c.env.DB,
+          sql`DELETE FROM ${table} WHERE ${table.announcementId} = ${command.id}`,
+        ),
+      ),
     })
   }
 }

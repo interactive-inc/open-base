@@ -4,8 +4,8 @@ import type { TargetProbabilityRecord } from "@open-base/core/commerce/target/do
 import type { TargetOutlook } from "@open-base/core/commerce/target/lib/target-outlook-rules"
 import type { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 
-/** 見込みに数える商談の最新の版。合成側が商談の公開操作から渡す。 */
-export type OutlookOpportunity = Readonly<{
+/** 見込みに数える商談の最新の版。商談の公開の照会で読む。 */
+type OutlookOpportunity = Readonly<{
   id: string
   revision: number
   stage: (typeof TargetChangeValue.FORECAST_STAGES)[number]
@@ -13,8 +13,8 @@ export type OutlookOpportunity = Readonly<{
   amount_yen: number | null
 }>
 
-/** 確定して取り消していない受注。`confirmed_on` は確定した時刻の会社の日付で、合成側が会社のタイムゾーンで求める。 */
-export type OutlookOrder = Readonly<{
+/** 確定して取り消していない受注。`confirmed_on` は確定した時刻の会社の日付で、会社のタイムゾーンで求める。 */
+type OutlookOrder = Readonly<{
   id: string
   opportunity_id: string
   currency: string

@@ -56,11 +56,7 @@ export class ScheduleRepository {
       (value) => scheduleSnapshotSchema.parse(value),
     )
   }
-  save(entity: ScheduleEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (entity.action === "apply" && references.length !== 1) {
-      throw new Error("missing_approval_guard")
-    }
-
+  save(entity: ScheduleEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
@@ -68,7 +64,6 @@ export class ScheduleRepository {
     return this.c.var.revisions.save(storage, {
       command: ScheduleRepository.revisionOf(entity),
       key,
-      references,
     })
   }
 }

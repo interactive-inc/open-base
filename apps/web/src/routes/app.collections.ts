@@ -35,11 +35,9 @@ export const POST = factory.createHandlers(
     }
     const appRepository = new AppRepository(c)
     const changeApp = new ChangeApp(c, {
-      access,
-      now: access.now,
       appRepository,
     })
-    const result = await changeApp.execute(command)
+    const result = await changeApp.execute({ ...command, access, now: access.now })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

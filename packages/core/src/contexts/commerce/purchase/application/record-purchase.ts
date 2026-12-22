@@ -2,15 +2,19 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
+import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 
 type Deps = Readonly<{
-  approval: VerifyApprovedSubmission
-  references: (purchase: PurchaseEntity) => readonly WriteEffect[]
   purchaseRepository: PurchaseRepository
+  approval: VerifyApprovedSubmission
+  isPartyActive: IsPartyActive
+  isCustomerVersionCurrent: IsCustomerVersionCurrent
+  isContractActive: IsContractActive
 }>
 
 type Props = Readonly<{
@@ -123,7 +127,7 @@ type Props = Readonly<{
 
 /**
  * 購買の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
- * 発注の版は、直前の依頼の版に結び付いた承認を合成側で確かめ、同じバッチで照合する。
+ * 発注の版は、直前の依頼の版に結び付いた承認を確かめる。取引先と契約は、依頼と発注の版で確かめる。
  */
 export class RecordPurchase {
   constructor(
@@ -134,16 +138,14 @@ export class RecordPurchase {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "accountId", "at", "procedure"])
     const loaded = await this.deps.purchaseRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
 
     if (replay) {
-      return sameJson(
-        PurchaseEntity.commandOf(replay.snapshot),
-        omitKeys(props, ["key", "accountId", "at", "procedure"]),
-      )
+      return sameJson(PurchaseEntity.commandOf(replay.snapshot), change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -177,23 +179,53 @@ export class RecordPurchase {
 
     const document = PurchaseEntity.noticeDocument(props)
 
-    const purchase = PurchaseEntity.change(
-      latest,
-      omitKeys(props, ["key", "accountId", "at", "procedure"]),
-      {
-        accountId: props.accountId,
-        approval: authorization?.approval ?? null,
-        noticeDigest: document === null ? null : await toSha256Hex(document),
-      },
-    )
+    const purchase = PurchaseEntity.change(latest, change, {
+      accountId: props.accountId,
+      approval: authorization?.approval ?? null,
+      noticeDigest: document === null ? null : await toSha256Hex(document),
+    })
 
     if (purchase instanceof ApplicationError) {
       return purchase
     }
 
-    return this.deps.purchaseRepository.save(purchase, props.key, [
-      ...(authorization ? [authorization.guard] : []),
-      ...(purchase.checksReferences ? this.deps.references(purchase) : []),
-    ])
+    if (!purchase.checksReferences) {
+      return this.deps.purchaseRepository.save(purchase, props.key)
+    }
+
+    const today = props.at.toISOString().slice(0, 10)
+
+    const isSupplierActive = await this.deps.isPartyActive.execute({
+      id: purchase.counterpartyId,
+      role: "supplier",
+      date: today,
+    })
+
+    if (!isSupplierActive) {
+      return new ConflictError("purchase_supplier_inactive")
+    }
+
+    const isSupplierCurrent = await this.deps.isCustomerVersionCurrent.execute({
+      id: purchase.counterpartyId,
+      revision: purchase.counterpartyRevision,
+      name: purchase.counterpartyName,
+    })
+
+    if (!isSupplierCurrent) {
+      return new ConflictError("purchase_supplier_outdated")
+    }
+
+    if (
+      purchase.contract &&
+      !(await this.deps.isContractActive.execute({
+        contract: purchase.contract,
+        counterpartyId: purchase.counterpartyId,
+        date: today,
+      }))
+    ) {
+      return new ConflictError("purchase_contract_unavailable")
+    }
+
+    return this.deps.purchaseRepository.save(purchase, props.key)
   }
 }

@@ -31,7 +31,6 @@ function fake(state: {
   return {
     saved,
     context: {
-      today: "2026-12-02",
       candidateErasureRepository: repositoryFake(CandidateErasureRepository, {
         load: async () => ({
           replay: state.replay ?? null,
@@ -51,18 +50,27 @@ test("期限を過ぎた候補者を消去し、再送は記録済みの消去�
   const command = { candidate_id, basis: "retention_expired" } as const
   const first = fake({})
   expect(
-    await new EraseCandidate(unitContext, first.context).execute({ ...command, key: "key" }),
+    await new EraseCandidate(unitContext, first.context).execute({
+      ...command,
+      key: "key",
+      today: "2026-12-02",
+    }),
   ).toEqual(record)
   expect(first.saved).toHaveLength(1)
   const replay = fake({ replay: record })
   expect(
-    await new EraseCandidate(unitContext, replay.context).execute({ ...command, key: "key" }),
+    await new EraseCandidate(unitContext, replay.context).execute({
+      ...command,
+      key: "key",
+      today: "2026-12-02",
+    }),
   ).toEqual(record)
   expect(
     await new EraseCandidate(unitContext, replay.context).execute({
       ...command,
       basis: "candidate_request",
       key: "key",
+      today: "2026-12-02",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(replay.saved).toEqual([])
@@ -74,12 +82,13 @@ test("消去済みの候補者と、期限前の候補者は消さない", async
     await new EraseCandidate(unitContext, fake({ erased: record }).context).execute({
       ...command,
       key: "other",
+      today: "2026-12-02",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "recruitment_candidate_erased" })
   expect(
     await new EraseCandidate(
       unitContext,
       fake({ targets: [{ ...target, erase_due_on: "2026-12-03" }] }).context,
-    ).execute({ ...command, key: "other" }),
+    ).execute({ ...command, key: "other", today: "2026-12-02" }),
   ).toMatchObject({ constructor: ConflictError, code: "recruitment_erasure_not_due" })
 })

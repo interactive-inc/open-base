@@ -248,7 +248,7 @@ export function inspectDeps(file: string, text: string): StructureViolation[] {
     return [
       {
         file,
-        reason: `Deps の ${member.name?.getText(source) ?? "項目"} がモジュールではありません。値は Props に、ほかの業務に確かめることは interface/ports に名前を付けて定義してください`,
+        reason: `Deps の ${member.name?.getText(source) ?? "項目"} がモジュールではありません。値は Props に、下の業務の公開操作はクラスのまま並べてください`,
       },
     ]
   })
@@ -333,6 +333,27 @@ export function inspectInterfaceRoot(files: readonly string[]): StructureViolati
     }))
 }
 
+/** 添付の消去の申請のようにWebの合成を呼び返す、業務に残した接続点。増やさない。 */
+const COMPOSED_PORTS = ["/compliance/privacy/interface/ports/privacy-record-owners.ts"]
+
+/** 業務の間に、一つしか実装の無い型を挟ませない。規則は packages/core/src/contexts/README.md に書く。 */
+export function inspectBusinessPorts(files: readonly string[]): StructureViolation[] {
+  return files
+    .filter((file) => {
+      const path = file.replaceAll("\\", "/")
+
+      return (
+        /\/contexts\/(?!system\/|company\/)[^/]+\/[^/]+\/interface\/ports\//.test(path) &&
+        !COMPOSED_PORTS.some((port) => path.endsWith(port))
+      )
+    })
+    .map((file) => ({
+      file,
+      reason:
+        "業務に ports は作れません。下の業務はクラスを直接使い、上の業務に使われているかは入口が真偽を Props で渡してください",
+    }))
+}
+
 /** api/http 直下に置ける、どの業務にも属さない部品。業務の合成は分類のディレクトリに置く。 */
 const HTTP_ROOT_FILES = new Set([
   "catalog-heads-migration.d1.test.ts",
@@ -414,9 +435,11 @@ function main(): void {
     ),
     ...inspectUnusedTypes(typed, consumers),
     ...inspectInterfaceRoot(files),
+    ...inspectBusinessPorts(files),
     ...inspectHttpRoot(globSync("*.ts", { cwd: httpRoot }).map((file) => resolve(httpRoot, file))),
     ...files.flatMap((file) => inspectSingleRole(file, readFileSync(file, "utf8"))),
     ...files.flatMap((file) => inspectExecuteProps(file, readFileSync(file, "utf8"))),
+    ...useCases.flatMap((file) => inspectDeps(file, readFileSync(file, "utf8"))),
     ...useCases.flatMap((file) => inspectUseCaseFailures(program, file)),
   ]
   if (violations.length > 0) {

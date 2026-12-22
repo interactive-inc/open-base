@@ -1,4 +1,5 @@
 /** /system/bootstrap */
+import { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
 import {
   SystemAlreadyInitializedError,
   SystemBootstrapCredentialInvalidError,
@@ -8,7 +9,6 @@ import {
 } from "@/lib/system/errors"
 import { BootstrapSystemRoot } from "@open-base/core/system/authorization/application/iam/bootstrap-system-root"
 import { SystemBootstrapTokenValue } from "@open-base/core/system/identity/domain/values/auth/system-bootstrap-token.value"
-import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/auth/timing-safe-string-equal"
 import { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -99,12 +99,7 @@ export const POST = systemFactory.createHandlers(
     }
     const rootBootstrapAdapter = new D1SystemRootBootstrapAdapter(context)
     const bootstrapSystemRoot = new BootstrapSystemRoot(context, {
-      passwordHasher: {
-        hash: (password) =>
-          hashPassword(password, pepper ?? "").catch((caught: unknown) =>
-            caught instanceof Error ? caught : new Error("failed to hash System password"),
-          ),
-      },
+      passwordHasher: new SystemPasswordHasher(pepper ?? ""),
       rootBootstrapAdapter,
     })
     const bootstrap = await bootstrapSystemRoot.execute(

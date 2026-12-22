@@ -1,5 +1,6 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { RegulationAttachmentAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-attachment.adapter"
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
+import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import {
   fakeWriteEffect,
   repositoryFake,
@@ -23,7 +24,12 @@ import {
 } from "@open-base/core/governance/regulation/test/regulation.test-support"
 
 const approvalGuard = fakeWriteEffect({ name: "approval" })
-const documentGuard = fakeWriteEffect({ name: "document" })
+const execution = {
+  accountId: approver,
+  procedure: "regulation-approval",
+  today: "2028-03-10",
+  at: new Date("2028-03-10T00:00:00Z"),
+}
 const recordedAt = "2027-03-20T00:00:00.000Z"
 
 function draftSnapshot(command: Readonly<RegulationChangeValue> = draftOf()) {
@@ -39,9 +45,10 @@ function fake(
     latest?: RegulationSnapshot | null
     replay?: { snapshot: RegulationSnapshot; revision: number }
     active?: boolean
+    refusal?: ConflictError | UnavailableError
   } = {},
 ) {
-  const saved: Array<{ regulation: RegulationEntity; references: readonly object[] }> = []
+  const saved: RegulationEntity[] = []
   const calls: string[] = []
   const context = {
     regulationsRepository: repositoryFake(RegulationRepository, {
@@ -50,42 +57,44 @@ function fake(
         latest: state.latest ?? null,
         recordedAt: state.latest ? recordedAt : null,
       }),
-      save: async (regulation: RegulationEntity, _key: string, references: readonly object[]) => {
-        saved.push({ regulation, references })
+      save: async (regulation: RegulationEntity) => {
+        saved.push(regulation)
         return { id: regulation.id, revision: regulation.baseRevision + 1 }
       },
     }),
   }
   const dependencies = {
-    now: new Date("2028-03-10T00:00:00Z"),
-    accountId: approver,
-    authorize: async (number: number, author: string, submittedAt: string) => {
-      calls.push(`authorize:${number}:${author}:${submittedAt}`)
-      const payload = state.latest && RegulationEntity.approvalPayloadOf(state.latest)
-      if (!payload) {
-        throw new Error("no payload")
-      }
-      return { approval: approvalFor(payload, { number }), guard: approvalGuard }
-    },
-    isActiveEmployee: async (employeeId: string) => {
-      calls.push(`employee:${employeeId}`)
-      return state.active ?? true
-    },
-    attachmentAdapter: repositoryFake(RegulationAttachmentAdapter, {
-      documents: async (input) => {
-        calls.push(`documents:${input.added.length}`)
-        return [documentGuard]
+    approval: repositoryFake(VerifyApprovedSubmission, {
+      execute: async (props) => {
+        calls.push(
+          `authorize:${props.number}:${props.author}:${props.submittedAt}:${props.accountId}`,
+        )
+        if (state.refusal) {
+          return state.refusal
+        }
+        const payload = state.latest && RegulationEntity.approvalPayloadOf(state.latest)
+        if (!payload) {
+          throw new Error("no payload")
+        }
+        return { approval: approvalFor(payload, { number: props.number }), guard: approvalGuard }
+      },
+    }),
+    employees: repositoryFake(EmployeeDirectory, {
+      allActiveOn: async (ids, on) => {
+        calls.push(`employee:${ids.join()}:${on.toString()}`)
+        return state.active ?? true
       },
     }),
   }
   return { context, dependencies, saved, calls }
 }
 
-test("下書きは更新の担当者の在籍を確かめ、新しい原本の照合を保存と同じバッチに並べる", async () => {
+test("下書きは更新の担当者の在籍を確かめ、新しい原本を保存へ渡す", async () => {
   const { context, dependencies, saved, calls } = fake()
   const draft = draftOf({ documents: [documentOf()] })
   expect(
     await new RecordRegulation(unitContext, { ...context, ...dependencies }).execute({
+      ...execution,
       ...draft,
       key: crypto.randomUUID(),
     }),
@@ -93,14 +102,15 @@ test("下書きは更新の担当者の在籍を確かめ、新しい原本の�
     id: draft.id,
     revision: 1,
   })
-  expect(calls).toEqual([`employee:${owner}`, "documents:1"])
-  expect(saved[0]!.references).toEqual([documentGuard])
-  expect(saved[0]!.regulation.draftedBy).toBe(approver)
+  expect(calls).toEqual([`employee:${owner}:2028-03-10`])
+  expect(saved[0]!.addedDocuments).toHaveLength(1)
+  expect(saved[0]!.draftedBy).toBe(approver)
   const absent = fake({ active: false })
   const regulationRenewalOwnerUnavailable = await new RecordRegulation(unitContext, {
     ...absent.context,
     ...absent.dependencies,
   }).execute({
+    ...execution,
     ...draftOf(),
     key: crypto.randomUUID(),
   })
@@ -116,6 +126,7 @@ test("担当者を変えない下書きは在籍を確かめず、確定は下�
   const latest = draftSnapshot(draft)
   const { context, dependencies, saved, calls } = fake({ latest })
   const result = await new RecordRegulation(unitContext, { ...context, ...dependencies }).execute({
+    ...execution,
     ...draft,
     expected_revision: 1,
     change: { type: "established", application_number: 7 },
@@ -123,12 +134,35 @@ test("担当者を変えない下書きは在籍を確かめず、確定は下�
     key: crypto.randomUUID(),
   })
   expect(result).toEqual({ id: draft.id, revision: 2 })
-  expect(calls).toEqual([`authorize:7:${drafter}:${recordedAt}`])
-  expect(saved[0]!.references).toEqual([approvalGuard])
-  expect(toRegulationRecord(saved[0]!.regulation)).toMatchObject({
+  expect(calls).toEqual([`authorize:7:${drafter}:${recordedAt}:${approver}`])
+  expect(toRegulationRecord(saved[0]!)).toMatchObject({
     status: "established",
     version: 1,
   })
+})
+
+test("承認が確かめられないときと合わないときは、別の符号で断って保存しない", async () => {
+  const draft = draftOf()
+  const refusals = [
+    [new UnavailableError("approval_unavailable"), "regulation_approval_unavailable"],
+    [new ConflictError("approval_invalid"), "regulation_approval_invalid"],
+  ] as const
+  for (const [refusal, code] of refusals) {
+    const { context, dependencies, saved } = fake({ latest: draftSnapshot(draft), refusal })
+    const result = await new RecordRegulation(unitContext, {
+      ...context,
+      ...dependencies,
+    }).execute({
+      ...execution,
+      ...draft,
+      expected_revision: 1,
+      change: { type: "established", application_number: 7 },
+      reason: "Approved",
+      key: crypto.randomUUID(),
+    })
+    expect(result).toMatchObject({ code })
+    expect(saved).toEqual([])
+  }
 })
 
 test("同じ鍵の再送は保存済みの版を返し、内容が違えば拒否し、古い版の前提は競合にする", async () => {
@@ -140,6 +174,7 @@ test("同じ鍵の再送は保存済みの版を返し、内容が違えば拒�
       ...replayed.context,
       ...replayed.dependencies,
     }).execute({
+      ...execution,
       ...draft,
       key: "key",
     }),
@@ -151,6 +186,7 @@ test("同じ鍵の再送は保存済みの版を返し、内容が違えば拒�
     ...replayed.context,
     ...replayed.dependencies,
   }).execute({
+    ...execution,
     ...draft,
     title: "Other",
     key: "key",
@@ -162,11 +198,13 @@ test("同じ鍵の再送は保存済みの版を返し、内容が違えば拒�
     ...stale.context,
     ...stale.dependencies,
   }).execute({
+    ...execution,
     ...draft,
     key: "key",
   })
   expect(regulationRevisionConflict).toBeInstanceOf(ConflictError)
   expect(regulationRevisionConflict).toMatchObject({ code: "regulation_revision_conflict" })
+  expect(replayed.calls).toEqual([])
   expect(replayed.saved).toEqual([])
   expect(stale.saved).toEqual([])
 })

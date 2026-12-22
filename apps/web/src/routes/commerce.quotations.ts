@@ -7,7 +7,11 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { CommerceQuotationReferences } from "@/api/http/commerce/quotation-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { AreOfferingsCurrent } from "@open-base/core/catalog/offering/interface/queries/are-offerings-current"
+import { IsOpportunityQualified } from "@open-base/core/commerce/opportunity/interface/queries/is-opportunity-qualified"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
 import { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -44,12 +48,24 @@ export const POST = factory.createHandlers(
       "quotation:read",
       "opportunity:read",
     )
-    const references = new CommerceQuotationReferences(c, actor)
+    if (command.status !== "withdrawn") {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "customer_reference_forbidden",
+      })
+      requireReadableFeature(c, actor, {
+        key: "offering",
+        message: "offering_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const repository = new QuotationRepository(context)
     const recordQuotation = new RecordQuotation(context, {
       quotationRepository: repository,
-      references,
+      isPartyActive: new IsPartyActive(context),
+      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
+      areOfferingsCurrent: new AreOfferingsCurrent(context),
+      isOpportunityQualified: new IsOpportunityQualified(context),
     })
     const result = await recordQuotation.execute({
       ...command,

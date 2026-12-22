@@ -6,7 +6,6 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { AffiliationReferences } from "@/api/http/external/affiliation-references"
 import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import { RecordAffiliationRole } from "@open-base/core/external/affiliation/application/record-affiliation-role"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
@@ -69,7 +68,6 @@ export const POST = factory.createHandlers(
       "person:read",
       "organization:read",
     )
-    const references = new AffiliationReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const affiliationsRepository = new AffiliationRepository(context)
     const rolesRepository = new AffiliationRoleRepository(context)
@@ -80,7 +78,7 @@ export const POST = factory.createHandlers(
     const result = await recordAffiliationRole.execute({
       ...command,
       key: key.data,
-      today: references.today,
+      today: c.var.businessDateOf(actor.now.toISOString()),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

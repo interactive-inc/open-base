@@ -11,8 +11,10 @@ import {
   type ObjectiveMeasurementSnapshot,
 } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
+import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/latest-objective-sql"
 import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
@@ -143,11 +145,10 @@ export class ObjectiveMeasurementRepository {
     }
   }
 
-  save(
-    measurement: ObjectiveMeasurementEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  /**
+   * 版を一つ足す。測る目標が有効なままで、記録する人の閲覧の範囲に入ることを、権限の再確認として同じバッチで確かめる。
+   */
+  save(measurement: ObjectiveMeasurementEntity, key: string, viewer: ObjectiveViewer) {
     const command = {
       id: measurement.id,
       expected_revision: measurement.baseRevision,
@@ -164,10 +165,22 @@ export class ObjectiveMeasurementRepository {
       reason: measurement.reason,
     }
 
+    const objectiveId = sql`${measurement.objectiveId}`
+
+    const active = latestObjectiveSql(
+      objectiveId,
+      sql`json_extract(scope.snapshot_json, '$.status') = 'active'`,
+    )
+
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
+      references: [
+        batchGuard(
+          this.c.env.DB,
+          sql`(${active}) AND (${visibleObjectiveSql(objectiveId, viewer)})`,
+        ),
+      ],
     })
   }
 

@@ -2,7 +2,6 @@ import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
 import { type HealthRecordType } from "@open-base/core/safety/health/lib/health-record-rules"
-import { erasureAccess } from "@open-base/core/safety/health/test/application.test-support"
 import { expect, test } from "vitest"
 import { EraseExpiredHealthRecords } from "@open-base/core/safety/health/application/erase-expired-health-records"
 import { worker } from "@open-base/core/safety/health/test/health.test-support"
@@ -24,7 +23,6 @@ function fake(candidates: HealthErasureCandidate[], conflict = false) {
   return {
     erased,
     context: {
-      access: erasureAccess,
       erasuresRepository: repositoryFake(HealthErasureRepository, {
         readCandidates: async () => candidates,
         erase: async (targets: ReadonlyArray<HealthErasureTarget>) => {

@@ -103,7 +103,7 @@ export class TargetChangeValue {
     z.strictObject({ kind: z.literal("employee"), employee_id: TargetChangeValue.id }),
   ])
 
-  /** 結び付ける会社目標の版。目標の公開操作で、保存と同じバッチで閲覧できる有効な目標かを確かめる。 */
+  /** 結び付ける会社目標の版。保存の前に、目標の公開の照会で閲覧できる有効な目標かを確かめる。 */
   static readonly objectiveSchema = z.strictObject({
     id: TargetChangeValue.id,
     revision: TargetChangeValue.revision,

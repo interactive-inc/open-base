@@ -9,8 +9,12 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsPersonContact } from "@open-base/core/external/contact/interface/queries/is-person-contact"
+import { IsKnownCounterparty } from "@open-base/core/external/counterparty/interface/queries/read-known-counterparty"
+import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { InquiryReferences } from "@/api/http/support/inquiry-references"
 import { RecordInquiry } from "@open-base/core/support/inquiry/application/record-inquiry"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 
@@ -30,11 +34,13 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("inquiry:read")
-    const references = new InquiryReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const inquiryRepository = new InquiryRepository(context)
-    const data = await inquiryRepository.list(query, references.canReadEscalated)
+    const data = await inquiryRepository.list(
+      query,
+      actor.permissionKeys.has("inquiry:escalated:read"),
+    )
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -53,16 +59,45 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("inquiry:write", "inquiry:read")
-    const references = new InquiryReferences(c, actor)
+    const requester = command.requester
+    // 相手は最初の版から変えないので、相手を読む権限は最初の版だけに求める。
+    if (command.expected_revision === 0) {
+      if (requester.type !== "employee" && requester.type !== "unknown") {
+        requireReadableFeature(c, actor, {
+          key: requester.type,
+          message: `${requester.type}_reference_forbidden`,
+        })
+      }
+      if (requester.type === "person" && requester.contact_id !== null) {
+        requireReadableFeature(c, actor, {
+          key: "contact",
+          message: "contact_reference_forbidden",
+        })
+      }
+    }
     const context = withRevisionAccess(c, actor)
     const inquiriesRepository = new InquiryRepository(context)
     const directory = new InquiryDirectoryAdapter(context)
     const recordInquiry = new RecordInquiry(context, {
       inquiriesRepository,
       directory,
-      ...references.inquiry,
+      isKnownPerson: new IsKnownPerson(context),
+      isPersonContact: new IsPersonContact(context),
+      isKnownOrganization: new IsKnownOrganization(context),
+      isKnownCounterparty: new IsKnownCounterparty(context),
     })
-    const result = await recordInquiry.execute({ ...command, key: key.data })
+    const result = await recordInquiry.execute({
+      ...command,
+      key: key.data,
+      now: actor.now,
+      canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
+      isKnownEmployee:
+        requester.type === "employee" &&
+        (await c.var.employees.exists(
+          requester.employee_id,
+          c.var.businessDateOf(actor.now.toISOString()),
+        )),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

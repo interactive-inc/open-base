@@ -1,7 +1,7 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 
-/** 受注で合意した条件のうち、請求書と照合する項目。合成側が受注の公開操作で読んで渡す。 */
+/** 受注で合意した条件のうち、請求書と照合する項目。ユースケースが受注の公開操作で読んで渡す。 */
 export type InvoiceOrderAgreement = Readonly<{
   customer_id: string
   currency: string

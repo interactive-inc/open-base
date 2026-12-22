@@ -5,7 +5,7 @@ import {
 } from "@open-base/core/system/workflow/domain/services/restore-delegation-snapshot.service"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemAttestationView } from "@open-base/core/system/workflow/interface/ports/task-views"
+import type { SystemAttestationView } from "@open-base/core/system/workflow/domain/values/workflow/system-task-view.value"
 import { systemCaseReferenceSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { z } from "zod"

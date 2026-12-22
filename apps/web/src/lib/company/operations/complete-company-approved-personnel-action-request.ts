@@ -8,8 +8,8 @@ import { CompleteApprovedPersonnelActionRequest } from "@open-base/core/company/
 /** 承認済みの人事発令申請を会社の雇用事実として確定する公開境界。 */
 export function completeCompanyApprovedPersonnelActionRequest(
   c: ConstructorParameters<typeof CompleteApprovedPersonnelActionRequest>[0],
-  ...input: Parameters<CompleteApprovedPersonnelActionRequest<D1PreparedStatement>["execute"]>
-): ReturnType<CompleteApprovedPersonnelActionRequest<D1PreparedStatement>["execute"]> {
+  ...input: Parameters<CompleteApprovedPersonnelActionRequest["execute"]>
+): ReturnType<CompleteApprovedPersonnelActionRequest["execute"]> {
   return new CompleteApprovedPersonnelActionRequest(c, {
     requests: new FindPersonnelActionRequestAdapter(c),
     execution: new RevalidatePersonnelActionExecutionAdapter(c),

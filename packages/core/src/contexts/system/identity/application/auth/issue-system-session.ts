@@ -4,12 +4,12 @@ import { AccountSessionService } from "@open-base/core/system/identity/domain/se
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CreateSessionAuditService } from "@open-base/core/system/identity/domain/services/create-session-audit.service"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import type {
-  IssueSystemSessionCommand,
-  IssueSystemSessionResult,
-  SystemAccessTokenIssuer,
-  SystemSessionMaterial,
-} from "@open-base/core/system/identity/interface/ports/system-session-issuance"
+import type { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
+import type { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
+import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/values/audit/system-session-audit-context.value"
+import type { AccountSessionRejection } from "@open-base/core/system/identity/domain/services/account-session.service"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { SessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
 import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
 
 const createSessionAuditService = new CreateSessionAuditService()
@@ -19,18 +19,34 @@ const accountSessionService = new AccountSessionService()
 type Deps = Readonly<{
   accountRepository: SystemAccountRepository
   sessionRepository: SystemSessionRepository
-  materialService: SystemSessionMaterial
+  materialService: SystemSessionMaterialService
   accessTokenIssuer: SystemAccessTokenIssuer
-  sessionTtlMilliseconds: number
-  sessionMaxLifetimeMilliseconds: number
 }>
 
 type Props = Readonly<{
-  accountId: IssueSystemSessionCommand["accountId"]
+  /** 配備の設定。Session の期限と、認証からの絶対寿命。 */
+  sessionTtlMilliseconds: number
+  sessionMaxLifetimeMilliseconds: number
+  accountId: AccountId
   tokenVersion: number
   now: Date
-  auditContext: IssueSystemSessionCommand["auditContext"]
+  auditContext: SystemSessionAuditContext
 }>
+
+export type IssueSystemSessionResult =
+  | Readonly<{
+      kind: "issued"
+      accountId: AccountId
+      tokenVersion: number
+      accessToken: string
+      rawToken: string
+      sessionId: SessionId
+      expiresAt: Date
+    }>
+  | Readonly<{
+      kind: "rejected"
+      reason: AccountSessionRejection | "account_not_found"
+    }>
 
 /** システムセッションを発行する。 */
 export class IssueSystemSession {
@@ -47,14 +63,14 @@ export class IssueSystemSession {
     // 初回のexpiresAtも絶対寿命を超えないようにし、寿命の設定がTTLより短い配備でも延長しない。
     const expiresAtEpochMilliseconds =
       nowEpochMilliseconds +
-      Math.min(this.deps.sessionTtlMilliseconds, this.deps.sessionMaxLifetimeMilliseconds)
+      Math.min(props.sessionTtlMilliseconds, props.sessionMaxLifetimeMilliseconds)
 
     if (
       !Number.isSafeInteger(nowEpochMilliseconds) ||
-      !Number.isSafeInteger(this.deps.sessionTtlMilliseconds) ||
-      this.deps.sessionTtlMilliseconds <= 0 ||
-      !Number.isSafeInteger(this.deps.sessionMaxLifetimeMilliseconds) ||
-      this.deps.sessionMaxLifetimeMilliseconds <= 0 ||
+      !Number.isSafeInteger(props.sessionTtlMilliseconds) ||
+      props.sessionTtlMilliseconds <= 0 ||
+      !Number.isSafeInteger(props.sessionMaxLifetimeMilliseconds) ||
+      props.sessionMaxLifetimeMilliseconds <= 0 ||
       !Number.isSafeInteger(expiresAtEpochMilliseconds)
     ) {
       return new Error("System SessionEntity issuance time is invalid")

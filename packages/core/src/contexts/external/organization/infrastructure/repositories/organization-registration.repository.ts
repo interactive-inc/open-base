@@ -2,8 +2,14 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { organizationRegistrationReceipts as receipts } from "@open-base/core/database/schema/external/organization/organizations"
+import {
+  organizationHeads as heads,
+  organizationRegistrationReceipts as receipts,
+  organizationRevisions as organizations,
+} from "@open-base/core/database/schema/external/organization/organizations"
 import { OrganizationRegistrationEntity } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 組織の登録の受付。受付は書き換えず、消さない。 */
@@ -80,18 +86,24 @@ export class OrganizationRegistrationRepository {
     )
   }
 
-  /** 版を足さなかった登録の受付だけを記録する。照合した版が変わっていれば記録しない。 */
-  async save(receipt: OrganizationRegistrationEntity, references: readonly D1PreparedStatement[]) {
+  /** 版を足さなかった登録の受付だけを記録する。照合した版が最新でなくなっていれば、同じバッチで取り消す。 */
+  async save(receipt: OrganizationRegistrationEntity) {
     try {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
-        ...references,
+        batchGuard(
+          this.c.env.DB,
+          isLatestCatalogRevision(
+            { table: organizations, head: heads },
+            { recordId: receipt.organizationId, revision: receipt.revision },
+          ),
+        ),
         this.prepareSave(receipt),
       ])
 
       return receipt.result
     } catch (error) {
-      const stale = references.length > 0 && /malformed JSON/i.test(String(error))
+      const stale = /malformed JSON/i.test(String(error))
 
       if (stale || (error instanceof Error && /constraint/i.test(error.message))) {
         return new ConflictError("catalog_write_conflict", undefined, { cause: error })

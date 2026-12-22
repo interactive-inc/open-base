@@ -236,6 +236,26 @@ test("貸借の不一致、使えない科目と補助科目、古い版を拒�
   ).rejects.toThrow(/journal_entry_unbalanced/)
 })
 
+test("預けていない添付を証憑にした下書きは理由を返して保存しない", async () => {
+  const { send, read, register } = await setup()
+  await register()
+  const draft = sale(1000, {
+    evidence: [
+      {
+        attachment_id: crypto.randomUUID(),
+        sha256: "a".repeat(64),
+        file_name: "receipt.pdf",
+        content_type: "application/pdf",
+        byte_size: 10,
+      },
+    ],
+  })
+  const refused = await send("entries", draft)
+  expect(refused.status).toBe(409)
+  expect(await refused.text()).toContain("journal_evidence_invalid")
+  expect(await read<{ data: Json[] }>("entries", `?id=${draft.id}`)).toMatchObject({ data: [] })
+})
+
 test("計上は本人以外の承認を受けた下書きの版だけで、同時の計上は一つだけ通り、計上した版は変えない", async () => {
   const { send, register, approved, db, read } = await setup()
   await register()
@@ -814,6 +834,7 @@ test("仕訳は日付、金額、取引先を範囲で組み合わせて検索�
     sale(1000, { counterparty: { ...counterparty, revision: 2 } }),
   )
   expect(stale.status).toBe(409)
+  expect(await stale.text()).toContain("journal_counterparty_outdated")
   const found = await read<{ data: Json[] }>(
     "entries",
     `?from=2027-06-10&to=2027-06-30&min_amount=4000&counterparty_id=${party.id}`,
@@ -854,11 +875,7 @@ test("他のcontextは公開操作で仕訳の下書きを自分のバッチに�
       return []
     },
   }
-  const drafts = new JournalDrafts(withRevisionAccess(createContext(context.db), context), {
-    accountId: person.accountId,
-    tax: async () => ({ result: null, guards: [] }),
-    references: async () => [],
-  })
+  const drafts = new JournalDrafts(withRevisionAccess(createContext(context.db), context))
   const draft = sale(3000, { source: { context: "expense", record_id: "EXP-1", revision: 2 } })
   const key = crypto.randomUUID()
   const prepared = await drafts.prepare(draft, key)

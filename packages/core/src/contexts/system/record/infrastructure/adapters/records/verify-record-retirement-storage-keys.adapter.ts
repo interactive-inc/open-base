@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpenTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
 import { ReadRecordKeyFingerprintsAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/read-record-key-fingerprints.adapter"
-import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
 import { sql } from "drizzle-orm"
 import { VerifyRecordRetirementCoverageAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-record-retirement-coverage.adapter"
 

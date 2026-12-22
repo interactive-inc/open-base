@@ -3,24 +3,15 @@ import type { ShareholderRepository } from "@open-base/core/governance/sharehold
 import type { ShareholderLinkRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-link.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ShareholderLinkEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-link.entity"
 
 type Deps = Readonly<{
   shareholdersRepository: ShareholderRepository
   linksRepository: ShareholderLinkRepository
-}> &
-  ShareholderLinkReferences<WriteEffect>
-
-/** 結び付ける相手。 */
-type ShareholderSubject = NonNullable<Props["subject"]>
-
-/** 合成側が社外の人物と組織の公開操作から用意する。 */
-export type ShareholderLinkReferences<Effect extends object> = Readonly<{
-  /** 要求が人の本人から来たか。 */
-  decidedByHuman: boolean
-  /** 相手が記録されているかを確かめ、保存と同じバッチに並べる文を返す。 */
-  checkSubject: (subject: ShareholderSubject) => Promise<NotFoundError | readonly Effect[]>
+  isKnownPerson: IsKnownPerson
+  isKnownOrganization: IsKnownOrganization
 }>
 
 type Props = Readonly<{
@@ -34,11 +25,13 @@ type Props = Readonly<{
   evidence_note: string
   reason: string
   key: string
+  /** 要求が人の本人から来たか。 */
+  decidedByHuman: boolean
 }>
 
 /**
  * 名簿の記載と社外の人物か組織との結び付けの版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否
- * する。人の本人だけが記録でき、相手が記録されていることを保存と同じバッチで確かめる。記載の値は変えない。
+ * する。人の本人だけが記録でき、相手が記録されていることを保存の前に確かめる。記載の値は変えない。
  */
 export class RecordShareholderLink {
   constructor(
@@ -49,12 +42,13 @@ export class RecordShareholderLink {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "decidedByHuman"])
     const loaded = await this.deps.linksRepository.load(props.shareholder_id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.shareholder_id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -63,20 +57,28 @@ export class RecordShareholderLink {
       return new NotFoundError("shareholder_not_found")
     }
 
-    const link = ShareholderLinkEntity.change(latest, omitKeys(props, ["key"]), {
-      decidedByHuman: this.deps.decidedByHuman,
+    const link = ShareholderLinkEntity.change(latest, command, {
+      decidedByHuman: props.decidedByHuman,
     })
 
     if (link instanceof ApplicationError) {
       return link
     }
 
-    const references = props.subject === null ? [] : await this.deps.checkSubject(props.subject)
-
-    if (references instanceof ApplicationError) {
-      return references
+    if (
+      link.subject?.type === "person" &&
+      !(await this.deps.isKnownPerson.execute({ id: link.subject.person_id }))
+    ) {
+      return new NotFoundError("person_not_found")
     }
 
-    return this.deps.linksRepository.save(link, props.key, references)
+    if (
+      link.subject?.type === "organization" &&
+      !(await this.deps.isKnownOrganization.execute({ id: link.subject.organization_id }))
+    ) {
+      return new NotFoundError("organization_not_found")
+    }
+
+    return this.deps.linksRepository.save(link, props.key)
   }
 }

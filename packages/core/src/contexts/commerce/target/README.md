@@ -8,7 +8,7 @@
 - `target_probability_revisions` に期間の確度の版を追記する。定義（define）と改定（revise）を区別し、期間は変えない。一つの期間に一つだけで、一意の索引が二つ目を拒否する。
 - `target_snapshot_revisions` に見込みの写しを一度だけ記録する。計算した見通しをそのまま持ち、写した目標の版が最新で有効なことをtriggerが確かめる。
 - 金額は円の整数、確度は0から100の整数の百分率。更新はtriggerが拒否する。
-- 目標、確度、写しは理由を省いて書け、全ての版ごと消せる（`application/delete-target`、`delete-target-probability`、`delete-target-snapshot`）。目標と写しは管理できる人だけが消せる。目標を消すときは、その目標の写しを同じバッチで先に消す。`0069_loosen_commerce_external_records.sql`のtriggerが、写しが指す目標と確度の削除を拒否する。
+- 目標、確度、写しは理由を省いて書け、全ての版ごと消せる（`application/delete-target`、`delete-target-probability`、`delete-target-snapshot`）。目標と写しは、目標を閲覧できる人が消せる。目標を消すときは、その目標の写しを同じバッチで先に消す。`0069_loosen_commerce_external_records.sql`のtriggerが、写しが指す目標と確度の削除を拒否する。
 
 ## 見通しの計算
 
@@ -19,17 +19,17 @@
 ## 閲覧と管理
 
 - 閲覧の範囲は `domain/services/target-visibility.service` と `infrastructure/repositories/lib/target-scope-sql` が同じ条件で表す。登録した人、責任者、担当者の目標の本人、明示した閲覧者。範囲は最新の版で決め、一覧の問い合わせで絞る。
-- 目標の変更と写しは、登録した人と今の責任者だけ。写しの保存には、目標が同じ版のまま管理できること、確度の版が変わらないこと、商談と受注の版が足されていないことを確かめる文を同じバッチに並べる。
+- 目標の変更と写しは、登録した人と今の責任者だけ。写しは読んだ目標、確度、商談、受注の版を指す。読んだ後に目標の版が足されていれば、triggerが写しの保存を拒否する。
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存せず、商談、受注、Company、会社目標への依存は合成側（`apps/web/src/api/http/commerce/target-references.ts`）が持つ。applicationは `TargetChecks` と `TargetSalesSource` で受け取る。
+商談、受注、会社目標は下に並ぶ業務なので、公開の照会を直接呼ぶ。Companyの状態は入口（`apps/web/src/routes/commerce.targets.ts`）が読み、真偽と識別子を `Props` で渡す。
 
-- 見込みは `commerce/opportunity` の `interface/queries/read-forecast-opportunities`、実績と受注した商談は `commerce/order` の `interface/queries/read-confirmed-order-totals` で読む。どちらも上限の件数を超えたことと、読んだ後に版が足されたらバッチを取り消す文を返す。受注を確定した時刻は、合成側が会社のタイムゾーンで日付に直す。
-- 対象の組織はCompanyの `open-organization-units` で、担当者、責任者、閲覧者の在籍は `open-company-employee-directory` で今日の状態を読む。
-- 会社目標は `goal/objective` の `interface/queries/require-visible-objective` の文を目標の保存と同じバッチに並べる（`apps/web/src/api/http/goal/objective-reference.ts`）。目標を消すときは、`interface/queries/require-objective-unreferenced-by-targets` の文を目標の削除と同じバッチに並べ、営業目標のどの版もその目標を指していなければ通す。
-- 商談を消すときは、`interface/queries/require-opportunity-unreferenced-by-target-snapshots` が、写しのどの版も見込みか実績でその商談を数えていないことを確かめる文を返す。
+- 見込みは `commerce/opportunity` の `interface/queries/read-forecast-opportunities`、実績と受注した商談は `commerce/order` の `interface/queries/read-confirmed-order-totals` で、`infrastructure/adapters/target-sales.adapter` が読む。どちらも上限の件数を超えたことを返す。受注を確定した時刻は会社のタイムゾーンで日付に直し、読んだ受注の版を監査に残す。商談と受注を読む権限があるかは入口が `canReadSales` で渡し、無ければ読む前に403にする。
+- 対象の組織はCompanyの `read-organization-units` で、担当者、責任者、閲覧者の在籍は 名簿の公開操作で今日の状態を読む。
+- 会社目標は `goal/objective` の `interface/queries/is-objective-visible` で、記録する人が閲覧できて有効なことを確かめる（`target_objective_unavailable`）。会社目標を消す入口には、営業目標のどれかの版がその目標を指しているかを `interface/queries/is-objective-referenced-by-targets` で答える。
+- 商談を消す入口には、写しのどれかの版が見込みか実績でその商談を数えているかを `interface/queries/is-opportunity-referenced-by-target-snapshots` で答える。
 
 ## 検証
 
-版の遷移、閲覧の範囲、見通しの計算と比較は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、閲覧と管理、確度の一意性、商談と受注からの見通し、写しの不変、公開操作の文、triggerは `apps/web/src/routes/commerce.targets.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移、閲覧の範囲、見通しの計算と比較は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、閲覧と管理、確度の一意性、商談と受注からの見通し、写しの不変、公開操作の文、triggerは `apps/web/src/routes/commerce.targets.d1.test.ts` でローカルD1に対して確かめる。

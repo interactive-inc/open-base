@@ -90,6 +90,7 @@ async function fixture() {
   }
   const attachment = await new StoreAttachment(createContext(db), {
     writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
+  }).execute({
     storage: {
       env: {
         ATTACHMENTS: bucket as unknown as R2Bucket,
@@ -97,7 +98,6 @@ async function fixture() {
         ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
       },
     },
-  }).execute({
     ownerAccountId: "40aa61aa-631f-473e-9cff-0db7c56ad714",
     fileName: "evidence.pdf",
     contentType: "application/pdf",

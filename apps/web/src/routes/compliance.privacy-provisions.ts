@@ -7,7 +7,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PrivacyReferences } from "@/api/http/compliance/privacy-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { RecordPrivacyProvision } from "@open-base/core/compliance/privacy/application/record-privacy-provision"
 import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 
@@ -60,15 +62,34 @@ export const POST = factory.createHandlers(
       "privacy:provision:read",
     )
     const today = c.var.businessDateOf(actor.now.toISOString())
-    const references = new PrivacyReferences(c, actor, today)
+    const parties = [command.counterparty, ...command.subjects]
+    if (command.counterparty.type === "organization") {
+      requireReadableFeature(c, actor, {
+        key: "organization",
+        message: "organization_reference_forbidden",
+      })
+    }
+    if (parties.some((party) => party.type === "person")) {
+      requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
+    }
+    const employees = await Promise.all(
+      command.subjects.flatMap((subject) =>
+        subject.type === "employee" ? [c.var.employees.exists(subject.employee_id, today)] : [],
+      ),
+    )
     const context = withRevisionAccess(c, actor)
     const provisionsRepository = new PrivacyProvisionRepository(context)
     const recordPrivacyProvision = new RecordPrivacyProvision(context, {
       provisionsRepository,
-      today,
-      checkReferences: references.checkReferences,
+      isKnownOrganization: new IsKnownOrganization(context),
+      isKnownPerson: new IsKnownPerson(context),
     })
-    const result = await recordPrivacyProvision.execute({ ...command, key: key.data })
+    const result = await recordPrivacyProvision.execute({
+      ...command,
+      key: key.data,
+      today,
+      areSubjectEmployeesKnown: employees.every((known) => known),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

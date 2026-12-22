@@ -76,6 +76,6 @@ export class RecordAffiliationRole {
       return new ConflictError("affiliation_role_taken")
     }
 
-    return this.deps.rolesRepository.save(role, props.key, [])
+    return this.deps.rolesRepository.save(role, props.key)
   }
 }

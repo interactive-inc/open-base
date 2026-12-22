@@ -6,8 +6,6 @@ import { PostingEntity } from "@open-base/core/talent/recruitment/domain/entitie
 
 type Deps = Readonly<{
   postingRepository: PostingRepository
-  employeeId: string
-  active: (employeeIds: string[]) => Promise<boolean>
 }>
 
 type Props = Readonly<{
@@ -57,6 +55,9 @@ type Props = Readonly<{
     | { type: "reopened" }
   reason: string
   key: string
+  employeeId: string
+  /** 選考に関わる人が全員在籍しているか。 */
+  areSelectorsActive: boolean
 }>
 
 /**
@@ -72,23 +73,24 @@ export class RecordPosting {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "employeeId", "areSelectorsActive"])
     const loaded = await this.deps.postingRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const posting = PostingEntity.change(latest, omitKeys(props, ["key"]), this.deps.employeeId)
+    const posting = PostingEntity.change(latest, change, props.employeeId)
 
     if (posting instanceof ApplicationError) {
       return posting
     }
 
-    if (props.status === "open" && !(await this.deps.active(props.selectors))) {
+    if (props.status === "open" && !props.areSelectorsActive) {
       return new ConflictError("recruitment_selector_unavailable")
     }
 

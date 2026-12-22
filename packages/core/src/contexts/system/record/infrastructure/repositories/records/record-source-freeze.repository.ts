@@ -6,7 +6,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { OpenTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
 import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
-import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
 import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
 
 type OperationOptions = Readonly<{

@@ -1,16 +1,12 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryHarassmentRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-harassment.repository"
 import { type InquiryHarassmentChange } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
 import { expect, test } from "vitest"
-import {
-  RecordInquiryHarassment,
-  type InquiryHarassmentReferences,
-} from "@open-base/core/support/inquiry/application/record-inquiry-harassment"
-import { guardOf, stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
+import { RecordInquiryHarassment } from "@open-base/core/support/inquiry/application/record-inquiry-harassment"
+import { stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
 import type { InquiryHarassmentEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-harassment.entity"
 import {
   harassmentOf,
@@ -24,15 +20,13 @@ const role = "custom:harassment-desk"
 function fake(
   state: {
     latest?: InquiryHarassmentChange
+    replay?: { snapshot: InquiryHarassmentChange; revision: number }
     otherCase?: boolean
     employeeMissing?: boolean
     roleValid?: boolean
   } = {},
 ) {
-  const saved: Array<{
-    entity: InquiryHarassmentEntity
-    references: readonly object[]
-  }> = []
+  const saved: InquiryHarassmentEntity[] = []
   const asked: string[] = []
   const context = {
     directory: repositoryFake(InquiryDirectoryAdapter, {
@@ -45,35 +39,29 @@ function fake(
       readState: async () => stateOf(inquiry),
     }),
     harassmentRepository: repositoryFake(InquiryHarassmentRepository, {
-      load: async () => ({ replay: null, latest: state.latest ?? null }),
+      load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       hasOtherCase: async () => state.otherCase ?? false,
-      save: async (
-        entity: InquiryHarassmentEntity,
-        _key: string,
-        references: readonly object[],
-      ) => {
-        saved.push({ entity, references })
+      save: async (entity: InquiryHarassmentEntity) => {
+        saved.push(entity)
         return { id: entity.id, revision: entity.baseRevision + 1 }
       },
     }),
   }
-  const preparation: InquiryHarassmentReferences<WriteEffect> = {
+  const values = {
     canReadEscalated: false,
     today,
     escalationRole: role,
-    checkEmployee: async (id) => {
-      asked.push(`employee:${id}`)
-      return state.employeeMissing ? new NotFoundError("employee_not_found") : [guardOf("employee")]
-    },
+    isKnownEmployee: !state.employeeMissing,
   }
-  return { context, preparation, saved, asked }
+  return { context, values, saved, asked }
 }
 
 test("申し出は一つの問い合わせに一つで、申し出た従業員を名簿で確かめる", async () => {
   const flag = harassmentOf(inquiry.id)
-  const { context, preparation, saved, asked } = fake()
+  const { context, values, saved } = fake()
   expect(
-    await new RecordInquiryHarassment(unitContext, { ...context, ...preparation }).execute({
+    await new RecordInquiryHarassment(unitContext, context).execute({
+      ...values,
       ...flag,
       key: "key",
     }),
@@ -81,17 +69,17 @@ test("申し出は一つの問い合わせに一つで、申し出た従業員�
     id: flag.id,
     revision: 1,
   })
-  expect(asked).toEqual([`employee:${flag.raised_by_employee_id}`])
-  expect(saved[0]?.references).toEqual([guardOf("employee")])
+  expect(saved).toHaveLength(1)
   for (const [state, kind, failure] of [
     [{ otherCase: true }, ConflictError, "inquiry_harassment_exists"],
     [{ employeeMissing: true }, NotFoundError, "employee_not_found"],
   ] as const) {
     const other = fake(state)
-    const result = await new RecordInquiryHarassment(unitContext, {
-      ...other.context,
-      ...other.preparation,
-    }).execute({ ...flag, key: "key" })
+    const result = await new RecordInquiryHarassment(unitContext, other.context).execute({
+      ...other.values,
+      ...flag,
+      key: "key",
+    })
     expect(result).toBeInstanceOf(kind)
     expect(result).toMatchObject({ code: failure })
     expect(other.saved).toEqual([])
@@ -106,9 +94,10 @@ test("引き上げは従業員を確かめ直さず、引き上げ先のロー�
     action: "escalated" as const,
     escalated_to: role,
   }
-  const { context, preparation, asked } = fake({ latest })
+  const { context, values, asked } = fake({ latest, employeeMissing: true })
   expect(
-    await new RecordInquiryHarassment(unitContext, { ...context, ...preparation }).execute({
+    await new RecordInquiryHarassment(unitContext, context).execute({
+      ...values,
       ...escalation,
       key: "key",
     }),
@@ -118,11 +107,28 @@ test("引き上げは従業員を確かめ直さず、引き上げ先のロー�
   })
   expect(asked).toEqual([`role:${role}`])
   const invalid = fake({ latest, roleValid: false })
-  const inquiryEscalationRoleInvalid = await new RecordInquiryHarassment(unitContext, {
-    ...invalid.context,
-    ...invalid.preparation,
-  }).execute({ ...escalation, key: "key" })
+  const inquiryEscalationRoleInvalid = await new RecordInquiryHarassment(
+    unitContext,
+    invalid.context,
+  ).execute({ ...invalid.values, ...escalation, key: "key" })
   expect(inquiryEscalationRoleInvalid).toBeInstanceOf(ConflictError)
   expect(inquiryEscalationRoleInvalid).toMatchObject({ code: "inquiry_escalation_role_invalid" })
   expect(invalid.saved).toEqual([])
+})
+
+test("同じ冪等キーの再送は、従業員の確認より先に保存済みの版を返し、内容が違えば拒否する", async () => {
+  const flag = harassmentOf(inquiry.id)
+  const { context, values, saved } = fake({
+    replay: { snapshot: flag, revision: 1 },
+    employeeMissing: true,
+  })
+  const recordInquiryHarassment = new RecordInquiryHarassment(unitContext, context)
+  expect(await recordInquiryHarassment.execute({ ...values, ...flag, key: "key" })).toEqual({
+    id: flag.id,
+    revision: 1,
+  })
+  expect(
+    await recordInquiryHarassment.execute({ ...values, ...flag, reason: "Other", key: "key" }),
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
+  expect(saved).toEqual([])
 })

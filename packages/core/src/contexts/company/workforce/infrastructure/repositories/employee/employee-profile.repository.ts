@@ -12,7 +12,7 @@ import {
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type AppendChange = (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>

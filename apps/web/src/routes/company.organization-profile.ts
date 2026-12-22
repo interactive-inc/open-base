@@ -116,12 +116,12 @@ export const PUT = companyFactory.createHandlers(
     }
     const organizationProfileChangeRepository = new OrganizationProfileChangeRepository(c)
     const updateOrganizationProfile = new UpdateOrganizationProfile(c, {
-      actor,
       organizationProfileChangeRepository,
-      now: clock(),
-      timeZone: context.env.COMPANY_TIME_ZONE,
     })
     const result = await updateOrganizationProfile.execute({
+      actor,
+      now: clock(),
+      businessTimeZone: context.env.COMPANY_TIME_ZONE,
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })

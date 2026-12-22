@@ -3,13 +3,13 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CreateSessionAuditService } from "@open-base/core/system/identity/domain/services/create-session-audit.service"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/values/audit/system-session-audit-context.value"
-import type { SystemSessionMaterial } from "@open-base/core/system/identity/interface/ports/system-session-issuance"
+import type { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
 
 const createSessionAuditService = new CreateSessionAuditService()
 
 type Deps = Readonly<{
   sessionRepository: SystemSessionRepository
-  materialService: SystemSessionMaterial
+  materialService: SystemSessionMaterialService
 }>
 
 type Props = Readonly<{

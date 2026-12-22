@@ -1,4 +1,5 @@
 import type { EmployeeResourceAdoptionBatchRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption-batch.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   EmployeeResourceAdoptionBatchEntity,
@@ -9,9 +10,7 @@ import type { CompanyActorValue } from "@open-base/core/company/workforce/domain
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   employeeResourceAdoptionBatchRepository: EmployeeResourceAdoptionBatchRepository
-  now: Date
 }>
 
 type Props = Readonly<{
@@ -20,6 +19,8 @@ type Props = Readonly<{
   observedOn: EmployeeResourceAdoptionBatchInput["observedOn"]
   reason: string
   employees: EmployeeResourceAdoptionBatchInput["employees"]
+  actor: CompanyActorValue
+  now: Date
 }>
 
 /** 確認した全従業員の既存公開履歴を一括で接続する。 */
@@ -33,16 +34,16 @@ export class ApplyEmployeeResourceAdoptionBatch {
 
   async execute(props: Props) {
     if (
-      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      !this.deps.actor.hasCapability("company:admin")
+      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !props.actor.hasCapability("company:admin")
     ) {
       return new CompanyForbiddenError()
     }
 
     const command = EmployeeResourceAdoptionBatchEntity.create({
-      ...props,
-      actorAccountId: this.deps.actor.accountId,
-      recordedAt: this.deps.now.getTime(),
+      ...omitKeys(props, ["actor", "now"]),
+      actorAccountId: props.actor.accountId,
+      recordedAt: props.now.getTime(),
     })
 
     if (command instanceof Error) {

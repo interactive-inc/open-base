@@ -1,7 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { ReadSystemAccountDirectoryAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/read-system-account-directory.adapter"
-import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/interface/ports/system-iam-read-models"
+import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/infrastructure/adapters/iam/read-system-account-directory.adapter"
 
 /** 他contextへAccount状態と有効なログインIdentityの連絡先だけを公開する。 */
 export async function readSystemAccountDirectory(

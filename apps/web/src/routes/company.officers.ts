@@ -236,7 +236,6 @@ export const POST = companyFactory.createHandlers(
     const officerChangeRepository = new OfficerChangeRepository(c)
     const companyRevisionRepository = new OpenCompanyRevisions(c)
     const applicationContext = {
-      actor,
       officerChangeRepository,
       companyRevisionRepository,
     }
@@ -257,6 +256,7 @@ export const POST = companyFactory.createHandlers(
       throw new CompanyInvariantValidationError("invalid_change")
     }
     const result = await operation.execute({
+      actor,
       commandId: headers["idempotency-key"],
       expectedRevision: Number(headers["if-match"].replace(/^W\//, "").replace(/^"|"$/g, "")),
       reason: body.reason,

@@ -2,6 +2,7 @@ import {
   InventoryLocationChangeValue,
   type InventoryLocationCommand,
 } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
+import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { inventoryLocationRevisions as locations } from "@open-base/core/database/schema/commerce/inventory/inventory"
@@ -99,11 +100,20 @@ export class InventoryLocationRepository {
     }
   }
 
-  save(location: InventoryLocationEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 置き場の版を足す。`entryCount` は確かめた時に読んだ増減の数で、閉鎖する版は保存の時にも変わっていないことを同じバッチで確かめる。 */
+  save(location: InventoryLocationEntity, key: string, entryCount: number) {
     return this.c.var.revisions.save(storage, {
       command: InventoryLocationRepository.revisionOf(location),
       key,
-      references,
+      references:
+        location.status === "closed"
+          ? [
+              new InventoryEntryAdapter(this.c).requireCount(
+                { location_id: location.id },
+                entryCount,
+              ),
+            ]
+          : [],
     })
   }
 

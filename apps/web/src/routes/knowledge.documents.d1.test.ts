@@ -133,6 +133,13 @@ test("複数資料の閲覧条件を本文、検索、履歴と検証に適用�
   expect((await call(path, withdraw)).status).toBe(200)
   expect(await read(outsider, query)).toEqual([])
   expect(await read(outsider, history)).toEqual([])
+  // 出典を読めなくなった後も、保存した下書きの再送は同じ版を返す。
+  const resent = await call(path, summary, key)
+  expect(resent.status).toBe(200)
+  expect(await resent.json()).toMatchObject({ id: summary.id, revision: 1 })
+  const unavailable = await call(path, { ...revised, expected_revision: 5 })
+  expect(unavailable.status).toBe(409)
+  expect(await unavailable.text()).toContain("article_source_unavailable")
 })
 
 test("作成した人だけが読んだ版で資料を消せ、撤回は戻せ、決定の記録と出典に挙がる資料は残す", async () => {

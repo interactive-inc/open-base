@@ -1,9 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import type { ReviewContext } from "@open-base/core/talent/review/interface/ports/review-context"
+import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/permissions"
 import { CreateReviewCycle } from "@open-base/core/talent/review/application/create-review-cycle"
 import { CreateReviewSheet } from "@open-base/core/talent/review/application/create-review-sheet"
@@ -69,7 +70,7 @@ export async function reviewFixture() {
         .bind(crypto.randomUUID(), person.accountId, role),
     ),
   )
-  const context = (index: number): ReviewContext => {
+  const context = (index: number): Context & ReviewSession => {
     const actor = fixture.people[index]
     if (actor === undefined) {
       throw new Error("actor missing")
@@ -141,10 +142,9 @@ export async function reviewFixture() {
     reviewCycleRepository: new ReviewCycleRepository(actor),
     reviewAccessAdapter: new ReviewAccessAdapter(actor),
     reviewWorkflowAdapter: new ReviewWorkflowAdapter(actor),
-    session: actor,
   })
   const cycleCommand = await command("create_cycle", input, input.id)
-  const cycle = await cycleService.execute({ ...input, command: cycleCommand })
+  const cycle = await cycleService.execute({ ...input, command: cycleCommand, session: actor })
   if (cycle instanceof ApplicationError) {
     throw cycle
   }
@@ -154,10 +154,10 @@ export async function reviewFixture() {
     reviewSheetRepository: new ReviewSheetRepository(actor),
     cyclesRepository: new ReviewCycleRepository(actor),
     reviewAccessAdapter: new ReviewAccessAdapter(actor),
-    session: actor,
   }).execute({
     ...sheetInput,
     command: await command("create_sheet", sheetInput, sheetInput.id),
+    session: actor,
   })
   if (sheet instanceof ApplicationError) {
     throw sheet
@@ -172,11 +172,11 @@ export async function reviewFixture() {
       reviewSheetRepository: new ReviewSheetRepository(actor),
       reviewAccessAdapter: new ReviewAccessAdapter(actor),
       reviewWorkflowAdapter: new ReviewWorkflowAdapter(actor),
-      session: actor,
     }).execute({
       id: sheet.id,
       ...input,
       command: await command(input.operation, input, sheet.id, key),
+      session: actor,
     })
     if (changed instanceof ApplicationError) {
       throw changed

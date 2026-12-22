@@ -4,12 +4,13 @@ import {
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
 import { expect, test } from "vitest"
-import { type JournalEntryChecks } from "@open-base/core/accounting/journal/lib/plan-journal-entry"
+import { CalculateJournalTax } from "@open-base/core/accounting/journal/interface/queries/calculate-journal-tax"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { RecordJournalEntry } from "@open-base/core/accounting/journal/application/record-journal-entry"
 import {
   type JournalEntrySnapshot,
@@ -25,10 +26,14 @@ import {
   preparer,
 } from "@open-base/core/accounting/journal/test/journal.test-support"
 
-const guard = fakeWriteEffect({ kind: "approval-guard" })
-const taxGuard = fakeWriteEffect({ kind: "tax-guard" })
-const reference = fakeWriteEffect({ kind: "reference" })
+/** 承認の照合が返す文。ユースケースは使わない。 */
+const unusedGuard = fakeWriteEffect({ kind: "approval-guard" })
 const recordedAt = "2027-04-10T00:00:00Z"
+const inputs = {
+  accountId: preparer,
+  procedure: "journal_review@1",
+  at: new Date("2027-04-12T00:00:00Z"),
+}
 
 function fake(
   state: {
@@ -37,7 +42,7 @@ function fake(
     periods?: JournalPeriodSnapshot[]
   } = {},
 ) {
-  const saved: { entry: JournalEntryEntity; references: readonly object[] }[] = []
+  const saved: { entry: JournalEntryEntity }[] = []
   const reads: string[] = []
   const store = {
     journalEntryRepository: repositoryFake(JournalEntryRepository, {
@@ -50,8 +55,8 @@ function fake(
         reads.push("correction")
         return null
       },
-      save: async (entry: JournalEntryEntity, _key: string, references: readonly WriteEffect[]) => {
-        saved.push({ entry, references })
+      save: async (entry: JournalEntryEntity) => {
+        saved.push({ entry })
         return { id: entry.id, revision: entry.expectedRevision + 1 }
       },
     }),
@@ -71,20 +76,36 @@ function fake(
   return { store, saved, reads }
 }
 
-function preparation(overrides: Partial<JournalEntryChecks<WriteEffect>> = {}) {
+function preparation(
+  state: {
+    tax?: ConflictError
+    approval?: ReturnType<typeof approvalFor>
+    outdated?: boolean
+  } = {},
+) {
   const calls: unknown[][] = []
-  const prepare: JournalEntryChecks<WriteEffect> = {
-    accountId: preparer,
-    authorize: async (...args) => {
-      calls.push(["authorize", ...args])
-      throw new Error("unexpected authorization")
-    },
-    tax: async () => {
-      calls.push(["tax"])
-      return { result: null, guards: [taxGuard] }
-    },
-    references: async (entry) => (entry.checksCounterparty ? [reference] : []),
-    ...overrides,
+  const prepare = {
+    approval: repositoryFake(VerifyApprovedSubmission, {
+      execute: async (props) => {
+        calls.push(["authorize", props.number, props.author, props.submittedAt])
+        if (!state.approval) {
+          throw new Error("unexpected authorization")
+        }
+        return { approval: state.approval, guard: unusedGuard }
+      },
+    }),
+    calculateJournalTax: repositoryFake(CalculateJournalTax, {
+      execute: async () => {
+        calls.push(["tax"])
+        return state.tax ?? null
+      },
+    }),
+    isCustomerVersionCurrent: repositoryFake(IsCustomerVersionCurrent, {
+      execute: async (props) => {
+        calls.push(["counterparty", props.id])
+        return !state.outdated
+      },
+    }),
   }
   return { prepare, calls }
 }
@@ -114,22 +135,35 @@ function postingOf(draft: JournalEntrySnapshot): Readonly<EntryChangeValue> {
   }
 }
 
-test("下書きは税額の照合と取引先の確認を同じバッチに並べて保存し、承認を読まない", async () => {
+test("下書きは税額と取引先の版を確かめて保存し、承認を読まない", async () => {
   const { store, saved, reads } = fake()
   const { prepare, calls } = preparation()
   const command = draftOf({ counterparty: { id: crypto.randomUUID(), revision: 1, name: "Buyer" } })
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
     id: command.id,
     revision: 1,
   })
-  expect(calls).toEqual([["tax"]])
+  expect(calls).toEqual([["tax"], ["counterparty", command.counterparty?.id]])
   expect(reads).toEqual(["accounts"])
-  expect(saved[0]?.references).toEqual([taxGuard, reference])
+  expect(saved).toHaveLength(1)
+})
+
+test("取引先の名称か版が古い下書きは保存しない", async () => {
+  const outdated = fake()
+  const counterparty = { id: crypto.randomUUID(), revision: 1, name: "Buyer" }
+  expect(
+    await new RecordJournalEntry(unitContext, {
+      ...outdated.store,
+      ...preparation({ outdated: true }).prepare,
+    }).execute({ ...draftOf({ counterparty }), ...inputs, key: crypto.randomUUID() }),
+  ).toMatchObject({ constructor: ConflictError, code: "journal_counterparty_outdated" })
+  expect(outdated.saved).toEqual([])
 })
 
 test("再送は保存せずに同じ版を返し、内容が違えば冪等キーの再利用として拒否する", async () => {
@@ -140,6 +174,7 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...JournalEntryEntity.commandOf(draft),
+      ...inputs,
       key,
     }),
   ).toEqual({
@@ -150,6 +185,7 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...JournalEntryEntity.commandOf(draft),
       description: "Other",
+      ...inputs,
       key,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
@@ -165,6 +201,7 @@ test("古い版を前提にした変更は外部の確認より先に競合と�
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...stale,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_entry_revision_conflict" })
@@ -174,10 +211,11 @@ test("古い版を前提にした変更は外部の確認より先に競合と�
 test("税額を計算できない下書きは保存しない", async () => {
   for (const failure of ["journal_tax_rounding_unset", "journal_tax_invalid"] as const) {
     const { store, saved } = fake()
-    const { prepare } = preparation({ tax: async () => new ConflictError(failure) })
+    const { prepare } = preparation({ tax: new ConflictError(failure) })
     expect(
       await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
         ...draftOf(),
+        ...inputs,
         key: crypto.randomUUID(),
       }),
     ).toMatchObject({ constructor: ConflictError, code: failure })
@@ -185,19 +223,17 @@ test("税額を計算できない下書きは保存しない", async () => {
   }
 })
 
-test("計上は下書きを記録した人と時刻で承認を確かめ、承認の照合を同じバッチに並べる", async () => {
+test("計上は下書きを記録した人と時刻で承認を確かめる", async () => {
   const draft = draftSnapshot()
   const { store, saved, reads } = fake({ latest: draft })
   const { prepare, calls } = preparation({
-    accountId: approver,
-    authorize: async (...args) => {
-      calls.push(["authorize", ...args])
-      return { approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!), guard }
-    },
+    approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!),
   })
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...postingOf(draft),
+      ...inputs,
+      accountId: approver,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
@@ -206,7 +242,6 @@ test("計上は下書きを記録した人と時刻で承認を確かめ、承�
   })
   expect(calls).toEqual([["authorize", 7, preparer, recordedAt]])
   expect(reads).toEqual(["accounts", "periods"])
-  expect(saved[0]?.references).toEqual([guard])
   expect(saved[0]!.entry.toSnapshot()).toMatchObject({
     status: "posted",
     prepared_by: preparer,
@@ -218,14 +253,12 @@ test("締めた期間の日付の仕訳は計上しない", async () => {
   const closed = { status: "closed" } as JournalPeriodSnapshot
   const { store, saved } = fake({ latest: draft, periods: [closed] })
   const { prepare } = preparation({
-    authorize: async () => ({
-      approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!),
-      guard,
-    }),
+    approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!),
   })
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...postingOf(draft),
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_period_closed" })
@@ -245,13 +278,15 @@ test("取消の下書きは科目、税額、元の仕訳を読まずに保存�
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...discard,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
     id: draft.id,
     revision: 2,
   })
-  expect([reads, calls, saved[0]?.references]).toEqual([[], [], []])
+  expect([reads, calls]).toEqual([[], []])
+  expect(saved).toHaveLength(1)
 })
 
 test("訂正の仕訳は元の仕訳が見つからなければ拒否する", async () => {
@@ -261,6 +296,7 @@ test("訂正の仕訳は元の仕訳が見つからなければ拒否する", as
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...reversal,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_correction_invalid" })

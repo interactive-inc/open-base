@@ -1,9 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
@@ -42,9 +38,6 @@ type InventoryEntryFilter = Readonly<{
   location_id?: string
 }>
 
-/** 保存と同じバッチに並べる文の代わり。中身は見ない。 */
-const guardOf = (name: string) => fakeWriteEffect({ name })
-
 function fake(
   ledger: ReturnType<typeof ledgerOf>,
   state: {
@@ -52,17 +45,13 @@ function fake(
     existing?: InventoryMovementCommand
   } = {},
 ) {
-  const saved: Array<{ movement: InventoryMovementEntity; references: readonly unknown[] }> = []
+  const saved: Array<{ movement: InventoryMovementEntity; entryCount: number }> = []
   const reads: InventoryEntryFilter[] = []
   const context = {
     inventoryMovementRepository: repositoryFake(InventoryMovementRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
-      save: async (
-        movement: InventoryMovementEntity,
-        _key: string,
-        references: readonly object[],
-      ) => {
-        saved.push({ movement, references })
+      save: async (movement: InventoryMovementEntity, _key: string, entryCount: number) => {
+        saved.push({ movement, entryCount })
         return { id: movement.id, revision: 1 }
       },
     }),
@@ -80,15 +69,12 @@ function fake(
         reads.push(filter)
         return ledger.entries
       },
-      requireCount: (_filter: InventoryEntryFilter, count: number) => guardOf(`count:${count}`),
     }),
   }
   return { context, saved, reads }
 }
 
-const preparation = { today }
-
-test("触れる品目と置き場の組の増減を読み、読んだ数を保存と同じバッチで確かめる", async () => {
+test("触れる品目と置き場の組の増減を読み、読んだ数を保存に渡す", async () => {
   const item = itemOf()
   const main = locationOf()
   const receipt = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
@@ -97,17 +83,14 @@ test("触れる品目と置き場の組の増減を読み、読んだ数を保�
   )
   const issue = issueOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 5 }])
   expect(
-    await new RecordInventoryMovement(unitContext, {
-      ...context,
-      ...preparation,
-      references: [guardOf("order")],
-    }).execute({
+    await new RecordInventoryMovement(unitContext, context).execute({
+      today,
       ...issue,
       key: "key",
     }),
   ).toEqual({ id: issue.id, revision: 1 })
   expect(reads).toEqual([{ pairs: [{ item_id: item.id, location_id: main.id }] }])
-  expect(saved.map((item) => item.references)).toEqual([[{ name: "order" }, { name: "count:1" }]])
+  expect(saved.map((item) => item.entryCount)).toEqual([1])
 })
 
 test("同じ冪等キーの再送は記録済みの入出庫を返し、内容が違えば拒否し、同じ識別子は足さない", async () => {
@@ -117,35 +100,32 @@ test("同じ冪等キーの再送は記録済みの入出庫を返し、内容�
   const receipt = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
   const replayed = fake(ledger, { replay: { snapshot: receipt, revision: 1 } })
   expect(
-    await new RecordInventoryMovement(unitContext, { ...replayed.context, ...preparation }).execute(
-      {
-        ...receipt,
-        key: "key",
-      },
-    ),
+    await new RecordInventoryMovement(unitContext, replayed.context).execute({
+      today,
+      ...receipt,
+      key: "key",
+    }),
   ).toEqual({
     id: receipt.id,
     revision: 1,
   })
   expectFailure(
-    await new RecordInventoryMovement(unitContext, { ...replayed.context, ...preparation }).execute(
-      {
-        ...receipt,
-        reason: "Other",
-        key: "key",
-      },
-    ),
+    await new RecordInventoryMovement(unitContext, replayed.context).execute({
+      today,
+      ...receipt,
+      reason: "Other",
+      key: "key",
+    }),
     ConflictError,
     "idempotency_key_reused",
   )
   const existing = fake(ledger, { existing: receipt })
   expectFailure(
-    await new RecordInventoryMovement(unitContext, { ...existing.context, ...preparation }).execute(
-      {
-        ...receipt,
-        key: "other",
-      },
-    ),
+    await new RecordInventoryMovement(unitContext, existing.context).execute({
+      today,
+      ...receipt,
+      key: "other",
+    }),
     ConflictError,
     "inventory_movement_exists",
   )
@@ -157,7 +137,8 @@ test("負の在庫になる出庫は保存しない", async () => {
   const main = locationOf()
   const { context, saved } = fake(ledgerOf({ items: [item], locations: [main] }))
   expectFailure(
-    await new RecordInventoryMovement(unitContext, { ...context, ...preparation }).execute({
+    await new RecordInventoryMovement(unitContext, context).execute({
+      today,
       ...issueOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
       key: "key",
     }),

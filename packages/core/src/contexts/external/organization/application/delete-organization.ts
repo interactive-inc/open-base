@@ -1,21 +1,18 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
   organizationsRepository: OrganizationRepository
-}> &
-  OrganizationDeletionReferences<WriteEffect>
-
-/** 合成側が他の業務の公開操作から用意する。 */
-export type OrganizationDeletionReferences<Effect extends object> = Readonly<{
-  /** 所属、連絡先、取引先、問い合わせ、個人情報の請求、株主名簿のどの版もこの組織を指していないことを確かめる文。 */
-  unreferenced: (organizationId: string) => readonly Effect[]
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  /** 所属、連絡先、取引先、問い合わせ、個人情報の第三者提供、株主名簿のどれかの版が、この組織を指しているか。上の業務のことなので、入口が確かめて渡す。 */
+  isReferenced: boolean
+}>
 
 /**
  * 社外の組織を全ての版ごと消す。組織は危険度の低い記録なので、利用停止の組織も誤って登録した組織も消せる。部署、メモ、
@@ -32,12 +29,16 @@ export class DeleteOrganization {
   }
 
   async execute(props: Props) {
-    const command = new RevisionToDelete(props)
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
 
-    const result = await this.deps.organizationsRepository.delete(
-      command,
-      this.deps.unreferenced(command.id),
-    )
+    if (props.isReferenced) {
+      return new ConflictError("organization_referenced")
+    }
+
+    const result = await this.deps.organizationsRepository.delete(command)
 
     if (!(result instanceof ApplicationError)) {
       return result

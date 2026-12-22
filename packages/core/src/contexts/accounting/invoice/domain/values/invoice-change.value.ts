@@ -89,7 +89,7 @@ export class InvoiceChangeValue {
 
   /**
    * 明細の消費税の区分と、税率を選ぶ取引の日付。区分と日付の根拠の値は消費税の公開操作が検証する。
-   * 業務context同士は依存しないため、ここでは形だけを確かめる。
+   * ここでは形だけを確かめる。
    */
   private static readonly lineTax = z.strictObject({
     category: InvoiceChangeValue.token,
@@ -139,8 +139,8 @@ export class InvoiceChangeValue {
   ])
 
   /**
-   * 請求書を送る相手の連絡先。取引先の主体（社外の人物か組織）の連絡先の識別子と版で指し、合成側が連絡先の公開操作で
-   * 主体のものであることを版の追記と同じバッチで確かめる。交付した版で固定し、受け手の名称は取引先の名称の写しのまま
+   * 請求書を送る相手の連絡先。取引先の主体（社外の人物か組織）の連絡先の識別子と版で指し、ユースケースが連絡先の公開操作で
+   * 主体のものであることを保存の前に確かめる。交付した版で固定し、受け手の名称は取引先の名称の写しのまま
    * 持つ。
    */
   private static readonly contact = z.strictObject({

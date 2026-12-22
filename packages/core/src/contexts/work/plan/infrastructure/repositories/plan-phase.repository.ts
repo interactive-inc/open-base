@@ -5,7 +5,6 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { planPhaseRevisions as phases } from "@open-base/core/database/schema/work/plan/plans"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
@@ -177,17 +176,7 @@ export class PlanPhaseRepository {
     }
   }
 
-  /** 工程の最新の版が有効で、記録する人がその担当者であることを、保存と同じバッチで確かめる文。 */
-  requireAssigned(phaseId: string, employeeId: string) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`EXISTS (SELECT 1 FROM ${phases} current WHERE current.record_id = ${phaseId} AND ${latest("current")}
-        AND json_extract(current.snapshot_json, '$.status') = 'active'
-        AND json_extract(current.snapshot_json, '$.assignee_id') = ${employeeId})`,
-    )
-  }
-
-  save(phase: PlanPhaseEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(phase: PlanPhaseEntity, key: string) {
     const command = {
       id: phase.id,
       expected_revision: phase.baseRevision,
@@ -207,7 +196,7 @@ export class PlanPhaseRepository {
       status: phase.status,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 
   /**

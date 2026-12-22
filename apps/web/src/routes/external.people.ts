@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
-import { PersonReferences } from "@/api/http/external/person-references"
+import { readInternalEmails } from "@/api/http/external/read-internal-emails"
 import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 import { RecordPerson } from "@open-base/core/external/person/application/record-person"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
@@ -41,20 +41,14 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("person:write", "person:read")
     const context = withRevisionAccess(c, actor)
-    const references = new PersonReferences(context)
     const peopleRepository = new PersonRepository(context)
     const recordPerson = new RecordPerson(context, {
       peopleRepository,
-      externalEmailGuard: (emails) =>
-        references.externalEmailGuard(
-          emails,
-          c.var.businessDateOf(actor.now.toISOString()),
-          actor.guards,
-        ),
     })
     const result = await recordPerson.execute({
       ...command,
       key: key.data,
+      internalEmails: await readInternalEmails(c, actor, command.links ?? []),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

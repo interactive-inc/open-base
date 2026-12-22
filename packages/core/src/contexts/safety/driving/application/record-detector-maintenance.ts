@@ -1,25 +1,13 @@
-import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
 import type { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/infrastructure/repositories/detector-maintenance.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { DetectorMaintenanceEntity } from "@open-base/core/safety/driving/domain/entities/detector-maintenance.entity"
 
 type Deps = Readonly<{
   detectorsRepository: AlcoholDetectorRepository
   maintenancesRepository: DetectorMaintenanceRepository
-
-  /** 合成側がCompanyの名簿と社用車の台帳の公開操作から用意する。 */
-
-  today: string
-  /**
-   * 従業員がCompanyの名簿にいることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。在籍を求めるかは合成側が
-   * 決める。
-   */
-  checkEmployees: (
-    employeeIds: readonly string[],
-  ) => Promise<readonly WriteEffect[] | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -35,11 +23,14 @@ type Props = Readonly<{
   status: "voided" | "recorded"
   reason: string | null
   key: string
+  /** 行った従業員がCompanyの名簿にいるか。在籍を求めるかは入口が決め、読んで渡す。 */
+  isEmployeeRegistered: boolean
+  today: string
 }>
 
 /**
- * 検知器の点検と手入れの版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。行った従業員を保存と
- * 同じバッチで確かめ、読んだ版が保存の時にも最新であることを確かめる。検知器は台帳にあることを読んで確かめる。
+ * 検知器の点検と手入れの版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。行った従業員が
+ * 名簿に、検知器が台帳にあることを確かめる。
  */
 export class RecordDetectorMaintenance {
   constructor(
@@ -50,12 +41,13 @@ export class RecordDetectorMaintenance {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "isEmployeeRegistered", "today"])
     const loaded = await this.deps.maintenancesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -66,31 +58,19 @@ export class RecordDetectorMaintenance {
 
     const detector = await this.deps.detectorsRepository.readState(props.detector_id)
 
-    const maintenance = DetectorMaintenanceEntity.change(
-      state?.maintenance ?? null,
-      omitKeys(props, ["key"]),
-      {
-        today: this.deps.today,
-        detector: detector?.detector ?? null,
-      },
-    )
+    const maintenance = DetectorMaintenanceEntity.change(state?.maintenance ?? null, change, {
+      today: props.today,
+      detector: detector?.detector ?? null,
+    })
 
     if (maintenance instanceof ApplicationError) {
       return maintenance
     }
 
-    const employees = await this.deps.checkEmployees([props.performer_employee_id])
-
-    if (employees instanceof ApplicationError) {
-      return employees
+    if (!props.isEmployeeRegistered) {
+      return new NotFoundError("employee_not_found")
     }
 
-    const references = [...employees]
-
-    if (state) {
-      references.push(this.deps.maintenancesRepository.requireRevision(props.id, state.revision))
-    }
-
-    return this.deps.maintenancesRepository.save(maintenance, props.key, references)
+    return this.deps.maintenancesRepository.save(maintenance, props.key)
   }
 }

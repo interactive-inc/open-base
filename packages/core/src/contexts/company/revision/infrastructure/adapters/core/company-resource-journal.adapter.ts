@@ -13,7 +13,12 @@ import {
   companyResourceHeads,
 } from "@open-base/core/database/schema/company/revision/journal"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/ports/journal"
+
+export type PreparedCompanyResourceJournal = Readonly<{
+  fingerprint: string
+  statements: ReadonlyArray<D1PreparedStatement>
+  commit: D1PreparedStatement
+}>
 
 type CompanyResourceJournalStatement = BatchItem<"sqlite"> & {
   toSQL(): { sql: string; params: unknown[] }

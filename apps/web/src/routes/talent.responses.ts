@@ -9,6 +9,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
 import { ResponseRepository } from "@open-base/core/talent/survey/infrastructure/repositories/response.repository"
+import { SurveyRepository } from "@open-base/core/talent/survey/infrastructure/repositories/survey.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 // @authorization permission - 在籍と回答台帳の参照権限を検査する
@@ -49,11 +50,16 @@ export const POST = factory.createHandlers(
 
     const context = withRevisionAccess(c, actor)
     const repository = new ResponseRepository(context)
-    const recordResponse = new RecordResponse(context, { responseRepository: repository })
+    const surveyRepository = new SurveyRepository(context)
+    const recordResponse = new RecordResponse(context, {
+      responseRepository: repository,
+      surveyRepository,
+    })
     const result = await recordResponse.execute({
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
+      now: actor.now,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

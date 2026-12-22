@@ -91,7 +91,7 @@ test("読む権限だけでは登録情報を変えられず、参照の権限�
   expect((await writer.call("accounting/taxes/calculations", invoice)).status).toBe(403)
 })
 
-test("取引先の登録情報は取引先の機能と権限、版と名称を同じバッチで確かめる", async () => {
+test("取引先の登録情報は取引先の機能と権限、版と名称を確かめる", async () => {
   const { subjectOf, call, grant, db } = await setup()
   expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call(profiles, supplier)).status).toBe(403)
@@ -102,9 +102,12 @@ test("取引先の登録情報は取引先の機能と権限、版と名称を�
     { counterparty_name: "Other" },
     { counterparty_id: crypto.randomUUID() },
   ]) {
-    expect(
-      (await call(profiles, { ...supplier, subject: { ...supplier.subject, ...invalid } })).status,
-    ).toBe(409)
+    const outdated = await call(profiles, {
+      ...supplier,
+      subject: { ...supplier.subject, ...invalid },
+    })
+    expect(outdated.status).toBe(409)
+    expect(await outdated.text()).toContain("tax_profile_counterparty_outdated")
   }
   expect((await call(profiles, { ...supplier, invoice_rounding: "floor" })).status).toBe(400)
   expect((await call(profiles, { ...supplier, confirmation: null })).status).toBe(400)

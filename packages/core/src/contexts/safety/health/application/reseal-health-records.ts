@@ -1,15 +1,13 @@
 import { ForbiddenError, ValidationError, type ApplicationError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { HealthRecordResealAdapter } from "@open-base/core/safety/health/infrastructure/adapters/health-record-reseal.adapter"
-import type { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { isResealInput, type ResealResult } from "@open-base/core/lib/crypto/reseal"
 
 type Deps = Readonly<{
-  sealer: JsonSealerPort
+  sealer: JsonSealer
   healthRecordResealAdapter: HealthRecordResealAdapter
-  eventsRepository: HealthAccessEventRepository
 }>
 
 /** 暗号化し直す人。合成側が配備を運用する人の本人であることを確かめて渡す。 */
@@ -50,14 +48,11 @@ export class ResealHealthRecords {
 
     return this.deps.healthRecordResealAdapter.reseal(
       omitKeys(props, ["actor"]),
-      (reseal) =>
-        this.deps.eventsRepository.prepare({
-          accountId: props.actor.accountId,
-          requestId: props.actor.requestId,
-          occurredAt: props.actor.now,
-          action: "resealed",
-          reseal,
-        }),
+      {
+        accountId: props.actor.accountId,
+        requestId: props.actor.requestId,
+        now: props.actor.now,
+      },
       this.deps.sealer,
     )
   }

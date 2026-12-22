@@ -58,22 +58,23 @@ export class AssetRepository {
       original: current ? parse(current) : null,
     }
   }
-  save(asset: AssetEntity, key: string, references: readonly D1PreparedStatement[]) {
+
+  /** 最新の版の番号。記録が無ければ null。 */
+  async latestRevision(id: string): Promise<number | null> {
+    const rows = await this.list({ id, history: false, offset: 0, limit: 1 })
+
+    return rows[0]?.revision ?? null
+  }
+
+  save(asset: AssetEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: AssetRepository.revisionOf(asset),
       key,
-      references,
     })
   }
-  /**
-   * 備品か施設を全ての版ごと消す。施設の予約など他の業務からの参照は
-   * `references` で、削除と同じバッチで確かめる。
-   */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
-    return this.c.var.revisions.delete(storage, {
-      id: command.id,
-      expected_revision: command.expected_revision,
-      references,
-    })
+
+  /** 備品か施設を全ての版ごと消す。 */
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, command)
   }
 }

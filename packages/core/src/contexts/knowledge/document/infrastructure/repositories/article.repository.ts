@@ -3,6 +3,7 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { documentCatalogRevisions } from "@open-base/core/database/schema/knowledge/document/documents"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   articleSnapshotSchema,
@@ -115,6 +116,17 @@ export class ArticleRepository {
       previous: current ? parse(current) : null,
     }
   }
+  /** 出典がどれも最新の公開の版で、編集する人が今日読めるか。 */
+  areSourcesVisible(sources: ArticleEntity["content"]["sources"]) {
+    return checkCondition(
+      this.c.env.DB,
+      sourcesVisible(
+        sql`${JSON.stringify(sources)}`,
+        this.c.var.revisions.employeeId,
+        this.c.var.revisions.today,
+      ),
+    )
+  }
   save(article: ArticleEntity, key: string) {
     const snapshot = {
       id: article.id,
@@ -134,21 +146,7 @@ export class ArticleRepository {
       throw new Error("invalid_editor")
     }
 
-    const references =
-      snapshot.action === "withdraw" || !snapshot.content.sources.length
-        ? []
-        : [
-            toD1Statement(
-              this.c.env.DB,
-              sql`SELECT CASE WHEN ${sourcesVisible(
-                sql`${JSON.stringify(snapshot.content.sources)}`,
-                this.c.var.revisions.employeeId,
-                this.c.var.revisions.today,
-              )} THEN 1 ELSE json_extract('', '$') END AS ok`,
-            ),
-          ]
-
-    return this.c.var.revisions.save(storage, { command: snapshot, key, references })
+    return this.c.var.revisions.save(storage, { command: snapshot, key })
   }
   /** 作成した人に見える最新の版。消す前に、決定の記録かと読んだ版を確かめる。 */
   async latest(id: string) {

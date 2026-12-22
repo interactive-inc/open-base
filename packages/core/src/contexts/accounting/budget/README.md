@@ -13,7 +13,7 @@
 
 ## 承認
 
-ドメインが申請の本文（`lib/budget-approval-rules.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認を取得する処理は合成側（`apps/web/src/api/http/accounting/budget-integration.ts`）が持つ。手続きは `BUDGET_APPROVAL_PROCEDURE`。
+ドメインが申請の本文（`lib/budget-approval-rules.ts`）を作り、`application/record-budget` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは、下書きの版を記録した人以外が承認したことを確かめる。手続きは `BUDGET_APPROVAL_PROCEDURE` で、`apps/web/src/routes/accounting.budgets.ts` が値として渡す。
 
 ## 予実
 
@@ -23,12 +23,12 @@
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存しないため、仕訳と帳簿とCompanyへの依存は合成側が持つ。予算の記録は `BudgetReferences` を受け取る。予実の照会（`interface/queries/read-budget-variance.ts`）は計上額を読む `ReadBudgetActuals` を受け取る。
+予算の記録と予実の照会は、仕訳と帳簿の公開された照会を直接使う。
 
-- 明細の科目は `accounting/journal` の `interface/queries/read-journal-accounts` で読み、返す文を予算の版の追記と同じバッチに並べる。
+- 明細の科目は `accounting/journal` の `interface/queries/read-journal-accounts` で最新の版を読み、使えなければ `budget_account_unavailable` で断ってから保存する。
 - 実績は `accounting/journal` の `interface/queries/read-posted-account-totals` で、科目と月の合計、締めた月、最後の計上の番号を一度に読む。
-- 組織の単位はCompanyの `open-organization-units` で今日の版を読む。
+- 組織の単位はCompanyの版をrouteが読み、今日の版を `organizationUnit` として渡す。
 
 ## 検証
 
-版の遷移と承認、予実の計算は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、承認、重なり、科目の照合、組織の単位の固定、triggerと、仕訳の公開操作からの予実は `apps/web/src/routes/accounting.budgets.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移と承認、予実の計算は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、承認、重なり、科目の照合、組織の単位の固定、triggerと、仕訳の公開操作からの予実は `apps/web/src/routes/accounting.budgets.d1.test.ts` でローカルD1に対して確かめる。

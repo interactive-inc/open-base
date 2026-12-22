@@ -1,26 +1,15 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
+import type { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { LicenseEntity } from "@open-base/core/asset/license/domain/entities/license.entity"
 
 type Deps = Readonly<{
   licenseRepository: LicenseRepository
-  assignments: Readonly<{
-    countActive: (licenseIds: readonly string[]) => Promise<ReadonlyMap<string, number>>
-  }>
-}> &
-  LicenseReferences<WriteEffect>
-
-/** 合成側が Company と契約の台帳の公開操作から用意する。 */
-export type LicenseReferences<Effect extends object> = Readonly<{
-  /** 担当者が今日在籍しているか。 */
-  isActiveEmployee: (employeeId: string) => Promise<boolean>
-  /** 参照する契約の版が有効かを、版の追記と同じバッチで確かめる文。 */
-  contract: (
-    contract: Readonly<{ id: string; revision: number; counterparty_id: string }>,
-  ) => readonly Effect[]
+  licenseAssignmentRepository: LicenseAssignmentRepository
+  isContractActive: IsContractActive
 }>
 
 type Props = Readonly<{
@@ -35,6 +24,9 @@ type Props = Readonly<{
   action: "register" | "amend" | "end"
   reason?: string | undefined
   key: string
+  today: string
+  /** 担当者が今日在籍しているか。 */
+  isOwnerActive: boolean
 }>
 
 /**
@@ -50,6 +42,7 @@ export class RecordLicense {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "today", "isOwnerActive"])
     const loaded = await this.deps.licenseRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -57,31 +50,39 @@ export class RecordLicense {
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["status"])
 
-      return sameJson(stored, omitKeys(props, ["key"]))
+      return sameJson(stored, change)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const assigned = latest
-      ? ((await this.deps.assignments.countActive([latest.id])).get(latest.id) ?? 0)
-      : 0
+    const counts = latest
+      ? await this.deps.licenseAssignmentRepository.countActive([latest.id])
+      : null
 
-    const license = LicenseEntity.change(latest, omitKeys(props, ["key"]), { assigned })
+    const license = LicenseEntity.change(latest, change, {
+      assigned: counts?.get(props.id) ?? 0,
+    })
 
     if (license instanceof ApplicationError) {
       return license
     }
 
-    if (license.checksOwner && !(await this.deps.isActiveEmployee(license.ownerId))) {
+    if (license.checksOwner && !props.isOwnerActive) {
       return new ConflictError("license_owner_unavailable")
     }
 
-    const contract = license.contract
+    if (
+      license.checksContract &&
+      license.contract &&
+      !(await this.deps.isContractActive.execute({
+        contract: license.contract,
+        counterpartyId: license.contract.counterparty_id,
+        date: props.today,
+      }))
+    ) {
+      return new ConflictError("license_contract_unavailable")
+    }
 
-    return this.deps.licenseRepository.save(
-      license,
-      props.key,
-      license.checksContract && contract ? this.deps.contract(contract) : [],
-    )
+    return this.deps.licenseRepository.save(license, props.key)
   }
 }

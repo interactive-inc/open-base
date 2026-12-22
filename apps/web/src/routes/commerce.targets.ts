@@ -6,7 +6,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { TargetReferences } from "@/api/http/commerce/target-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
+import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { targetInputSchema } from "@/api/http/commerce/target-input"
 import { RecordTarget } from "@open-base/core/commerce/target/application/record-target"
@@ -37,7 +39,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と営業目標の変更権限を検査し、変更は登録した人か今の責任者に限り、対象の組織か担当者、責任者、閲覧者の今日の状態と、結び付ける会社目標の閲覧を同じバッチで照合する
+// @authorization permission - 在籍と営業目標の変更権限を検査し、変更は登録した人か今の責任者に限り、対象の組織か担当者、責任者、閲覧者の今日の状態と、結び付ける会社目標の閲覧を確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", targetInputSchema),
@@ -48,14 +50,40 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("target:write", "target:read")
-    const references = new TargetReferences(c, actor)
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    if (command.objective && command.action !== "cancel") {
+      requireReadableFeature(c, actor, {
+        key: "objective",
+        message: "objective_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const targetRepository = new TargetRepository(context)
     const recordTarget = new RecordTarget(context, {
       targetRepository,
-      ...references.target,
+      isObjectiveVisible: new IsObjectiveVisible(context),
     })
-    const result = await recordTarget.execute({ ...command, key: key.data })
+    const scope = command.scope
+    const recorder = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
+    const result = await recordTarget.execute({
+      ...command,
+      key: key.data,
+      employeeId: actor.employeeId,
+      organizationUnitId: recorder.organizationUnitId,
+      isOrganizationActive:
+        scope.kind === "organization" &&
+        (await new ReadOrganizationUnits(c).isActiveOn(scope.organization_id, today)),
+      activeEmployeeIds: await c.var.employees.activeOn(
+        [
+          ...new Set([
+            command.owner_id,
+            ...(command.visibility?.viewer_ids ?? []),
+            ...(scope.kind === "employee" ? [scope.employee_id] : []),
+          ]),
+        ],
+        today,
+      ),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { WhistleblowingContentReseal } from "@open-base/core/compliance/whistleblowing/interface/operations/open-whistleblowing-content-reseal"
-import { JsonSealer, type JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
+import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { openRecord } from "@open-base/core/lib/crypto/open-record"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
@@ -309,11 +309,10 @@ test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵�
 
 test("暗号化し直した値が元の値と違うか、元の鍵が無いか、今の鍵が新しくなければ、何も書かず監査も残さない", async () => {
   const { execution, sealers, rows, stored, actor } = await setup()
-  const altered: JsonSealerPort = {
-    open: (envelope, binding) => sealers.rotated.open(envelope, binding),
-    seal: (value, binding) =>
+  const altered: JsonSealer = Object.assign(Object.create(sealers.rotated), {
+    seal: (value: unknown, binding: Parameters<JsonSealer["seal"]>[1]) =>
       sealers.rotated.seal({ ...(value as object), body: "Altered." }, binding),
-  }
+  })
   const before = await stored()
   for (const [contents, code] of [
     [altered, "sealed_json_reseal_mismatch"],

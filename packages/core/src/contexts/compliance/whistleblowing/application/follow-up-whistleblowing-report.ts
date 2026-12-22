@@ -5,21 +5,16 @@ import {
   TooManyRequestsError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import type { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
 import type { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
 import type { WhistleblowingReporterMessageRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-reporter-message.repository"
 import type { WhistleblowingFollowUpLimitAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-follow-up-limit.adapter"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { FollowUpCodeValue } from "@open-base/core/compliance/whistleblowing/domain/values/follow-up-code.value"
 
 type Deps = Readonly<{
-  sealer: JsonSealerPort
-  today: string
-  eventsRepository: WhistleblowingAccessEventRepository
-  nowMs: number
-
+  sealer: JsonSealer
   reportsRepository: WhistleblowingReportRepository
   messagesRepository: WhistleblowingReporterMessageRepository
   whistleblowingFollowUpLimitAdapter: WhistleblowingFollowUpLimitAdapter
@@ -30,6 +25,9 @@ type Props = Readonly<{
   message: string | null
   personnel_action_ids: string[]
   key: string | null
+  /** 会社の今日。 */
+  today: string
+  nowMs: number
 }>
 
 /**
@@ -47,7 +45,7 @@ export class FollowUpWhistleblowingReport {
   }
 
   async execute(props: Props) {
-    if (await this.deps.whistleblowingFollowUpLimitAdapter.isLimited(this.deps.nowMs)) {
+    if (await this.deps.whistleblowingFollowUpLimitAdapter.isLimited(props.nowMs)) {
       return new TooManyRequestsError("follow_up_limited")
     }
 
@@ -55,7 +53,7 @@ export class FollowUpWhistleblowingReport {
     const report = code ? await this.deps.reportsRepository.findByCode(await code.digest()) : null
 
     if (!report) {
-      await this.deps.whistleblowingFollowUpLimitAdapter.recordFailure(this.deps.nowMs)
+      await this.deps.whistleblowingFollowUpLimitAdapter.recordFailure(props.nowMs)
 
       return new NotFoundError("follow_up_code_invalid")
     }
@@ -88,7 +86,7 @@ export class FollowUpWhistleblowingReport {
       )
 
       const replayed = async () => {
-        const replay = await this.deps.reportsRepository.findReplay(keySha256, this.deps.today)
+        const replay = await this.deps.reportsRepository.findReplay(keySha256, props.today)
 
         if (!replay) {
           return null
@@ -117,21 +115,11 @@ export class FollowUpWhistleblowingReport {
           {
             reportId: report.id,
             sequence,
-            receivedOn: this.deps.today,
+            receivedOn: props.today,
             content,
             keySha256,
             digest,
-            expiresOn: WhistleblowingReportEntity.keyExpiresOn(this.deps.today),
-            purge: this.deps.reportsRepository.purgeExpiredKeys(this.deps.today),
-            effects: [
-              this.deps.eventsRepository.prepare({
-                actor: "reporter",
-                occurredOn: this.deps.today,
-                action: "message_added",
-                reportId: report.id,
-                records: [{ type: "reporter_message", id: report.id, revision: sequence }],
-              }),
-            ],
+            expiresOn: WhistleblowingReportEntity.keyExpiresOn(props.today),
           },
           this.deps.sealer,
         )
@@ -155,15 +143,7 @@ export class FollowUpWhistleblowingReport {
         }
       }
     } else {
-      await this.deps.reportsRepository.recordFollowUp([
-        this.deps.eventsRepository.prepare({
-          actor: "reporter",
-          occurredOn: this.deps.today,
-          action: "followed_up",
-          reportId: report.id,
-          records: [{ type: "report", id: report.id, revision: 0 }],
-        }),
-      ])
+      await this.deps.reportsRepository.recordFollowUp(report.id, props.today)
     }
 
     return {

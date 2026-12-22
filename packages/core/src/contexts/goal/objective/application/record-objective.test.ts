@@ -2,11 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { type ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { expect, test } from "vitest"
@@ -51,8 +47,6 @@ const company: ObjectiveSnapshot = {
   created_by: crypto.randomUUID(),
   status: "active",
 }
-const visible = fakeWriteEffect({ name: "visible" })
-const unchanged = fakeWriteEffect({ name: "unchanged" })
 
 function fake(state: {
   replay?: { snapshot: ObjectiveSnapshot; revision: number }
@@ -60,16 +54,14 @@ function fake(state: {
   organization?: boolean
   employees?: boolean
 }) {
-  const saved: Array<{ objective: ObjectiveEntity; references: readonly unknown[] }> = []
+  const saved: Array<{ objective: ObjectiveEntity; ancestors: readonly unknown[] }> = []
   const checked: string[][] = []
   const context = {
     objectivesRepository: repositoryFake(ObjectiveRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: null }),
       ancestors: async () => state.chain ?? [{ revision: 2, snapshot: company }],
-      requireVisible: () => visible,
-      requireUnchanged: () => unchanged,
-      save: async (objective: ObjectiveEntity, _key: string, references: readonly object[]) => {
-        saved.push({ objective, references })
+      save: async (objective: ObjectiveEntity, _key: string, ancestors: readonly object[]) => {
+        saved.push({ objective, ancestors })
         return { id: objective.id, revision: objective.baseRevision + 1 }
       },
     }),
@@ -88,7 +80,7 @@ function fake(state: {
 
 const viewer = { employeeId, organizationUnitId: unit }
 const today = CalendarDateValue.restore("2027-04-01")
-test("登録は組織と責任者を確かめ、上位の目標の閲覧とたどった版を同じバッチに並べる", async () => {
+test("登録は組織と責任者を確かめ、たどった上位の目標の版を保存に渡す", async () => {
   const { context, saved, checked } = fake({})
   expect(
     await new RecordObjective(unitContext, context).execute({
@@ -102,7 +94,7 @@ test("登録は組織と責任者を確かめ、上位の目標の閲覧とた�
     revision: 1,
   })
   expect(checked).toEqual([[employeeId]])
-  expect(saved[0]?.references).toEqual([visible, unchanged])
+  expect(saved[0]?.ancestors).toEqual([{ id: parentId, revision: 2 }])
   expect(saved[0]?.objective.createdBy).toBe(employeeId)
 })
 
@@ -186,7 +178,12 @@ test("上位をたどって自分に戻る指定と、深すぎる階層を拒�
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
   const stored = { ...command, created_by: employeeId, status: "active" as const }
-  const replayed = fake({ replay: { snapshot: stored, revision: 1 } })
+  // 保存の後に責任者が退職し、上位の目標が見えなくなっても、再送は保存済みの版を返す。
+  const replayed = fake({
+    replay: { snapshot: stored, revision: 1 },
+    employees: false,
+    chain: [],
+  })
   expect(
     await new RecordObjective(unitContext, replayed.context).execute({
       viewer,

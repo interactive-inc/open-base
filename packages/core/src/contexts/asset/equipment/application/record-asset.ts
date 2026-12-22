@@ -1,13 +1,10 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { AssetEntity } from "@open-base/core/asset/equipment/domain/entities/asset.entity"
 
 type Deps = Readonly<{
-  isActive: (id: string) => Promise<boolean>
-  unbooked: (id: string) => WriteEffect
   assetRepository: AssetRepository
 }>
 
@@ -25,8 +22,16 @@ type Props = Readonly<{
   key: string
   employeeId: string
   now: Date
+  /** 貸し出す相手が在籍しているか。 */
+  isHolderActive: boolean
+  /** 施設に、まだ終わっていない予約があるか。予約は施設を参照する側なので、入口が読んで渡す。 */
+  isFacilityBooked: boolean
 }>
 
+/**
+ * 備品か施設の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。貸し出す相手の在籍と、
+ * 修理か廃棄にする施設にまだ終わっていない予約が無いことを確かめる。
+ */
 export class RecordAsset {
   constructor(
     private readonly c: Context,
@@ -36,6 +41,14 @@ export class RecordAsset {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, [
+      "key",
+      "employeeId",
+      "now",
+      "isHolderActive",
+      "isFacilityBooked",
+    ])
+
     const loaded = await this.deps.assetRepository.load(props.id, props.key)
     const original = loaded.original
     const replay = loaded.replay
@@ -44,33 +57,29 @@ export class RecordAsset {
       const performed_by = replay.snapshot.performed_by
       const stored = omitKeys(replay.snapshot, ["performed_by", "status", "inspected_at"])
 
-      return performed_by === props.employeeId &&
-        sameJson(stored, omitKeys(props, ["key", "employeeId", "now"]))
+      return performed_by === props.employeeId && sameJson(stored, change)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const entity = AssetEntity.change(
-      original,
-      omitKeys(props, ["key", "employeeId", "now"]),
-      props.employeeId,
-      props.now,
-    )
+    const asset = AssetEntity.change(original, change, props.employeeId, props.now)
 
-    if (
-      !entity ||
-      (props.action === "lend" &&
-        (!props.holder_id || !(await this.deps.isActive(props.holder_id))))
-    ) {
+    if (!asset) {
       return new ConflictError("asset_unavailable")
     }
 
-    return this.deps.assetRepository.save(
-      entity,
-      props.key,
-      props.kind === "facility" && (props.action === "repair" || props.action === "retire")
-        ? [this.deps.unbooked(props.id)]
-        : [],
-    )
+    if (asset.action === "lend" && !props.isHolderActive) {
+      return new ConflictError("asset_holder_unavailable")
+    }
+
+    if (
+      asset.kind === "facility" &&
+      (asset.action === "repair" || asset.action === "retire") &&
+      props.isFacilityBooked
+    ) {
+      return new ConflictError("asset_facility_booked")
+    }
+
+    return this.deps.assetRepository.save(asset, props.key)
   }
 }

@@ -8,7 +8,7 @@ const MAX_LICENSE_SEATS = 100000
 
 /**
  * 参照する契約の版。契約の台帳は取引先と版で照合するので、契約の相手の取引先も持つ。
- * 契約が有効かは、登録と参照を変えるときに保存と同じバッチで確かめる。
+ * 契約が有効かは、登録と参照を変えるときに保存の前に確かめる。
  */
 const contractSchema = z.strictObject({
   id: z.uuid().lowercase(),

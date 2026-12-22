@@ -18,15 +18,15 @@
 
 ## 承認
 
-ドメインが申請の本文（`lib/fixed-asset-approval-rules.ts`）を作り、Webが取得したSystemの申請と判断で、申請の版を記録した人以外の承認を確かめる。取得価額が基準以上の登録、償却の計算に依る項目を変える訂正で前か後の取得価額が基準以上のもの、すべての除却と売却が対象。承認を取得する処理と基準の設定は合成側（`apps/web/src/api/http/accounting/fixed-asset-integration.ts`）が持つ。手続きは `FIXED_ASSET_APPROVAL_PROCEDURE`、基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN`。
+ドメインが申請の本文（`lib/fixed-asset-approval-rules.ts`）を作り、`application/record-fixed-asset` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは、申請の版を記録した人以外が承認したことを確かめる。取得価額が基準以上の登録、償却の計算に依る項目を変える訂正で前か後の取得価額が基準以上のもの、すべての除却と売却が対象。手続きは `FIXED_ASSET_APPROVAL_PROCEDURE`、基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` で、`apps/web/src/routes/accounting.fixed-assets.ts` が値として渡す。
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存しないため、仕訳と帳簿とCompanyへの依存は合成側が持つ。applicationは `FixedAssetReferences` と `FixedAssetRunReferences` で受け取る。
+固定資産の記録は、仕訳と帳簿の公開された照会と操作を直接使う。
 
-- 締めた期間は `accounting/journal` の `interface/queries/read-journal-date-closure` で読み、締めていなければ返す文を保存と同じバッチに並べる。
-- 仕訳の下書きは役割（減価償却費、減価償却累計額、資産、売却額、益、損）ごとの行を作り、合成側（`apps/web/src/api/http/accounting/fixed-asset-journal-writer.ts`）が `FIXED_ASSET_JOURNAL_ACCOUNTS` の勘定科目に置き換えて `journal-drafts` に渡す。
-- 組織の単位はCompanyの `open-organization-units` で今日あることを確かめる。
+- 締めた期間は `accounting/journal` の `interface/queries/read-journal-date-closure` で読み、締めていれば `fixed_asset_period_closed` で断る。確かめた後に締めた場合に備え、repositoryが保存のバッチの中でも同じ条件を確かめる。
+- 仕訳の下書きは役割（減価償却費、減価償却累計額、資産、売却額、益、損）ごとの行を `domain/services/fixed-asset-journal.service.ts` が `FIXED_ASSET_JOURNAL_ACCOUNTS` の勘定科目に置き換え、repositoryが `journal-drafts` で版の追記と同じバッチに保存する。
+- 組織の単位はCompanyの版をrouteが読み、今日あるかを `isOrganizationUnitActive` として渡す。
 
 ## 読み取り
 
@@ -35,4 +35,4 @@
 
 ## 検証
 
-規則の版、償却の計算、版の遷移と承認、期間の償却の行は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、承認、冪等性、締めた期間、仕訳の下書き、triggerは `apps/web/src/routes/accounting.fixed-assets.d1.test.ts` でローカルD1に対して確かめる。
+規則の版、償却の計算、版の遷移と承認、期間の償却の行は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、承認、冪等性、締めた期間、仕訳の下書き、triggerは `apps/web/src/routes/accounting.fixed-assets.d1.test.ts` でローカルD1に対して確かめる。

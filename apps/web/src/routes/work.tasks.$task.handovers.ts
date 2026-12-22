@@ -35,11 +35,11 @@ export const POST = systemFactory.createHandlers(
     }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const requestSystemWorkHandover = new RequestSystemWorkHandover(context, {
-      authorization,
       systemWorkItemRepository,
       systemWorkAuthorizationAdapter,
     })
     const saved = await requestSystemWorkHandover.execute({
+      authorization,
       ...context.req.valid("json"),
       kind: "request_handover",
       id: context.req.valid("param").task,

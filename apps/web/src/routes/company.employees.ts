@@ -241,7 +241,6 @@ export const POST = companyFactory.createHandlers(
       writeGuard: context.var.companyResourceWriteGuard,
     })
     const applicationContext = {
-      actor,
       employeeChangeRepository,
       companyRevisionRepository,
     }
@@ -262,7 +261,7 @@ export const POST = companyFactory.createHandlers(
       throw new CompanyInvariantValidationError("invalid_change")
     }
 
-    const result = await operation.execute(change)
+    const result = await operation.execute({ ...change, actor })
 
     if (result.kind === "forbidden") {
       throw new CompanyAccessDeniedError()

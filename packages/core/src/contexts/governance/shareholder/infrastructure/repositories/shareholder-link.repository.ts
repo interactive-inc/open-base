@@ -46,7 +46,7 @@ export class ShareholderLinkRepository {
     }
   }
 
-  save(link: ShareholderLinkEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(link: ShareholderLinkEntity, key: string) {
     const command = {
       id: link.shareholderId,
       shareholder_id: link.shareholderId,
@@ -57,6 +57,6 @@ export class ShareholderLinkRepository {
       reason: link.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

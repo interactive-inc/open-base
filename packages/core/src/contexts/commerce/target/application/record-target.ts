@@ -1,25 +1,13 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
 
 type Deps = Readonly<{
   targetRepository: TargetRepository
-}> &
-  TargetChecks<WriteEffect>
-
-/** 合成側が Company と会社目標の公開操作から用意する。 */
-export type TargetChecks<Effect extends object> = Readonly<{
-  /** 記録する人の従業員。 */
-  employeeId: string
-  /** 組織の単位が今日あるか。 */
-  isActiveOrganization: (organizationUnitId: string) => Promise<boolean>
-  /** 指定の従業員が全員、今日在籍しているか。 */
-  areActiveEmployees: (employeeIds: readonly string[]) => Promise<boolean>
-  /** 結び付ける会社目標が閲覧できて有効な最新の版であることを、保存と同じバッチで確かめる文。 */
-  requireObjective: (reference: Readonly<{ id: string; revision: number }>) => Promise<Effect>
+  isObjectiveVisible: IsObjectiveVisible
 }>
 
 type Props = Readonly<{
@@ -39,11 +27,19 @@ type Props = Readonly<{
   visibility?: { viewer_ids: string[] } | undefined
   reason?: string | undefined
   key: string
+  /** 記録する人の従業員。 */
+  employeeId: string
+  /** 記録する人の今日の主務の組織。 */
+  organizationUnitId: string | null
+  /** 対象の組織が今日あるか。 */
+  isOrganizationActive: boolean
+  /** 対象の担当者、責任者、閲覧者のうち、今日在籍している従業員。 */
+  activeEmployeeIds: ReadonlySet<string>
 }>
 
 /**
  * 営業目標の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。対象の組織か担当者、責任者、
- * 新しく加えた閲覧者は今日の Company で確かめ、新しく結び付けた会社目標は目標の公開操作で保存と同じバッチで確かめる。
+ * 新しく加えた閲覧者は今日の Company で確かめ、新しく結び付けた会社目標は閲覧できて有効なことを確かめる。
  */
 export class RecordTarget {
   constructor(
@@ -55,7 +51,13 @@ export class RecordTarget {
 
   async execute(props: Props) {
     const command = {
-      ...omitKeys(props, ["key"]),
+      ...omitKeys(props, [
+        "key",
+        "employeeId",
+        "organizationUnitId",
+        "isOrganizationActive",
+        "activeEmployeeIds",
+      ]),
       objective: props.objective ?? null,
       visibility: props.visibility ?? { viewer_ids: [] },
     }
@@ -73,7 +75,7 @@ export class RecordTarget {
     }
 
     const target = TargetEntity.change(latest, command, {
-      employeeId: this.deps.employeeId,
+      employeeId: props.employeeId,
     })
 
     if (target instanceof ApplicationError) {
@@ -83,35 +85,34 @@ export class RecordTarget {
     if (target.checksScope) {
       const scope = command.scope
 
-      if (
-        scope.kind === "organization" &&
-        !(await this.deps.isActiveOrganization(scope.organization_id))
-      ) {
+      if (scope.kind === "organization" && !props.isOrganizationActive) {
         return new ConflictError("target_organization_unavailable")
       }
 
-      if (scope.kind === "employee" && !(await this.deps.areActiveEmployees([scope.employee_id]))) {
+      if (scope.kind === "employee" && !props.activeEmployeeIds.has(scope.employee_id)) {
         return new ConflictError("target_employee_unavailable")
       }
     }
 
-    if (target.checksOwner && !(await this.deps.areActiveEmployees([command.owner_id]))) {
+    if (target.checksOwner && !props.activeEmployeeIds.has(command.owner_id)) {
       return new ConflictError("target_owner_unavailable")
     }
 
-    if (
-      target.addedViewers.length > 0 &&
-      !(await this.deps.areActiveEmployees(target.addedViewers))
-    ) {
+    if (!target.addedViewers.every((id) => props.activeEmployeeIds.has(id))) {
       return new ConflictError("target_viewer_unavailable")
     }
 
-    const references: WriteEffect[] = []
-
-    if (target.checksObjective && command.objective) {
-      references.push(await this.deps.requireObjective(command.objective))
+    if (
+      target.checksObjective &&
+      command.objective &&
+      !(await this.deps.isObjectiveVisible.execute({
+        reference: command.objective,
+        viewer: { employeeId: props.employeeId, organizationUnitId: props.organizationUnitId },
+      }))
+    ) {
+      return new ConflictError("target_objective_unavailable")
     }
 
-    return this.deps.targetRepository.save(target, props.key, references)
+    return this.deps.targetRepository.save(target, props.key)
   }
 }

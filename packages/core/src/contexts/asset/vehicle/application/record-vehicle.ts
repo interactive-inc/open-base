@@ -2,7 +2,6 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { VehicleEntity } from "@open-base/core/asset/vehicle/domain/entities/vehicle.entity"
 
 type Deps = Readonly<{
@@ -30,8 +29,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 社用車の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。読んだ版が保存の時にも最新で
- * あることを同じバッチで確かめる。手放していない車両どうしで登録番号が重なれば、triggerが拒否して競合になる。
+ * 社用車の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。読んだ後に別の
+ * 版が足されていれば、版の番号の重なりで競合になる。手放していない車両どうしで登録番号が重なれば、triggerが拒否して競合になる。
  */
 export class RecordVehicle {
   constructor(
@@ -66,12 +65,6 @@ export class RecordVehicle {
       return vehicle
     }
 
-    const references: WriteEffect[] = []
-
-    if (state) {
-      references.push(this.deps.vehicleRepository.requireRevision(props.id, state.revision))
-    }
-
-    return this.deps.vehicleRepository.save(vehicle, props.key, references)
+    return this.deps.vehicleRepository.save(vehicle, props.key)
   }
 }

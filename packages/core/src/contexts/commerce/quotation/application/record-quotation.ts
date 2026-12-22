@@ -2,12 +2,18 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { QuotationReferences } from "@open-base/core/commerce/quotation/interface/ports/quotation-references"
+import type { AreOfferingsCurrent } from "@open-base/core/catalog/offering/interface/queries/are-offerings-current"
+import type { IsOpportunityQualified } from "@open-base/core/commerce/opportunity/interface/queries/is-opportunity-qualified"
+import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
 
 type Deps = Readonly<{
   quotationRepository: QuotationRepository
-  references: QuotationReferences
+  isPartyActive: IsPartyActive
+  isCustomerVersionCurrent: IsCustomerVersionCurrent
+  areOfferingsCurrent: AreOfferingsCurrent
+  isOpportunityQualified: IsOpportunityQualified
 }>
 
 type Props = Readonly<{
@@ -74,7 +80,17 @@ export class RecordQuotation {
       return new ConflictError("quotation_expired")
     }
 
-    const isCustomerCurrent = await this.deps.references.isCustomerCurrent({
+    const isCustomerActive = await this.deps.isPartyActive.execute({
+      id: quotation.customerId,
+      role: "customer",
+      date: props.today,
+    })
+
+    if (!isCustomerActive) {
+      return new ConflictError("quotation_customer_inactive")
+    }
+
+    const isCustomerCurrent = await this.deps.isCustomerVersionCurrent.execute({
       id: quotation.customerId,
       revision: quotation.customerRevision,
       name: quotation.customerName,
@@ -84,14 +100,19 @@ export class RecordQuotation {
       return new ConflictError("quotation_customer_outdated")
     }
 
-    if (!(await this.deps.references.areOfferingsCurrent(quotation.lines))) {
+    const areOfferingsCurrent = await this.deps.areOfferingsCurrent.execute({
+      items: quotation.lines,
+      date: props.today,
+    })
+
+    if (!areOfferingsCurrent) {
       return new ConflictError("quotation_offering_outdated")
     }
 
-    const isOpportunityQualified = await this.deps.references.isOpportunityQualified(
-      quotation.opportunityId,
-      quotation.customerId,
-    )
+    const isOpportunityQualified = await this.deps.isOpportunityQualified.execute({
+      id: quotation.opportunityId,
+      customer: quotation.customerId,
+    })
 
     if (!isOpportunityQualified) {
       return new ConflictError("quotation_opportunity_not_qualified")

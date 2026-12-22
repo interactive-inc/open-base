@@ -103,11 +103,10 @@ export class JournalPeriodRepository {
     return result.results.map(parse)
   }
 
-  save(period: JournalPeriodEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(period: JournalPeriodEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: period.toSnapshot(),
       key,
-      references,
     })
   }
 }

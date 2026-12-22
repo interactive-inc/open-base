@@ -69,6 +69,7 @@ export class RecordIncidentReport {
       now: props.now,
       decidedByHuman: props.decidedByHuman,
       status: state.incident.status,
+      incidentRevision: state.revision,
       discoveredAt: state.incident.discovered_at,
       ...correction,
     })
@@ -77,8 +78,6 @@ export class RecordIncidentReport {
       return report
     }
 
-    return this.deps.reportsRepository.save(report, props.key, [
-      this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
-    ])
+    return this.deps.reportsRepository.save(report, props.key)
   }
 }

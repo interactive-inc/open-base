@@ -2,11 +2,9 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { SurveyRepository } from "@open-base/core/talent/survey/infrastructure/repositories/survey.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { SurveyEntity } from "@open-base/core/talent/survey/domain/entities/survey.entity"
 
 type Deps = Readonly<{
-  active: (ids: string[]) => Promise<boolean>
   surveyRepository: SurveyRepository
 }>
 
@@ -22,6 +20,8 @@ type Props = Readonly<{
   key: string
   employeeId: string
   now: Date
+  /** 招待する人が全員在籍しているか。 */
+  areParticipantsActive: boolean
 }>
 
 export class RecordSurvey {
@@ -33,12 +33,13 @@ export class RecordSurvey {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "employeeId", "now", "areParticipantsActive"])
     const loaded = await this.deps.surveyRepository.load(props.id, props.key)
     const previous = loaded.previous
     const replay = loaded.replay
 
     if (replay) {
-      return sameJson(replay.snapshot.command, omitKeys(props, ["key", "employeeId", "now"]))
+      return sameJson(replay.snapshot.command, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -47,25 +48,14 @@ export class RecordSurvey {
       return new ConflictError("stale_survey_revision")
     }
 
-    const references: WriteEffect[] = []
+    const entity = SurveyEntity.change(previous, change, props.employeeId, props.now)
 
-    const entity = SurveyEntity.change(
-      previous,
-      omitKeys(props, ["key", "employeeId", "now"]),
-      props.employeeId,
-      props.now,
-    )
-
-    if (
-      entity &&
-      ["draft", "open"].includes(props.action) &&
-      !(await this.deps.active(props.participants))
-    ) {
+    if (entity && ["draft", "open"].includes(props.action) && !props.areParticipantsActive) {
       return new ConflictError("participant_unavailable")
     }
 
     return entity
-      ? this.deps.surveyRepository.save(entity, props.key, references)
+      ? this.deps.surveyRepository.save(entity, props.key)
       : new ConflictError("invalid_survey_transition")
   }
 }

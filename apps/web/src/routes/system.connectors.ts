@@ -1,4 +1,5 @@
 /** /system/connectors */
+import { OpenAuditedConnectors } from "@open-base/core/system/integration/interface/operations/open-audited-connectors"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { CreateSystemConnector } from "@open-base/core/system/integration/application/integration/create-system-connector"
@@ -90,11 +91,9 @@ export const POST = systemFactory.createHandlers(
     if (event instanceof Error) {
       throw new SystemIntegrationUnavailableError(event)
     }
-    const repository = new SystemConnectorRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
-    const auditStatements = auditRepository.prepareAppend(event)
     const createSystemConnector = new CreateSystemConnector(context, {
-      write: (connector) => repository.write(connector, auditStatements),
+      connectors: new OpenAuditedConnectors(context, auditRepository.prepareAppend(event)),
     })
     const result = await createSystemConnector.execute(input)
     if (result instanceof Error) {

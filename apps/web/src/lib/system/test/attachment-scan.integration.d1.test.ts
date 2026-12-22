@@ -55,8 +55,8 @@ async function store(
 ) {
   const stored = await new StoreAttachment(context, {
     writer: new StoreEncryptedAttachmentAdapter(context),
-    storage: context,
   }).execute({
+    storage: context,
     ownerAccountId,
     fileName: "receipt.pdf",
     contentType: "application/pdf",
@@ -152,6 +152,7 @@ describe("添付の内容の検査", () => {
       attachments: new AttachmentAdapter(context),
       scans: new AttachmentScanAdapter(context),
       objects: new AttachmentObjectAdapter(context),
+    }).execute({
       storage: {
         ...context,
         var: {
@@ -159,7 +160,9 @@ describe("添付の内容の検査", () => {
           attachmentScanner: new StaticAttachmentContentScannerAdapter({ verdict: "clean" }),
         },
       },
-    }).execute({ attachmentId: stored.id, now: later })
+      attachmentId: stored.id,
+      now: later,
+    })
     if (rescanned instanceof Error) {
       throw rescanned
     }
@@ -171,6 +174,7 @@ describe("添付の内容の検査", () => {
       attachments: new AttachmentAdapter(context),
       scans: new AttachmentScanAdapter(context),
       objects: new AttachmentObjectAdapter(context),
+    }).execute({
       storage: {
         ...context,
         var: {
@@ -178,7 +182,9 @@ describe("添付の内容の検査", () => {
           attachmentScanner: new StaticAttachmentContentScannerAdapter({ verdict: "infected" }),
         },
       },
-    }).execute({ attachmentId: stored.id, now: later })
+      attachmentId: stored.id,
+      now: later,
+    })
     if (again instanceof Error) {
       throw again
     }
@@ -199,8 +205,8 @@ describe("添付の内容の検査", () => {
       attachments: new AttachmentAdapter(context),
       scans: new AttachmentScanAdapter(context),
       objects: new AttachmentObjectAdapter(context),
-      storage: context,
     }).execute({
+      storage: context,
       attachmentId: stored.id,
       now: later,
     })
@@ -225,6 +231,7 @@ describe("添付の内容の検査", () => {
       attachments: new AttachmentAdapter(context),
       scans: new AttachmentScanAdapter(context),
       objects: new AttachmentObjectAdapter(context),
+    }).execute({
       storage: {
         ...context,
         var: {
@@ -232,7 +239,9 @@ describe("添付の内容の検査", () => {
           attachmentScanner: new StaticAttachmentContentScannerAdapter({ verdict: "infected" }),
         },
       },
-    }).execute({ attachmentId: stored.id, now: later })
+      attachmentId: stored.id,
+      now: later,
+    })
     if (rescanned instanceof Error) {
       throw rescanned
     }
@@ -244,8 +253,8 @@ describe("添付の内容の検査", () => {
     const context = await createAttachmentContext({ notConfigured: "yes" })
     const stored = await new StoreAttachment(context, {
       writer: new StoreEncryptedAttachmentAdapter(context),
-      storage: context,
     }).execute({
+      storage: context,
       ownerAccountId,
       fileName: "receipt.pdf",
       contentType: "application/pdf",

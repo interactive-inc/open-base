@@ -16,13 +16,6 @@ type Deps = Readonly<{
   measurementsRepository: ObjectiveMeasurementRepository
   indicatorsRepository: ObjectiveIndicatorRepository
   objectivesRepository: ObjectiveRepository
-
-  /** 合成側が Company の公開操作から用意する。 */
-
-  /** 会社の暦日。 */
-  today: string
-  /** 記録する人と、その人の今日の主務の組織。 */
-  viewer: ObjectiveViewer
 }>
 
 type Props = Readonly<{
@@ -37,6 +30,10 @@ type Props = Readonly<{
   action: "void" | "record" | "correct"
   reason?: string | undefined
   key: string
+  /** 会社の暦日。 */
+  today: string
+  /** 記録する人と、その人の今日の主務の組織。 */
+  viewer: ObjectiveViewer
 }>
 
 /**
@@ -59,12 +56,12 @@ export class RecordObjectiveMeasurement {
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["objective_id", "recorded_by", "status"])
 
-      return sameJson(stored, omitKeys(props, ["key"]))
+      return sameJson(stored, omitKeys(props, ["key", "today", "viewer"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const viewer = this.deps.viewer
+    const viewer = props.viewer
 
     const definition = await this.deps.indicatorsRepository.definition(
       props.indicator_id,
@@ -87,10 +84,10 @@ export class RecordObjectiveMeasurement {
 
     const measurement = ObjectiveMeasurementEntity.change(
       latest,
-      omitKeys(props, ["key"]),
+      omitKeys(props, ["key", "today", "viewer"]),
       definition,
       {
-        today: this.deps.today,
+        today: props.today,
         employeeId: viewer.employeeId,
       },
     )
@@ -99,11 +96,6 @@ export class RecordObjectiveMeasurement {
       return measurement
     }
 
-    return this.deps.measurementsRepository.save(measurement, props.key, [
-      this.deps.objectivesRepository.requireVisible(
-        { id: objective.snapshot.id, revision: objective.revision },
-        viewer,
-      ),
-    ])
+    return this.deps.measurementsRepository.save(measurement, props.key, viewer)
   }
 }

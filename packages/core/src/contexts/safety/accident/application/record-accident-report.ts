@@ -27,8 +27,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 労働者死傷病報告を出した記録の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。指す災害の
- * 読んだ版と報告の記録の版が、保存の時にも最新であることを同じバッチで確かめる。
+ * 労働者死傷病報告を出した記録の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。指す災害が
+ * あり、取り消していないことを読んで確かめ、triggerも最初の版で同じ条件を確かめる。
  */
 export class RecordAccidentReport {
   constructor(
@@ -68,14 +68,6 @@ export class RecordAccidentReport {
       return report
     }
 
-    const references = accidents.map((entry) =>
-      this.deps.accidentsRepository.requireRevision(entry.accident.id, entry.revision),
-    )
-
-    if (state) {
-      references.push(this.deps.reportsRepository.requireRevision(props.id, state.revision))
-    }
-
-    return this.deps.reportsRepository.save(report, props.key, references)
+    return this.deps.reportsRepository.save(report, props.key)
   }
 }

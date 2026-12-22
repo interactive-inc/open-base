@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm"
 import { committeeRevisions as committees } from "@open-base/core/database/schema/safety/committee/committees"
 import { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
 import type { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: committees, target: "committee" }
@@ -58,16 +57,7 @@ export class CommitteeRepository {
     return row ? { committee: parse(row), revision: row.revision } : null
   }
 
-  /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
-  requireRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(${committees.revision}) FROM ${committees}
-        WHERE ${committees.recordId} = ${id}) = ${revision}`,
-    )
-  }
-
-  save(committee: CommitteeEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(committee: CommitteeEntity, key: string) {
     const command = {
       id: committee.id,
       expected_revision: committee.baseRevision,
@@ -79,6 +69,6 @@ export class CommitteeRepository {
       reason: committee.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

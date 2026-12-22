@@ -8,7 +8,6 @@ import type { WrittenConsentEntity } from "@open-base/core/governance/resolution
 import { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
 import {
   consentOf,
-  dateOf,
   now,
   today,
   writtenFrozenOf,
@@ -45,7 +44,7 @@ const proposals = {
     },
   }),
 }
-const preparation = { now, dateOf, decidedByHuman: true }
+const execution = { now, timeZone: "Asia/Tokyo", decidedByHuman: true }
 
 test("記録済みの意思表示を読んで一人一つを確かめ、再送は記録済みの意思表示を返す", async () => {
   const first = consentOf(command.id, command.targets[0]!.id)
@@ -63,8 +62,8 @@ test("記録済みの意思表示を読んで一人一つを確かめ、再送�
   const resolutionWrittenTargetRecorded = await new RecordWrittenConsent(unitContext, {
     consentsRepository: repositoryFake(WrittenConsentRepository, consents),
     proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
-    ...preparation,
   }).execute({
+    ...execution,
     ...consentOf(command.id, command.targets[0]!.id),
     key: "key",
   })
@@ -77,8 +76,8 @@ test("記録済みの意思表示を読んで一人一つを確かめ、再送�
     await new RecordWrittenConsent(unitContext, {
       consentsRepository: repositoryFake(WrittenConsentRepository, consents),
       proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
-      ...preparation,
     }).execute({
+      ...execution,
       ...second,
       key: "key",
     }),
@@ -94,8 +93,8 @@ test("記録済みの意思表示を読んで一人一つを確かめ、再送�
     await new RecordWrittenConsent(unitContext, {
       consentsRepository: repositoryFake(WrittenConsentRepository, replayed),
       proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
-      ...preparation,
     }).execute({
+      ...execution,
       ...second,
       key: "key",
     }),
@@ -106,8 +105,8 @@ test("記録済みの意思表示を読んで一人一つを確かめ、再送�
   const idempotencyKeyReused = await new RecordWrittenConsent(unitContext, {
     consentsRepository: repositoryFake(WrittenConsentRepository, replayed),
     proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
-    ...preparation,
   }).execute({
+    ...execution,
     ...second,
     note: "Other",
     key: "key",
@@ -118,8 +117,8 @@ test("記録済みの意思表示を読んで一人一つを確かめ、再送�
   const resolutionConsentExists = await new RecordWrittenConsent(unitContext, {
     consentsRepository: repositoryFake(WrittenConsentRepository, exists),
     proposalsRepository: repositoryFake(WrittenResolutionRepository, proposals),
-    ...preparation,
   }).execute({
+    ...execution,
     ...second,
     key: "other",
   })

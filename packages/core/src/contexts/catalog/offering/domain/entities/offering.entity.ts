@@ -49,6 +49,15 @@ export class OfferingEntity {
     this.reason = props.reason
     Object.freeze(this)
   }
+
+  /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
+  static isSame(recorded: OfferingChangeValue, change: OfferingChangeValue): boolean {
+    return (
+      JSON.stringify(new OfferingChangeValue(recorded)) ===
+      JSON.stringify(new OfferingChangeValue(change))
+    )
+  }
+
   static change(previous: OfferingChangeValue | null, input: OfferingChangeValue) {
     const command = new OfferingChangeValue(input)
 

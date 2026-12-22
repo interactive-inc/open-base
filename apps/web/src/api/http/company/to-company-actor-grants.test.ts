@@ -11,7 +11,7 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { toCompanyPersonnelSession } from "@/lib/company/operations/to-company-personnel-session"
-import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 
 const managerPermissions = [
   "employee:read",
@@ -156,10 +156,9 @@ describe("業務管理者相当のCompany Actor", () => {
   test("組織変更を書き込めない", async () => {
     const repository = createRepository()
     const result = await new ApplyOrganizationChange(unitContext, {
-      actor,
       organizationChangeRepository: new OrganizationChangeRepository(unitContext),
       companyRevisionRepository: { append: repository.save },
-    }).execute(organizationUnitChange)
+    }).execute({ ...organizationUnitChange, actor })
 
     expect(result).toEqual({ kind: "forbidden" })
     expect(repository.writes).toHaveLength(0)
@@ -168,10 +167,9 @@ describe("業務管理者相当のCompany Actor", () => {
   test("アカウントと従業員の紐付けを書き込めない", async () => {
     const repository = createRepository()
     const result = await new CreateAccountEmployeeLinks(unitContext, {
-      actor,
       accountLinkChangeRepository: new AccountLinkChangeRepository(unitContext),
       companyRevisionRepository: { append: repository.save },
-    }).execute(accountLinkChange)
+    }).execute({ ...accountLinkChange, actor })
 
     expect(result).toEqual({ kind: "forbidden" })
     expect(repository.writes).toHaveLength(0)
@@ -180,11 +178,11 @@ describe("業務管理者相当のCompany Actor", () => {
   test("登録手続きを経ずに従業員を作成できない", async () => {
     const repository = createRepository()
     const result = await new CreateEmployees(unitContext, {
-      actor,
       employeeChangeRepository: new EmployeeChangeRepository(unitContext),
       companyRevisionRepository: { append: repository.save },
     }).execute({
       ...accountLinkChange,
+      actor,
       resources: [
         {
           ...accountLinkChange.resources[0],
@@ -211,17 +209,15 @@ describe("管理者と組織管理者のCompany Actor", () => {
 
       expect(
         await new ApplyOrganizationChange(unitContext, {
-          actor,
           organizationChangeRepository: new OrganizationChangeRepository(unitContext),
           companyRevisionRepository: { append: repository.save },
-        }).execute(organizationUnitChange),
+        }).execute({ ...organizationUnitChange, actor }),
       ).toMatchObject({ kind: "applied" })
       expect(
         await new CreateAccountEmployeeLinks(unitContext, {
-          actor,
           accountLinkChangeRepository: new AccountLinkChangeRepository(unitContext),
           companyRevisionRepository: { append: repository.save },
-        }).execute(accountLinkChange),
+        }).execute({ ...accountLinkChange, actor }),
       ).toMatchObject({ kind: "applied" })
       expect(toCompanyPersonnelSession(actor)?.hasPermission("employee:lifecycle:apply")).toBe(true)
     })
@@ -233,17 +229,15 @@ describe("管理者と組織管理者のCompany Actor", () => {
 
     expect(
       await new ApplyOrganizationChange(unitContext, {
-        actor,
         organizationChangeRepository: new OrganizationChangeRepository(unitContext),
         companyRevisionRepository: { append: repository.save },
-      }).execute(organizationUnitChange),
+      }).execute({ ...organizationUnitChange, actor }),
     ).toMatchObject({ kind: "applied" })
     expect(
       await new CreateAccountEmployeeLinks(unitContext, {
-        actor,
         accountLinkChangeRepository: new AccountLinkChangeRepository(unitContext),
         companyRevisionRepository: { append: repository.save },
-      }).execute(accountLinkChange),
+      }).execute({ ...accountLinkChange, actor }),
     ).toEqual({ kind: "forbidden" })
     expect(repository.writes).toHaveLength(1)
   })
@@ -255,10 +249,9 @@ describe("管理者と組織管理者のCompany Actor", () => {
     expect(actor.hasPermission("account_link:write")).toBe(true)
     expect(
       await new CreateAccountEmployeeLinks(unitContext, {
-        actor,
         accountLinkChangeRepository: new AccountLinkChangeRepository(unitContext),
         companyRevisionRepository: { append: repository.save },
-      }).execute(accountLinkChange),
+      }).execute({ ...accountLinkChange, actor }),
     ).toEqual({ kind: "forbidden" })
     expect(repository.writes).toHaveLength(0)
   })

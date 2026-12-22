@@ -1,7 +1,6 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import {
   ObjectiveVisibilityService,
@@ -12,16 +11,16 @@ const objectiveVisibilityService = new ObjectiveVisibilityService()
 
 type Deps = Readonly<{
   objectivesRepository: ObjectiveRepository
-
-  /** 合成側が他の業務の公開操作から用意する。 */
-
-  /** 消す人と、その人の今日の主務の組織。 */
-  viewer: ObjectiveViewer
-  /** 他の業務の記録がこの目標を指していないことを、削除と同じバッチで確かめる文。 */
-  unreferenced: (objectiveId: string) => readonly WriteEffect[]
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  /** 消す人と、その人の今日の主務の組織。 */
+  viewer: ObjectiveViewer
+  /** 案件か営業目標のどれかの版が、この目標を指しているか。上の業務のことなので、入口が確かめて渡す。 */
+  isReferenced: boolean
+}>
 
 /**
  * 目標を全ての版ごと消す。目標は危険度の低い記録なので、閉じた目標も取り消した目標も消せる。閲覧できる人なら
@@ -37,8 +36,12 @@ export class DeleteObjective {
   }
 
   async execute(props: Props) {
-    const command = new RevisionToDelete(props)
-    const viewer = this.deps.viewer
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
+
+    const viewer = props.viewer
     const objective = await this.deps.objectivesRepository.latest(command.id)
 
     if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer)) {
@@ -49,11 +52,11 @@ export class DeleteObjective {
       return new ConflictError("objective_revision_conflict")
     }
 
-    const result = await this.deps.objectivesRepository.delete(
-      command,
-      viewer,
-      this.deps.unreferenced(command.id),
-    )
+    if (props.isReferenced) {
+      return new ConflictError("objective_referenced")
+    }
+
+    const result = await this.deps.objectivesRepository.delete(command, viewer)
 
     if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("objective_unavailable", undefined, { cause: result })

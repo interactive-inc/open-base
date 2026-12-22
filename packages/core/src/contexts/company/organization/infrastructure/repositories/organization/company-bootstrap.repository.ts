@@ -48,7 +48,6 @@ export class CompanyBootstrapRepository {
   }
   async initialize(
     command: CompanyBootstrapEntity,
-    commitAssertions?: ReadonlyArray<D1PreparedStatement>,
   ): Promise<CompanyBootstrapResult | CompanyOperationError> {
     const canonical = CanonicalSystemJsonValue.create({
       commandId: command.commandId,
@@ -87,12 +86,9 @@ export class CompanyBootstrapRepository {
         return replay
       }
 
-      const applied = await this.apply(
-        command,
-        fingerprint,
-        canonical.toString(),
-        commitAssertions,
-      ).catch((cause: unknown) => this.unavailable(cause))
+      const applied = await this.apply(command, fingerprint, canonical.toString()).catch(
+        (cause: unknown) => this.unavailable(cause),
+      )
 
       if (!(applied instanceof Error)) {
         return applied
@@ -115,12 +111,7 @@ export class CompanyBootstrapRepository {
       return this.unavailable(cause)
     }
   }
-  private async apply(
-    command: CompanyBootstrapEntity,
-    fingerprint: string,
-    declaration: string,
-    commitAssertions?: ReadonlyArray<D1PreparedStatement>,
-  ) {
+  private async apply(command: CompanyBootstrapEntity, fingerprint: string, declaration: string) {
     const db = this.c.env.DB
 
     if (
@@ -223,7 +214,6 @@ export class CompanyBootstrapRepository {
     }
 
     const statements: D1PreparedStatement[] = [
-      ...(commitAssertions ?? []),
       snapshots.prepareGuard(snapshot),
       toD1Statement(
         db,

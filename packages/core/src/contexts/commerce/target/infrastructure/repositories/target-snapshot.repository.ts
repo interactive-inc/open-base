@@ -86,11 +86,10 @@ export class TargetSnapshotRepository {
     return (result?.results ?? []).map(parse)
   }
 
-  save(snapshot: TargetSnapshotEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(snapshot: TargetSnapshotEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: TargetSnapshotRepository.revisionOf(snapshot),
       key,
-      references,
     })
   }
 
@@ -107,13 +106,5 @@ export class TargetSnapshotRepository {
         employeeId,
       ),
     })
-  }
-
-  /** 目標を消すときに、その目標の写しを全て消す文。目標の削除と同じバッチに並べる。 */
-  prepareDeleteForTarget(targetId: string) {
-    return toD1Statement(
-      this.c.env.DB,
-      sql`DELETE FROM ${snapshots} WHERE json_extract(${snapshots.snapshotJson}, '$.target_id') = ${targetId}`,
-    )
   }
 }

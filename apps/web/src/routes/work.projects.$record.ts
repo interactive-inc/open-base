@@ -5,7 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { projectDeletionGuards } from "@/api/http/work/project-deletion-guards"
+import { IsProjectReferencedByPlans } from "@open-base/core/work/plan/interface/queries/is-project-referenced-by-plans"
 import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 import { DeleteClientProject } from "@open-base/core/work/project/application/delete-client-project"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
@@ -16,7 +16,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と操作権限（案件は案件の管理、工数は工数の記録）を検査し、誰の工数でも、読んだ最新の版で全ての版ごと消す。工数、工程、作業報告が指す案件は断り、版と参照を削除と同じバッチで照合する
+// @authorization permission - 在籍と操作権限（案件は案件の管理、工数は工数の記録）を検査し、誰の工数でも、読んだ最新の版で全ての版ごと消す。工数、工程、作業報告が指す案件は断り、版を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -29,11 +29,13 @@ export const DELETE = factory.createHandlers(
     )
     const context = withRevisionAccess(c, actor)
     const clientProjectRepository = new ClientProjectRepository(context)
-    const deleteClientProject = new DeleteClientProject(context, {
-      clientProjectRepository,
-      ...projectDeletionGuards(context),
+    const deleteClientProject = new DeleteClientProject(context, { clientProjectRepository })
+    const result = await deleteClientProject.execute({
+      kind,
+      id,
+      expected_revision,
+      isReferenced: await new IsProjectReferencedByPlans(context).execute({ projectId: id }),
     })
-    const result = await deleteClientProject.execute({ kind, id, expected_revision })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

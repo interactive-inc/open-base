@@ -29,7 +29,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、法人番号が別の組織と重ならないことを同じバッチで確かめる
+// @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、法人番号が別の組織と重ならないことを保存の前に確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", OrganizationChangeValue.schema),

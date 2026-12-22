@@ -164,12 +164,12 @@ export const PUT = companyFactory.createHandlers(
     const employeeProfileRepository = new EmployeeProfileRepository(c)
     const companyRevisionRepository = new OpenCompanyRevisions(c)
     const updateEmployeeName = new UpdateEmployeeName(c, {
-      actor,
       employeeProfileRepository,
       companyRevisionRepository,
-      now: context.var.companyClock?.() ?? new Date(),
     })
     const result = await updateEmployeeName.execute({
+      actor,
+      now: context.var.companyClock?.() ?? new Date(),
       code: context.req.valid("param").code,
       officialName: context.req.valid("json").name,
       profile: context.req.valid("json").profile,

@@ -6,7 +6,8 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { TargetReferences } from "@/api/http/commerce/target-references"
+import { resolveTargetOutlookReader } from "@/api/http/commerce/resolve-target-outlook-reader"
+import { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { targetSnapshotInputSchema } from "@/api/http/commerce/target-input"
 import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/outlook/take-target-snapshot"
@@ -34,7 +35,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍、営業目標の変更権限、商談と受注の参照権限を検査し、目標を管理できる人に限り、読んだ目標、確度、商談、受注の版が保存まで変わらないことを同じバッチで確かめて写しを一度だけ記録する
+// @authorization permission - 在籍、営業目標の変更権限、商談と受注の参照権限を検査し、目標を管理できる人に限り、読んだ目標、確度、商談、受注の版を指す写しを一度だけ記録する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", targetSnapshotInputSchema),
@@ -45,7 +46,7 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("target:write", "target:read")
-    const references = new TargetReferences(c, actor)
+    const reader = resolveTargetOutlookReader(c, actor)
     const context = withRevisionAccess(c, actor)
     const targetRepository = new TargetRepository(context)
     const targetProbabilityRepository = new TargetProbabilityRepository(context)
@@ -54,9 +55,9 @@ export const POST = factory.createHandlers(
       targetRepository,
       targetProbabilityRepository,
       targetSnapshotRepository,
-      ...references.outlook,
+      targetSalesAdapter: new TargetSalesAdapter(context),
     })
-    const result = await takeTargetSnapshot.execute({ ...command, key: key.data })
+    const result = await takeTargetSnapshot.execute({ ...command, key: key.data, ...reader })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

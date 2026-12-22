@@ -5,7 +5,6 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
 
 type Deps = Readonly<{
-  active: (ids: string[]) => Promise<boolean>
   articleRepository: ArticleRepository
 }>
 
@@ -45,6 +44,8 @@ type Props = Readonly<{
   key: string
   employeeId: string
   canVerify: boolean
+  /** 資料を読む人が全員在籍しているか。下書きと公開のときだけ使う。 */
+  areReadersActive: boolean
 }>
 
 export class RecordArticle {
@@ -56,10 +57,8 @@ export class RecordArticle {
   }
 
   async execute(props: Props) {
-    const loaded = await this.deps.articleRepository.load(
-      omitKeys(props, ["key", "employeeId", "canVerify"]),
-      props.key,
-    )
+    const change = omitKeys(props, ["key", "employeeId", "canVerify", "areReadersActive"])
+    const loaded = await this.deps.articleRepository.load(change, props.key)
 
     const previous = loaded.previous
     const replay = loaded.replay
@@ -88,22 +87,21 @@ export class RecordArticle {
       return new ConflictError("article_reason_required")
     }
 
-    const entity = ArticleEntity.change(
-      previous,
-      omitKeys(props, ["key", "employeeId", "canVerify"]),
-      props.employeeId,
-      props.canVerify,
-    )
+    const entity = ArticleEntity.change(previous, change, props.employeeId, props.canVerify)
 
     if (!entity) {
       return new ConflictError("article_unavailable")
     }
 
+    if ((props.action === "draft" || props.action === "publish") && !props.areReadersActive) {
+      return new ConflictError("article_reader_inactive")
+    }
+
     if (
-      (props.action === "draft" || props.action === "publish") &&
-      !(await this.deps.active(entity.content.readers))
+      props.action !== "withdraw" &&
+      !(await this.deps.articleRepository.areSourcesVisible(entity.content.sources))
     ) {
-      return new ConflictError("article_unavailable")
+      return new ConflictError("article_source_unavailable")
     }
 
     return this.deps.articleRepository.save(entity, props.key)

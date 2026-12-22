@@ -109,9 +109,7 @@ test("記載の版と請求の版は前の版を読んで確かめて保存す�
   }
   const shareholderHumanDecisionRequired = await new RecordShareholderInspection(unitContext, {
     inspectionsRepository: repositoryFake(ShareholderInspectionRepository, inspections),
-    today,
-    decidedByHuman: false,
-  }).execute({ ...refused, key: "key" })
+  }).execute({ ...refused, today, decidedByHuman: false, key: "key" })
   expect(shareholderHumanDecisionRequired).toBeInstanceOf(ForbiddenError)
   expect(shareholderHumanDecisionRequired).toMatchObject({
     code: "shareholder_human_decision_required",
@@ -119,8 +117,6 @@ test("記載の版と請求の版は前の版を読んで確かめて保存す�
   expect(
     await new RecordShareholderInspection(unitContext, {
       inspectionsRepository: repositoryFake(ShareholderInspectionRepository, inspections),
-      today,
-      decidedByHuman: true,
-    }).execute({ ...refused, key: "key" }),
+    }).execute({ ...refused, today, decidedByHuman: true, key: "key" }),
   ).toEqual({ id: received.id, revision: 2 })
 })

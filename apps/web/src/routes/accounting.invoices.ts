@@ -6,7 +6,17 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { InvoiceIntegration } from "@/api/http/accounting/invoice-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readInvoiceJournal } from "@/api/http/accounting/read-invoice-journal"
+import { CalculateInvoiceTax } from "@open-base/core/accounting/invoice/interface/queries/calculate-invoice-tax"
+import { IsTaxProfileVersionCurrent } from "@open-base/core/accounting/tax/interface/queries/is-tax-profile-version-current"
+import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
+import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
+import { IsSubjectContact } from "@open-base/core/external/contact/interface/queries/is-subject-contact"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { ReadCounterpartySubject } from "@open-base/core/external/counterparty/interface/queries/read-counterparty-subject"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { invoiceInputSchema } from "@/api/http/accounting/invoice-input"
 import { RecordInvoice } from "@open-base/core/accounting/invoice/application/record-invoice"
@@ -39,7 +49,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と請求の変更権限を検査し、交付と取消はSystemの本人以外の承認を求め、送る相手の連絡先を指すときは連絡先の機能と参照権限を求めて取引先の主体の有効な連絡先の最新の版かを同じバッチで確かめ、返還の上限と二重の請求をデータベースでも拒否する
+// @authorization permission - 在籍と請求の変更権限を検査し、交付と取消はSystemの本人以外の承認を求め、送る相手の連絡先を指すときは連絡先の機能と参照権限を求めて取引先の主体の有効な連絡先の最新の版かを保存の前に確かめ、返還の上限と二重の請求をデータベースでも拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", invoiceInputSchema),
@@ -50,21 +60,59 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("invoice:write", "invoice:read")
-    const integration = new InvoiceIntegration(c, actor)
+    const type = command.change.type
+    const journal = type === "issued" ? readInvoiceJournal(c) : null
+    if (type === "drafted" || type === "revised" || journal) {
+      requireReadableFeature(c, actor, {
+        key: "tax",
+        message: "tax_reference_forbidden",
+      })
+    }
+    if (type === "drafted" || type === "revised" || type === "issued") {
+      if (command.basis?.type === "order") {
+        requireReadableFeature(c, actor, {
+          key: "order",
+          message: "order_reference_forbidden",
+        })
+      }
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "counterparty_reference_forbidden",
+      })
+      if (command.contact) {
+        requireReadableFeature(c, actor, {
+          key: "contact",
+          message: "contact_reference_forbidden",
+        })
+      }
+      if (command.basis?.type === "contract") {
+        requireReadableFeature(c, actor, {
+          key: "contract",
+          message: "contract_reference_forbidden",
+        })
+      }
+    }
     const context = withRevisionAccess(c, actor)
     const invoiceRepository = new InvoiceRepository(context)
     const recordInvoice = new RecordInvoice(context, {
       invoiceRepository,
-      accountId: integration.accountId,
-      authorize: integration.authorize,
-      draft: integration.draft,
-      order: integration.order,
-      references: integration.references,
-      effects: integration.effects,
+      approval: new VerifyRequestApproval(c),
+      calculateInvoiceTax: new CalculateInvoiceTax(context),
+      readOrderAgreement: new ReadOrderAgreement(context),
+      readCounterpartySubject: new ReadCounterpartySubject(context),
+      isSubjectContact: new IsSubjectContact(context),
+      isPartyActive: new IsPartyActive(context),
+      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
+      isTaxProfileVersionCurrent: new IsTaxProfileVersionCurrent(context),
+      isContractActive: new IsContractActive(context),
     })
     const result = await recordInvoice.execute({
       ...command,
       key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.INVOICE_APPROVAL_PROCEDURE,
+      at: actor.now,
+      journal,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

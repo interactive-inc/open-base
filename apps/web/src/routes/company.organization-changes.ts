@@ -411,11 +411,10 @@ export const POST = companyFactory.createHandlers(
       writeGuard: context.var.companyResourceWriteGuard,
     })
     const applyOrganizationChange = new ApplyOrganizationChange(c, {
-      actor,
       organizationChangeRepository,
       companyRevisionRepository,
     })
-    const result = await applyOrganizationChange.execute(change)
+    const result = await applyOrganizationChange.execute({ ...change, actor })
 
     if (result.kind === "forbidden") {
       throw new CompanyAccessDeniedError()

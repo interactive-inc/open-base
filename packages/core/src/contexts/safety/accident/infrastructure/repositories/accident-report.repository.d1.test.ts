@@ -37,19 +37,19 @@ async function setup() {
   const reports = new AccidentReportRepository(
     withRevisionAccess(createContext(context.db), context),
   )
-  const preparation = { today, checkEmployee: async () => [] }
-  return { db, accidents, reports, preparation }
+  return { db, accidents, reports }
 }
 
 test("災害と、出した報告の日と参照を版で残し、災害で報告を絞れる", async () => {
-  const { accidents, reports, preparation } = await setup()
+  const { accidents, reports } = await setup()
   expect(
     await new RecordAccident(unitContext, {
       accidentsRepository: accidents,
-      ...preparation,
     }).execute({
       ...accidentOf(),
       key: crypto.randomUUID(),
+      today,
+      isEmployeeRegistered: true,
     }),
   ).toEqual({
     id: accidentId,
@@ -74,22 +74,23 @@ test("災害と、出した報告の日と参照を版で残し、災害で報�
   ).toEqual([])
 })
 
-test("同じ冪等キーの再送は同じ版を返し、内容が違えば拒否する", async () => {
-  const { accidents, preparation } = await setup()
+test("同じ冪等キーの再送は、従業員が名簿から消えた後も同じ版を返し、内容が違えば拒否する", async () => {
+  const { accidents } = await setup()
   const key = crypto.randomUUID()
-  await new RecordAccident(unitContext, { accidentsRepository: accidents, ...preparation }).execute(
-    {
-      ...accidentOf(),
-      key,
-    },
-  )
+  await new RecordAccident(unitContext, { accidentsRepository: accidents }).execute({
+    ...accidentOf(),
+    key,
+    today,
+    isEmployeeRegistered: true,
+  })
   expect(
     await new RecordAccident(unitContext, {
       accidentsRepository: accidents,
-      ...preparation,
     }).execute({
       ...accidentOf(),
       key,
+      today,
+      isEmployeeRegistered: false,
     }),
   ).toEqual({
     id: accidentId,
@@ -98,26 +99,40 @@ test("同じ冪等キーの再送は同じ版を返し、内容が違えば拒�
   expect(
     await new RecordAccident(unitContext, {
       accidentsRepository: accidents,
-      ...preparation,
     }).execute({
       ...accidentOf({ place: "Elsewhere" }),
       key,
+      today,
+      isEmployeeRegistered: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
 })
 
-test("報告の記録の後に災害の版が変わっていれば、報告の記録を取り消して競合にする", async () => {
-  const { accidents, reports, preparation } = await setup()
-  await new RecordAccident(unitContext, { accidentsRepository: accidents, ...preparation }).execute(
-    {
-      ...accidentOf(),
-      key: crypto.randomUUID(),
-    },
-  )
+test("読んだ後に災害が取り消されていれば、報告の記録を残さず競合にする", async () => {
+  const { accidents, reports } = await setup()
+  await new RecordAccident(unitContext, { accidentsRepository: accidents }).execute({
+    ...accidentOf(),
+    key: crypto.randomUUID(),
+    today,
+    isEmployeeRegistered: true,
+  })
   const stale = {
     accidentsRepository: repositoryFake(
       AccidentRepository,
-      { requireRevision: (id: string) => accidents.requireRevision(id, 0) },
+      {
+        readStates: async (ids: readonly string[]) => {
+          const read = await accidents.readStates(ids)
+          await new RecordAccident(unitContext, {
+            accidentsRepository: accidents,
+          }).execute({
+            ...accidentOf({ expected_revision: 1, status: "voided", reason: "Entered twice." }),
+            key: crypto.randomUUID(),
+            today,
+            isEmployeeRegistered: true,
+          })
+          return read
+        },
+      },
       accidents,
     ),
     reportsRepository: reports,
@@ -128,17 +143,18 @@ test("報告の記録の後に災害の版が変わっていれば、報告の�
       key: crypto.randomUUID(),
       context: { today },
     }),
-  ).toMatchObject({ constructor: ConflictError, code: "reference_unavailable" })
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })
 
 test("triggerは取り消した災害を指す報告、指す災害の変更、更新と削除を拒否する", async () => {
-  const { db, accidents, reports, preparation } = await setup()
+  const { db, accidents, reports } = await setup()
   await new RecordAccident(createContext(db), {
     accidentsRepository: accidents,
-    ...preparation,
   }).execute({
     ...accidentOf(),
     key: crypto.randomUUID(),
+    today,
+    isEmployeeRegistered: true,
   })
   await new RecordAccidentReport(createContext(db), {
     accidentsRepository: accidents,

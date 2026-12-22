@@ -1,6 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PersonAmbiguousError } from "@open-base/core/external/person/domain/errors"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
@@ -14,17 +13,19 @@ import { type PersonRegistrationOutcome } from "@open-base/core/external/person/
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 
 type Deps = Readonly<{
-  externalEmailGuard: (emails: readonly string[]) => Promise<WriteEffect | null>
   peopleRepository: PersonRepository
   registrationsRepository: PersonRegistrationRepository
-  newId: () => string
 }>
 
-type Request = Readonly<{ registration: PersonRegistration; key: string; digest: string }>
+type Request = Readonly<{
+  registration: PersonRegistration
+  internalEmails: readonly string[]
+  key: string
+  digest: string
+}>
 
 /** 読んでから書くまでに別の要求が書いたときに、読み直す回数。 */
 const ATTEMPTS = 3
-const RETRYABLE = new Set(["catalog_write_conflict", "reference_unavailable"])
 
 type Props = Readonly<{
   name: string
@@ -33,13 +34,15 @@ type Props = Readonly<{
   links: { kind: string; id: string }[]
   reason?: string
   key: string
+  /** `links` のメールアドレスのうち、自社の従業員かアカウントのもの。入口が確かめ、小文字で渡す。 */
+  internalEmails: readonly string[]
 }>
 
 /**
  * 外部リンクで社外の人物を探し、無ければ作る。渡した外部リンクのどれかを最新の版に持つ人物が一人あれば、足りない外部
  * リンクと別名だけを足し、足すものが無ければ版を足さない。二人以上あれば選ばない。氏名や別名の一致では探さない。
  * メールアドレスは種類 `email` の外部リンクとして渡したときだけ照合し、連絡先の記録とは突き合わせない。作るか足すときに
- * 新しく持たせるメールアドレスが社内の人のものなら `person_internal_email` で拒否し、保存と同じバッチでも確かめる。同じ
+ * 新しく持たせるメールアドレスが社内の人のものなら `person_internal_email` で拒否する。同じ
  * 冪等キーの再送は受付に残した同じ結果を返し、依頼の内容が違えば拒否する。
  */
 export class RegisterPerson {
@@ -64,6 +67,7 @@ export class RegisterPerson {
 
     const request = {
       registration,
+      internalEmails: props.internalEmails,
       key: props.key,
       digest: await toSha256Hex(JSON.stringify(registration)),
     }
@@ -79,7 +83,7 @@ export class RegisterPerson {
 
       const result = await this.attemptRegistration(request)
 
-      if (!(result instanceof ApplicationError) || !RETRYABLE.has(result.code)) {
+      if (!(result instanceof ApplicationError) || result.code !== "catalog_write_conflict") {
         return result
       }
 
@@ -101,7 +105,7 @@ export class RegisterPerson {
     }
 
     const existing = matches[0]
-    const id = existing?.id ?? this.deps.newId()
+    const id = existing?.id ?? this.c.var.uuid()
     const replay = (await this.deps.peopleRepository.load(id, request.key)).replay
 
     if (replay) {
@@ -126,9 +130,7 @@ export class RegisterPerson {
 
     await this.deps.peopleRepository.disclose([{ id, revision }])
 
-    return this.deps.registrationsRepository.save(receiptOf(request, id, revision, "unchanged"), [
-      this.deps.peopleRepository.requireLatestRevision(id, revision),
-    ])
+    return this.deps.registrationsRepository.save(receiptOf(request, id, revision, "unchanged"))
   }
 
   private async save(
@@ -137,9 +139,9 @@ export class RegisterPerson {
     previous: PersonChangeValue | null,
     outcome: PersonRegistrationOutcome,
   ) {
-    const emails = candidate.claimedEmails(previous)
-    const guard = emails.length > 0 ? await this.deps.externalEmailGuard(emails) : undefined
-    const person = candidate.refuseInternalEmail(guard === null)
+    const person = candidate.refuseInternalEmail(
+      candidate.claimedEmails(previous).some((email) => request.internalEmails.includes(email)),
+    )
 
     if (person instanceof ApplicationError) {
       return person
@@ -149,13 +151,7 @@ export class RegisterPerson {
     const expected_revision = person.baseRevision
     const receipt = receiptOf(request, id, expected_revision + 1, outcome)
 
-    const saved = await this.deps.peopleRepository.save(person, request.key, guard ? [guard] : [], [
-      this.deps.registrationsRepository.prepareSave(receipt),
-    ])
-
-    if (saved instanceof ApplicationError && saved.code === "reference_unavailable") {
-      return new ConflictError("person_internal_email", undefined, { cause: saved })
-    }
+    const saved = await this.deps.peopleRepository.save(person, request.key, receipt)
 
     if (saved instanceof ApplicationError && saved.code === "idempotency_key_reused") {
       return (

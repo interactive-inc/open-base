@@ -1,9 +1,5 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 import { expect, test } from "vitest"
 import { DeleteOrganizationDepartment } from "@open-base/core/external/organization/application/delete-organization-department"
@@ -11,16 +7,15 @@ import { DeleteOrganizationDepartment } from "@open-base/core/external/organizat
 const id = crypto.randomUUID()
 const organizationId = crypto.randomUUID()
 const command = { id, expected_revision: 1 }
-const unreferenced = fakeWriteEffect({ name: "unreferenced" })
-const preparation = { unreferenced: () => [unreferenced] }
 
 type Result = { id: string; deleted_revisions: number } | NotFoundError | ConflictError
 
-function fake(result: Result = { id, deleted_revisions: 1 }) {
+function fake(result: Result = { id, deleted_revisions: 1 }, known = true) {
   const calls: unknown[] = []
   const departments = {
-    delete: async (command: unknown, organization: string, references: readonly object[]) => {
-      calls.push({ command, organization, references })
+    exists: async () => known,
+    delete: async (command: unknown, organization: string) => {
+      calls.push({ command, organization })
       return result
     },
   }
@@ -31,25 +26,24 @@ function fake(result: Result = { id, deleted_revisions: 1 }) {
     calls,
   }
 }
-test("組織の部署だけを、所属と連絡先の参照の確かめと同じバッチで消す", async () => {
+test("参照が無い組織の部署だけを消す", async () => {
   const { context, calls } = fake()
   expect(
-    await new DeleteOrganizationDepartment(unitContext, { ...context, ...preparation }).execute({
+    await new DeleteOrganizationDepartment(unitContext, context).execute({
       ...command,
       organizationId,
+      isReferenced: false,
     }),
   ).toEqual({ id, deleted_revisions: 1 })
-  expect(calls).toEqual([{ command, organization: organizationId, references: [unreferenced] }])
+  expect(calls).toEqual([{ command, organization: organizationId }])
 })
 
 test("別の組織の部署は無い部署、親や統合先や他の業務の参照が残る部署は参照として返す", async () => {
   const run = (result: Result) =>
-    new DeleteOrganizationDepartment(unitContext, {
-      ...fake(result).context,
-      ...preparation,
-    }).execute({
+    new DeleteOrganizationDepartment(unitContext, fake(result).context).execute({
       ...command,
       organizationId,
+      isReferenced: false,
     })
   const departmentNotFound = await run(new NotFoundError("catalog_record_unavailable"))
   expect(departmentNotFound).toBeInstanceOf(NotFoundError)
@@ -60,7 +54,19 @@ test("別の組織の部署は無い部署、親や統合先や他の業務の�
   const departmentReferenced = await run(new ConflictError("catalog_record_referenced"))
   expect(departmentReferenced).toBeInstanceOf(ConflictError)
   expect(departmentReferenced).toMatchObject({ code: "department_referenced" })
-  const departmentReferenced2 = await run(new ConflictError("reference_unavailable"))
+  const used = fake()
+  const departmentReferenced2 = await new DeleteOrganizationDepartment(
+    unitContext,
+    used.context,
+  ).execute({ ...command, organizationId, isReferenced: true })
+  expect(used.calls).toEqual([])
   expect(departmentReferenced2).toBeInstanceOf(ConflictError)
   expect(departmentReferenced2).toMatchObject({ code: "department_referenced" })
+  // 別の組織の部署は、参照が残っていても無い部署として返す。
+  const elsewhere = await new DeleteOrganizationDepartment(
+    unitContext,
+    fake(undefined, false).context,
+  ).execute({ ...command, organizationId, isReferenced: true })
+  expect(elsewhere).toBeInstanceOf(NotFoundError)
+  expect(elsewhere).toMatchObject({ code: "department_not_found" })
 })

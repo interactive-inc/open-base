@@ -1,5 +1,9 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
+import {
+  IncidentNotificationAdapter,
+  type IncidentReminder,
+} from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
@@ -135,13 +139,28 @@ export class IncidentRepository {
    * 担当者に期限を知らせる通知の文を、読んだ事故の版が最新のままであることを確かめる文と、知らせたことの監査と
    * 同じバッチで実行する。読んだ後に事故の版が増えていれば何もせず競合を返す。
    */
-  async remind(id: string, revision: number, effects: readonly D1PreparedStatement[]) {
+  async remind(reminder: IncidentReminder) {
+    const notification = new IncidentNotificationAdapter(this.c).publication(
+      reminder,
+      this.c.var.revisions.access.now,
+    )
+
+    if (notification instanceof Error) {
+      return new UnavailableError("incident_notification_unavailable", undefined, {
+        cause: notification,
+      })
+    }
+
     try {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
-        this.requireRevision(id, revision),
-        ...effects,
-        ...this.c.var.revisions.access.audit("incident_reminder", id, revision),
+        this.requireRevision(reminder.incidentId, reminder.revision),
+        ...notification,
+        ...this.c.var.revisions.access.audit(
+          "incident_reminder",
+          reminder.incidentId,
+          reminder.revision,
+        ),
       ])
 
       return null
@@ -154,7 +173,7 @@ export class IncidentRepository {
     }
   }
 
-  save(incident: IncidentEntity, key: string, references: readonly D1PreparedStatement[] = []) {
+  save(incident: IncidentEntity, key: string) {
     const command = {
       id: incident.id,
       expected_revision: incident.baseRevision,
@@ -171,6 +190,6 @@ export class IncidentRepository {
       reason: incident.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

@@ -6,7 +6,13 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ExpenseIntegration } from "@/api/http/accounting/expense-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { parseExpenseTaxPeriodStart } from "@/api/http/accounting/parse-expense-tax-period-start"
+import { readExpenseJournal } from "@/api/http/accounting/read-expense-journal"
+import { CalculateExpenseTax } from "@open-base/core/accounting/expense/interface/queries/calculate-expense-tax"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { expenseInputSchema } from "@/api/http/accounting/expense-input"
 import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
@@ -38,11 +44,12 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("expense:read")
-    const integration = new ExpenseIntegration(c, actor)
+    const reads =
+      actor.permissionKeys.has("expense:settle") || actor.permissionKeys.has("expense:audit")
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const expenseRepository = new ExpenseRepository(context)
-    const data = await expenseRepository.list(query, integration.owner)
+    const data = await expenseRepository.list(query, reads ? null : actor.accountId)
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -65,23 +72,41 @@ export const POST = factory.createHandlers(
       settling ? "expense:settle" : "expense:write",
       "expense:read",
     )
-    const integration = new ExpenseIntegration(c, actor)
+    const type = command.change.type
+    const drafting = type === "drafted" || type === "revised"
+    const journal = type === "approved" || type === "reimbursed" ? readExpenseJournal(c) : null
+    if (drafting || (type === "approved" && journal)) {
+      requireReadableFeature(c, actor, {
+        key: "tax",
+        message: "tax_reference_forbidden",
+      })
+    }
+    if (drafting && command.payee.counterparty) {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "counterparty_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const expenseRepository = new ExpenseRepository(context)
     const recordExpense = new RecordExpense(context, {
       expenseRepository,
-      accountId: integration.accountId,
-      employeeId: integration.employeeId,
-      today: integration.today,
-      settles: integration.settles,
-      authorize: integration.authorize,
-      draft: integration.draft,
-      references: integration.references,
-      effects: integration.effects,
+      approval: new VerifyRequestApproval(c),
+      calculateExpenseTax: new CalculateExpenseTax(context),
+      isPartyActive: new IsPartyActive(context),
+      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
     const result = await recordExpense.execute({
       ...command,
       key: key.data,
+      accountId: actor.accountId,
+      employeeId: actor.employeeId,
+      today: c.var.businessDateOf(actor.now.toISOString()),
+      settles: actor.permissionKeys.has("expense:settle"),
+      procedure: c.env.EXPENSE_APPROVAL_PROCEDURE,
+      at: actor.now,
+      taxPeriodStart: parseExpenseTaxPeriodStart(c.env.EXPENSE_TAX_PERIOD_START),
+      journal,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

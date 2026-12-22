@@ -1,13 +1,11 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
-import type { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
+import type { OpenAuthorizedSourceFreezes } from "@open-base/core/system/record/interface/operations/open-authorized-source-freezes"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
 
-type Deps = Readonly<{
-  recordSourceFreezeRepository: RecordSourceFreezeRepository
-  authorization: Parameters<RecordSourceFreezeRepository["withAuthorization"]>[0]
-}>
+type Deps = Readonly<{ freezes: OpenAuthorizedSourceFreezes }>
+
 type Result = Readonly<{ kind: "created" | "replayed"; freeze: RecordSourceFreezeEntity }> | Error
 
 type Props = Readonly<{
@@ -36,10 +34,7 @@ export class CreateRecordSourceFreeze {
       return command
     }
 
-    const existing = await this.deps.recordSourceFreezeRepository.find(
-      this.deps.authorization,
-      command.id,
-    )
+    const existing = await this.deps.freezes.find(command.id)
 
     if (existing instanceof Error) {
       return existing
@@ -69,11 +64,7 @@ export class CreateRecordSourceFreeze {
       return audit
     }
 
-    const result = await this.deps.recordSourceFreezeRepository.write(
-      this.deps.authorization,
-      freeze,
-      audit,
-    )
+    const result = await this.deps.freezes.write(freeze, audit, null)
 
     if (result === "written") {
       return { kind: "created", freeze }
@@ -83,10 +74,7 @@ export class CreateRecordSourceFreeze {
       return result
     }
 
-    const raced = await this.deps.recordSourceFreezeRepository.find(
-      this.deps.authorization,
-      command.id,
-    )
+    const raced = await this.deps.freezes.find(command.id)
 
     if (raced instanceof Error) {
       return raced

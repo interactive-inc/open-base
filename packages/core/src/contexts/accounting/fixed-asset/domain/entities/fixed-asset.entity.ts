@@ -84,7 +84,7 @@ export type FixedAssetContext = Readonly<{
   approval: ApprovedSubmission | null
   /** 承認の要る取得価額の基準。 */
   thresholdYen: number
-  /** 最後に記録した償却。訂正と除却の版で合成側が読む。 */
+  /** 最後に記録した償却。訂正と除却の版でユースケースが読む。 */
   last: DepreciationState | null
   /** 除却する事業年度に、特例で一度に損金にした取得価額の合計。 */
   smeUsedYen: number
@@ -366,7 +366,7 @@ export class FixedAssetEntity {
 
   /**
    * 承認が要るか。登録は取得価額が基準以上、訂正は償却の計算が依る項目を変え、前か後の取得価額が基準以上の
-   * とき、除却と売却はいつも要る。基準は合成側が設定から渡し、未設定は0円（すべて承認）とする。
+   * とき、除却と売却はいつも要る。基準は入口が設定から渡し、未設定は0円（すべて承認）とする。
    */
   private static requiresApproval(
     type: FixedAssetChangeValue["change"]["type"],

@@ -13,7 +13,7 @@ import type {
 import type {
   SystemAttestationView,
   SystemDecisionTaskView,
-} from "@open-base/core/system/workflow/interface/ports/task-views"
+} from "@open-base/core/system/workflow/domain/values/workflow/system-task-view.value"
 
 type SystemProposalList = Readonly<{
   proposals: ReadonlyArray<SystemProposalView>

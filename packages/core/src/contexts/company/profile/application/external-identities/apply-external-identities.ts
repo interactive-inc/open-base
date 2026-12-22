@@ -1,10 +1,11 @@
 import type { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   ExternalIdentityImportEntity,
   type ExternalIdentityImportInput,
 } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
-import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/ports/machine-actor"
+import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 
 type Failure =
   | Readonly<{
@@ -36,8 +37,6 @@ type ExternalIdentityImportResult =
 
 type Deps = Readonly<{
   externalIdentityImportRepository: ExternalIdentityImportRepository
-  actor: SystemMachineOperationActor
-  now: () => Date
 }>
 
 type Props = Readonly<{
@@ -45,6 +44,8 @@ type Props = Readonly<{
   expectedRevision: number
   reason: string
   identities: ExternalIdentityImportInput["identities"]
+  actor: SystemMachineOperationActor
+  now: Date
 }>
 
 /** 機械主体が外部identityの版付き変更を会社の正本へ取り込む。 */
@@ -57,16 +58,12 @@ export class ApplyExternalIdentities {
   }
 
   async execute(props: Props): Promise<ExternalIdentityImportResult> {
-    const command = ExternalIdentityImportEntity.create(props)
+    const command = ExternalIdentityImportEntity.create(omitKeys(props, ["actor", "now"]))
 
     if (command instanceof Error) {
       return { kind: "invalid", reason: "input" }
     }
 
-    return this.deps.externalIdentityImportRepository.apply(
-      command,
-      this.deps.actor,
-      this.deps.now(),
-    )
+    return this.deps.externalIdentityImportRepository.apply(command, props.actor, props.now)
   }
 }

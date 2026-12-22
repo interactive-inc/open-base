@@ -3,11 +3,10 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { auditAppFailure } from "@/lib/collection/http/audit-app-failure"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { HTTPException } from "hono/http-exception"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { collectionAuthorization } from "@/lib/collection/http/collection-authorization"
-import { notifyException } from "@/lib/collection/notify-exception"
+import { AuditNoticeAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-notice.adapter"
 import { historyFields } from "@open-base/core/app/collection/lib/history-fields"
 import { RecordHistoryExceptionAction } from "@open-base/core/app/collection/application/record-history-exception-action"
 import { HistoryExceptionRepository } from "@open-base/core/app/collection/infrastructure/repositories/history-exception.repository"
@@ -30,16 +29,13 @@ export const POST = factory.createHandlers(
     const historyExceptionRepository = new HistoryExceptionRepository(c)
     const recordHistoryExceptionAction = new RecordHistoryExceptionAction(c, {
       historyExceptionRepository,
-      notify: async (message) => {
-        try {
-          await notifyException(c.env, message)
-        } catch {
-          throw new HTTPException(503)
-        }
-      },
-      access,
+      auditNoticeAdapter: new AuditNoticeAdapter(c),
     })
-    const result = await recordHistoryExceptionAction.execute(command)
+    const result = await recordHistoryExceptionAction.execute({
+      ...command,
+      access,
+      noticeService: c.env.APP_AUDIT_NOTIFY,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

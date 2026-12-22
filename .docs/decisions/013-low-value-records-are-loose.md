@@ -2,7 +2,7 @@
 
 状態は採用。[[decisions/012-work-records-are-correctable|工程と作業報告を消せるようにする判断]]を、危険度が低の記録全体へ広げる。[[features/system/risk-levels|危険度]]の低の統制から、変更理由の必須と、追記だけで削除を拒否する保存を外す。
 
-監査への記録と、消せる人の範囲は、後に[[decisions/015-work-records-leave-no-log|業務の記録のログの判断]]で改めた。
+監査への記録と、消せる人の範囲は、後に[[decisions/015-work-records-leave-no-log|業務の記録のログの判断]]で改めた。参照の検査を削除と同じバッチに並べる規則は、[[decisions/016-check-with-if-before-save|保存の前の確認の判断]]で、削除の前に読んで断る形に改めた。
 
 ## 状況
 

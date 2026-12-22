@@ -147,11 +147,11 @@ export const POST = companyFactory.createHandlers(
       var: context.var,
     })
     const applyResponsibilityResourceAdoption = new ApplyResponsibilityResourceAdoption(c, {
-      actor,
       responsibilityResourceAdoptionRepository,
-      now,
     })
     const applied = await applyResponsibilityResourceAdoption.execute({
+      actor,
+      now,
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })

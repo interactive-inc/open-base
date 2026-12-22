@@ -1,4 +1,4 @@
-import { ApplicationError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
@@ -23,7 +23,16 @@ function saver(c: Awaited<ReturnType<typeof setupInventory>>, ledger: ReturnType
     if (entity instanceof ApplicationError) {
       throw entity
     }
-    expect(await c.inventoryMovementRepository.save(entity, key(), [])).toEqual({
+    const pairs = entity.entries.map((entry) => ({
+      item_id: entry.item_id,
+      location_id: entry.location_id,
+    }))
+    const recorded = await c.inventoryEntryAdapter.readEntries({ pairs })
+    // 確かめた後に増減が足されていれば、保存しない。
+    expect(
+      await c.inventoryMovementRepository.save(entity, key(), recorded.length + 1),
+    ).toBeInstanceOf(ConflictError)
+    expect(await c.inventoryMovementRepository.save(entity, key(), recorded.length)).toEqual({
       id: movement.id,
       revision: 1,
     })
@@ -41,14 +50,14 @@ test("増減を範囲で読み、ある日の在庫を返し、公開の読み�
     if (entity instanceof ApplicationError) {
       throw entity
     }
-    await c.inventoryItemRepository.save(entity, key(), [])
+    await c.inventoryItemRepository.save(entity, key(), 0)
   }
   for (const value of [main, shop]) {
     const entity = InventoryLocationEntity.change(null, value, { entries: [] })
     if (entity instanceof ApplicationError) {
       throw entity
     }
-    await c.inventoryLocationRepository.save(entity, key(), [])
+    await c.inventoryLocationRepository.save(entity, key(), 0)
   }
   const save = saver(c, ledgerOf({ items: [item, other], locations: [main, shop] }))
   await save(

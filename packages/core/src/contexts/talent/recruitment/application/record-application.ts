@@ -3,26 +3,19 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  UnavailableError,
 } from "@open-base/core/lib/errors"
 import type { ApplicationRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/application.repository"
 import type { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { ApplicationEntity } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
 
 type Deps = Readonly<{
   applicationsRepository: ApplicationRepository
   postingsRepository: PostingRepository
-  accountId: string
-  employeeId: string
-  authorize: (
-    number: number,
-    author: string,
-    submittedAt: string,
-  ) => Promise<{ approval: ApprovedSubmission; guard: WriteEffect }>
-  employeeExists: (employeeId: string) => Promise<boolean>
+  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -103,12 +96,17 @@ type Props = Readonly<{
     | { type: "cancelled" }
   reason: string
   key: string
+  accountId: string
+  employeeId: string
+  procedure: string | undefined
+  /** 引き渡す従業員が従業員台帳にいるか。引き渡しのほかの操作では使わない。 */
+  isHandoverEmployeeKnown: boolean
+  at: Date
 }>
 
 /**
  * 候補者と応募の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
- * 求人の最新の版で選考に関わる人であることを確かめ、その版が変わっていないことを保存と同じ
- * バッチで照合する。内定はSystemの承認を、引き渡しは従業員台帳の従業員を確かめる。
+ * 求人の最新の版で選考に関わる人に限り、保存と同じバッチでも確かめ直す。内定はSystemの承認を、引き渡しは従業員台帳の従業員を確かめる。
  */
 export class RecordApplication {
   constructor(
@@ -119,13 +117,22 @@ export class RecordApplication {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, [
+      "key",
+      "accountId",
+      "employeeId",
+      "procedure",
+      "isHandoverEmployeeKnown",
+      "at",
+    ])
+
     const loaded = await this.deps.applicationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
 
     if (replay) {
-      return sameJson(ApplicationEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(ApplicationEntity.commandOf(replay.snapshot), change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -143,18 +150,37 @@ export class RecordApplication {
       return new NotFoundError("recruitment_posting_not_found")
     }
 
-    if (!posting.latest.snapshot.selectors.includes(this.deps.employeeId)) {
+    if (!posting.latest.snapshot.selectors.includes(props.employeeId)) {
       return new ForbiddenError("recruitment_selector_required")
     }
 
     const authorization =
       props.change.type === "offered" && latest?.proposed_by && recordedAt
-        ? await this.deps.authorize(props.change.application_number, latest.proposed_by, recordedAt)
+        ? await this.deps.approval.execute({
+            number: props.change.application_number,
+            author: latest.proposed_by,
+            submittedAt: recordedAt,
+            accountId: props.accountId,
+            procedure: props.procedure,
+            at: props.at,
+          })
         : null
 
-    const application = ApplicationEntity.change(latest, omitKeys(props, ["key"]), {
-      accountId: this.deps.accountId,
-      employeeId: this.deps.employeeId,
+    if (authorization instanceof UnavailableError) {
+      return new UnavailableError("recruitment_approval_unavailable", undefined, {
+        cause: authorization,
+      })
+    }
+
+    if (authorization instanceof ApplicationError) {
+      return new ConflictError("recruitment_offer_approval_invalid", undefined, {
+        cause: authorization,
+      })
+    }
+
+    const application = ApplicationEntity.change(latest, change, {
+      accountId: props.accountId,
+      employeeId: props.employeeId,
       posting: posting.latest,
       shown: posting.shown,
       approval: authorization?.approval ?? null,
@@ -164,19 +190,16 @@ export class RecordApplication {
       return application
     }
 
-    const handover = application.handover
-
-    if (
-      props.change.type === "handed_over" &&
-      handover &&
-      !(await this.deps.employeeExists(handover.employee_id))
-    ) {
+    if (props.change.type === "handed_over" && !props.isHandoverEmployeeKnown) {
       return new ConflictError("recruitment_handover_employee_not_found")
     }
 
-    return this.deps.applicationsRepository.save(application, props.key, [
-      ...(authorization ? [authorization.guard] : []),
-      this.deps.postingsRepository.requireLatest(props.posting_id, posting.latest.revision),
-    ])
+    const result = await this.deps.applicationsRepository.save(application, props.key)
+
+    if (result instanceof ApplicationError && result.code === "reference_unavailable") {
+      return new ConflictError("recruitment_selector_changed", undefined, { cause: result })
+    }
+
+    return result
   }
 }

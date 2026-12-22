@@ -14,19 +14,19 @@ test("別organizationへのプロフィール変更を保存前に拒否する",
   )
   const write = vi.spyOn(OrganizationProfileChangeRepository.prototype, "change")
   const update = new UpdateOrganizationProfile(unitContext, {
-    actor: CompanyActorValue.restore({
-      accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
-      employeeId: null,
-      organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
-      capabilities: ["company:admin"],
-    }),
     organizationProfileChangeRepository,
-    now: new Date("2026-09-07T03:00:00.000Z"),
-    timeZone: "Asia/Tokyo",
   })
   try {
     expect(
       await update.execute({
+        actor: CompanyActorValue.restore({
+          accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
+          employeeId: null,
+          organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
+          capabilities: ["company:admin"],
+        }),
+        now: new Date("2026-09-07T03:00:00.000Z"),
+        businessTimeZone: "Asia/Tokyo",
         commandId: "profile:scope",
         name: "Company",
         representativeName: "Representative",

@@ -11,7 +11,7 @@ import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operatio
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
+import type { AttachmentProof } from "@open-base/core/system/attachment/domain/values/attachments/attachment-proof.value"
 import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 

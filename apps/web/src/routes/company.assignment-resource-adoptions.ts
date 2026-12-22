@@ -138,11 +138,11 @@ export const POST = companyFactory.createHandlers(
       var: context.var,
     })
     const applyAssignmentResourceAdoption = new ApplyAssignmentResourceAdoption(c, {
-      actor,
       assignmentResourceAdoptionRepository,
-      now: context.var.companyClock?.() ?? new Date(),
     })
     const applied = await applyAssignmentResourceAdoption.execute({
+      actor,
+      now: context.var.companyClock?.() ?? new Date(),
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })

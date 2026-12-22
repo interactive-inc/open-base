@@ -8,7 +8,6 @@ import { definitionInput, definitionQuery } from "@/api/http/work/routine-input"
 import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { RecordRoutineDefinition } from "@open-base/core/work/routine/application/record-routine-definition"
 
 // @authorization permission - 業務実行台帳の参照権限を要求する
@@ -36,11 +35,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const access = c.var.routineAccess
     const input = c.req.valid("json")
-    const authority = new CompanyAuthoritySnapshotGuard(c)
     const employees = new OpenCompanyEmployeeDirectory(c)
     const workExecutionRepository = new WorkExecutionRepository(c)
     const recordRoutineDefinition = new RecordRoutineDefinition(c, {
-      authority,
       employees,
       workExecutionRepository,
     })

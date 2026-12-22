@@ -6,7 +6,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { FixedAssetIntegration } from "@/api/http/accounting/fixed-asset-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { readFixedAssetJournal } from "@/api/http/accounting/read-fixed-asset-journal"
+import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { fixedAssetRunInputSchema } from "@/api/http/accounting/fixed-asset-run-input"
 import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
@@ -47,17 +49,23 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("fixed_asset:depreciate", "fixed_asset:read")
-    const integration = new FixedAssetIntegration(c, actor)
+    requireReadableFeature(c, actor, {
+      key: "journal",
+      message: "journal_reference_forbidden",
+    })
     const context = withRevisionAccess(c, actor)
     const fixedAssetRunRepository = new FixedAssetRunRepository(context)
     const fixedAssetRepository = new FixedAssetRepository(context)
     const recordFixedAssetRun = new RecordFixedAssetRun(context, {
       fixedAssetRunRepository,
       fixedAssetRepository,
-      openPeriod: integration.openPeriod,
-      journal: integration.journal(),
+      readJournalDateClosure: new ReadJournalDateClosure(context),
     })
-    const result = await recordFixedAssetRun.execute({ ...command, key: key.data })
+    const result = await recordFixedAssetRun.execute({
+      ...command,
+      key: key.data,
+      journal: readFixedAssetJournal(c),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

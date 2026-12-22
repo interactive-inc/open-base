@@ -6,7 +6,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { AffiliationReferences } from "@/api/http/external/affiliation-references"
+import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
+import { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
 import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import { RecordAffiliation } from "@open-base/core/external/affiliation/application/record-affiliation"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
@@ -66,12 +68,13 @@ export const POST = factory.createHandlers(
       "person:read",
       "organization:read",
     )
-    const references = new AffiliationReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const affiliationsRepository = new AffiliationRepository(context)
     const recordAffiliation = new RecordAffiliation(context, {
       affiliationsRepository,
-      ...references.parties,
+      isKnownPerson: new IsKnownPerson(context),
+      isKnownOrganization: new IsKnownOrganization(context),
+      readDepartmentPeriods: new ReadDepartmentPeriods(context),
     })
     const result = await recordAffiliation.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {

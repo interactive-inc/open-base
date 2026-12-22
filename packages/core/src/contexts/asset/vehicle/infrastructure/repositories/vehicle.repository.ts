@@ -3,7 +3,6 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { vehicleRevisions as vehicles } from "@open-base/core/database/schema/asset/vehicle/vehicles"
 import type { VehicleEntity } from "@open-base/core/asset/vehicle/domain/entities/vehicle.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -82,32 +81,22 @@ export class VehicleRepository {
     return row ? { vehicle: parse(row), revision: row.revision } : null
   }
 
-  /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
-  requireRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(${vehicles.revision}) FROM ${vehicles}
-        WHERE ${vehicles.recordId} = ${id}) = ${revision}`,
-    )
+  /** 最新の版の番号。記録が無ければ null。 */
+  async latestRevision(id: string): Promise<number | null> {
+    const rows = await this.list({ id, history: false, offset: 0, limit: 1 })
+
+    return rows[0]?.revision ?? null
   }
 
-  save(vehicle: VehicleEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(vehicle: VehicleEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: VehicleRepository.revisionOf(vehicle),
       key,
-      references,
     })
   }
 
-  /**
-   * 車両を全ての版ごと消す。運転の記録など他の業務からの参照は `references` で、
-   * 削除と同じバッチで確かめる。
-   */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
-    return this.c.var.revisions.delete(storage, {
-      id: command.id,
-      expected_revision: command.expected_revision,
-      references,
-    })
+  /** 車両を全ての版ごと消す。 */
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, command)
   }
 }

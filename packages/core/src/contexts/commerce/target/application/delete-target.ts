@@ -1,12 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import type { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
   targetRepository: TargetRepository
-  targetSnapshotRepository: TargetSnapshotRepository
 }>
 
 type Props = Readonly<{
@@ -35,9 +33,7 @@ export class DeleteTarget {
       expected_revision: props.expected_revision,
     })
 
-    const result = await this.deps.targetRepository.delete(command, props.employeeId, [
-      this.deps.targetSnapshotRepository.prepareDeleteForTarget(command.id),
-    ])
+    const result = await this.deps.targetRepository.delete(command, props.employeeId)
 
     if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("target_unavailable", undefined, { cause: result })

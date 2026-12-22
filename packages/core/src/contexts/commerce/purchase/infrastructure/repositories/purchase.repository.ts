@@ -103,11 +103,10 @@ export class PurchaseRepository {
     }
   }
 
-  save(purchase: PurchaseEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(purchase: PurchaseEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: PurchaseRepository.revisionOf(purchase),
       key,
-      references,
     })
   }
 }

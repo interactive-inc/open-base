@@ -1,21 +1,18 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
   affiliationsRepository: AffiliationRepository
-}> &
-  AffiliationDeletionReferences<WriteEffect>
-
-/** 合成側が他の業務の公開操作から用意する。 */
-export type AffiliationDeletionReferences<Effect extends object> = Readonly<{
-  /** 連絡先のどの版もこの所属を持ち主にしていないことを確かめる文。 */
-  unreferenced: (affiliationId: string) => readonly Effect[]
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  /** 連絡先のどれかの版が、この所属を指しているか。上の業務のことなので、入口が確かめて渡す。 */
+  isReferenced: boolean
+}>
 
 /**
  * 所属を全ての版ごと消す。所属は危険度の低い記録なので、終わった所属も取り消した所属も消せる。役割、メモ、連絡先が指す
@@ -31,12 +28,16 @@ export class DeleteAffiliation {
   }
 
   async execute(props: Props) {
-    const command = new RevisionToDelete(props)
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
 
-    const result = await this.deps.affiliationsRepository.delete(
-      command,
-      this.deps.unreferenced(command.id),
-    )
+    if (props.isReferenced) {
+      return new ConflictError("affiliation_referenced")
+    }
+
+    const result = await this.deps.affiliationsRepository.delete(command)
 
     if (!(result instanceof ApplicationError)) {
       return result

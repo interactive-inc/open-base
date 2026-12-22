@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { FacilityGuards } from "@/api/http/asset/facility-guards"
+import { IsFacilityReferencedByBookings } from "@open-base/core/asset/booking/interface/queries/is-facility-referenced-by-bookings"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -14,7 +14,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と備品台帳の変更権限を検査し、備品か施設を読んだ最新の版で全ての版ごと消す。予約のどれかの版が施設を指していれば断り、版と参照を削除と同じバッチで照合する
+// @authorization permission - 在籍と備品台帳の変更権限を検査し、備品か施設を読んだ最新の版で全ての版ごと消す。予約のどれかの版が施設を指していれば断る
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -22,16 +22,18 @@ export const DELETE = factory.createHandlers(
   async (c) => {
     const actor = await c.var.requireEmployedActor("equipment:write", "equipment:read")
 
-    const facilities = new FacilityGuards(c, actor.now)
     const context = withRevisionAccess(c, actor)
     const { equipment: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
     const assetRepository = new AssetRepository(context)
     const deleteAsset = new DeleteAsset(context, {
       assetRepository,
-      unreferenced: facilities.unreferenced,
     })
-    const result = await deleteAsset.execute({ id, expected_revision })
+    const result = await deleteAsset.execute({
+      id,
+      expected_revision,
+      isReferenced: await new IsFacilityReferencedByBookings(context).execute({ facilityId: id }),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

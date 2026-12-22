@@ -1,4 +1,3 @@
-import { type ObjectiveReference } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
@@ -9,9 +8,6 @@ import {
   type ObjectiveSnapshot,
 } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/latest-objective-sql"
-import { objectiveManagerSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-manager-sql"
-import { referencedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/referenced-objective-sql"
 import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -127,33 +123,15 @@ export class ObjectiveRepository {
     return (result?.results ?? []).map((row) => ({ revision: row.revision, snapshot: parse(row) }))
   }
 
-  /** 参照する目標の版があり、最新の版が有効で、読む人が閲覧の範囲に入ることを、保存と同じバッチで確かめる文。 */
-  requireVisible(reference: ObjectiveReference, viewer: ObjectiveViewer) {
-    return batchGuard(this.c.env.DB, referencedObjectiveSql(reference, viewer))
-  }
-
-  /** 目標の最新の版が有効で、記録する人が登録した人か今の責任者であることを、保存と同じバッチで確かめる文。 */
-  requireManageable(objectiveId: string, employeeId: string) {
-    return batchGuard(
-      this.c.env.DB,
-      latestObjectiveSql(
-        sql`${objectiveId}`,
-        sql`json_extract(scope.snapshot_json, '$.status') = 'active' AND ${objectiveManagerSql(employeeId)}`,
-      ),
-    )
-  }
-
-  /** たどった上位の目標の最新の版が、保存するまで変わらないことを確かめる文。同時の付け替えによる循環を防ぐ。 */
-  requireUnchanged(chain: ReadonlyArray<{ id: string; revision: number }>) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(chain)}) item
-        WHERE (SELECT max(revision) FROM ${objectives} WHERE record_id = json_extract(item.value, '$.id'))
-          IS NOT json_extract(item.value, '$.revision'))`,
-    )
-  }
-
-  save(objective: ObjectiveEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /**
+   * 版を一つ足す。`ancestors` は確かめた上位の目標と、たどったときの最新の版。二人が同時に付け替えると循環しうるので、
+   * 保存までにどれかの版が変わっていれば同じバッチで取り消す。閲覧の範囲と状態も版で決まるので、これで守られる。
+   */
+  save(
+    objective: ObjectiveEntity,
+    key: string,
+    ancestors: ReadonlyArray<{ id: string; revision: number }>,
+  ) {
     const command = {
       id: objective.id,
       expected_revision: objective.baseRevision,
@@ -175,24 +153,26 @@ export class ObjectiveRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
+      references: [
+        batchGuard(
+          this.c.env.DB,
+          sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(ancestors)}) item
+            WHERE (SELECT max(revision) FROM ${objectives} WHERE record_id = json_extract(item.value, '$.id'))
+              IS NOT json_extract(item.value, '$.revision'))`,
+        ),
+      ],
     })
   }
 
   /**
    * 目標を全ての版ごと消す。閲覧の範囲に入る人なら消せる。最新の版で
-   * 上位に置く目標、指標、実績値が残る目標は trigger が拒否する。他の業務からの参照は `references` で確かめる。
+   * 上位に置く目標、指標、実績値が残る目標は trigger が拒否する。
    */
-  delete(
-    command: RevisionToDelete,
-    viewer: ObjectiveViewer,
-    references: readonly D1PreparedStatement[],
-  ) {
+  delete(command: RevisionToDelete, viewer: ObjectiveViewer) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
       owner: visibleObjectiveSql(sql`${objectives.recordId}`, viewer),
-      references,
     })
   }
 }

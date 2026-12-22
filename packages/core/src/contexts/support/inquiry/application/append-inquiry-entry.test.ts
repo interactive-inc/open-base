@@ -9,7 +9,7 @@ import {
 } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { expect, test } from "vitest"
 import { AppendInquiryEntry } from "@open-base/core/support/inquiry/application/append-inquiry-entry"
-import { guardOf, stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
+import { stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
 import type { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-entry.entity"
 import { entryOf, inquiryOf } from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
@@ -33,12 +33,11 @@ function fake(
     alreadyCorrected?: boolean
   } = {},
 ) {
-  const saved: Array<{ entry: InquiryEntryEntity; references: readonly object[] }> = []
+  const saved: Array<{ entry: InquiryEntryEntity; inquiryRevision: number }> = []
   const target = state.inquiry === undefined ? inquiry : state.inquiry
   const context = {
     inquiriesRepository: repositoryFake(InquiryRepository, {
       readState: async () => (target ? stateOf(target, state.current) : null),
-      requireRevision: (id: string, revision: number) => guardOf(`${id}:${revision}`),
     }),
     entriesRepository: repositoryFake(InquiryEntryRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
@@ -46,8 +45,8 @@ function fake(
         corrected: state.corrected,
         alreadyCorrected: state.alreadyCorrected ?? false,
       }),
-      save: async (entry: InquiryEntryEntity, _key: string, references: readonly object[]) => {
-        saved.push({ entry, references })
+      save: async (entry: InquiryEntryEntity, _key: string, inquiryRevision: number) => {
+        saved.push({ entry, inquiryRevision })
         return { id: entry.id, revision: 1 }
       },
     }),
@@ -55,7 +54,7 @@ function fake(
   return { context, saved }
 }
 
-test("経過は読んだ問い合わせの版が最新のままであることを同じバッチで確かめて足す", async () => {
+test("経過は読んだ問い合わせの版を保存に渡して足す", async () => {
   const entry = entryOf(inquiry.id)
   const { context, saved } = fake()
   expect(
@@ -68,7 +67,7 @@ test("経過は読んだ問い合わせの版が最新のままであること�
     id: entry.id,
     revision: 1,
   })
-  expect(saved[0]?.references).toEqual([guardOf(`${inquiry.id}:3`)])
+  expect(saved[0]?.inquiryRevision).toBe(3)
 })
 
 test("記録済みの識別子、見えない問い合わせ、消去した問い合わせには足さない", async () => {

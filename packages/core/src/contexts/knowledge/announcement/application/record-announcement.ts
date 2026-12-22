@@ -1,7 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import type { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
-import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
@@ -9,11 +7,7 @@ import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domai
 
 type Deps = Readonly<{
   announcementRepository: AnnouncementRepository
-  acknowledgmentsRepository: AnnouncementAcknowledgmentRepository
-  today: string
   audienceAdapter: AnnouncementAudienceAdapter
-  notificationAdapter: AnnouncementNotificationAdapter
-  at: Date
 }>
 
 type Props = Readonly<{
@@ -30,6 +24,7 @@ type Props = Readonly<{
   change: { type: "revised" | "amended" | "drafted" | "withdrawn" | "published" }
   reason?: string | undefined
   key: string
+  today: string
 }>
 
 /**
@@ -45,6 +40,7 @@ export class RecordAnnouncement {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "today"])
     const loaded = await this.deps.announcementRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -57,7 +53,7 @@ export class RecordAnnouncement {
         "recipients",
       ])
 
-      return sameJson(stored, omitKeys(props, ["key"]))
+      return sameJson(stored, change)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -69,15 +65,15 @@ export class RecordAnnouncement {
     const publishes = latest?.status === "draft" && props.change.type === "published"
 
     const recipients = publishes
-      ? await this.deps.audienceAdapter.resolve(props.audience, this.deps.today)
+      ? await this.deps.audienceAdapter.resolve(props.audience, props.today)
       : null
 
     if (recipients instanceof ApplicationError) {
       return recipients
     }
 
-    const announcement = AnnouncementEntity.change(latest, omitKeys(props, ["key"]), {
-      today: this.deps.today,
+    const announcement = AnnouncementEntity.change(latest, change, {
+      today: props.today,
       recipients,
     })
 
@@ -85,20 +81,6 @@ export class RecordAnnouncement {
       return announcement
     }
 
-    const acknowledged =
-      announcement.notification === "amended"
-        ? await this.deps.acknowledgmentsRepository.list(announcement.id)
-        : []
-
-    const publication = announcement.publication(acknowledged)
-
-    const notifications =
-      publication === null ? [] : this.deps.notificationAdapter.notify(this.deps.at, publication)
-
-    if (notifications instanceof ApplicationError) {
-      return notifications
-    }
-
-    return this.deps.announcementRepository.save(announcement, props.key, notifications)
+    return this.deps.announcementRepository.save(announcement, props.key)
   }
 }

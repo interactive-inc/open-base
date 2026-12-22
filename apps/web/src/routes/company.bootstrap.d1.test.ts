@@ -1043,7 +1043,7 @@ test("初期化した責務を公開資格として解決し、確認前の資�
     createContext(f.database),
   ).resolve(
     {
-      repository: f.repository,
+      repository: new ReadCompanyResources(createContext(f.database)),
       readActiveAccountIds: async (ids) => new Set(ids.filter((id) => id === f.accountId)),
     },
     {

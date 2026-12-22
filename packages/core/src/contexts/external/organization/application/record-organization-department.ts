@@ -86,8 +86,6 @@ export class RecordOrganizationDepartment {
       return failure
     }
 
-    return this.deps.departmentsRepository.save(department, props.key, [
-      this.deps.departmentsRepository.requireTreeUnchanged(props.organization_id, tree.revisions),
-    ])
+    return this.deps.departmentsRepository.save(department, props.key, tree.revisions)
   }
 }

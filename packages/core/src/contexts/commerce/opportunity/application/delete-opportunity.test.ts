@@ -1,9 +1,5 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { expect, test } from "vitest"
 import { DeleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
@@ -19,44 +15,45 @@ function expectFailure(
 
 const id = crypto.randomUUID()
 const command = { id, expected_revision: 3 }
-const unreferenced = fakeWriteEffect({ name: "unreferenced" })
-const preparation = { unreferenced: () => [unreferenced] }
+const request = { ...command, isReferenced: false }
 
 type Result = Awaited<ReturnType<OpportunityRepository["delete"]>>
 
-function fake(result: Result = { id, deleted_revisions: 3 }) {
+function fake(
+  result: Result = { id, deleted_revisions: 3 },
+  latestRevision: number | null = command.expected_revision,
+) {
   const calls: unknown[] = []
   return {
     calls,
     repository: {
-      delete: async (command: unknown, references: readonly object[]) => {
-        calls.push({ command, references })
+      latestRevision: async () => latestRevision,
+      delete: async (command: unknown) => {
+        calls.push(command)
         return result
       },
     },
   }
 }
 
-test("失注の商談も、活動・見積・受注・見込みの写しの参照を同じバッチで確かめて消す", async () => {
+test("失注の商談も、活動・見積・受注・見込みの写しのどれからも指されていなければ消す", async () => {
   const { repository, calls } = fake()
   expect(
     await new DeleteOpportunity(unitContext, {
       opportunityRepository: repositoryFake(OpportunityRepository, repository),
-      ...preparation,
-    }).execute(command),
+    }).execute(request),
   ).toEqual({
     id,
     deleted_revisions: 3,
   })
-  expect(calls).toEqual([{ command, references: [unreferenced] }])
+  expect(calls).toEqual([command])
 })
 
 test("無い商談、古い版、参照が残る商談を符号で分ける", async () => {
   const run = (result: Result) =>
     new DeleteOpportunity(unitContext, {
       opportunityRepository: repositoryFake(OpportunityRepository, fake(result).repository),
-      ...preparation,
-    }).execute(command)
+    }).execute(request)
   expectFailure(
     await run(new NotFoundError("catalog_record_unavailable")),
     NotFoundError,
@@ -72,4 +69,22 @@ test("無い商談、古い版、参照が残る商談を符号で分ける", as
     ConflictError,
     "opportunity_referenced",
   )
+})
+
+test("読んだ版が無いか古いか、参照が残る商談は、削除の文を実行する前に断る", async () => {
+  for (const [latestRevision, isReferenced, kind, code] of [
+    [null, true, NotFoundError, "opportunity_not_found"],
+    [4, true, ConflictError, "opportunity_revision_conflict"],
+    [3, true, ConflictError, "opportunity_referenced"],
+  ] as const) {
+    const { repository, calls } = fake(undefined, latestRevision)
+    expectFailure(
+      await new DeleteOpportunity(unitContext, {
+        opportunityRepository: repositoryFake(OpportunityRepository, repository),
+      }).execute({ ...command, isReferenced }),
+      kind,
+      code,
+    )
+    expect(calls).toEqual([])
+  }
 })

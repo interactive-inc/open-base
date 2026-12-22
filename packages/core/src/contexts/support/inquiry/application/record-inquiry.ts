@@ -6,10 +6,12 @@ import {
 } from "@open-base/core/lib/errors"
 import type { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
-import { type InquiryRequester } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsPersonContact } from "@open-base/core/external/contact/interface/queries/is-person-contact"
+import type { IsKnownCounterparty } from "@open-base/core/external/counterparty/interface/queries/read-known-counterparty"
+import type { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
@@ -17,21 +19,11 @@ const isInquiryVisibleService = new IsInquiryVisibleService()
 
 type Deps = Readonly<{
   directory: InquiryDirectoryAdapter
-
   inquiriesRepository: InquiryRepository
-}> &
-  InquiryChecks<WriteEffect>
-
-/** 合成側が人物、組織、取引先、Companyの名簿、Systemの主体の公開操作から用意する。 */
-export type InquiryChecks<Effect extends object> = Readonly<{
-  now: Date
-  /** 引き上げた事案を読めるか。読めない人は引き上げた事案の問い合わせを無いものとして扱う。 */
-  canReadEscalated: boolean
-  /**
-   * 台帳の相手が記録されていることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。人物の連絡先は、その人物の
-   * 連絡先であることも確かめる。台帳にいない相手は確かめない。
-   */
-  checkRequester: (requester: InquiryRequester) => Promise<readonly Effect[] | NotFoundError>
+  isKnownPerson: IsKnownPerson
+  isPersonContact: IsPersonContact
+  isKnownOrganization: IsKnownOrganization
+  isKnownCounterparty: IsKnownCounterparty
 }>
 
 type Props = Readonly<{
@@ -52,6 +44,11 @@ type Props = Readonly<{
   status: "closed" | "in_progress" | "reopened" | "new" | "waiting_on_customer" | "resolved"
   reason: string
   key: string
+  now: Date
+  /** 引き上げた事案を読めるか。読めない人は引き上げた事案の問い合わせを無いものとして扱う。 */
+  canReadEscalated: boolean
+  /** 相手が従業員のとき、Companyの名簿にいるか。入口が確かめて渡す。ほかの相手では使わない。 */
+  isKnownEmployee: boolean
 }>
 
 /**
@@ -68,12 +65,13 @@ export class RecordInquiry {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "now", "canReadEscalated", "isKnownEmployee"])
     const loaded = await this.deps.inquiriesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -81,7 +79,7 @@ export class RecordInquiry {
     if (latest) {
       const state = await this.deps.inquiriesRepository.readState(props.id)
 
-      if (!isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated)) {
+      if (!isInquiryVisibleService.isInquiryVisible(state, props.canReadEscalated)) {
         return new NotFoundError("inquiry_not_found")
       }
 
@@ -90,22 +88,16 @@ export class RecordInquiry {
       }
     }
 
-    const inquiry = InquiryEntity.change(latest, omitKeys(props, ["key"]), this.deps.now)
+    const inquiry = InquiryEntity.change(latest, command, props.now)
 
     if (inquiry instanceof ApplicationError) {
       return inquiry
     }
 
-    const references: WriteEffect[] = []
+    const failure = latest ? null : await this.checkRequester(props)
 
-    if (!latest) {
-      const requester = await this.deps.checkRequester(props.requester)
-
-      if (requester instanceof ApplicationError) {
-        return requester
-      }
-
-      references.push(...requester)
+    if (failure) {
+      return failure
     }
 
     if (inquiry.assigneeChanged && props.assignee_id !== null) {
@@ -135,10 +127,49 @@ export class RecordInquiry {
       if (status !== "active") {
         return new ConflictError("inquiry_assignee_inactive")
       }
-
-      references.push(directory.activePrincipalGuard(props.assignee_id, ["human", "agent"]))
     }
 
-    return this.deps.inquiriesRepository.save(inquiry, props.key, references)
+    return this.deps.inquiriesRepository.save(inquiry, props.key)
+  }
+
+  /** 台帳の相手が記録されていることを確かめる。台帳にいない相手はそのまま受け付ける。 */
+  private async checkRequester(props: Props): Promise<NotFoundError | null> {
+    const requester = props.requester
+
+    if (requester.type === "person") {
+      if (!(await this.deps.isKnownPerson.execute({ id: requester.person_id }))) {
+        return new NotFoundError("person_not_found")
+      }
+
+      if (
+        requester.contact_id !== null &&
+        !(await this.deps.isPersonContact.execute({
+          contactId: requester.contact_id,
+          personId: requester.person_id,
+        }))
+      ) {
+        return new NotFoundError("contact_not_found")
+      }
+    }
+
+    if (
+      requester.type === "organization" &&
+      !(await this.deps.isKnownOrganization.execute({ id: requester.organization_id }))
+    ) {
+      return new NotFoundError("organization_not_found")
+    }
+
+    if (
+      requester.type === "counterparty" &&
+      !(await this.deps.isKnownCounterparty.execute({ id: requester.counterparty_id }))
+    ) {
+      return new NotFoundError("counterparty_not_found")
+    }
+
+    if (requester.type === "employee" && !props.isKnownEmployee) {
+      return new NotFoundError("employee_not_found")
+    }
+
+    return null
   }
 }

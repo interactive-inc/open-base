@@ -6,7 +6,10 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ContactReferences } from "@/api/http/external/contact-references"
+import { IsKnownAffiliation } from "@open-base/core/external/affiliation/interface/queries/read-known-affiliation"
+import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
+import { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
 import {
   ContactChangeValue,
   type ContactOwner,
@@ -88,7 +91,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と連絡先の変更、人物、組織、所属の参照権限を検査し、最初の版では持ち主が記録されていることを同じバッチで確かめる
+// @authorization permission - 在籍と連絡先の変更、人物、組織、所属の参照権限を検査し、最初の版では持ち主が記録されていることを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", ContactChangeValue.schema),
@@ -106,11 +109,13 @@ export const POST = factory.createHandlers(
       "affiliation:read",
     )
     const context = withRevisionAccess(c, actor)
-    const references = new ContactReferences(context)
     const contactsRepository = new ContactRepository(context)
     const recordContact = new RecordContact(context, {
       contactsRepository,
-      ...references.owners,
+      isKnownPerson: new IsKnownPerson(context),
+      isKnownAffiliation: new IsKnownAffiliation(context),
+      isKnownOrganization: new IsKnownOrganization(context),
+      readDepartmentPeriods: new ReadDepartmentPeriods(context),
     })
     const result = await recordContact.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {

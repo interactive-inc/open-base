@@ -77,8 +77,6 @@ export class AppendInquiryEntry {
       return entry
     }
 
-    return this.deps.entriesRepository.save(entry, props.key, [
-      this.deps.inquiriesRepository.requireRevision(props.inquiry_id, state.revision),
-    ])
+    return this.deps.entriesRepository.save(entry, props.key, state.revision)
   }
 }

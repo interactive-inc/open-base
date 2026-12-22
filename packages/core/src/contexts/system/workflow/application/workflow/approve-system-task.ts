@@ -5,21 +5,24 @@ import type {
 } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import type { ApproveSystemTaskCommand } from "@open-base/core/system/workflow/interface/ports/task-decision"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import type { SystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
 
 type Deps = Readonly<{ writer: SystemWorkflowWriter }>
 
 type Props = Readonly<{
-  caseId: ApproveSystemTaskCommand["caseId"]
+  caseId: SystemCaseId
   taskKey: string
   round: number
-  actorAccountId: ApproveSystemTaskCommand["actorAccountId"]
-  representedAccountId: ApproveSystemTaskCommand["representedAccountId"]
+  actorAccountId: AccountId
+  representedAccountId: AccountId
   delegationId: string | null
-  proposalDigest: ApproveSystemTaskCommand["proposalDigest"]
+  proposalDigest: ProposalDigest
   comment: string | null
   decidedAt: Date
-  nextTask: ApproveSystemTaskCommand["nextTask"]
+  nextTask: SystemDecisionTaskBundle | null
 }>
 
 /** Systemタスクを承認する。 */

@@ -13,15 +13,15 @@
 
 ## 他のcontextから使う
 
-業務context同士は直接依存しないため、請求と仕訳は合成側（`apps/web`）からこの公開操作を呼び、結果を自分の版に固定する。
+請求、経費、仕訳はこの公開操作を呼び、結果を自分の版に固定する。
 
 - `interface/operations/open-tax-calculator` の `invoice` は、一枚の請求書の税率ごとの対価と税額、明細ごとの税率と規則の版を返す。`deduction` は一つの仕入の控除できる割合を、上限の中と外に分けて返す。`rules` は日付で選んだ版を返す。入力はここで検証し、形が違えば `code` が `tax_input_invalid` の `UnprocessableError` を返す。
 - `interface/operations/open-tax-registrations` は、自社の登録情報と、取引の日付に取引先が登録していたかを読む。読んだ版は監査に残る。
-- `interface/queries/require-tax-profile-version` は、計算に使った登録情報の版が保存の時まで最新で取り消されていないことを、保存と同じバッチで確かめる文を返す。
+- `interface/queries/is-tax-profile-version-current` は、計算に使った登録情報の版が最新で、取り消されていないかを返す。
 
 ## 登録情報
 
-`tax_profile_revisions` に版を追記する。自社か取引先ごとに取り消していないものは一つで、相手は変えられず、更新と削除はtriggerが拒否する。取引先の版と名称の照合は合成側が取引先の公開操作で準備する。
+`tax_profile_revisions` に版を追記する。自社か取引先ごとに取り消していないものは一つで、相手は変えられず、更新と削除はtriggerが拒否する。取引先は `external/counterparty` の `is-customer-version-current` で名称と版が最新かを確かめ、古ければ `tax_profile_counterparty_outdated` で断る。
 
 ## 検証
 

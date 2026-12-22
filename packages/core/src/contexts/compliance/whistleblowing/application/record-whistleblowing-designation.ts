@@ -1,29 +1,15 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
 import type { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 
 type Deps = Readonly<{
-  today: string
-  /** 要求した人の従業員。受諾は指定された本人に限る。 */
-  actorEmployeeId: string
-  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
-  decidedByHuman: boolean
-  /**
-   * 指定する従業員が今日在籍しアカウントと結び付いていることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。
-   */
-  employeeAdapter: WhistleblowingEmployeeAdapter
-  /** 申請番号の承認を、案を書いた版を記録した人とその時刻で確かめる。 */
-  authorize: (
-    number: number,
-    author: string,
-    submittedAt: string,
-  ) => Promise<{ approval: ApprovedSubmission; guard: WriteEffect }>
   designationsRepository: WhistleblowingDesignationRepository
+  employeeAdapter: WhistleblowingEmployeeAdapter
+  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -50,12 +36,20 @@ type Props = Readonly<{
     | { type: "released"; application_number: number }
   reason: string
   key: string
+  today: string
+  /** 要求した人の従業員。受諾は指定された本人に限る。 */
+  actorEmployeeId: string
+  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
+  decidedByHuman: boolean
+  accountId: string
+  procedure: string | undefined
+  at: Date
 }>
 
 /**
  * 担当者の指定の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。同じ従業員に終わって
  * いない指定は一つだけ。指定と解除は、案を書いた版をその版を記録した人が申請し、本人とも代理とも異なる人が承認した
- * ことを合成側で確かめ、同じバッチで照合する。案と指定と受諾では、指定する従業員の在籍を確かめる。
+ * ことを確かめる。案と指定と受諾では、指定する従業員の在籍を確かめる。
  */
 export class RecordWhistleblowingDesignation {
   constructor(
@@ -66,12 +60,22 @@ export class RecordWhistleblowingDesignation {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, [
+      "key",
+      "today",
+      "actorEmployeeId",
+      "decidedByHuman",
+      "accountId",
+      "procedure",
+      "at",
+    ])
+
     const loaded = await this.deps.designationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -91,13 +95,32 @@ export class RecordWhistleblowingDesignation {
 
     const authorization =
       state && applicationNumber !== null
-        ? await this.deps.authorize(applicationNumber, state.actorAccountId, state.recordedAt)
+        ? await this.deps.approval.execute({
+            number: applicationNumber,
+            author: state.actorAccountId,
+            submittedAt: state.recordedAt,
+            accountId: props.accountId,
+            procedure: props.procedure,
+            at: props.at,
+          })
         : null
 
-    const designation = WhistleblowingDesignationEntity.change(state, omitKeys(props, ["key"]), {
-      today: this.deps.today,
-      actorEmployeeId: this.deps.actorEmployeeId,
-      decidedByHuman: this.deps.decidedByHuman,
+    if (authorization instanceof UnavailableError) {
+      return new UnavailableError("whistleblowing_approval_unavailable", undefined, {
+        cause: authorization,
+      })
+    }
+
+    if (authorization instanceof ApplicationError) {
+      return new ConflictError("whistleblowing_approval_invalid", undefined, {
+        cause: authorization,
+      })
+    }
+
+    const designation = WhistleblowingDesignationEntity.change(state, command, {
+      today: props.today,
+      actorEmployeeId: props.actorEmployeeId,
+      decidedByHuman: props.decidedByHuman,
       approval: authorization?.approval ?? null,
     })
 
@@ -105,29 +128,17 @@ export class RecordWhistleblowingDesignation {
       return designation
     }
 
-    const references: WriteEffect[] = []
-
-    if (state) {
-      references.push(this.deps.designationsRepository.requireRevision(props.id, state.revision))
-    }
-
-    if (authorization) {
-      references.push(authorization.guard)
-    }
-
     if (["proposed", "designated", "acknowledged"].includes(change.type)) {
       const employee = await this.deps.employeeAdapter.requireEmployee(
         props.employee_id,
-        this.deps.today,
+        props.today,
       )
 
       if (employee instanceof ApplicationError) {
         return employee
       }
-
-      references.push(...employee)
     }
 
-    return this.deps.designationsRepository.save(designation, props.key, references)
+    return this.deps.designationsRepository.save(designation, props.key)
   }
 }

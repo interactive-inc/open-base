@@ -18,11 +18,11 @@
 
 ## 承認
 
-ドメインが申請の本文（`lib/regulation-approval-rules.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認はルートで注入する `c.var.verifyApproval` で取得する。手続きは `REGULATION_APPROVAL_PROCEDURE`。
+ドメインが申請の本文（`lib/regulation-approval-rules.ts`）を作り、ユースケースがSystemの `verify-approved-submission` で、下書きの版を記録した人以外の承認を保存の前に確かめる。確かめられなければ `regulation_approval_unavailable`、合わなければ `regulation_approval_invalid` で断る。手続きの値は `REGULATION_APPROVAL_PROCEDURE` をルートが渡す。
 
 ## 他のcontextとの連携
 
-規程のユースケースは原本の照合に `RegulationAttachmentAdapter`、更新通知には `RegulationRenewalAdapter` を使う。各アダプターがCompanyとSystemの公開操作を呼ぶ。
+規程のユースケースは、更新の担当者の在籍と承認を、CompanyとSystemの公開クラスを直接呼んで保存の前に確かめる。原本の照合は `RegulationAttachmentAdapter`、更新の通知の宛先と内容は `RegulationRenewalAdapter` が作り、それぞれの文は保存するRepositoryの中でだけ使う。
 
 - 更新の担当者の在籍はCompanyの `open-company-employee-directory`、アカウントとの対応は `open-company-account-employee-links-read` で今日の状態を読む。
 - 原本はSystemの `system-attachment-evidence` で照合し、紐付ける文を版の追記と同じバッチに並べる。
@@ -31,4 +31,4 @@
 
 ## 検証
 
-版の遷移と承認、手続きの記録の可否、有効な版の選び方は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、承認、周知の無い版の扱い、手続きの記録、通知、確認、原本、triggerは `apps/web/src/routes/governance.regulations.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移と承認、手続きの記録の可否、有効な版の選び方は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、承認、周知の無い版の扱い、手続きの記録、通知、確認、原本、triggerは `apps/web/src/routes/governance.regulations.d1.test.ts` でローカルD1に対して確かめる。

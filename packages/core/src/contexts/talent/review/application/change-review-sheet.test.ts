@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReviewSession } from "@open-base/core/talent/review/interface/ports/review-context"
+import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
@@ -49,6 +49,8 @@ const previous = {
   updated_at: sheet.updatedAt,
 }
 
+const session = { actor: { accountId: owner }, now: () => new Date(at) } as ReviewSession
+
 function service(refusal: NotFoundError | null) {
   const verified: unknown[][] = []
   const c = {} as Context
@@ -67,17 +69,18 @@ function service(refusal: NotFoundError | null) {
     reviewSheetRepository: repository,
     reviewWorkflowAdapter: new ReviewWorkflowAdapter(c),
     reviewAccessAdapter: access,
-    session: { actor: { accountId: owner }, now: () => new Date(at) } as ReviewSession,
   })
   return { change, verified }
 }
 
 test("同じ冪等キーの再送は、今もシートを読めることを確かめてから前の結果を返す", async () => {
   const allowed = service(null)
-  expect(await allowed.change.execute({ ...input, id: sheet.id, command })).toEqual(previous)
+  expect(await allowed.change.execute({ ...input, id: sheet.id, command, session })).toEqual(
+    previous,
+  )
   expect(allowed.verified).toHaveLength(1)
   const refused = service(new NotFoundError("sheet_not_found"))
-  expect(await refused.change.execute({ ...input, id: sheet.id, command })).toMatchObject({
+  expect(await refused.change.execute({ ...input, id: sheet.id, command, session })).toMatchObject({
     constructor: NotFoundError,
     code: "sheet_not_found",
   })

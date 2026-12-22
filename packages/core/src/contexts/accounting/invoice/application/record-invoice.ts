@@ -1,41 +1,36 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import {
+  ApplicationError,
+  ConflictError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 import type { InvoiceRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { CalculateInvoiceTax } from "@open-base/core/accounting/invoice/interface/queries/calculate-invoice-tax"
+import type { IsTaxProfileVersionCurrent } from "@open-base/core/accounting/tax/interface/queries/is-tax-profile-version-current"
+import type { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
+import type { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
+import type { IsSubjectContact } from "@open-base/core/external/contact/interface/queries/is-subject-contact"
+import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import type { ReadCounterpartySubject } from "@open-base/core/external/counterparty/interface/queries/read-counterparty-subject"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
-import type { InvoiceOrderAgreement } from "@open-base/core/accounting/invoice/domain/services/check-invoice-order.service"
-
-/** 下書きと訂正の版の発行者と税額、計算に使った登録情報の版を同じバッチで確かめる文。 */
-export type InvoiceDrafting<Effect extends object> =
-  | Readonly<{ issuer: unknown; tax: unknown; guards: readonly Effect[] }>
-  | ConflictError
-
-export type InvoiceReferences<Effect extends object> = Readonly<{
-  accountId: string
-  /** 申請番号の承認を、申請した人と、承認する版の前の版を記録した時刻で確かめる。 */
-  authorize: (
-    number: number,
-    author: string,
-    submittedAt: string,
-  ) => Promise<{ approval: ApprovedSubmission; guard: Effect }>
-  /** 業務context同士は依存しないため、合成側が消費税の公開操作で発行者と税額を求める。 */
-  draft: (
-    invoice: Omit<Props, "key"> & { contact: { id: string; revision: number } | null },
-  ) => Promise<InvoiceDrafting<Effect>>
-  /** 受注で合意した条件と、受注が取り消されていないことを同じバッチで確かめる文。無ければnull。 */
-  order: (orderId: string) => Promise<{ agreement: InvoiceOrderAgreement; guard: Effect } | null>
-  /** 取引先、契約、発行者の登録情報を、版の追記と同じバッチで確かめる文。 */
-  references: (invoice: InvoiceEntity) => Promise<readonly Effect[]>
-  /** 交付の版と同じバッチに並べる、他のcontextへの引き渡し（仕訳の下書きなど）の文。 */
-  effects: (invoice: InvoiceEntity, key: string) => Promise<readonly Effect[] | ApplicationError>
-}>
+import { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
 
 type Deps = Readonly<{
   invoiceRepository: InvoiceRepository
-}> &
-  InvoiceReferences<WriteEffect>
+  approval: VerifyApprovedSubmission
+  calculateInvoiceTax: CalculateInvoiceTax
+  readOrderAgreement: ReadOrderAgreement
+  readCounterpartySubject: ReadCounterpartySubject
+  isSubjectContact: IsSubjectContact
+  isPartyActive: IsPartyActive
+  isCustomerVersionCurrent: IsCustomerVersionCurrent
+  isTaxProfileVersionCurrent: IsTaxProfileVersionCurrent
+  isContractActive: IsContractActive
+}>
 
 type Props = Readonly<{
   id: string
@@ -80,6 +75,14 @@ type Props = Readonly<{
   reason: string
   contact?: { id: string; revision: number } | null | undefined
   key: string
+  accountId: string
+  procedure: string | undefined
+  at: Date
+  /** 交付の版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
+  journal: {
+    entryId: string
+    accounts: { receivable: string; revenue: string; tax: string; cash: string }
+  } | null
 }>
 
 /** 請求書の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。 */
@@ -92,71 +95,78 @@ export class RecordInvoice {
   }
 
   async execute(props: Props) {
-    const plan = await this.planInvoice(omitKeys(props, ["key"]), props.key)
-
-    if (plan instanceof ApplicationError) {
-      return plan
+    const command = {
+      ...omitKeys(props, ["key", "accountId", "procedure", "at", "journal"]),
+      contact: props.contact ?? null,
     }
 
-    if ("replay" in plan) {
-      return plan.replay
-    }
-
-    return this.deps.invoiceRepository.save(plan.invoice, props.key, plan.references, plan.effects)
-  }
-  /**
-   * 請求書の版を一つ足す前の確認。再送なら保存済みの版を、そうでなければ検証した版と、同じバッチで
-   * 照合する文と、同じバッチで引き渡す文を返す。
-   */
-  private async planInvoice(input: Omit<Props, "key">, key: string) {
-    const command = { ...input, contact: input.contact ?? null }
-    const loaded = await this.deps.invoiceRepository.load(command.id, key)
+    const loaded = await this.deps.invoiceRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
 
     if (replay) {
       return sameJson(InvoiceEntity.commandOf(replay.snapshot), command)
-        ? { replay: { id: command.id, revision: replay.revision } }
+        ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision) {
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("invoice_revision_conflict")
     }
 
-    const change = command.change
+    const change = props.change
     const drafting = change.type === "drafted" || change.type === "revised"
-    const drafted = drafting ? await this.deps.draft(command) : null
+
+    const drafted = drafting
+      ? await this.deps.calculateInvoiceTax.execute({ invoice: command })
+      : null
 
     if (drafted instanceof ApplicationError) {
       return drafted
     }
 
     const approving = change.type === "issued" || change.type === "voided"
-    const author = change.type === "issued" ? latest?.prepared_by : this.deps.accountId
+    const author = change.type === "issued" ? latest?.prepared_by : props.accountId
 
     const authorization =
       approving && latest && recordedAt && author
-        ? await this.deps.authorize(change.application_number, author, recordedAt)
+        ? await this.deps.approval.execute({
+            number: change.application_number,
+            author,
+            submittedAt: recordedAt,
+            procedure: props.procedure,
+            accountId: props.accountId,
+            at: props.at,
+          })
         : null
+
+    if (authorization instanceof UnavailableError) {
+      return new UnavailableError("invoice_approval_unavailable", undefined, {
+        cause: authorization,
+      })
+    }
+
+    if (authorization instanceof ApplicationError) {
+      return new ConflictError("invoice_approval_invalid", undefined, { cause: authorization })
+    }
 
     const checking = drafting || change.type === "issued"
 
     const original =
-      command.original && checking
-        ? await this.deps.invoiceRepository.findOriginal(command.original.invoice_id, command.id)
+      props.original && checking
+        ? await this.deps.invoiceRepository.findOriginal(props.original.invoice_id, props.id)
         : null
 
     const order =
-      command.basis?.type === "order" && checking
-        ? await this.deps.order(command.basis.order_id)
+      props.basis?.type === "order" && checking
+        ? await this.deps.readOrderAgreement.execute({ id: props.basis.order_id })
         : null
 
     const invoice = InvoiceEntity.change(latest, command, {
-      accountId: this.deps.accountId,
+      accountId: props.accountId,
       approval: authorization?.approval ?? null,
-      drafting: drafted ? { issuer: drafted.issuer, tax: drafted.tax } : null,
+      drafting: drafted,
       original,
       order: order?.agreement ?? null,
     })
@@ -165,19 +175,91 @@ export class RecordInvoice {
       return invoice
     }
 
-    const effects = await this.deps.effects(invoice, key)
+    const failure = invoice.checksReferences ? await this.checkReferences(invoice) : null
 
-    if (effects instanceof ApplicationError) {
-      return effects
+    if (failure) {
+      return failure
     }
 
-    const references = [
-      ...(authorization ? [authorization.guard] : []),
-      ...(drafted?.guards ?? []),
-      ...(order ? [order.guard] : []),
-      ...(await this.deps.references(invoice)),
-    ]
+    const entry =
+      invoice.status === "issued" && props.journal
+        ? new InvoiceJournal().invoice(invoice, props.journal.accounts, props.journal.entryId)
+        : null
 
-    return { invoice, references, effects }
+    return this.deps.invoiceRepository.save(invoice, props.key, entry)
+  }
+
+  /** 送る相手の連絡先、取引先、契約、発行者の登録情報を確かめる。 */
+  private async checkReferences(invoice: InvoiceEntity) {
+    const customer = invoice.counterparty
+
+    if (invoice.contact) {
+      const subject = await this.deps.readCounterpartySubject.execute({ id: customer.id })
+
+      if (!subject) {
+        return new NotFoundError("counterparty_not_found")
+      }
+
+      const isContactUsable = await this.deps.isSubjectContact.execute({
+        contact: invoice.contact,
+        subject,
+        on: invoice.issuedOn,
+      })
+
+      if (!isContactUsable) {
+        return new ConflictError("invoice_contact_mismatch")
+      }
+    }
+
+    const isCustomerActive = await this.deps.isPartyActive.execute({
+      id: customer.id,
+      role: "customer",
+      date: invoice.issuedOn,
+    })
+
+    if (!isCustomerActive) {
+      return new ConflictError("invoice_customer_inactive")
+    }
+
+    const isCustomerCurrent = await this.deps.isCustomerVersionCurrent.execute({
+      id: customer.id,
+      revision: customer.revision,
+      name: customer.name,
+    })
+
+    if (!isCustomerCurrent) {
+      return new ConflictError("invoice_customer_outdated")
+    }
+
+    if (invoice.status === "issued") {
+      const isIssuerCurrent = await this.deps.isTaxProfileVersionCurrent.execute({
+        id: invoice.issuer.profile.id,
+        revision: invoice.issuer.profile.revision,
+      })
+
+      if (!isIssuerCurrent) {
+        return new ConflictError("invoice_issuer_outdated")
+      }
+    }
+
+    if (invoice.basis?.type !== "contract") {
+      return null
+    }
+
+    const contract = { id: invoice.basis.contract_id, revision: invoice.basis.contract_revision }
+
+    for (const date of [invoice.basis.period.starts_on, invoice.basis.period.ends_on]) {
+      const isContractActive = await this.deps.isContractActive.execute({
+        contract,
+        counterpartyId: customer.id,
+        date,
+      })
+
+      if (!isContractActive) {
+        return new ConflictError("invoice_contract_inactive")
+      }
+    }
+
+    return null
   }
 }

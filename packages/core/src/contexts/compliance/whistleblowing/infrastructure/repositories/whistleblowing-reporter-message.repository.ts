@@ -1,14 +1,15 @@
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { whistleblowingFollowUpRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-follow-up-rules"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { sql } from "drizzle-orm"
 import {
   whistleblowingReporterMessages as messages,
   whistleblowingRequestKeys as keys,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import { z } from "zod"
-import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
+import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 通報者が足した情報の中身。本文と、関係を申し出た人事の発令の識別子だけ。 */
@@ -35,7 +36,7 @@ export class WhistleblowingReporterMessageRepository {
 
   /** 保存した情報を開く。中身はすべて暗号化して持ち、開けなければ失敗を返す。 */
   static async openMessage(
-    contents: WhistleblowingContentSealer,
+    contents: JsonSealer,
     reportId: string,
     sequence: number,
     contentJson: string,
@@ -64,7 +65,7 @@ export class WhistleblowingReporterMessageRepository {
 
   /**
    * 情報を一件足す。番号は読んだ次の番号で、追記の前に別の情報が足されていればtriggerが取り消して `message_conflict`
-   * を返す。同じバッチで冪等キーと監査の一行も足し、同じ冪等キーの同時の追加は一つだけが残り、もう一つは
+   * を返す。同じバッチで期限を過ぎた冪等キーを消し、冪等キーと監査の一行も足し、同じ冪等キーの同時の追加は一つだけが残り、もう一つは
    * `idempotency_conflict` を返す。中身を暗号化できなければ書かずに `whistleblowing_content_unavailable` を返す。
    */
   async append(
@@ -76,10 +77,8 @@ export class WhistleblowingReporterMessageRepository {
       keySha256: string
       digest: string
       expiresOn: string
-      purge: D1PreparedStatement
-      effects: readonly D1PreparedStatement[]
     },
-    sealer: JsonSealerPort,
+    sealer: JsonSealer,
   ) {
     const sealed = await sealer.seal(
       { message: input.content.message, personnel_action_ids: input.content.personnel_action_ids },
@@ -94,7 +93,7 @@ export class WhistleblowingReporterMessageRepository {
 
     try {
       await this.c.env.DB.batch([
-        input.purge,
+        new WhistleblowingReportRepository(this.c).purgeExpiredKeys(input.receivedOn),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO ${messages} (report_id, sequence, received_on, content_json)
@@ -107,7 +106,13 @@ export class WhistleblowingReporterMessageRepository {
             VALUES (${input.keySha256}, ${input.reportId}, 'message', ${input.sequence},
             ${input.digest}, ${input.expiresOn})`,
         ),
-        ...input.effects,
+        new WhistleblowingAccessEventRepository(this.c).prepare({
+          actor: "reporter",
+          occurredOn: input.receivedOn,
+          action: "message_added",
+          reportId: input.reportId,
+          records: [{ type: "reporter_message", id: input.reportId, revision: input.sequence }],
+        }),
       ])
 
       return null

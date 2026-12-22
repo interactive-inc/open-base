@@ -1,6 +1,5 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -30,19 +29,16 @@ export const POST = factory.createHandlers(
     const acknowledgmentsRepository = new AnnouncementAcknowledgmentRepository(context)
     const remindersRepository = new AnnouncementReminderRepository(context)
     const today = c.var.businessDateOf(actor.now.toISOString())
-    const notificationAdapter = new AnnouncementNotificationAdapter(context)
     const remindAnnouncement = new RemindAnnouncement(context, {
       announcementsRepository,
       acknowledgmentsRepository,
       remindersRepository,
-      today,
-      at: actor.now,
-      notificationAdapter,
     })
     const result = await remindAnnouncement.execute({
       id,
       ...c.req.valid("json"),
       key: key.data,
+      today,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

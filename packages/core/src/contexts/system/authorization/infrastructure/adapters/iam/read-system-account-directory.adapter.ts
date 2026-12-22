@@ -5,7 +5,14 @@ import {
   type AccountSnapshot,
   RestoreAccountSnapshotService,
 } from "@open-base/core/system/identity/domain/services/restore-account-snapshot.service"
-import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/interface/ports/system-iam-read-models"
+
+export type SystemAccountDirectoryEntry = Readonly<{
+  id: string
+  status: "active" | "suspended" | "locked"
+  updatedAt: Date
+  hasLoginIdentity: boolean
+  email: string | null
+}>
 
 const restoreAccountSnapshotService = new RestoreAccountSnapshotService()
 

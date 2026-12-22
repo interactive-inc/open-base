@@ -1,37 +1,23 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import type { IsOfferingActive } from "@open-base/core/catalog/offering/interface/queries/is-offering-active"
+import type { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
+import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
+import type { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import {
   ClientProjectEntity,
   type ReferenceSource,
 } from "@open-base/core/work/project/domain/entities/client-project.entity"
 
-type ProjectChecks<Effect extends object> = {
-  usesExternalReferences: boolean
-  readAllocation: (
-    orderId: string,
-    lineNumber: number,
-  ) => Promise<{
-    guard: Effect
-    quantity: number
-    customerId: string
-    offeringId: string | null
-  } | null>
-  requireReference: (
-    kind: "customer" | "offering",
-    id: string,
-  ) =>
-    | Promise<{ guard: Effect; source: ReferenceSource }>
-    | { guard: Effect; source: ReferenceSource }
-  /** 上位の目標を参照してよいかを、保存と同じバッチで確かめる文を返す。 */
-  requireObjective: (objective: Readonly<{ id: string; revision: number }>) => Promise<Effect>
-}
-
 type Deps = Readonly<{
-  checks: ProjectChecks<WriteEffect>
   clientProjectRepository: ClientProjectRepository
+  isPartyActive: IsPartyActive
+  isOfferingActive: IsOfferingActive
+  isObjectiveVisible: IsObjectiveVisible
+  readOrderAgreement: ReadOrderAgreement
 }>
 
 type Props = Readonly<
@@ -66,9 +52,19 @@ type Props = Readonly<
       }
   ) & {
     key: string
+    at: Date
+    /** 参照を確かめた台帳。外部台帳の記録は、入口が問い合わせて有効と確かめてから渡す。 */
+    customerSource: ReferenceSource
+    offeringSource: ReferenceSource
+    /** 目標を読む人。主務の組織は目標の閲覧の範囲を決める。 */
+    objectiveViewer: ObjectiveViewer
   }
 >
 
+/**
+ * 案件か工数の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。参照先は新しく指すときだけ
+ * 確かめる。受注の割当の合計が明細の数量を超えないことは、保存と同時に確かめる。
+ */
 export class RecordClientProject {
   constructor(
     private readonly c: Context,
@@ -78,19 +74,16 @@ export class RecordClientProject {
   }
 
   async execute(props: Props) {
-    const command =
-      props.kind === "project"
-        ? { ...omitKeys(props, ["key"]), offering_id: props.offering_id ?? null }
-        : omitKeys(props, ["key"])
+    const change = omitKeys(props, [
+      "key",
+      "at",
+      "customerSource",
+      "offeringSource",
+      "objectiveViewer",
+    ])
 
-    if (
-      command.kind === "project" &&
-      command.expected_revision === 0 &&
-      command.allocation &&
-      this.deps.checks.usesExternalReferences
-    ) {
-      return new ConflictError("project_allocation_local_only")
-    }
+    const command =
+      change.kind === "project" ? { ...change, offering_id: change.offering_id ?? null } : change
 
     const replay = await this.deps.clientProjectRepository.replay(props.key, command)
 
@@ -104,57 +97,60 @@ export class RecordClientProject {
       return previous
     }
 
-    const prior = previous
-    const references: WriteEffect[] = []
-    const sources: { customer?: ReferenceSource; offering?: ReferenceSource } = {}
+    const added = ClientProjectEntity.addedReferences(previous, command)
+    const date = props.at.toISOString().slice(0, 10)
 
-    if (command.kind === "project") {
-      const before = prior?.kind === "project" ? prior : null
-
-      if (before?.customerId !== command.customer_id) {
-        const customer = await this.deps.checks.requireReference("customer", command.customer_id)
-
-        references.push(customer.guard)
-        sources.customer = customer.source
-      }
-
-      if (command.offering_id && before?.offeringId !== command.offering_id) {
-        const offering = await this.deps.checks.requireReference("offering", command.offering_id)
-
-        references.push(offering.guard)
-        sources.offering = offering.source
-      }
-
-      if (command.objective && !sameJson(before?.objective, command.objective)) {
-        references.push(await this.deps.checks.requireObjective(command.objective))
-      }
+    if (
+      added.customerId &&
+      props.customerSource.kind === "local" &&
+      !(await this.deps.isPartyActive.execute({ id: added.customerId, role: "customer", date }))
+    ) {
+      return new ConflictError("project_customer_inactive")
     }
 
-    const entity = ClientProjectEntity.change(previous, command, sources)
+    if (
+      added.offeringId &&
+      props.offeringSource.kind === "local" &&
+      !(await this.deps.isOfferingActive.execute({ id: added.offeringId, date }))
+    ) {
+      return new ConflictError("project_offering_inactive")
+    }
+
+    if (
+      added.objective &&
+      !(await this.deps.isObjectiveVisible.execute({
+        reference: added.objective,
+        viewer: props.objectiveViewer,
+      }))
+    ) {
+      return new ConflictError("project_objective_unavailable")
+    }
+
+    const order =
+      added.allocation &&
+      (await this.deps.readOrderAgreement.execute({ id: added.allocation.order_id }))
+
+    const line = added.allocation && order?.agreement.lines[added.allocation.line_number - 1]
+
+    const entity = ClientProjectEntity.change(previous, command, {
+      customer: props.customerSource,
+      offering: props.offeringSource,
+      orderedQuantity: line?.quantity ?? null,
+    })
 
     if (entity instanceof ApplicationError) {
       return entity
     }
 
-    if (command.kind === "project" && command.allocation && !previous) {
-      const order_id = command.allocation.order_id
-      const line_number = command.allocation.line_number
-      const check = await this.deps.checks.readAllocation(order_id, line_number)
-
-      if (
-        !check ||
-        check.customerId !== command.customer_id ||
-        check.offeringId !== command.offering_id
-      ) {
-        return new ConflictError("order_reference_invalid")
-      }
-
-      references.push(
-        check.guard,
-        this.deps.clientProjectRepository.requireCapacity(command.allocation, check.quantity),
-      )
+    if (
+      added.allocation &&
+      (!line ||
+        order?.agreement.customer_id !== entity.customerId ||
+        line.offering_id !== entity.offeringId)
+    ) {
+      return new ConflictError("order_reference_invalid")
     }
 
-    return this.deps.clientProjectRepository.save(entity, props.key, references)
+    return this.deps.clientProjectRepository.save(entity, props.key)
   }
 }

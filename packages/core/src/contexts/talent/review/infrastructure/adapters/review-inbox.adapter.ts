@@ -1,6 +1,6 @@
 import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReviewSession } from "@open-base/core/talent/review/interface/ports/review-context"
+import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 import {
   REVIEW_COMPLETION_KEYS,
   ReviewAccessAdapter,

@@ -13,6 +13,7 @@ type IncidentReportContext = IncidentCorrection<IncidentReportChange> &
     now: Date
     decidedByHuman: boolean
     status: IncidentChange["status"]
+    incidentRevision: number
     discoveredAt: string
   }>
 
@@ -35,6 +36,8 @@ type IncidentReportContent =
 type Props = Readonly<{
   id: string
   incidentId: string
+  /** 記録の前に読んだ事故の版。 */
+  incidentRevision: number
   kind: "other" | "preliminary_report" | "final_report" | "gdpr_notification" | "person_notice"
   recipient: IncidentReportRecipient
   sentAt: string
@@ -52,6 +55,7 @@ type Props = Readonly<{
 export class IncidentReportEntity {
   readonly id
   readonly incidentId
+  readonly incidentRevision
   readonly kind
   readonly recipient
   readonly sentAt
@@ -62,6 +66,7 @@ export class IncidentReportEntity {
   private constructor(props: Props) {
     this.id = props.id
     this.incidentId = props.incidentId
+    this.incidentRevision = props.incidentRevision
     this.kind = props.kind
     this.recipient = props.recipient
     this.sentAt = props.sentAt
@@ -113,6 +118,7 @@ export class IncidentReportEntity {
     return new IncidentReportEntity({
       id: next.id,
       incidentId: next.incident_id,
+      incidentRevision: context.incidentRevision,
       kind: next.kind,
       recipient: next.recipient,
       sentAt: next.sent_at,

@@ -12,10 +12,8 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { DecideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
 import { OpenProcedureStart } from "@open-base/core/system/workflow/interface/operations/open-procedure-start"
 import { OpenCancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/open-cancel-system-procedure"
-import type {
-  ReviewSession,
-  ReviewCommand,
-} from "@open-base/core/talent/review/interface/ports/review-context"
+import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
 import {
   ReviewSheetEntity,
   type ReviewPhase,

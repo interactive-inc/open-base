@@ -1,105 +1,27 @@
 import { ForbiddenError, UnavailableError, ValidationError } from "@open-base/core/lib/errors"
 import { failureOf } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingContentResealAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-content-reseal.adapter"
-import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { testSealer } from "@open-base/core/compliance/whistleblowing/test/application.test-support"
 import { expect, test } from "vitest"
 import { ResealWhistleblowingContent } from "@open-base/core/compliance/whistleblowing/application/reseal-whistleblowing-content"
-import type { ResealResult, ResealSummary } from "@open-base/core/lib/crypto/reseal"
+import type { ResealResult } from "@open-base/core/lib/crypto/reseal"
 
-type WhistleblowingRecordReference = Readonly<{
-  type:
-    | "report"
-    | "report_revision"
-    | "entry"
-    | "reporter_message"
-    | "access_event"
-    | "exclusion"
-    | "employee"
-  id: string
-  revision: number
-}>
-
-type WhistleblowingAccessAction =
-  | "submitted"
-  | "followed_up"
-  | "message_added"
-  | "listed"
-  | "read"
-  | "revised"
-  | "entry_appended"
-  | "audit_read"
-  | "excluded"
-  | "exclusion_lifted"
-  | "exclusions_listed"
-  | "summary_read"
-  | "resealed"
-
-type WhistleblowingHandlerAction = Exclude<
-  WhistleblowingAccessAction,
-  "submitted" | "followed_up" | "message_added" | "resealed"
->
-
-type WhistleblowingAccessEvent =
-  | Readonly<{
-      actor: "reporter"
-      occurredOn: string
-      action: "submitted" | "followed_up" | "message_added"
-      reportId: string
-      records: ReadonlyArray<WhistleblowingRecordReference>
-    }>
-  | Readonly<{
-      actor: "handler" | "other"
-      accountId: string
-      requestId: string
-      occurredAt: Date
-      occurredOn: string
-      action: WhistleblowingHandlerAction
-      outcome: "succeeded" | "denied"
-      reportId: string | null
-      records: ReadonlyArray<WhistleblowingRecordReference>
-    }>
-  | Readonly<{
-      actor: "operator"
-      accountId: string
-      requestId: string
-      occurredAt: Date
-      occurredOn: string
-      action: "resealed"
-      reseal: ResealSummary
-    }>
-
-const statement = fakeWriteEffect({ name: "statement" })
+type Actor = Readonly<{ accountId: string; requestId: string; now: Date; today: string }>
 
 function fake(result: ResealResult | UnavailableError) {
   const calls: Array<Readonly<{ fromKeyId: number; limit: number }>> = []
-  const events: WhistleblowingAccessEvent[] = []
+  const actors: Actor[] = []
   return {
     calls,
-    events,
+    actors,
     context: {
       sealer: testSealer,
       whistleblowingContentResealAdapter: repositoryFake(WhistleblowingContentResealAdapter, {
-        reseal: async (
-          input: Readonly<{ fromKeyId: number; limit: number }>,
-          audit: (summary: ResealSummary) => object,
-        ) => {
+        reseal: async (input: Readonly<{ fromKeyId: number; limit: number }>, recorder: Actor) => {
           calls.push(input)
-          if (!(result instanceof Error) && result.toKeyId !== null) {
-            audit({ fromKeyId: input.fromKeyId, toKeyId: result.toKeyId, rows: 3 })
-          }
+          actors.push(recorder)
           return result
-        },
-      }),
-      eventsRepository: repositoryFake(WhistleblowingAccessEventRepository, {
-        prepare: (event: WhistleblowingAccessEvent) => {
-          events.push(event)
-          return statement
         },
       }),
     },
@@ -120,8 +42,8 @@ const moved: ResealResult = {
   remaining: 0,
 }
 
-test("暗号化し直した行を、運用する人の監査の一行に鍵の識別子と行の数だけで残す", async () => {
-  const { context, calls, events } = fake(moved)
+test("暗号化し直す行と、監査に残す運用する人を渡す", async () => {
+  const { context, calls, actors } = fake(moved)
   expect(
     await new ResealWhistleblowingContent(unitContext, context).execute({
       fromKeyId: 1,
@@ -130,15 +52,12 @@ test("暗号化し直した行を、運用する人の監査の一行に鍵の�
     }),
   ).toEqual(moved)
   expect(calls).toEqual([{ fromKeyId: 1, limit: 10 }])
-  expect(events).toEqual([
+  expect(actors).toEqual([
     {
-      actor: "operator",
       accountId: actor.accountId,
       requestId: "request-1",
-      occurredAt: actor.now,
-      occurredOn: "2027-04-10",
-      action: "resealed",
-      reseal: { fromKeyId: 1, toKeyId: 2, rows: 3 },
+      now: actor.now,
+      today: "2027-04-10",
     },
   ])
 })
@@ -171,7 +90,7 @@ test("入力が不正か人の本人でなければ、暗号化し直さない",
   expect(calls).toEqual([])
 })
 
-test("暗号化し直す行が無いか開けなければ、監査の行を作らない", async () => {
+test("暗号化し直す行が無いか開けなければ、その結果をそのまま返す", async () => {
   const none = fake({ fromKeyId: 1, toKeyId: null, resealed: [], remaining: 0 })
   expect(
     await new ResealWhistleblowingContent(unitContext, none.context).execute({
@@ -180,7 +99,6 @@ test("暗号化し直す行が無いか開けなければ、監査の行を作�
       actor,
     }),
   ).toEqual({ fromKeyId: 1, toKeyId: null, resealed: [], remaining: 0 })
-  expect(none.events).toEqual([])
   const failure = new UnavailableError("開けません", "sealed_json_key_unknown")
   const failed = fake(failure)
   expect(
@@ -190,5 +108,4 @@ test("暗号化し直す行が無いか開けなければ、監査の行を作�
       actor,
     }),
   ).toBe(failure)
-  expect(failed.events).toEqual([])
 })

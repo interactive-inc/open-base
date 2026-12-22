@@ -6,7 +6,6 @@ import {
   type TargetProbabilityEntity,
   type TargetProbabilityRecord,
 } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -91,14 +90,6 @@ export class TargetProbabilityRepository {
     const row = result?.results[0]
 
     return row ? { revision: row.revision, record: parse(row) } : null
-  }
-
-  /** 確度の最新の版が、保存するまで指定の版のままであることを確かめる文。 */
-  requireUnchanged(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(revision) FROM ${probabilities} WHERE record_id = ${id}) = ${revision}`,
-    )
   }
 
   save(probability: TargetProbabilityEntity, key: string) {

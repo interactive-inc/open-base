@@ -7,7 +7,6 @@ import {
   type PostingEntity,
   type PostingSnapshot,
 } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -73,14 +72,6 @@ export class PostingRepository {
     )
 
     return shown ? { latest: { snapshot: parse(row), revision: row.revision }, shown } : null
-  }
-
-  /** 保存と同じバッチで、求人の最新の版が読んだ時から変わっていないことを確かめる。 */
-  requireLatest(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(${postings.revision}) FROM ${postings} WHERE ${postings.recordId} = ${id}) = ${revision}`,
-    )
   }
 
   save(posting: PostingEntity, key: string) {

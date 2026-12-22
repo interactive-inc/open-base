@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PlanReferences } from "@/api/http/work/plan-references"
+import { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { RecordPlanReport } from "@open-base/core/work/plan/application/record-plan-report"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
@@ -41,7 +41,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と作業報告の記録権限を検査し、記録と訂正で移す先は工程の今の担当者に、訂正と取消は報告した本人に限り、担当と案件が締められていないことを保存と同じバッチで照合する
+// @authorization permission - 在籍と作業報告の記録権限を検査し、記録と訂正で移す先は工程の今の担当者に、訂正と取消は報告した本人に限り、担当と案件が締められていないことを照合する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", PlanReportChangeValue.schema),
@@ -52,16 +52,20 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("plan:report")
-    const references = new PlanReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const reportsRepository = new PlanReportRepository(context)
     const phasesRepository = new PlanPhaseRepository(context)
     const recordPlanReport = new RecordPlanReport(context, {
       reportsRepository,
       phasesRepository,
-      ...references.plan,
+      isProjectOpen: new IsProjectOpen(context),
     })
-    const result = await recordPlanReport.execute({ ...command, key: key.data })
+    const result = await recordPlanReport.execute({
+      ...command,
+      key: key.data,
+      employeeId: actor.employeeId,
+      today: c.var.businessDateOf(actor.now.toISOString()),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

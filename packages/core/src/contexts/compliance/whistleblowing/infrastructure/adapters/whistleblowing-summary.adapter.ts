@@ -6,7 +6,10 @@ import {
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingSummaryCounts } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
-import type { WhistleblowingHandlerContext } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
+import {
+  WhistleblowingAccessEventRepository,
+  type WhistleblowingHandler,
+} from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -26,9 +29,9 @@ export class WhistleblowingSummaryAdapter {
 
   async count(
     query: WhistleblowingSummaryQuery,
-    access: Omit<WhistleblowingHandlerContext, "db">,
+    handler: WhistleblowingHandler,
   ): Promise<Map<number, WhistleblowingSummaryCounts>> {
-    const kinds = JSON.stringify(access.kinds)
+    const kinds = JSON.stringify(handler.kinds)
 
     const yearOf = sql`(CAST(strftime('%Y', report.received_on) AS INTEGER)
       - (CAST(strftime('%m', report.received_on) AS INTEGER) < ${query.startMonth}))`
@@ -58,12 +61,12 @@ export class WhistleblowingSummaryAdapter {
                 AS corrected
             FROM ${reports} report
             WHERE json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${kinds}))
-              AND report.id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(access.employeeId)})
+              AND report.id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(handler.employeeId)})
           )
           WHERE year BETWEEN ${query.fromYear} AND ${query.toYear}
           GROUP BY year`,
         ),
-        ...access.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -78,7 +81,15 @@ export class WhistleblowingSummaryAdapter {
       })
     }
 
-    await this.c.env.DB.batch([...access.guards, access.record("summary_read", null, [])])
+    await this.c.env.DB.batch([
+      ...this.c.var.revisions.access.guards,
+      new WhistleblowingAccessEventRepository(this.c).prepareAccess({
+        action: "summary_read",
+        occurredOn: handler.today,
+        reportId: null,
+        records: [],
+      }),
+    ])
 
     return counts
   }

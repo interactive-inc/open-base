@@ -19,7 +19,6 @@ import type { ValidateOrganizationChange } from "@open-base/core/company/organiz
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   organizationWorkforceChangeRepository: OrganizationWorkforceChangeRepository
   validator: ValidateOrganizationChange
 }>
@@ -30,6 +29,7 @@ type Props = Readonly<{
   expectedOrganizationRevision: number
   expectedAsOf: string
   now: Date
+  actor: CompanyActorValue
 }>
 
 /** 組織単位を会社営業日から廃止し、過去の組織・所属期間を残す。 */
@@ -43,8 +43,8 @@ export class DeleteOrganizationUnit {
 
   async execute(props: Props): Promise<{ replayed: boolean } | CompanyOperationError> {
     if (
-      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      !this.deps.actor.hasPermission("org:write")
+      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !props.actor.hasPermission("org:write")
     ) {
       return new CompanyForbiddenError()
     }
@@ -67,7 +67,7 @@ export class DeleteOrganizationUnit {
       kind: "delete",
       expectedOrganizationRevision: props.expectedOrganizationRevision,
       expectedAsOf: props.expectedAsOf,
-      actorAccountId: this.deps.actor.accountId,
+      actorAccountId: props.actor.accountId,
       code: props.code,
     })
 
@@ -150,7 +150,7 @@ export class DeleteOrganizationUnit {
       expectedRevision: props.expectedOrganizationRevision,
       asOf,
       recordedAt,
-      actorAccountId: this.deps.actor.accountId,
+      actorAccountId: props.actor.accountId,
       reason: "organization_unit_deleted",
       evidenceReferences: [
         {

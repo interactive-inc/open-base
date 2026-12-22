@@ -1,13 +1,15 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
-import { targetRevisions as targets } from "@open-base/core/database/schema/commerce/target/targets"
+import {
+  targetRevisions as targets,
+  targetSnapshotRevisions as snapshots,
+} from "@open-base/core/database/schema/commerce/target/targets"
 import {
   targetRecordSchema,
   type TargetEntity,
   type TargetRecord,
 } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import { TargetScopeSql } from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -122,33 +124,28 @@ export class TargetRepository {
     return row ? { revision: row.revision, record: parse(row) } : null
   }
 
-  /** 目標の最新の版が指定の版のまま有効で、記録する人が管理できることを、保存と同じバッチで確かめる文。 */
-  requireManageable(id: string, revision: number, employeeId: string) {
-    return batchGuard(this.c.env.DB, TargetScopeSql.manageable(id, revision, employeeId))
-  }
-
-  save(target: TargetEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(target: TargetEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: TargetRepository.revisionOf(target),
       key,
-      references,
     })
   }
 
   /**
-   * 目標を全ての版ごと消す。閲覧できる人なら消せ、閲覧できない目標は
-   * 無いものとして扱う。`dependents` はこの目標にしか意味を持たない記録（見込みの写し）を消す文。
+   * 目標を、その目標にしか意味を持たない見込みの写しと一緒に、全ての版ごと消す。閲覧できる人なら消せ、閲覧できない目標は
+   * 無いものとして扱う。
    */
-  delete(
-    command: RevisionToDelete,
-    employeeId: string,
-    dependents: readonly D1PreparedStatement[],
-  ) {
+  delete(command: RevisionToDelete, employeeId: string) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
       owner: TargetScopeSql.visible(sql`${targets.recordId}`, employeeId),
-      dependents,
+      dependents: [
+        toD1Statement(
+          this.c.env.DB,
+          sql`DELETE FROM ${snapshots} WHERE json_extract(${snapshots.snapshotJson}, '$.target_id') = ${command.id}`,
+        ),
+      ],
     })
   }
 }

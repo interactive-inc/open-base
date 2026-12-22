@@ -7,7 +7,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { CounterpartyReferences } from "@/api/http/external/counterparty-references"
+import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -29,7 +31,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と顧客台帳の変更権限を検査し、最初の版では主体の組織か人物の機能と参照権限を検査して、主体が記録され別の取引先が指していないことを同じバッチで確かめる
+// @authorization permission - 在籍と顧客台帳の変更権限を検査し、最初の版では主体の組織か人物の機能と参照権限を検査して、主体が記録され別の取引先が指していないことを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", CustomerChangeValue.schema),
@@ -40,12 +42,19 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("counterparty:write")
-    const references = new CounterpartyReferences(c, actor)
+    // 主体は最初の版から変えないので、主体を読む権限は最初の版だけに求める。
+    if (command.expected_revision === 0) {
+      requireReadableFeature(c, actor, {
+        key: command.subject.type,
+        message: "counterparty_subject_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const customersRepository = new CustomerRepository(context)
     const recordCustomer = new RecordCustomer(context, {
       customersRepository,
-      ...references.subjects,
+      isKnownOrganization: new IsKnownOrganization(context),
+      isKnownPerson: new IsKnownPerson(context),
     })
     const result = await recordCustomer.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {

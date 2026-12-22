@@ -1,15 +1,18 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
-  unreferenced: (offeringId: string) => readonly WriteEffect[]
   offeringRepository: OfferingRepository
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  /** 在庫の品目、見積、受注、案件のどれかの版が商品を指しているか。指す側は上の業務なので、入口が読んで渡す。 */
+  isReferenced: boolean
+}>
 
 /**
  * 商品・サービスを全ての版ごと消す。商品・サービスは危険度の低い記録なので、提供を終えた記録も誤って登録した記録も
@@ -25,12 +28,26 @@ export class DeleteOffering {
   }
 
   async execute(props: Props) {
-    const command = new RevisionToDelete(props)
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
 
-    const result = await this.deps.offeringRepository.delete(
-      command,
-      this.deps.unreferenced(command.id),
-    )
+    const latestRevision = await this.deps.offeringRepository.latestRevision(command.id)
+
+    if (latestRevision === null) {
+      return new NotFoundError("offering_unavailable")
+    }
+
+    if (latestRevision !== command.expected_revision) {
+      return new ConflictError("offering_revision_conflict")
+    }
+
+    if (props.isReferenced) {
+      return new ConflictError("offering_referenced")
+    }
+
+    const result = await this.deps.offeringRepository.delete(command)
 
     if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("offering_unavailable", undefined, { cause: result })

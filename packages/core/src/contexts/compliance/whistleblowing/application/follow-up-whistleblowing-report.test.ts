@@ -5,7 +5,6 @@ import {
   TooManyRequestsError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
 import { WhistleblowingReporterMessageRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-reporter-message.repository"
@@ -15,7 +14,6 @@ import { FollowUpWhistleblowingReport } from "@open-base/core/compliance/whistle
 import {
   testSealer,
   fixedRandom,
-  guardOf,
 } from "@open-base/core/compliance/whistleblowing/test/application.test-support"
 import { FollowUpCodeValue } from "@open-base/core/compliance/whistleblowing/domain/values/follow-up-code.value"
 import {
@@ -54,17 +52,14 @@ async function fake(state: { limited?: boolean } = {}) {
     keySha256: string
     digest: string
     expiresOn: string
-    purge: object
-    effects: readonly object[]
   }> = []
-  const followUps: Array<readonly object[]> = []
+  const followUps: Array<readonly [string, string]> = []
   const reports: Partial<WhistleblowingReportRepository> = {
     findByCode: async (sha) =>
       sha === digest ? { id: reportId, kind: "public_interest", receivedOn: "2027-04-01" } : null,
     findReplay: async (sha) => keys.get(sha) ?? null,
-    purgeExpiredKeys: () => guardOf("purge"),
-    recordFollowUp: async (effects) => {
-      followUps.push(effects)
+    recordFollowUp: async (id, day) => {
+      followUps.push([id, day])
     },
     reporterView: async () => ({
       status: "investigating",
@@ -109,26 +104,18 @@ async function fake(state: { limited?: boolean } = {}) {
   }
 }
 
-const dependencies = {
-  today,
-
-  nowMs: 1,
-  eventsRepository: repositoryFake(WhistleblowingAccessEventRepository, {
-    prepare: (event) =>
-      guardOf(`${event.action}:${event.actor === "reporter" ? event.reportId : ""}`),
-  }),
-}
+const clock = { today, nowMs: 1 }
 
 test("正しい番号で状態と通報者への通知だけを返し、確かめたことを監査に残す", async () => {
   const { context, followUps } = await fake()
   const result = await new FollowUpWhistleblowingReport(unitContext, {
     ...context,
-    ...dependencies,
   }).execute({
     code: code.display().toLowerCase(),
     message: null,
     personnel_action_ids: [],
     key: null,
+    ...clock,
   })
   expect(result).toEqual({
     kind: "public_interest",
@@ -137,7 +124,7 @@ test("正しい番号で状態と通報者への通知だけを返し、確か�
     notices: [{ id: "n", notified_on: "2027-04-05", body: "We started an investigation." }],
     added: null,
   })
-  expect(followUps).toEqual([[guardOf(`followed_up:${reportId}`)]])
+  expect(followUps).toEqual([[reportId, today]])
 })
 
 test("誤った番号は誤りの時刻だけを数え、上限に達していれば正しい番号でも断る", async () => {
@@ -148,12 +135,12 @@ test("誤った番号は誤りの時刻だけを数え、上限に達してい�
       failureOf(
         await new FollowUpWhistleblowingReport(unitContext, {
           ...context,
-          ...dependencies,
         }).execute({
           code: input,
           message: null,
           personnel_action_ids: [],
           key: null,
+          ...clock,
         }),
       ),
     ).toEqual([NotFoundError, "follow_up_code_invalid"])
@@ -164,12 +151,12 @@ test("誤った番号は誤りの時刻だけを数え、上限に達してい�
     failureOf(
       await new FollowUpWhistleblowingReport(unitContext, {
         ...limited.context,
-        ...dependencies,
       }).execute({
         code: code.display(),
         message: null,
         personnel_action_ids: [],
         key: null,
+        ...clock,
       }),
     ),
   ).toEqual([TooManyRequestsError, "follow_up_limited"])
@@ -181,27 +168,29 @@ test("情報を足すには冪等キーを求め、再送は同じ番号を返�
   const input = { code: code.display(), message: "More details.", personnel_action_ids: [] }
   expect(
     failureOf(
-      await new FollowUpWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+      await new FollowUpWhistleblowingReport(unitContext, { ...context }).execute({
         ...input,
         key: null,
+        ...clock,
       }),
     ),
   ).toEqual([ValidationError, "idempotency_key_required"])
   const key = crypto.randomUUID()
   const first = await new FollowUpWhistleblowingReport(unitContext, {
     ...context,
-    ...dependencies,
   }).execute({
     ...input,
     key,
+    ...clock,
   })
   expect(first).toMatchObject({ added: { sequence: 1 } })
-  expect(messages[0]?.effects).toEqual([guardOf(`message_added:${reportId}`)])
+  expect(messages[0]).toMatchObject({ reportId, sequence: 1, receivedOn: today })
   expect(messages[0]?.content).toEqual({ message: "More details.", personnel_action_ids: [] })
   expect(
-    await new FollowUpWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+    await new FollowUpWhistleblowingReport(unitContext, { ...context }).execute({
       ...input,
       key,
+      ...clock,
     }),
   ).toMatchObject({
     added: { sequence: 1 },
@@ -209,10 +198,11 @@ test("情報を足すには冪等キーを求め、再送は同じ番号を返�
   expect(messages).toHaveLength(1)
   expect(
     failureOf(
-      await new FollowUpWhistleblowingReport(unitContext, { ...context, ...dependencies }).execute({
+      await new FollowUpWhistleblowingReport(unitContext, { ...context }).execute({
         ...input,
         message: "Other details.",
         key,
+        ...clock,
       }),
     ),
   ).toEqual([ConflictError, "idempotency_key_reused"])
@@ -231,8 +221,7 @@ test("情報を暗号化できないか通知の本文を開けなければ、�
           { reporterView: async () => unavailable },
           context.reportsRepository,
         ),
-        ...dependencies,
-      }).execute({ ...input, key: null }),
+      }).execute({ ...input, key: null, ...clock }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
   expect(
@@ -246,8 +235,7 @@ test("情報を暗号化できないか通知の本文を開けなければ、�
           },
           context.messagesRepository,
         ),
-        ...dependencies,
-      }).execute({ ...input, message: "More details.", key: crypto.randomUUID() }),
+      }).execute({ ...input, message: "More details.", key: crypto.randomUUID(), ...clock }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
 })

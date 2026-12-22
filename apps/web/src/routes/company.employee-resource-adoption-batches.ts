@@ -96,11 +96,11 @@ export const POST = companyFactory.createHandlers(
     const body = context.req.valid("json")
     const employeeResourceAdoptionBatchRepository = new EmployeeResourceAdoptionBatchRepository(c)
     const applyEmployeeResourceAdoptionBatch = new ApplyEmployeeResourceAdoptionBatch(c, {
-      actor,
-      now: context.var.companyClock?.() ?? new Date(),
       employeeResourceAdoptionBatchRepository,
     })
     const result = await applyEmployeeResourceAdoptionBatch.execute({
+      actor,
+      now: context.var.companyClock?.() ?? new Date(),
       ...body,
       commandId: context.req.valid("header")["idempotency-key"],
       observedOn: CalendarDateValue.restore(body.observedOn),

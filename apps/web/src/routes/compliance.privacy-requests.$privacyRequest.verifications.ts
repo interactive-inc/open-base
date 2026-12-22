@@ -62,10 +62,13 @@ export const POST = factory.createHandlers(
     const recordPrivacyVerification = new RecordPrivacyVerification(context, {
       requestsRepository,
       verificationsRepository,
+    })
+    const result = await recordPrivacyVerification.execute({
+      ...command,
+      key: key.data,
       now: actor.now,
       recordedByHuman: c.var.resolveOperationPrincipal() === "human",
     })
-    const result = await recordPrivacyVerification.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

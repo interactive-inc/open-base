@@ -144,7 +144,7 @@ export class PrivacyProvisionRepository {
     })
   }
 
-  save(provision: PrivacyProvisionEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(provision: PrivacyProvisionEntity, key: string) {
     const command = {
       id: provision.id,
       expected_revision: provision.baseRevision,
@@ -165,6 +165,6 @@ export class PrivacyProvisionRepository {
       retain_until: provision.retainUntil,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

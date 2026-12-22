@@ -22,7 +22,7 @@ type Props = Readonly<{
 
 /**
  * 社外の組織の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。法人番号を新しく持たせる
- * 版では、別の組織が同じ番号を持たないことを読んで確かめ、保存と同じバッチでも確かめる。外部リンクを省いた版は前の版の
+ * 版では、別の組織が同じ番号を持たないことを読んで確かめる。外部リンクを省いた版は前の版の
  * 外部リンクを引き継ぐ。新しく持たせる外部リンクは、別の組織の最新の版が持たないことを読んで確かめ、保存の時には
  * triggerが確かめる。
  */
@@ -71,10 +71,6 @@ export class RecordOrganization {
       return new ConflictError("organization_link_taken")
     }
 
-    const references = claimed
-      ? [this.deps.organizationsRepository.requireCorporateNumberFree(props.id, claimed)]
-      : []
-
-    return this.deps.organizationsRepository.save(organization, props.key, references)
+    return this.deps.organizationsRepository.save(organization, props.key)
   }
 }

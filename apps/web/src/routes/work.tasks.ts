@@ -31,11 +31,11 @@ export const POST = systemFactory.createHandlers(
     }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const createSystemWorkItem = new CreateSystemWorkItem(context, {
-      authorization,
       systemWorkItemRepository,
       systemWorkAuthorizationAdapter,
     })
     const saved = await createSystemWorkItem.execute({
+      authorization,
       ...context.req.valid("json"),
       kind: "create",
     })

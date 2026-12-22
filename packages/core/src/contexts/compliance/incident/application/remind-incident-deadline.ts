@@ -1,23 +1,24 @@
 import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
-import type { IncidentNotificationAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
 import type { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
+import { calendarDate } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/reporting/incident-deadlines"
 
 type Deps = Readonly<{
   directoryAdapter: IncidentDirectoryAdapter
-  today: string
-  gdprApplies: boolean
-  dateOf: (instant: string) => string
-  notificationAdapter: IncidentNotificationAdapter
-  now: Date
   incidentsRepository: IncidentRepository
   reportsRepository: IncidentReportRepository
 }>
 
-type Props = Readonly<{ incidentId: string; deadline: "preliminary" | "final" | "gdpr" }>
+type Props = Readonly<{
+  incidentId: string
+  deadline: "preliminary" | "final" | "gdpr"
+  today: string
+  timeZone: string | undefined
+  gdprApplies: boolean
+}>
 
 /**
  * 担当者に、未了の期限をSystemの通知で知らせる。対応中で担当者のいる事故の、まだ報告や通知を記録していない期限に
@@ -33,6 +34,12 @@ export class RemindIncidentDeadline {
   }
 
   async execute(props: Props) {
+    const timeZone = props.timeZone
+
+    if (!timeZone) {
+      return new UnavailableError("company_time_zone_unavailable")
+    }
+
     const state = await this.deps.incidentsRepository.readState(props.incidentId)
 
     if (!state) {
@@ -54,8 +61,8 @@ export class RemindIncidentDeadline {
     const deadlines = new IncidentDeadlines({
       incident,
       reports,
-      dateOf: this.deps.dateOf,
-      gdprApplies: this.deps.gdprApplies,
+      dateOf: (instant) => calendarDate(instant, timeZone),
+      gdprApplies: props.gdprApplies,
     })
 
     const due = deadlines.open().find((item) => item.deadline === props.deadline)
@@ -68,7 +75,7 @@ export class RemindIncidentDeadline {
 
     const accountId = await this.deps.directoryAdapter.recipientOf(
       incident.assignee_employee_id,
-      this.deps.today,
+      props.today,
     )
 
     if (accountId instanceof Error) {
@@ -81,32 +88,17 @@ export class RemindIncidentDeadline {
 
     const publicationKey = `incident:${props.incidentId}:${due.deadline}:${due.due_on}`
 
-    const effects = this.deps.notificationAdapter.publication(
-      {
-        revision: state.revision,
-        incidentId: props.incidentId,
-        deadline: due.deadline,
-        dueOn: due.due_on,
-        accountId,
-        publicationKey,
-      },
-      this.deps.now,
-    )
+    const refused = await this.deps.incidentsRepository.remind({
+      revision: state.revision,
+      incidentId: props.incidentId,
+      deadline: due.deadline,
+      dueOn: due.due_on,
+      accountId,
+      publicationKey,
+    })
 
-    if (effects instanceof Error) {
-      return new UnavailableError("incident_notification_unavailable", undefined, {
-        cause: effects,
-      })
-    }
-
-    const conflict = await this.deps.incidentsRepository.remind(
-      props.incidentId,
-      state.revision,
-      effects,
-    )
-
-    if (conflict) {
-      return conflict
+    if (refused) {
+      return refused
     }
 
     return {

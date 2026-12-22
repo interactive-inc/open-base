@@ -56,12 +56,6 @@ export class RecordInventoryLocation {
       return location
     }
 
-    return this.deps.inventoryLocationRepository.save(
-      location,
-      props.key,
-      closing
-        ? [this.deps.inventoryEntryAdapter.requireCount({ location_id: props.id }, entries.length)]
-        : [],
-    )
+    return this.deps.inventoryLocationRepository.save(location, props.key, entries.length)
   }
 }

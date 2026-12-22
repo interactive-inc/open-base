@@ -23,10 +23,8 @@ type EmployeeProfileUpdateResult = Readonly<{
 }>
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   employeeProfileRepository: EmployeeProfileRepository
   companyRevisionRepository: OpenCompanyRevisionRepository
-  now: Date
 }>
 
 type Props = Readonly<{
@@ -34,6 +32,8 @@ type Props = Readonly<{
   profile: EmployeeProfileUpdateInput["profile"]
   reason: string
   phone: string | null
+  actor: CompanyActorValue
+  now: Date
 }>
 
 export class UpdateEmployeePhone {
@@ -46,8 +46,8 @@ export class UpdateEmployeePhone {
 
   async execute(props: Props): Promise<EmployeeProfileUpdateResult | CompanyOperationError> {
     if (
-      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      this.deps.actor.employeeId !== props.profile.employeeId
+      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      props.actor.employeeId !== props.profile.employeeId
     ) {
       return new CompanyForbiddenError()
     }
@@ -56,8 +56,8 @@ export class UpdateEmployeePhone {
       commandId: props.commandId,
       profile: props.profile,
       reason: props.reason,
-      actorAccountId: this.deps.actor.accountId,
-      recordedAt: this.deps.now.getTime(),
+      actorAccountId: props.actor.accountId,
+      recordedAt: props.now.getTime(),
       field: "phone",
       value: props.phone,
       employeeCode: null,

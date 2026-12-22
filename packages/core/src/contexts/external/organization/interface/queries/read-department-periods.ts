@@ -13,8 +13,7 @@ type Props = Readonly<{
 
 /**
  * 部署が存在した期間を、最新の版で読む。他の業務が部署を指す記録の期間を確かめるのに使う。部署が別の組織にあるか
- * 記録が無ければ null を返す。名称と親の部署は返さない。読んだ版は `requireDepartmentRevision` で保存と同じバッチで
- * 確かめる。
+ * 記録が無ければ null を返す。名称と親の部署は返さない。
  */
 export class ReadDepartmentPeriods {
   constructor(private readonly c: Context) {

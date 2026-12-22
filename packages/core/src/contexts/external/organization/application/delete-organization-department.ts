@@ -1,21 +1,19 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
   departmentsRepository: OrganizationDepartmentRepository
-}> &
-  DepartmentDeletionReferences<WriteEffect>
-
-/** 合成側が他の業務の公開操作から用意する。 */
-export type DepartmentDeletionReferences<Effect extends object> = Readonly<{
-  /** 所属と連絡先のどの版もこの部署を指していないことを確かめる文。 */
-  unreferenced: (departmentId: string) => readonly Effect[]
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number; organizationId: string }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  organizationId: string
+  /** 所属か連絡先のどれかの版が、この部署を指しているか。上の業務のことなので、入口が確かめて渡す。 */
+  isReferenced: boolean
+}>
 
 /**
  * 社外の組織の部署を全ての版ごと消す。廃止した部署も誤って作った部署も消せる。指定の組織の部署でなければ無い部署として
@@ -36,11 +34,15 @@ export class DeleteOrganizationDepartment {
       expected_revision: props.expected_revision,
     })
 
-    const result = await this.deps.departmentsRepository.delete(
-      command,
-      props.organizationId,
-      this.deps.unreferenced(command.id),
-    )
+    if (!(await this.deps.departmentsRepository.exists(props.organizationId, command.id))) {
+      return new NotFoundError("department_not_found")
+    }
+
+    if (props.isReferenced) {
+      return new ConflictError("department_referenced")
+    }
+
+    const result = await this.deps.departmentsRepository.delete(command, props.organizationId)
 
     if (!(result instanceof ApplicationError)) {
       return result

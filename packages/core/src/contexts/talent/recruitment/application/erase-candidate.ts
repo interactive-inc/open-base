@@ -6,13 +6,13 @@ import { CandidateErasureEntity } from "@open-base/core/talent/recruitment/domai
 
 type Deps = Readonly<{
   candidateErasureRepository: CandidateErasureRepository
-  today: string
 }>
 
 type Props = Readonly<{
   candidate_id: string
   basis: "retention_expired" | "candidate_request"
   key: string
+  today: string
 }>
 
 /**
@@ -43,7 +43,11 @@ export class EraseCandidate {
       return new ConflictError("recruitment_candidate_erased")
     }
 
-    const erasure = CandidateErasureEntity.plan(omitKeys(props, ["key"]), targets, this.deps.today)
+    const erasure = CandidateErasureEntity.plan(
+      omitKeys(props, ["key", "today"]),
+      targets,
+      props.today,
+    )
 
     if (erasure instanceof ApplicationError) {
       return erasure

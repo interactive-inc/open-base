@@ -11,13 +11,17 @@ import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/
 import type { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-scan.adapter"
 
 type Deps = Readonly<{
-  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
   attachments: AttachmentAdapter
   scans: AttachmentScanAdapter
   objects: AttachmentObjectAdapter
 }>
 
-type Props = Readonly<{ attachmentId: string; now: Date }>
+type Props = Readonly<{
+  /** 配備の保存先、鍵、検査器。 */
+  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
+  attachmentId: string
+  now: Date
+}>
 
 /**
  * 預かった添付の内容を配備の検査器で検査し直す。pending はそのまま、failed と unscanned は pending へ戻してから
@@ -33,7 +37,7 @@ export class ScanAttachment {
   }
 
   async execute(props: Props): Promise<AttachmentScan | SystemAttachmentError> {
-    if (this.deps.storage.var?.attachmentScanner === undefined) {
+    if (props.storage.var?.attachmentScanner === undefined) {
       return new SystemAttachmentError(
         "unavailable",
         "attachment_scanner_unconfigured",
@@ -94,7 +98,7 @@ export class ScanAttachment {
       return pending
     }
 
-    const registry = AttachmentKekRegistry.fromEnv(this.deps.storage.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistry.fromEnv(props.storage.env.ATTACHMENT_KEKS)
 
     if (registry instanceof Error) {
       return ScanAttachment.unavailable(registry)
@@ -106,7 +110,7 @@ export class ScanAttachment {
       return ScanAttachment.unavailable(kek)
     }
 
-    const ciphertext = await this.deps.objects.get(this.deps.storage, row.objectKey)
+    const ciphertext = await this.deps.objects.get(props.storage, row.objectKey)
 
     if (ciphertext instanceof Error) {
       return ScanAttachment.unavailable(ciphertext)
@@ -139,7 +143,7 @@ export class ScanAttachment {
     }
 
     return scans.record({
-      scan: this.deps.storage,
+      scan: props.storage,
       pending,
       content: {
         attachmentId: row.id,

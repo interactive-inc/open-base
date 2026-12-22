@@ -6,8 +6,6 @@ import { ShareholderInspectionEntity } from "@open-base/core/governance/sharehol
 
 type Deps = Readonly<{
   inspectionsRepository: ShareholderInspectionRepository
-  today: string
-  decidedByHuman: boolean
 }>
 
 type Props = Readonly<{
@@ -27,6 +25,9 @@ type Props = Readonly<{
     | null
   note: string | null
   key: string
+  today: string
+  /** 要求が人の本人から来たか。 */
+  decidedByHuman: boolean
 }>
 
 /**
@@ -42,19 +43,20 @@ export class RecordShareholderInspection {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "today", "decidedByHuman"])
     const loaded = await this.deps.inspectionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const inspection = ShareholderInspectionEntity.change(latest, omitKeys(props, ["key"]), {
-      today: this.deps.today,
-      decidedByHuman: this.deps.decidedByHuman,
+    const inspection = ShareholderInspectionEntity.change(latest, command, {
+      today: props.today,
+      decidedByHuman: props.decidedByHuman,
     })
 
     if (inspection instanceof ApplicationError) {

@@ -74,11 +74,10 @@ export class TaxProfileRepository {
     }
   }
 
-  save(profile: TaxProfileEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(profile: TaxProfileEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: profile.toSnapshot(),
       key,
-      references,
     })
   }
 }

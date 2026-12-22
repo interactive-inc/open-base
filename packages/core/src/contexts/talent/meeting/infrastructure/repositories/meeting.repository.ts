@@ -32,7 +32,7 @@ export class MeetingRepository {
       (value) => meetingSnapshotSchema.parse(value),
     )
   }
-  save(entity: MeetingEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(entity: MeetingEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
@@ -61,7 +61,6 @@ export class MeetingRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
   /** 作成した人の面談を全ての版ごと消す。相手と他の人の面談は無いものとして扱う。 */

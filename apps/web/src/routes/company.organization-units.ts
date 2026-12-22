@@ -103,11 +103,11 @@ export const POST = companyFactory.createHandlers(
     const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
     const validator = new ValidateOrganizationChange(company)
     const createOrganizationUnit = new CreateOrganizationUnit(company, {
-      actor,
       organizationWorkforceChangeRepository,
       validator,
     })
     const result = await createOrganizationUnit.execute({
+      actor,
       operationId,
       code: body.code,
       officialName: body.name,

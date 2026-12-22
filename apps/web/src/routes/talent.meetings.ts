@@ -47,13 +47,13 @@ export const POST = factory.createHandlers(
     const repository = new MeetingRepository(context)
     const recordMeeting = new RecordMeeting(context, {
       meetingRepository: repository,
-      active: c.var.employees.active,
     })
     const result = await recordMeeting.execute({
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
       now: actor.now,
+      isPartnerActive: await c.var.employees.active([command.partner_id]),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

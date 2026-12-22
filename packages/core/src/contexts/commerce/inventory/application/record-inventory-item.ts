@@ -3,11 +3,9 @@ import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/i
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 
 type Deps = Readonly<{
-  references?: readonly WriteEffect[]
   inventoryItemRepository: InventoryItemRepository
   inventoryEntryAdapter: InventoryEntryAdapter
 }>
@@ -30,7 +28,6 @@ type Props = Readonly<{
 /**
  * 在庫の品目の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。二つ目からの版は品目の増減を
  * 読んで負の在庫と取扱終了の後の入庫を確かめ、読んだ増減の数が保存の時にも変わっていないことを同じバッチで確かめる。
- * 指す商品の識別子と版が実在するかは、合成側が商品の公開操作で確かめ、その文を `references` に渡す。
  */
 export class RecordInventoryItem {
   constructor(
@@ -66,11 +63,6 @@ export class RecordInventoryItem {
       return item
     }
 
-    return this.deps.inventoryItemRepository.save(item, props.key, [
-      ...(this.deps.references ?? []),
-      ...(latest
-        ? [this.deps.inventoryEntryAdapter.requireCount({ item_id: command.id }, entries.length)]
-        : []),
-    ])
+    return this.deps.inventoryItemRepository.save(item, props.key, entries.length)
   }
 }

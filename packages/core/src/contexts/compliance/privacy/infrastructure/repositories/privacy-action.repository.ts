@@ -2,6 +2,7 @@ import {
   privacyActionRules,
   type StoredPrivacyAction,
 } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
+import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { privacyRequestActions as actions } from "@open-base/core/database/schema/compliance/privacy/privacy"
@@ -44,7 +45,8 @@ export class PrivacyActionRepository {
     }
   }
 
-  save(action: PrivacyActionEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 読んだ請求の版が最新のままであることを、保存と同じバッチで確かめる。 */
+  save(action: PrivacyActionEntity, key: string) {
     const command = {
       id: action.id,
       expected_revision: 0 as const,
@@ -52,6 +54,15 @@ export class PrivacyActionRepository {
       action: action.action,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references: [
+        new PrivacyRequestRepository(this.c).requireRevision(
+          action.requestId,
+          action.requestRevision,
+        ),
+      ],
+    })
   }
 }

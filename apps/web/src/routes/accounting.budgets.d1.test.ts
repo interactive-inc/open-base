@@ -1,3 +1,4 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
@@ -487,8 +488,19 @@ test("予実は確定した版と締めた月の計上した仕訳だけを比�
   expect(new Set(audits.results.map((row) => row.action))).toEqual(
     new Set(["budget.records.read", "journal_account.records.read"]),
   )
-  // 仕訳の公開操作は計上した明細だけを科目と月で合計し、読んだ後に科目が変われば保存のバッチを取り消す。
-  const totals = await new ReadPostedAccountTotals(createContext(db)).execute({
+  // 仕訳の公開操作は計上した明細だけを科目と月で合計し、読んだ科目を監査に残す。
+  const disclosed: string[] = []
+  const reading = withRevisionAccess(createContext(db), {
+    guards: [],
+    accountId: crypto.randomUUID(),
+    requestId: crypto.randomUUID(),
+    now: new Date(),
+    disclose: async (target: string) => {
+      disclosed.push(target)
+    },
+    audit: () => [],
+  })
+  const totals = await new ReadPostedAccountTotals(reading).execute({
     accountIds: [sales.id, supplies.id, crypto.randomUUID()],
     months: ["2027-04", "2027-05", "2027-06"],
   })
@@ -519,22 +531,11 @@ test("予実は確定した版と締めた月の計上した仕訳だけを比�
     debit_yen: 100000,
     credit_yen: 1300000,
   })
-  const heads = await new ReadJournalAccounts(createContext(db)).execute({ accountIds: [sales.id] })
-  expect(heads.accounts).toMatchObject([
+  const heads = await new ReadJournalAccounts(reading).execute({ accountIds: [sales.id] })
+  expect(heads).toMatchObject([
     { id: sales.id, code: "400", normal_side: "credit", status: "active" },
   ])
-  expect((await db.batch([heads.guard]))[0]?.success).toBe(true)
-  expect(
-    (
-      await ledger("accounts", {
-        ...sales,
-        expected_revision: 1,
-        name: "Revenue",
-        change: { type: "updated" },
-      })
-    ).status,
-  ).toBe(200)
-  await expect(db.batch([heads.guard])).rejects.toThrow()
+  expect(disclosed).toEqual(["journal_account", "journal_account"])
 })
 
 test("一度も確定していない予算だけを読んだ版で消せ、下書きは理由を省け、確定と補正は理由を要る", async () => {

@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import type { SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
+import type { SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
 import { CompanyDecisionParticipantsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-decision-participants.adapter"
 import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-decision-human-accounts.adapter"
 import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"

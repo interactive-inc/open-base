@@ -4,13 +4,10 @@ import type { RegulationRenewalAdapter } from "@open-base/core/governance/regula
 import type { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import type { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { sameEvent } from "@open-base/core/governance/regulation/lib/events/utils"
 import { regulationEventRules } from "@open-base/core/governance/regulation/lib/regulation-event-rules"
 
 type Deps = Readonly<{
-  today: string
-  now: Date
   renewalAdapter: RegulationRenewalAdapter
   regulationsRepository: RegulationRepository
   eventsRepository: RegulationEventRepository
@@ -32,6 +29,7 @@ type Props = Readonly<
   ) & {
     regulationId: string
     key: string
+    today: string
   }
 >
 
@@ -56,7 +54,11 @@ export class RecordRegulationEvent {
         return null
       }
 
-      return sameEvent(replay, omitKeys(props, ["regulationId", "key"]), props.regulationId)
+      return sameEvent(
+        replay,
+        omitKeys(props, ["regulationId", "key", "today"]),
+        props.regulationId,
+      )
         ? replay
         : new ConflictError("idempotency_key_reused")
     }
@@ -80,12 +82,12 @@ export class RecordRegulationEvent {
 
     const planned = regulationEventRules.planRegulationEvent(
       this.c.var.uuid(),
-      omitKeys(props, ["regulationId", "key"]),
+      omitKeys(props, ["regulationId", "key", "today"]),
       {
         head,
         target,
         events,
-        today: this.deps.today,
+        today: props.today,
       },
     )
 
@@ -93,13 +95,10 @@ export class RecordRegulationEvent {
       return planned
     }
 
-    const effects: WriteEffect[] = []
+    let reminder: Readonly<{ title: string; accountId: string }> | null = null
 
     if (planned.kind === "reminded" && planned.employee_id !== null && target !== null) {
-      const accountId = await this.deps.renewalAdapter.recipient(
-        planned.employee_id,
-        this.deps.today,
-      )
+      const accountId = await this.deps.renewalAdapter.recipient(planned.employee_id, props.today)
 
       if (accountId instanceof Error) {
         return new UnavailableError("employee_directory_unavailable", undefined, {
@@ -111,28 +110,14 @@ export class RecordRegulationEvent {
         return new ConflictError("regulation_renewal_owner_unavailable")
       }
 
-      const statements = this.deps.renewalAdapter.notify({
-        now: this.deps.now,
-        regulationId: props.regulationId,
-        eventId: planned.id,
-        title: target.title,
-        accountId,
-      })
-
-      if (statements instanceof Error) {
-        return new UnavailableError("regulation_notification_unavailable", undefined, {
-          cause: statements,
-        })
-      }
-
-      effects.push(...statements)
+      reminder = { title: target.title, accountId }
     }
 
     const saved = await this.deps.eventsRepository.save(
       planned,
       (head?.expected_revision ?? 0) + 1,
       props.key,
-      effects,
+      reminder,
     )
 
     if (saved instanceof ApplicationError && saved.code === "regulation_changed") {

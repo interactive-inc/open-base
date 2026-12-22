@@ -1,3 +1,4 @@
+import { OpenAuthorizedDisclosurePolicies } from "@open-base/core/system/audit/interface/operations/open-authorized-disclosure-policies"
 import { PublishSystemAuditDisclosurePolicy } from "@open-base/core/system/audit/application/audit/publish-system-audit-disclosure-policy"
 import { auditDisclosureCommandSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
 import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
@@ -77,12 +78,8 @@ export const POST = systemFactory.createHandlers(
     if (proof instanceof Error || proof === "forbidden") {
       throw new SystemAuditDisclosureHttpError(toAuditDisclosureHttpFailure(proof))
     }
-    const systemAuditDisclosurePolicyRepository = new SystemAuditDisclosurePolicyRepository(context)
     const publishSystemAuditDisclosurePolicy = new PublishSystemAuditDisclosurePolicy(context, {
-      systemAuditDisclosurePolicyRepository,
-      authorization: {
-        assertions: proof,
-      },
+      policies: new OpenAuthorizedDisclosurePolicies(context, { assertions: proof }),
     })
     const result = await publishSystemAuditDisclosurePolicy.execute({
       ...context.req.valid("json"),

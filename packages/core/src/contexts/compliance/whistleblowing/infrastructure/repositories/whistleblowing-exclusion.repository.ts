@@ -9,7 +9,7 @@ import { sql } from "drizzle-orm"
 import { whistleblowingExclusionRevisions as exclusions } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
 import type { WhistleblowingReportAccess } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
-import { toWhistleblowingRevisionAccess } from "@open-base/core/compliance/whistleblowing/lib/to-whistleblowing-revision-access"
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -63,13 +63,11 @@ export class WhistleblowingExclusionRepository {
 
   /** 同じ冪等キーで記録した版と、記録の最新の版を一度に読む。開けない版があれば失敗を返す。 */
   async load(id: string, key: string, access: WhistleblowingReportAccess) {
-    const loaded = await this.c.var.revisions
-      .forActor(toWhistleblowingRevisionAccess(access, []))
-      .load(exclusions, {
-        id,
-        key,
-        compare: "latest",
-      })
+    const loaded = await this.c.var.revisions.load(exclusions, {
+      id,
+      key,
+      compare: "latest",
+    })
 
     const replay = loaded.replay
     const current = loaded.current
@@ -92,14 +90,14 @@ export class WhistleblowingExclusionRepository {
   }
 
   /** 同じ通報で同じ従業員を外したまま取り消していない記録があるか。 */
-  async hasOpen(reportId: string, employeeId: string, access: WhistleblowingReportAccess) {
+  async hasOpen(reportId: string, employeeId: string) {
     const result = (
       await this.c.env.DB.batch<{ open: number }>([
         toD1Statement(
           this.c.env.DB,
           sql`SELECT 1 AS open WHERE ${reportId} IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(employeeId)})`,
         ),
-        ...access.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -116,13 +114,12 @@ export class WhistleblowingExclusionRepository {
   }
 
   /**
-   * 版を足し、同じバッチで通報の監査に、外した記録と外した従業員の識別子を残す。理由を暗号化できなければ書かずに
-   * `whistleblowing_content_unavailable` を返す。
+   * 読んだ版が最新のままであることを確かめて版を足し、同じバッチで通報の監査に、外した記録と外した従業員の
+   * 識別子を残す。理由を暗号化できなければ書かずに `whistleblowing_content_unavailable` を返す。
    */
   async save(
     exclusion: WhistleblowingExclusionEntity,
     key: string,
-    references: readonly D1PreparedStatement[],
     access: WhistleblowingReportAccess,
   ) {
     const id = exclusion.id
@@ -147,20 +144,26 @@ export class WhistleblowingExclusionRepository {
     const expected = JSON.stringify(this.toRecord(exclusion))
 
     return this.c.var.revisions
-      .forActor(
-        toWhistleblowingRevisionAccess(access, [
-          access.record(status === "excluded" ? "excluded" : "exclusion_lifted", reportId, [
-            { type: "exclusion", id, revision },
-            { type: "employee", id: employeeId, revision: 0 },
-          ]),
-        ]),
-      )
+      .forActor({
+        ...this.c.var.revisions.access,
+        audit: () => [
+          new WhistleblowingAccessEventRepository(this.c).prepareAccess({
+            action: status === "excluded" ? "excluded" : "exclusion_lifted",
+            occurredOn: access.today,
+            reportId,
+            records: [
+              { type: "exclusion", id, revision },
+              { type: "employee", id: employeeId, revision: 0 },
+            ],
+          }),
+        ],
+      })
       .save(
         { table: exclusions, target: "whistleblowing_exclusion" },
         {
           command: stored as { id: string; expected_revision: number },
           key,
-          references,
+          references: [this.requireRevision(id, exclusion.baseRevision)],
           same: async (prior) => {
             const opened = await this.open(prior, access)
 
@@ -190,7 +193,7 @@ export class WhistleblowingExclusionRepository {
           WHERE json_extract(snapshot_json, '$.report_id') = ${reportId}
           ORDER BY record_id, revision DESC`,
         ),
-        ...access.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -203,16 +206,17 @@ export class WhistleblowingExclusionRepository {
     }
 
     await this.c.env.DB.batch([
-      ...access.guards,
-      access.record(
-        "exclusions_listed",
+      ...this.c.var.revisions.access.guards,
+      new WhistleblowingAccessEventRepository(this.c).prepareAccess({
+        action: "exclusions_listed",
+        occurredOn: access.today,
         reportId,
-        rows.map((row) => ({
+        records: rows.map((row) => ({
           type: "exclusion" as const,
           id: row.record_id,
           revision: row.revision,
         })),
-      ),
+      }),
     ])
 
     return rows.flatMap((row, index) => {

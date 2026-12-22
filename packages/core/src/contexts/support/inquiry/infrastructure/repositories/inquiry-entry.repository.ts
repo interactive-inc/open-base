@@ -4,9 +4,13 @@ import {
 } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { inquiryEntries as entries } from "@open-base/core/database/schema/support/inquiry/inquiries"
+import {
+  inquiryEntries as entries,
+  inquiryRevisions as inquiries,
+} from "@open-base/core/database/schema/support/inquiry/inquiries"
 import type { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-entry.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: entries, target: "inquiry_entry" }
@@ -75,7 +79,11 @@ export class InquiryEntryRepository {
     }
   }
 
-  save(entry: InquiryEntryEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /**
+   * 経過を一件足す。`inquiryRevision` は読んだ問い合わせの最新の版。同時に終了した問い合わせへ追記しないように、版が
+   * 進んでいれば同じバッチで取り消す。
+   */
+  save(entry: InquiryEntryEntity, key: string, inquiryRevision: number) {
     const command = {
       id: entry.id,
       expected_revision: 0 as const,
@@ -86,6 +94,11 @@ export class InquiryEntryRepository {
       body: entry.body,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    const unchanged = batchGuard(
+      this.c.env.DB,
+      sql`(SELECT max(${inquiries.revision}) FROM ${inquiries} WHERE ${inquiries.recordId} = ${entry.inquiryId}) = ${inquiryRevision}`,
+    )
+
+    return this.c.var.revisions.save(storage, { command, key, references: [unchanged] })
   }
 }

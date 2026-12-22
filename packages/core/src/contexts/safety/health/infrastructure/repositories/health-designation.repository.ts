@@ -12,7 +12,6 @@ import type {
   HealthDesignationState,
 } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: designations, target: "health_designation" }
@@ -116,20 +115,7 @@ export class HealthDesignationRepository {
     return (rows?.results.length ?? 0) > 0
   }
 
-  /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
-  requireRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(${designations.revision}) FROM ${designations}
-        WHERE ${designations.recordId} = ${id}) = ${revision}`,
-    )
-  }
-
-  save(
-    designation: HealthDesignationEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  save(designation: HealthDesignationEntity, key: string) {
     const command = {
       id: designation.id,
       expected_revision: designation.baseRevision,
@@ -142,7 +128,7 @@ export class HealthDesignationRepository {
       reason: designation.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }
 

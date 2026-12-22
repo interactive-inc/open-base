@@ -62,8 +62,6 @@ export class RecordWhistleblowingNotice {
       return notice
     }
 
-    return this.deps.noticesRepository.save(notice, props.key, [
-      this.deps.noticesRepository.requireRevision(props.id, current?.revision ?? 0),
-    ])
+    return this.deps.noticesRepository.save(notice, props.key)
   }
 }

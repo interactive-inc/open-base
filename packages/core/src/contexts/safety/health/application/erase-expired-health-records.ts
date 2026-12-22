@@ -1,18 +1,9 @@
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { HealthRetention } from "@open-base/core/safety/health/lib/retention/health-retention"
 
-type HealthErasureAccess<Effect> = Readonly<{
-  guards: ReadonlyArray<Effect>
-  accountId: string
-  requestId: string
-  now: Date
-}>
-
 type Deps = Readonly<{
-  access: HealthErasureAccess<WriteEffect>
   erasuresRepository: HealthErasureRepository
 }>
 
@@ -49,10 +40,7 @@ export class EraseExpiredHealthRecords {
       return new ForbiddenError("health_human_required")
     }
 
-    const candidates = await this.deps.erasuresRepository.readCandidates(
-      props.employee_id,
-      this.deps.access,
-    )
+    const candidates = await this.deps.erasuresRepository.readCandidates(props.employee_id)
 
     const expired = []
     const retained: string[] = []
@@ -72,15 +60,11 @@ export class EraseExpiredHealthRecords {
     }
 
     if (expired.length > 0) {
-      const erased = await this.deps.erasuresRepository.erase(
-        expired,
-        {
-          employeeId: props.employee_id,
-          privacyActionId: props.privacy_action_id,
-          today: props.context.today,
-        },
-        this.deps.access,
-      )
+      const erased = await this.deps.erasuresRepository.erase(expired, {
+        employeeId: props.employee_id,
+        privacyActionId: props.privacy_action_id,
+        today: props.context.today,
+      })
 
       if (erased instanceof ApplicationError) {
         return erased

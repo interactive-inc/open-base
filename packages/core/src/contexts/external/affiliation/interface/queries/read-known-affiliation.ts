@@ -9,8 +9,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 所属が記録されているかを読む。保存の前に失敗の理由を返すための読み取りで、原子性は `requireKnownAffiliation` が
- * 保存と同じバッチで守る。所属の内容は返さない。
+ * 所属が記録されているかを読む。所属の内容は返さない。
  */
 export class IsKnownAffiliation {
   constructor(private readonly c: Context) {

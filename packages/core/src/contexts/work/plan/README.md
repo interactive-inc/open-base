@@ -2,7 +2,7 @@
 
 案件の工程と節目、工程どうしの依存、当初の予定、担当者の日々の作業報告の版を所有する。案件の正本、工数、勤務時間は持たない。
 
-案件を消すときは、`interface/queries/require-project-unreferenced` の文を案件の削除と同じバッチに並べる。どの工程と作業報告の版もその案件を指していなければ通す。
+案件を消す入口は、`interface/queries/is-project-referenced-by-plans` を先に呼び、工程か作業報告の版が案件を指していれば消さない。
 
 ## 置き場所
 
@@ -28,11 +28,10 @@
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存せず、合成側（`apps/web/src/api/http/work/plan-references.ts`）が案件とCompanyの公開操作を呼ぶ。applicationは `PlanPhaseReferences` と `PlanReportReferences` で受け取る。
-
-- 案件の状態は `work/project` の `interface/queries/read-open-project` で先に読み、`interface/queries/require-open-project` の文を工程と作業報告の保存と同じバッチに並べる。案件の最新の版が予定か進行中でなければ全体を取り消す。
-- 担当者の在籍はCompanyの `open-company-employee-directory` で今日の状態を読む。
+- 案件の状態は、`work/project` の `interface/queries/is-project-open` をユースケースが直接呼び、保存の前に確かめる。案件の最新の版が予定か進行中でなければ `plan_project_unavailable` を返す。
+- 担当者の在籍は、入口がCompanyの従業員の名簿で今日の状態を読み、`isAssigneeActive` で渡す。
+- 同じ冪等キーの再送はこれらの確認より先に見分けるので、案件を締めた後も保存した版を返す。
 
 ## 検証
 
-版の遷移と削除の判定は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、締めた案件、依存の循環と同時の追加、作業報告の担当と重複と移動、削除、権限、triggerは `apps/web/src/routes/work.plans.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移と削除の判定は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、締めた案件、依存の循環と同時の追加、作業報告の担当と重複と移動、削除、権限、triggerは `apps/web/src/routes/work.plans.d1.test.ts` でローカルD1に対して確かめる。

@@ -18,7 +18,6 @@ const actor = CompanyActorValue.restore({
 test("ApplyOrganizationChangeは永続化経路の例外をunavailableへ閉じる", async () => {
   let writeAttempts = 0
   const applyOrganizationChange = new ApplyOrganizationChange(unitContext, {
-    actor,
     organizationChangeRepository: new OrganizationChangeRepository(unitContext),
     companyRevisionRepository: {
       append: async () => {
@@ -28,6 +27,7 @@ test("ApplyOrganizationChangeは永続化経路の例外をunavailableへ閉じ�
     },
   })
   const result = await applyOrganizationChange.execute({
+    actor,
     commandId: "command:1",
     expectedRevision: 0,
     reason: "create root organization",
@@ -65,7 +65,6 @@ test("限定資格は人物を変更できるが法人資源との混在は再�
   })
   let writeAttempts = 0
   const command = new ApplyOrganizationChange(unitContext, {
-    actor: workforceActor,
     organizationChangeRepository: new OrganizationChangeRepository(unitContext),
     companyRevisionRepository: {
       append: async () => {
@@ -85,6 +84,7 @@ test("限定資格は人物を変更できるが法人資源との混在は再�
     attributes: { officialName: "職員" },
   }
   const change = {
+    actor: workforceActor,
     commandId: "command:workforce",
     expectedRevision: 0,
     reason: "氏名を確認した",
@@ -152,7 +152,6 @@ test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・�
   })
   let writeAttempts = 0
   const command = new ApplyOrganizationChange(unitContext, {
-    actor: workforceActor,
     organizationChangeRepository: new OrganizationChangeRepository(unitContext),
     companyRevisionRepository: {
       append: async () => {
@@ -175,6 +174,7 @@ test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・�
     },
   }
   const change = {
+    actor: workforceActor,
     commandId: "command:correct-start",
     expectedRevision: 1,
     reason: "入社原資料による開始日訂正",
@@ -275,10 +275,13 @@ test("company:writeだけでは組織・報告関係・等級割当を変更で�
       recordedAt: 1,
       resources: [target],
     }
-    const withPermissions = (
-      permissions: ReadonlyArray<"org:write" | "employee:write:attributes">,
-    ) =>
-      new ApplyOrganizationChange(unitContext, {
+    const applyOrganizationChange = new ApplyOrganizationChange(unitContext, {
+      organizationChangeRepository: new OrganizationChangeRepository(unitContext),
+      companyRevisionRepository: { append: repository.save },
+    })
+    const applyWith = (permissions: ReadonlyArray<"org:write" | "employee:write:attributes">) =>
+      applyOrganizationChange.execute({
+        ...change,
         actor: CompanyActorValue.restore({
           accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
           employeeId: null,
@@ -286,17 +289,15 @@ test("company:writeだけでは組織・報告関係・等級割当を変更で�
           capabilities: ["company:write"],
           permissions,
         }),
-        organizationChangeRepository: new OrganizationChangeRepository(unitContext),
-        companyRevisionRepository: { append: repository.save },
       })
     const otherPermission = permission === "org:write" ? "employee:write:attributes" : "org:write"
 
-    expect(await withPermissions([]).execute(change)).toEqual({ kind: "forbidden" })
-    expect(await withPermissions([otherPermission]).execute(change)).toEqual({
+    expect(await applyWith([])).toEqual({ kind: "forbidden" })
+    expect(await applyWith([otherPermission])).toEqual({
       kind: "forbidden",
     })
     expect(writeAttempts).toBe(0)
-    expect(await withPermissions([permission]).execute(change)).toMatchObject({
+    expect(await applyWith([permission])).toMatchObject({
       kind: "applied",
     })
     expect(writeAttempts).toBe(1)

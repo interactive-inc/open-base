@@ -4,20 +4,9 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { LicenseAssignmentEntity } from "@open-base/core/asset/license/domain/entities/license-assignment.entity"
 
-/** 合成側が Company の公開操作から用意する。 */
-export type LicenseAssignmentReferences = Readonly<{
-  /** 会社の暦日。 */
-  today: string
-  /** 記録する担当者の従業員。 */
-  employeeId: string
-  /** 割り当てる従業員が今日在籍しているか。 */
-  isActiveEmployee: (employeeId: string) => Promise<boolean>
-}>
-
 type Deps = Readonly<{
   licenseAssignmentRepository: LicenseAssignmentRepository
-}> &
-  LicenseAssignmentReferences
+}>
 
 type Props = Readonly<{
   id: string
@@ -28,6 +17,12 @@ type Props = Readonly<{
   revoked_on: string | null
   reason?: string | undefined
   key: string
+  /** 会社の暦日。 */
+  today: string
+  /** 記録する担当者の従業員。 */
+  actorEmployeeId: string
+  /** 割り当てる従業員が今日在籍しているか。 */
+  isAssigneeActive: boolean
 }>
 
 /**
@@ -43,6 +38,7 @@ export class RecordLicenseAssignment {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "today", "actorEmployeeId", "isAssigneeActive"])
     const loaded = await this.deps.licenseAssignmentRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -50,7 +46,7 @@ export class RecordLicenseAssignment {
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["assigned_by", "revoked_by"])
 
-      return sameJson(stored, omitKeys(props, ["key"]))
+      return sameJson(stored, change)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -60,16 +56,16 @@ export class RecordLicenseAssignment {
     }
 
     const context = {
-      today: this.deps.today,
-      employeeId: this.deps.employeeId,
+      today: props.today,
+      employeeId: props.actorEmployeeId,
     }
 
     if (props.expected_revision === 1) {
-      const revoked = LicenseAssignmentEntity.revoke(latest, omitKeys(props, ["key"]), context)
+      const revoked = LicenseAssignmentEntity.revoke(latest, change, context)
 
       return revoked instanceof ApplicationError
         ? revoked
-        : this.deps.licenseAssignmentRepository.save(revoked, props.key, [])
+        : this.deps.licenseAssignmentRepository.save(revoked, props.key)
     }
 
     const usage = await this.deps.licenseAssignmentRepository.usage(
@@ -77,16 +73,16 @@ export class RecordLicenseAssignment {
       props.employee_id,
     )
 
-    const assigned = LicenseAssignmentEntity.assign(omitKeys(props, ["key"]), usage, context)
+    const assigned = LicenseAssignmentEntity.assign(change, usage, context)
 
     if (assigned instanceof ApplicationError) {
       return assigned
     }
 
-    if (!(await this.deps.isActiveEmployee(props.employee_id))) {
+    if (!props.isAssigneeActive) {
       return new ConflictError("license_assignee_unavailable")
     }
 
-    return this.deps.licenseAssignmentRepository.save(assigned, props.key, [])
+    return this.deps.licenseAssignmentRepository.save(assigned, props.key)
   }
 }

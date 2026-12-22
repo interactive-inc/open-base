@@ -12,14 +12,12 @@ import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 type Deps = Readonly<{
   organizationsRepository: OrganizationRepository
   registrationsRepository: OrganizationRegistrationRepository
-  newId: () => string
 }>
 
 type Request = Readonly<{ registration: OrganizationRegistration; key: string; digest: string }>
 
 /** 読んでから書くまでに別の要求が書いたときに、読み直す回数。 */
 const ATTEMPTS = 3
-const RETRYABLE = new Set(["catalog_write_conflict", "reference_unavailable"])
 
 type Props = Readonly<{
   name: string
@@ -70,7 +68,7 @@ export class RegisterOrganization {
 
       const result = await this.attemptRegistration(request)
 
-      if (!(result instanceof ApplicationError) || !RETRYABLE.has(result.code)) {
+      if (!(result instanceof ApplicationError) || result.code !== "catalog_write_conflict") {
         return result
       }
 
@@ -92,7 +90,7 @@ export class RegisterOrganization {
     }
 
     const existing = matches[0]
-    const id = existing?.id ?? this.deps.newId()
+    const id = existing?.id ?? this.c.var.uuid()
     const replay = (await this.deps.organizationsRepository.load(id, request.key)).replay
 
     if (replay) {
@@ -117,9 +115,7 @@ export class RegisterOrganization {
 
     await this.deps.organizationsRepository.disclose([{ id, revision }])
 
-    return this.deps.registrationsRepository.save(receiptOf(request, id, revision, "unchanged"), [
-      this.deps.organizationsRepository.requireLatestRevision(id, revision),
-    ])
+    return this.deps.registrationsRepository.save(receiptOf(request, id, revision, "unchanged"))
   }
 
   private async save(
@@ -131,12 +127,7 @@ export class RegisterOrganization {
     const expected_revision = organization.baseRevision
     const receipt = receiptOf(request, id, expected_revision + 1, outcome)
 
-    const saved = await this.deps.organizationsRepository.save(
-      organization,
-      request.key,
-      [],
-      [this.deps.registrationsRepository.prepareSave(receipt)],
-    )
+    const saved = await this.deps.organizationsRepository.save(organization, request.key, receipt)
 
     if (saved instanceof ApplicationError && saved.code === "idempotency_key_reused") {
       return (

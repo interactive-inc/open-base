@@ -66,10 +66,10 @@ export const DELETE = systemFactory.createHandlers(
     }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const deleteSystemWorkItem = new DeleteSystemWorkItem(context, {
-      authorization,
       systemWorkItemRepository,
     })
     const deleted = await deleteSystemWorkItem.execute({
+      authorization,
       id: context.req.valid("param").task,
       expectedRevision: context.req.valid("query").expected_revision,
     })

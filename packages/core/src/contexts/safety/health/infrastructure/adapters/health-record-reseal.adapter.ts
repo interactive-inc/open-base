@@ -1,7 +1,7 @@
-import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health/health"
+import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import { countSealedRows } from "@open-base/core/lib/d1/count-sealed-rows"
 import { resealSealedRows } from "@open-base/core/lib/d1/reseal-sealed-rows"
 import type { SealedRowsTarget } from "@open-base/core/lib/d1/sealed-rows-target"
@@ -28,12 +28,20 @@ export class HealthRecordResealAdapter {
     return countSealedRows(this.c.env.DB, TARGETS, keyId)
   }
 
-  /** 元の鍵の識別子を使う行を `limit` 行まで暗号化し直し、同じバッチで閲覧の記録の一行（`audit`）を足す。 */
+  /** 元の鍵の識別子を使う行を `limit` 行まで暗号化し直し、同じバッチで閲覧の記録に、元と今の鍵の識別子と行の数だけを残す。 */
   reseal(
     input: Readonly<{ fromKeyId: number; limit: number }>,
-    audit: (summary: ResealSummary) => D1PreparedStatement,
-    sealer: JsonSealerPort,
+    actor: Readonly<{ accountId: string; requestId: string; now: Date }>,
+    sealer: JsonSealer,
   ) {
-    return resealSealedRows({ db: this.c.env.DB, sealer: sealer }, TARGETS, input, audit)
+    return resealSealedRows({ db: this.c.env.DB, sealer: sealer }, TARGETS, input, (reseal) =>
+      new HealthAccessEventRepository(this.c).prepare({
+        accountId: actor.accountId,
+        requestId: actor.requestId,
+        occurredAt: actor.now,
+        action: "resealed",
+        reseal,
+      }),
+    )
   }
 }

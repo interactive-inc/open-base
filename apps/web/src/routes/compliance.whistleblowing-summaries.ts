@@ -1,3 +1,4 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
@@ -22,18 +23,19 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const query = c.req.valid("query")
-    const handler = await requireWhistleblowingHandler(c, "summary_read")
-    const settings = await readWhistleblowingSummarySettings(c, handler.today)
+    const actor = await requireWhistleblowingHandler(c, "summary_read")
+    const context = withRevisionAccess(c, actor)
+    const settings = await readWhistleblowingSummarySettings(c, actor.handler.today)
     const minimum = settings.minimum
     const startMonth = settings.startMonth
-    const whistleblowingSummaryAdapter = new WhistleblowingSummaryAdapter(c)
+    const whistleblowingSummaryAdapter = new WhistleblowingSummaryAdapter(context)
     const counts = await whistleblowingSummaryAdapter.count(
       {
         fromYear: query.from_year,
         toYear: query.to_year,
         startMonth,
       },
-      handler,
+      actor.handler,
     )
     const periods = []
     for (let value = query.from_year; value <= query.to_year; value += 1) {
@@ -48,7 +50,7 @@ export const GET = factory.createHandlers(
     return c.json({
       fiscal_year_start_month: startMonth,
       minimum_count: minimum,
-      kinds: handler.kinds,
+      kinds: actor.handler.kinds,
       periods,
     })
   },

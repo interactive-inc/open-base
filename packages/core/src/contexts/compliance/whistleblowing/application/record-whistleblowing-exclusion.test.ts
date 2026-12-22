@@ -14,8 +14,8 @@ import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowi
 import { expect, test } from "vitest"
 import { RecordWhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-exclusion"
 import {
-  handlerAccess,
-  guardOf,
+  handlerOf,
+  testSealer,
 } from "@open-base/core/compliance/whistleblowing/test/application.test-support"
 import type { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
 import {
@@ -42,6 +42,8 @@ const exclusion: WhistleblowingExclusion = {
   reason: "Close relation to the matter.",
 }
 
+const human = { handler: handlerOf(proposer), decidedByHuman: true }
+
 function fake(
   state: {
     report?: WhistleblowingReportState | null
@@ -50,10 +52,10 @@ function fake(
     open?: boolean
   } = {},
 ) {
-  const saved: Array<readonly object[]> = []
+  const saved: WhistleblowingExclusionEntity[] = []
   const designated: string[] = []
   const context = {
-    access: handlerAccess,
+    contents: testSealer,
     reportsRepository: repositoryFake(WhistleblowingReportRevisionRepository, {
       readState: async () =>
         state.report === undefined
@@ -63,20 +65,13 @@ function fake(
     exclusionsRepository: repositoryFake(WhistleblowingExclusionRepository, {
       load: async () => ({ replay: state.replay ?? null, current: state.current ?? null }),
       hasOpen: async () => state.open ?? false,
-      requireRevision: (id: string, revision: number) => guardOf(`${id}:${revision}`),
-      save: async (
-        entity: WhistleblowingExclusionEntity,
-        _key: string,
-        references: readonly object[],
-      ) => {
-        saved.push(references)
+      save: async (entity: WhistleblowingExclusionEntity) => {
+        saved.push(entity)
         return { id: entity.id, revision: entity.baseRevision + 1 }
       },
     }),
   }
   const dependencies = {
-    actorEmployeeId: proposer,
-    decidedByHuman: true,
     designationReadAdapter: repositoryFake(WhistleblowingDesignationReadAdapter, {
       latestFor: async (employeeId) => {
         designated.push(employeeId)
@@ -87,18 +82,19 @@ function fake(
   return { context, dependencies, saved, designated }
 }
 
-test("ほかの担当者を外し、読んだ版を同じバッチで確かめる", async () => {
+test("ほかの担当者を外し、読んだ版を渡して保存する", async () => {
   const { context, dependencies, saved, designated } = fake()
   expect(
     await new RecordWhistleblowingExclusion(unitContext, { ...context, ...dependencies }).execute({
       ...exclusion,
       key: "key",
+      ...human,
     }),
   ).toEqual({
     id: exclusion.id,
     revision: 1,
   })
-  expect(saved).toEqual([[guardOf(`${exclusion.id}:0`)]])
+  expect(saved.map((entity) => entity.baseRevision)).toEqual([0])
   expect(designated).toEqual([designee])
 })
 
@@ -108,14 +104,14 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     await new RecordWhistleblowingExclusion(unitContext, {
       ...fake({ replay }).context,
       ...fake().dependencies,
-    }).execute({ ...exclusion, key: "key" }),
+    }).execute({ ...exclusion, key: "key", ...human }),
   ).toEqual({ id: exclusion.id, revision: 1 })
   expect(
     failureOf(
       await new RecordWhistleblowingExclusion(unitContext, {
         ...fake({ replay }).context,
         ...fake().dependencies,
-      }).execute({ ...exclusion, reason: "Other.", key: "key" }),
+      }).execute({ ...exclusion, reason: "Other.", key: "key", ...human }),
     ),
   ).toEqual([ConflictError, "idempotency_key_reused"])
 })
@@ -127,7 +123,7 @@ test("見つからない通報、古い版、外したままの記録、別の�
       await new RecordWhistleblowingExclusion(unitContext, {
         ...fake({ report: null }).context,
         ...dependencies,
-      }).execute({ ...exclusion, key: "key" }),
+      }).execute({ ...exclusion, key: "key", ...human }),
     ),
   ).toEqual([NotFoundError, "whistleblowing_report_not_found"])
   expect(
@@ -135,7 +131,7 @@ test("見つからない通報、古い版、外したままの記録、別の�
       await new RecordWhistleblowingExclusion(unitContext, {
         ...fake({ current: { snapshot: exclusion, revision: 1 } }).context,
         ...dependencies,
-      }).execute({ ...exclusion, key: "key" }),
+      }).execute({ ...exclusion, key: "key", ...human }),
     ),
   ).toEqual([ConflictError, "catalog_write_conflict"])
   expect(
@@ -143,7 +139,7 @@ test("見つからない通報、古い版、外したままの記録、別の�
       await new RecordWhistleblowingExclusion(unitContext, {
         ...fake({ open: true }).context,
         ...dependencies,
-      }).execute({ ...exclusion, key: "key" }),
+      }).execute({ ...exclusion, key: "key", ...human }),
     ),
   ).toEqual([ConflictError, "whistleblowing_exclusion_exists"])
   expect(
@@ -156,7 +152,7 @@ test("見つからない通報、古い版、外したままの記録、別の�
           },
         }).context,
         ...dependencies,
-      }).execute({ ...exclusion, expected_revision: 1, status: "lifted", key: "key" }),
+      }).execute({ ...exclusion, expected_revision: 1, status: "lifted", key: "key", ...human }),
     ),
   ).toEqual([ConflictError, "whistleblowing_exclusion_content_fixed"])
 })
@@ -170,14 +166,14 @@ test("取り消しは外された本人には許さず、ほかの担当者に�
       await new RecordWhistleblowingExclusion(unitContext, {
         ...context,
         ...dependencies,
-        actorEmployeeId: designee,
-      }).execute({ ...lifted, key: "key" }),
+      }).execute({ ...lifted, key: "key", ...human, handler: handlerOf(designee) }),
     ),
   ).toEqual([ForbiddenError, "whistleblowing_exclusion_self_lift"])
   expect(
     await new RecordWhistleblowingExclusion(unitContext, { ...context, ...dependencies }).execute({
       ...lifted,
       key: "key",
+      ...human,
     }),
   ).toEqual({
     id: exclusion.id,
@@ -204,7 +200,7 @@ test("理由を開けないか暗号化できなければ、書かずに失敗�
       await new RecordWhistleblowingExclusion(unitContext, {
         ...failing({ load: async () => unavailable }),
         ...dependencies,
-      }).execute({ ...exclusion, key: "key" }),
+      }).execute({ ...exclusion, key: "key", ...human }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
   expect(
@@ -215,7 +211,7 @@ test("理由を開けないか暗号化できなければ、書かずに失敗�
           readState: async () => unavailable,
         }),
         ...dependencies,
-      }).execute({ ...exclusion, key: "key" }),
+      }).execute({ ...exclusion, key: "key", ...human }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
   expect(saved).toEqual([])
@@ -226,7 +222,7 @@ test("理由を開けないか暗号化できなければ、書かずに失敗�
           save: async () => new UnavailableError("whistleblowing_content_unavailable"),
         }),
         ...dependencies,
-      }).execute({ ...exclusion, key: "key" }),
+      }).execute({ ...exclusion, key: "key", ...human }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
 })

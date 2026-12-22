@@ -1,8 +1,6 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
-import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -56,18 +54,12 @@ export const POST = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const announcementRepository = new AnnouncementRepository(context)
     const today = c.var.businessDateOf(actor.now.toISOString())
-    const notificationAdapter = new AnnouncementNotificationAdapter(context)
     const audienceAdapter = new AnnouncementAudienceAdapter(context)
-    const acknowledgmentsRepository = new AnnouncementAcknowledgmentRepository(context)
     const recordAnnouncement = new RecordAnnouncement(context, {
       announcementRepository,
-      acknowledgmentsRepository,
-      today,
       audienceAdapter,
-      at: actor.now,
-      notificationAdapter,
     })
-    const result = await recordAnnouncement.execute({ ...command, key: key.data })
+    const result = await recordAnnouncement.execute({ ...command, key: key.data, today })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

@@ -1,4 +1,5 @@
 /** /system/integration-exchanges/:exchangeId */
+import { OpenAuditedExchanges } from "@open-base/core/system/integration/interface/operations/open-audited-exchanges"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { UpdateIntegrationExchange } from "@open-base/core/system/integration/application/integration/update-integration-exchange"
@@ -120,22 +121,16 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemIntegrationUnavailableError(event)
     }
     const auditRepository = new SystemAuditEventRepository(context)
-    const auditStatements = auditRepository.prepareAppend(event)
     const updateIntegrationExchange = new UpdateIntegrationExchange(context, {
-      find: () => Promise.resolve(current),
-      write: (value, expectedExchange) =>
-        repository.write(value, expectedExchange, auditStatements),
+      exchanges: new OpenAuditedExchanges(context, auditRepository.prepareAppend(event)),
     })
     const result = await updateIntegrationExchange.execute({
-      id: exchangeId,
+      current,
       status: body.status,
       at: now,
       externalReference: body.external_reference,
       errorCode: body.error_code,
     })
-    if (result === null) {
-      throw new SystemIntegrationNotFoundError()
-    }
     if (result instanceof Error) {
       throw new SystemIntegrationInvalidError(result)
     }

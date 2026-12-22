@@ -9,12 +9,14 @@ import {
 const checkIncidentCorrectionService = new CheckIncidentCorrectionService()
 
 type IncidentEntryContext = IncidentCorrection<IncidentEntryChange> &
-  Readonly<{ status: IncidentChange["status"]; now: Date }>
+  Readonly<{ status: IncidentChange["status"]; incidentRevision: number; now: Date }>
 type IncidentEntryEvidence = { type: "audit_event" | "observability"; id: string }[]
 
 type Props = Readonly<{
   id: string
   incidentId: string
+  /** 記録の前に読んだ事故の版。 */
+  incidentRevision: number
   kind: "investigation" | "containment" | "recovery" | "prevention"
   occurredAt: string
   body: string
@@ -29,6 +31,7 @@ type Props = Readonly<{
 export class IncidentEntryEntity {
   readonly id
   readonly incidentId
+  readonly incidentRevision
   readonly kind
   readonly occurredAt
   readonly body
@@ -38,6 +41,7 @@ export class IncidentEntryEntity {
   private constructor(props: Props) {
     this.id = props.id
     this.incidentId = props.incidentId
+    this.incidentRevision = props.incidentRevision
     this.kind = props.kind
     this.occurredAt = props.occurredAt
     this.body = props.body
@@ -69,6 +73,7 @@ export class IncidentEntryEntity {
     return new IncidentEntryEntity({
       id: next.id,
       incidentId: next.incident_id,
+      incidentRevision: context.incidentRevision,
       kind: next.kind,
       occurredAt: next.occurred_at,
       body: next.body,

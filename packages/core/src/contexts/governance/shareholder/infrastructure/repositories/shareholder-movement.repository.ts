@@ -97,11 +97,6 @@ export class ShareholderMovementRepository {
     return result?.results[0]?.effective_on ?? null
   }
 
-  /** 読んだ異動の数が保存の時にも変わっていないことを、保存と同じバッチで確かめる文。 */
-  requireCount(count: number) {
-    return batchGuard(this.c.env.DB, sql`(SELECT count(*) FROM ${movements}) = ${count}`)
-  }
-
   async load(id: string, key: string) {
     const loaded = await this.c.var.revisions.load(movements, {
       id,
@@ -118,11 +113,8 @@ export class ShareholderMovementRepository {
     }
   }
 
-  save(
-    movement: ShareholderMovementEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  /** 異動を足す。持株を確かめたときの異動の数が変わっていないことを、同じバッチで確かめる。 */
+  save(movement: ShareholderMovementEntity, key: string) {
     const command = {
       id: movement.id,
       expected_revision: 0 as const,
@@ -137,7 +129,12 @@ export class ShareholderMovementRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
+      references: [
+        batchGuard(
+          this.c.env.DB,
+          sql`(SELECT count(*) FROM ${movements}) = ${movement.recordedCount}`,
+        ),
+      ],
     })
   }
 }

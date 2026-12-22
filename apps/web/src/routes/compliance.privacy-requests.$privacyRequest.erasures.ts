@@ -7,7 +7,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PrivacyReferences } from "@/api/http/compliance/privacy-references"
+import { PrivacyRecordOwnersGateway } from "@/api/http/compliance/privacy-record-owners"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
 import { HandOffPrivacyErasure } from "@open-base/core/compliance/privacy/application/hand-off-privacy-erasure"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
@@ -30,14 +32,29 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("privacy:erase", "privacy:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
-    const references = new PrivacyReferences(c, actor, today)
+    const owner = command.blocked === null ? command.target.type : null
+    if (owner === "shareholder") {
+      const message = "shareholder_reference_forbidden"
+      requireReadableFeature(c, actor, { key: "shareholder", message })
+      if (!actor.permissionKeys.has("shareholder:personal:read")) {
+        throw new HTTPException(403, { message })
+      }
+    }
+    if (owner === "inquiry") {
+      const message = "inquiry_reference_forbidden"
+      requireReadableFeature(c, actor, { key: "inquiry", message })
+      if (!actor.permissionKeys.has("inquiry:erase")) {
+        throw new HTTPException(403, { message })
+      }
+    }
     const context = withRevisionAccess(c, actor)
     const requestsRepository = new PrivacyRequestRepository(context)
     const actionsRepository = new PrivacyActionRepository(context)
     const handOffPrivacyErasure = new HandOffPrivacyErasure(context, {
       requestsRepository,
       actionsRepository,
-      handOff: references.handOff,
+      readShareholdersLinkedTo: new ReadShareholdersLinkedTo(context),
+      recordOwners: new PrivacyRecordOwnersGateway(c, actor, today),
     })
     const result = await handOffPrivacyErasure.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {

@@ -1,6 +1,7 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -21,18 +22,20 @@ export const POST = factory.createHandlers(
     if (!key.success) {
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
-    const handler = await requireWhistleblowingHandler(c, "entry_appended", command.report_id)
-    const reportsRepository = new WhistleblowingReportRevisionRepository(c)
-    const entriesRepository = new WhistleblowingEntryRepository(c)
-    const appendWhistleblowingEntry = new AppendWhistleblowingEntry(c, {
-      access: handler,
+    const actor = await requireWhistleblowingHandler(c, "entry_appended", command.report_id)
+    const context = withRevisionAccess(c, actor)
+    const reportsRepository = new WhistleblowingReportRevisionRepository(context)
+    const entriesRepository = new WhistleblowingEntryRepository(context)
+    const appendWhistleblowingEntry = new AppendWhistleblowingEntry(context, {
+      contents: actor.contents,
       reportsRepository,
       entriesRepository,
     })
     const result = await appendWhistleblowingEntry.execute({
       ...command,
       key: key.data,
-      context: handler,
+      handler: actor.handler,
+      decidedByHuman: actor.decidedByHuman,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

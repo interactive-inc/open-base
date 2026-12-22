@@ -4,16 +4,13 @@ import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastr
 import type { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
-import type {
-  ReviewCommand,
-  ReviewSession,
-} from "@open-base/core/talent/review/interface/ports/review-context"
+import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
+import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 
 type Deps = Readonly<{
   reviewCycleRepository: ReviewCycleRepository
   reviewAccessAdapter: ReviewAccessAdapter
   reviewWorkflowAdapter: ReviewWorkflowAdapter
-  session: ReviewSession
 }>
 
 type Props = Readonly<{
@@ -26,6 +23,7 @@ type Props = Readonly<{
   evaluation_policy?: unknown
 
   command: ReviewCommand
+  session: ReviewSession
 }>
 
 export class CreateReviewCycle {
@@ -34,7 +32,7 @@ export class CreateReviewCycle {
     private readonly deps: Deps,
   ) {}
   async execute(props: Props) {
-    const access = await this.deps.reviewAccessAdapter.prepare(this.deps.session, "review:manage")
+    const access = await this.deps.reviewAccessAdapter.prepare(props.session, "review:manage")
 
     if (access instanceof ApplicationError) {
       return access
@@ -48,15 +46,15 @@ export class CreateReviewCycle {
       evaluation_policy: props.evaluation_policy,
       goals_procedure_key: `review_${props.id.replaceAll("-", "")}_goals`,
       evaluation_procedure_key: `review_${props.id.replaceAll("-", "")}_evaluation`,
-      created_by_account_id: this.deps.session.actor.accountId,
-      created_at: this.deps.session.now().toISOString(),
+      created_by_account_id: props.session.actor.accountId,
+      created_at: props.session.now().toISOString(),
     })
 
     if (cycle instanceof ApplicationError) {
       return cycle
     }
 
-    const procedures = this.deps.reviewWorkflowAdapter.prepareCycle(this.deps.session, cycle, {
+    const procedures = this.deps.reviewWorkflowAdapter.prepareCycle(props.session, cycle, {
       goals: props.goal_workflow,
       evaluation: props.evaluation_workflow,
     })
@@ -66,7 +64,7 @@ export class CreateReviewCycle {
     }
 
     return this.deps.reviewCycleRepository.save(
-      this.deps.session.actor.accountId,
+      props.session.actor.accountId,
       cycle,
       props.command,
       procedures,

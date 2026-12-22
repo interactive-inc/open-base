@@ -6,7 +6,6 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { OrganizationReferences } from "@/api/http/external/organization-references"
 import { CheckDepartmentTreeService } from "@open-base/core/external/organization/domain/services/check-department-tree.service"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
@@ -23,10 +22,9 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("organization:read")
-    const references = new OrganizationReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const { organization } = c.req.valid("param")
-    const on = c.req.valid("query").on ?? references.today
+    const on = c.req.valid("query").on ?? c.var.businessDateOf(actor.now.toISOString())
     const organizationRepository = new OrganizationRepository(context)
     const existing = await organizationRepository.exists(organization)
     if (!existing) {

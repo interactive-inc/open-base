@@ -2,63 +2,13 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import type { WhistleblowingExclusionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-exclusion.repository"
-import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
 
-type WhistleblowingRecordReference = Readonly<{
-  type:
-    | "report"
-    | "report_revision"
-    | "entry"
-    | "reporter_message"
-    | "access_event"
-    | "exclusion"
-    | "employee"
-  id: string
-  revision: number
-}>
-type WhistleblowingAccessAction =
-  | "submitted"
-  | "followed_up"
-  | "message_added"
-  | "listed"
-  | "read"
-  | "revised"
-  | "entry_appended"
-  | "audit_read"
-  | "excluded"
-  | "exclusion_lifted"
-  | "exclusions_listed"
-  | "summary_read"
-  | "resealed"
-type WhistleblowingHandlerAction = Exclude<
-  WhistleblowingAccessAction,
-  "submitted" | "followed_up" | "message_added" | "resealed"
->
-type WhistleblowingHandlerAccess<Effect> = Readonly<{
-  guards: ReadonlyArray<Effect>
-  accountId: string
-  employeeId: string
-  requestId: string
-  now: Date
-  kinds: ReadonlyArray<string>
-  record: (
-    action: WhistleblowingHandlerAction,
-    reportId: string | null,
-    records: ReadonlyArray<WhistleblowingRecordReference>,
-  ) => Effect
-}>
-
-type WhistleblowingReportAccess<Effect> = WhistleblowingHandlerAccess<Effect> &
-  WhistleblowingContentContext
-
 type Deps = Readonly<{
-  access: WhistleblowingReportAccess<WriteEffect>
-  actorEmployeeId: string
-  decidedByHuman: boolean
+  contents: JsonSealer
   /** 外す従業員が、取り下げも解除もしていない指定（案を含む）を持つか。 */
   designationReadAdapter: WhistleblowingDesignationReadAdapter
   reportsRepository: WhistleblowingReportRevisionRepository
@@ -74,6 +24,9 @@ type Props = Readonly<{
   status: "excluded" | "lifted"
   reason: string
   key: string
+  /** 担当者の判定（`requireWhistleblowingHandler`）が返した従業員、受け持つ種類、会社の今日。 */
+  handler: Readonly<{ employeeId: string; kinds: ReadonlyArray<string>; today: string }>
+  decidedByHuman: boolean
 }>
 
 /**
@@ -92,7 +45,10 @@ export class RecordWhistleblowingExclusion {
   }
 
   async execute(props: Props) {
-    const loaded = await this.deps.exclusionsRepository.load(props.id, props.key, this.deps.access)
+    const command = omitKeys(props, ["key", "handler", "decidedByHuman"])
+    const access = { ...props.handler, contents: this.deps.contents }
+
+    const loaded = await this.deps.exclusionsRepository.load(props.id, props.key, access)
 
     if (loaded instanceof ApplicationError) {
       return loaded
@@ -102,12 +58,12 @@ export class RecordWhistleblowingExclusion {
     const current = loaded.current
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const state = await this.deps.reportsRepository.readState(props.report_id, this.deps.access)
+    const state = await this.deps.reportsRepository.readState(props.report_id, access)
 
     if (state instanceof ApplicationError) {
       return state
@@ -128,40 +84,27 @@ export class RecordWhistleblowingExclusion {
 
     const fresh = current === null
 
-    const exclusion = WhistleblowingExclusionEntity.change(
-      current?.snapshot ?? null,
-      omitKeys(props, ["key"]),
-      {
-        actorEmployeeId: this.deps.actorEmployeeId,
-        decidedByHuman: this.deps.decidedByHuman,
-        targetDesignated:
-          fresh && props.employee_id !== this.deps.actorEmployeeId
-            ? (await this.deps.designationReadAdapter.latestFor(props.employee_id)).some(
-                (item) =>
-                  item.status === "proposed" ||
-                  item.status === "designated" ||
-                  item.status === "release_proposed",
-              )
-            : false,
-        openExists: fresh
-          ? await this.deps.exclusionsRepository.hasOpen(
-              props.report_id,
-              props.employee_id,
-              this.deps.access,
+    const exclusion = WhistleblowingExclusionEntity.change(current?.snapshot ?? null, command, {
+      actorEmployeeId: props.handler.employeeId,
+      decidedByHuman: props.decidedByHuman,
+      targetDesignated:
+        fresh && props.employee_id !== props.handler.employeeId
+          ? (await this.deps.designationReadAdapter.latestFor(props.employee_id)).some(
+              (item) =>
+                item.status === "proposed" ||
+                item.status === "designated" ||
+                item.status === "release_proposed",
             )
           : false,
-      },
-    )
+      openExists: fresh
+        ? await this.deps.exclusionsRepository.hasOpen(props.report_id, props.employee_id)
+        : false,
+    })
 
     if (exclusion instanceof ApplicationError) {
       return exclusion
     }
 
-    return this.deps.exclusionsRepository.save(
-      exclusion,
-      props.key,
-      [this.deps.exclusionsRepository.requireRevision(props.id, props.expected_revision)],
-      this.deps.access,
-    )
+    return this.deps.exclusionsRepository.save(exclusion, props.key, access)
   }
 }

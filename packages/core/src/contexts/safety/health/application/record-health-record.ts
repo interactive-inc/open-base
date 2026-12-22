@@ -7,73 +7,14 @@ import {
 import type { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
 import { healthRecordRules } from "@open-base/core/safety/health/lib/health-record-rules"
 import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
-import type { HealthRecordSealContext } from "@open-base/core/safety/health/interface/ports/health-record-sealer"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
 
-type HealthAccessAction =
-  | "listed"
-  | "read"
-  | "recorded"
-  | "audit_read"
-  | "erased"
-  | "retention_read"
-  | "resealed"
-type HealthRecordReference = Readonly<{
-  type:
-    | "checkup"
-    | "interview"
-    | "stress_check_round"
-    | "stress_check_result"
-    | "access_event"
-    | "employee"
-  id: string
-  revision: number
-}>
-type HealthHandlerAccess<Effect> = Readonly<{
-  guards: ReadonlyArray<Effect>
-  accountId: string
-  employeeId: string
-  requestId: string
-  now: Date
-  scopes: ReadonlyArray<HealthScope>
-  record: (
-    action: Exclude<HealthAccessAction, "resealed">,
-    scope: HealthScope | null,
-    subjectEmployeeId: string | null,
-    records: ReadonlyArray<HealthRecordReference>,
-  ) => Effect
-}>
-
-type HealthRecordAccess<Effect> = HealthHandlerAccess<Effect> & HealthRecordSealContext
-
 type Deps = Readonly<{
-  access: HealthRecordAccess<WriteEffect>
-
+  contents: JsonSealer
   recordsRepository: HealthRecordRepository
-
-  /** 合成側が担当者の判定、Companyの名簿、勤務の記録の公開操作から用意する。 */
-
-  today: string
-  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
-  decidedByHuman: boolean
-  /** 担当者の判定（`resolveHealthHandler`）が返した受け持つ範囲。 */
-  scopes: ReadonlySet<HealthScope>
-  /**
-   * 記録の従業員がCompanyの名簿にいることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。退職した人の記録も
-   * 残すので、在籍は求めない。
-   */
-  checkEmployee: (employeeId: string) => Promise<readonly WriteEffect[] | NotFoundError>
-  /**
-   * 労働時間の状況として参照する勤務の記録の識別子が、その従業員の記録を指すことを勤務の公開操作で確かめ、同じバッチで
-   * 確かめる文を返す。時間は受け取らない。
-   */
-  checkWorkingTime: (
-    employeeId: string,
-    recordIds: readonly string[],
-  ) => Promise<readonly WriteEffect[] | NotFoundError>
 }>
 
 type Props = Readonly<
@@ -180,14 +121,23 @@ type Props = Readonly<
       }
   ) & {
     key: string
+    today: string
+    /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
+    decidedByHuman: boolean
+    /** 担当者の判定（`resolveHealthHandler`）が返した受け持つ範囲。 */
+    scopes: ReadonlySet<HealthScope>
+    /** 記録の従業員がCompanyの名簿にいるか。退職した人の記録も残すので、在籍は求めない。従業員を持たない実施の記録では見ない。 */
+    isEmployeeRegistered: boolean
+    /** 労働時間の状況として参照する勤務の記録が、すべてその従業員のものか。参照の無い記録では見ない。時間は受け取らない。 */
+    areWorkingTimeRecordsOwned: boolean
   }
 >
 
 /**
  * 担当者が健康の記録の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。受け持たない範囲の
- * 記録と無い記録は同じく見つからないとし、読んだ版が保存の時にも最新であることを同じバッチで確かめる。ストレスチェック
- * の個人の結果は、取り消していない実施の記録を指すことを同じバッチでも確かめる。理由、異常の所見の有無、意見、措置を
- * 暗号化できないか前の版を開けなければ、書かずに `health_record_content_unavailable` を返す。
+ * 記録と無い記録は同じく見つからないとする。ストレスチェックの個人の結果は、取り消していない実施の記録を
+ * 指すことを読んで確かめ、triggerも最初の版で同じ条件を確かめる。理由、異常の所見の有無、意見、措置を暗号化できないか
+ * 前の版を開けなければ、書かずに `health_record_content_unavailable` を返す。
  */
 export class RecordHealthRecord {
   constructor(
@@ -198,27 +148,39 @@ export class RecordHealthRecord {
   }
 
   async execute(props: Props) {
-    if (!this.deps.decidedByHuman) {
+    const change = omitKeys(props, [
+      "key",
+      "today",
+      "decidedByHuman",
+      "scopes",
+      "isEmployeeRegistered",
+      "areWorkingTimeRecordsOwned",
+    ])
+
+    if (!props.decidedByHuman) {
       return new ForbiddenError("health_human_handler_required")
     }
 
-    if (!this.deps.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[props.type])) {
+    if (!props.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[props.type])) {
       return new NotFoundError("health_record_not_found")
     }
 
-    const replay = await this.deps.recordsRepository.load(props.id, props.key, this.deps.access)
+    const replay = await this.deps.recordsRepository.load(props.id, props.key, this.deps.contents)
 
     if (replay instanceof ApplicationError) {
       return replay
     }
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const state = await this.deps.recordsRepository.readState(props.id, this.deps.access)
+    const state = await this.deps.recordsRepository.readState(props.id, {
+      scopes: props.scopes,
+      contents: this.deps.contents,
+    })
 
     if (state instanceof ApplicationError) {
       return state
@@ -235,13 +197,11 @@ export class RecordHealthRecord {
     const roundId = props.type === "stress_check_result" ? props.round_id : null
 
     const roundExists =
-      roundId === null
-        ? true
-        : await this.deps.recordsRepository.hasOpenRound(roundId, this.deps.access)
+      roundId === null ? true : await this.deps.recordsRepository.hasOpenRound(roundId)
 
-    const record = HealthRecordEntity.change(state, omitKeys(props, ["key"]), {
-      today: this.deps.today,
-      decidedByHuman: this.deps.decidedByHuman,
+    const record = HealthRecordEntity.change(state, change, {
+      today: props.today,
+      decidedByHuman: props.decidedByHuman,
       roundExists,
     })
 
@@ -249,37 +209,14 @@ export class RecordHealthRecord {
       return record
     }
 
-    const references: WriteEffect[] = [
-      this.deps.recordsRepository.requireRevision(props.id, state?.revision ?? 0),
-    ]
-
-    if (roundId !== null) {
-      references.push(this.deps.recordsRepository.requireOpenRound(roundId))
+    if (props.type !== "stress_check_round" && !props.isEmployeeRegistered) {
+      return new NotFoundError("employee_not_found")
     }
 
-    if (props.type !== "stress_check_round") {
-      const employee = await this.deps.checkEmployee(props.employee_id)
-
-      if (employee instanceof ApplicationError) {
-        return employee
-      }
-
-      references.push(...employee)
+    if (props.type === "interview" && props.working_time && !props.areWorkingTimeRecordsOwned) {
+      return new NotFoundError("working_time_not_found")
     }
 
-    if (props.type === "interview" && props.working_time) {
-      const workingTime = await this.deps.checkWorkingTime(
-        props.employee_id,
-        props.working_time.record_ids,
-      )
-
-      if (workingTime instanceof ApplicationError) {
-        return workingTime
-      }
-
-      references.push(...workingTime)
-    }
-
-    return this.deps.recordsRepository.save(record, props.key, references, this.deps.access)
+    return this.deps.recordsRepository.save(record, props.key, this.deps.contents)
   }
 }

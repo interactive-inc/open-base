@@ -20,7 +20,6 @@ import type { ValidateOrganizationChange } from "@open-base/core/company/organiz
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   organizationWorkforceChangeRepository: OrganizationWorkforceChangeRepository
   validator: ValidateOrganizationChange
 }>
@@ -31,6 +30,7 @@ type Props = Readonly<{
   officialName: string
   parentCode: string | null
   now: Date
+  actor: CompanyActorValue
 }>
 
 /** Companyのappend-only組織台帳へ組織単位を新設する。 */
@@ -49,8 +49,8 @@ export class CreateOrganizationUnit {
     | CompanyOperationError
   > {
     if (
-      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      !this.deps.actor.hasPermission("org:write")
+      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !props.actor.hasPermission("org:write")
     ) {
       return new CompanyForbiddenError()
     }
@@ -63,7 +63,7 @@ export class CreateOrganizationUnit {
 
     const requestFingerprint = await new FingerprintOrganizationUnitCommandService().fingerprint({
       kind: "create",
-      actorAccountId: this.deps.actor.accountId,
+      actorAccountId: props.actor.accountId,
       code: props.code,
       officialName: props.officialName,
       parentCode: props.parentCode,
@@ -140,7 +140,7 @@ export class CreateOrganizationUnit {
       expectedRevision: snapshot.snapshot.revision,
       asOf,
       recordedAt,
-      actorAccountId: this.deps.actor.accountId,
+      actorAccountId: props.actor.accountId,
       reason: "organization_unit_created",
       evidenceReferences: [
         { context: "company", kind: "organization-unit", id: props.code, version: resolvedDate },

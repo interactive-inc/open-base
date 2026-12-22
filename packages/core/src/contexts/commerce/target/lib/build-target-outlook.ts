@@ -1,61 +1,50 @@
-import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import {
+  ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@open-base/core/lib/errors"
 import type { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
-import {
-  type OutlookOpportunity,
-  type OutlookOrder,
-  CalculateTargetOutlookService,
-} from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
+import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
+import type { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
 import { TargetVisibilityService } from "@open-base/core/commerce/target/domain/services/target-visibility.service"
 
-/** 合成側が商談と受注の公開操作から読む、期間の見込みと実績の元。 */
-export type TargetSalesFacts<Effect extends object> = Readonly<{
-  opportunities: readonly OutlookOpportunity[]
-  orderedOpportunityIds: ReadonlySet<string>
-  orders: readonly OutlookOrder[]
-  /** 読める件数の上限を超えたか。超えたら見通しを出さない。 */
-  truncated: boolean
-  /** 読んだ後に商談か受注が変われば、保存のバッチを取り消す文。 */
-  guards: readonly Effect[]
+type OutlookSources = Readonly<{
+  targetRepository: TargetRepository
+  targetProbabilityRepository: TargetProbabilityRepository
+  targetSalesAdapter: TargetSalesAdapter
 }>
 
-/** 合成側が用意する。 */
-export type TargetSalesSource<Effect extends object> = Readonly<{
+type OutlookRequest = Readonly<{
+  targetId: string
+  /** 読むだけか、管理できる人の操作か。 */
+  access: "view" | "manage"
   /** 読む人の従業員。 */
   employeeId: string
   /** 商談と受注を読む時刻と、その会社の日付。 */
   asOf: string
   asOfDate: string
-  /** 期間の商談と受注を読む。参照の権限か機能が無ければ合成側が拒否する。 */
-  readSales: (
-    period: Readonly<{ starts_on: string; ends_on: string }>,
-  ) => Promise<TargetSalesFacts<Effect>>
-}>
-
-type OutlookSources = Readonly<{
-  targetRepository: TargetRepository
-  targetProbabilityRepository: TargetProbabilityRepository
+  timeZone: string
+  /** 商談と受注を読む権限があるか。 */
+  canReadSales: boolean
 }>
 
 /**
  * 目標の最新の版、同じ期間の確度の最新の版、期間の商談と受注から見通しを組み立てる。閲覧できない目標は、無い目標と
  * 区別しない。会社全体でない目標と確度の無い期間は、商談と受注を読む前に拒否する。
  */
-export async function buildTargetOutlook<Effect extends object>(
-  sources: OutlookSources & TargetSalesSource<Effect>,
-  targetId: string,
-  access: "view" | "manage",
-) {
-  const target = await sources.targetRepository.latest(targetId)
-  if (!target || !new TargetVisibilityService().canViewTarget(target.record, sources.employeeId)) {
+export async function buildTargetOutlook(sources: OutlookSources, request: OutlookRequest) {
+  const target = await sources.targetRepository.latest(request.targetId)
+  if (!target || !new TargetVisibilityService().canViewTarget(target.record, request.employeeId)) {
     return new NotFoundError("target_unavailable")
   }
   if (target.record.status !== "active") {
     return new ConflictError("target_cancelled")
   }
   if (
-    access === "manage" &&
-    !new TargetVisibilityService().canManageTarget(target.record, sources.employeeId)
+    request.access === "manage" &&
+    !new TargetVisibilityService().canManageTarget(target.record, request.employeeId)
   ) {
     return new ConflictError("target_manager_required")
   }
@@ -67,15 +56,22 @@ export async function buildTargetOutlook<Effect extends object>(
   if (!probability) {
     return new ConflictError("target_probability_unavailable")
   }
-  const sales = await sources.readSales(period)
+  if (!request.canReadSales) {
+    return new ForbiddenError("sales_reference_forbidden")
+  }
+  const sales = await sources.targetSalesAdapter.execute({
+    startsOn: period.starts_on,
+    endsOn: period.ends_on,
+    timeZone: request.timeZone,
+  })
   if (sales.truncated) {
     return new ConflictError("target_outlook_too_large")
   }
   const outlook = new CalculateTargetOutlookService().calculateTargetOutlook({
     target,
     probability,
-    asOf: sources.asOf,
-    asOfDate: sources.asOfDate,
+    asOf: request.asOf,
+    asOfDate: request.asOfDate,
     opportunities: sales.opportunities,
     orderedOpportunityIds: sales.orderedOpportunityIds,
     orders: sales.orders,
@@ -83,5 +79,5 @@ export async function buildTargetOutlook<Effect extends object>(
   if (outlook instanceof ApplicationError) {
     return outlook
   }
-  return { target, probability, outlook, guards: sales.guards }
+  return { target, probability, outlook }
 }

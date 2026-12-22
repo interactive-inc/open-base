@@ -13,6 +13,7 @@ const context = {
   now,
   decidedByHuman: true,
   status: "open" as const,
+  incidentRevision: 1,
   discoveredAt,
   corrected: null,
   alreadyCorrected: false,

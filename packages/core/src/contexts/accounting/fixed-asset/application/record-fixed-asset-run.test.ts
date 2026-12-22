@@ -5,13 +5,10 @@ import {
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 import { expect, test } from "vitest"
-import {
-  RecordFixedAssetRun,
-  type FixedAssetRunReferences,
-} from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset-run"
+import { RecordFixedAssetRun } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset-run"
+import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
 import {
   FixedAssetRunEntity,
   type FixedAssetRunCandidate,
@@ -23,10 +20,18 @@ import {
   snapshotOf,
 } from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
 
-const periodGuard = fakeWriteEffect({ name: "period" })
-const smeGuard = fakeWriteEffect({ name: "sme" })
-const journalStatement = fakeWriteEffect({ name: "journal" })
+/** 期間の照合が返す文。ユースケースは使わない。 */
+const unusedGuard = fakeWriteEffect({ name: "period" })
 const entryId = crypto.randomUUID()
+const accounts = {
+  depreciation: crypto.randomUUID(),
+  accumulated: crypto.randomUUID(),
+  asset: crypto.randomUUID(),
+  proceeds: crypto.randomUUID(),
+  gain: crypto.randomUUID(),
+  loss: crypto.randomUUID(),
+}
+const journal = { entryId, accounts }
 
 const candidate = (extra: Parameters<typeof assetOf>[0] = {}): FixedAssetRunCandidate => ({
   snapshot: snapshotOf(null, assetOf(extra)),
@@ -40,13 +45,20 @@ function fake(state: {
   latest?: FixedAssetRunSnapshot
   closed?: boolean
 }) {
-  const saved: Array<{ run: FixedAssetRunEntity; references: readonly object[] }> = []
+  const saved: Array<{
+    run: FixedAssetRunEntity
+    entry: Parameters<FixedAssetRunRepository["save"]>[2]
+  }> = []
   const calls: string[] = []
   const context = {
     fixedAssetRunRepository: repositoryFake(FixedAssetRunRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
-      save: async (run: FixedAssetRunEntity, _key: string, references: readonly object[]) => {
-        saved.push({ run, references })
+      save: async (
+        run: FixedAssetRunEntity,
+        _key: string,
+        entry: Parameters<FixedAssetRunRepository["save"]>[2],
+      ) => {
+        saved.push({ run, entry })
         return { id: run.id, revision: 1 }
       },
     }),
@@ -59,28 +71,29 @@ function fake(state: {
         calls.push("sme")
         return 0
       },
-      smeGuard: (_year: unknown, adding: number, cap: number) => {
-        calls.push(`sme-guard:${adding}:${cap}`)
-        return smeGuard
-      },
     }),
   }
-  const preparation: FixedAssetRunReferences<WriteEffect> = {
-    openPeriod: async (date) => {
-      calls.push(`period:${date}`)
-      return state.closed ? "closed" : periodGuard
-    },
-    journal: { entryId, open: async () => [journalStatement] },
+  const preparation = {
+    readJournalDateClosure: repositoryFake(ReadJournalDateClosure, {
+      execute: async (props) => {
+        calls.push(`period:${props.date}`)
+        return {
+          closed_periods: state.closed ? [crypto.randomUUID()] : [],
+          guard: unusedGuard,
+        }
+      },
+    }),
   }
   return { context, preparation, saved, calls }
 }
 
-test("締めていない期間の候補を記録し、期間の検査と仕訳の下書きを同じバッチに並べる", async () => {
+test("締めていない期間の候補を記録し、仕訳の下書きを渡して保存する", async () => {
   const { context, preparation, saved, calls } = fake({ candidates: [candidate()] })
   const command = runOf()
   expect(
     await new RecordFixedAssetRun(unitContext, { ...context, ...preparation }).execute({
       ...command,
+      journal,
       key: "key",
     }),
   ).toEqual({
@@ -92,10 +105,10 @@ test("締めていない期間の候補を記録し、期間の検査と仕訳�
     remaining: false,
   })
   expect(calls).toEqual(["period:2027-09-30", "candidates:2027-09:201"])
-  expect(saved[0]?.references).toEqual([periodGuard, journalStatement])
+  expect(saved[0]?.entry).toMatchObject({ id: entryId })
 })
 
-test("特例の資産があれば事業年度の合計を読み、上限の検査を並べる", async () => {
+test("特例の資産があれば事業年度の合計を読む", async () => {
   const desk = candidate({
     method: "immediate_sme",
     useful_life_years: null,
@@ -104,15 +117,11 @@ test("特例の資産があれば事業年度の合計を読み、上限の検�
   const { context, preparation, saved, calls } = fake({ candidates: [desk] })
   await new RecordFixedAssetRun(unitContext, { ...context, ...preparation }).execute({
     ...runOf(),
+    journal,
     key: "key",
   })
-  expect(calls).toEqual([
-    "period:2027-09-30",
-    "candidates:2027-09:201",
-    "sme",
-    "sme-guard:350000:3000000",
-  ])
-  expect(saved[0]?.references).toEqual([periodGuard, smeGuard, journalStatement])
+  expect(calls).toEqual(["period:2027-09-30", "candidates:2027-09:201", "sme"])
+  expect(saved).toHaveLength(1)
 })
 
 test("締めた期間と記録する資産の無い期間は記録しない", async () => {
@@ -123,6 +132,7 @@ test("締めた期間と記録する資産の無い期間は記録しない", as
       ...closed.preparation,
     }).execute({
       ...runOf(),
+      journal,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_period_closed" })
@@ -133,6 +143,7 @@ test("締めた期間と記録する資産の無い期間は記録しない", as
       ...empty.preparation,
     }).execute({
       ...runOf(),
+      journal,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_run_empty" })
@@ -158,6 +169,7 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
       ...replay.preparation,
     }).execute({
       ...command,
+      journal,
       key: "key",
     }),
   ).toMatchObject({
@@ -172,6 +184,7 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
     }).execute({
       ...command,
       through_month: "2027-10",
+      journal,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
@@ -180,7 +193,7 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
     await new RecordFixedAssetRun(unitContext, {
       ...conflict.context,
       ...conflict.preparation,
-    }).execute({ ...command, key: "other" }),
+    }).execute({ ...command, journal, key: "other" }),
   ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_run_revision_conflict" })
   expect(replay.calls).toEqual([])
 })

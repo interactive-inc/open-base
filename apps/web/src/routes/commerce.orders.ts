@@ -7,7 +7,10 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { CommerceOrderReferences } from "@/api/http/commerce/order-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsQuotationCurrent } from "@open-base/core/commerce/quotation/interface/queries/is-quotation-current"
+import { ReadSubmittedQuotation } from "@open-base/core/commerce/quotation/interface/queries/read-submitted-quotation"
+import { IsOrderAllocated } from "@open-base/core/work/project/interface/queries/is-order-allocated"
 import { orderInputSchema } from "@/api/http/commerce/order-input"
 import { RecordOrder } from "@open-base/core/commerce/order/application/record-order"
 import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
@@ -50,14 +53,24 @@ export const POST = factory.createHandlers(
       "quotation:read",
       "opportunity:read",
     )
-    const references = new CommerceOrderReferences(c, actor)
+    if (command.status === "confirmed") {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "customer_reference_forbidden",
+      })
+      requireReadableFeature(c, actor, {
+        key: "offering",
+        message: "offering_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const repository = new OrderRepository(context)
     const approval = new VerifyRequestApproval(c)
     const recordOrder = new RecordOrder(context, {
       orderRepository: repository,
       approval,
-      references,
+      readSubmittedQuotation: new ReadSubmittedQuotation(context),
+      isQuotationCurrent: new IsQuotationCurrent(context),
     })
     const result = await recordOrder.execute({
       ...command,
@@ -65,6 +78,7 @@ export const POST = factory.createHandlers(
       accountId: actor.accountId,
       procedure: c.env.SALES_QUOTATION_PROCEDURE,
       at: actor.now,
+      isAllocated: await new IsOrderAllocated(context).execute({ id: command.id }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

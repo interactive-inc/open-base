@@ -84,7 +84,7 @@ export class EntryChangeValue {
 
   /**
    * 明細の消費税の区分と、税率を選ぶ取引の日付。区分と日付の根拠の値は消費税の公開操作が検証する。
-   * 業務context同士は依存しないため、ここでは形だけを確かめる。
+   * ここでは形だけを確かめる。
    */
   private static readonly lineTax = z.strictObject({
     category: EntryChangeValue.token,

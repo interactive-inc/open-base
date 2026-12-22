@@ -16,7 +16,7 @@ import {
 
 const accountIdSchema = z.string().min(1).max(100)
 
-/** 下書きと訂正の版で、合成側が消費税の公開操作で求めた支払先の登録、税額、控除の割合。 */
+/** 下書きと訂正の版で、消費税の公開操作で求めた支払先の登録、税額、控除の割合。 */
 const taxingSchema = z.strictObject({
   supplier: expenseTaxRules.supplierSchema,
   tax: expenseTaxRules.resultSchema,
@@ -103,7 +103,7 @@ export type ExpenseContext = Readonly<{
   settles: boolean
   /** 承認と取消の版で、直前の版を本文にした申請の承認。 */
   approval: ApprovedSubmission | null
-  /** 下書きと訂正の版で、合成側が消費税の公開操作で求めた登録、税額、控除の割合。 */
+  /** 下書きと訂正の版で、消費税の公開操作で求めた登録、税額、控除の割合。 */
   drafting: unknown
   /** 取り消した経費を直して申請し直すときの元の経費。 */
   corrected: ExpenseCorrectedTarget | null

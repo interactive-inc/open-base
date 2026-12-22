@@ -1,4 +1,5 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { JournalEvidenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-evidence.adapter"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
@@ -205,7 +206,7 @@ export class JournalEntryRepository {
    * 版の追記と監査を、他のcontextのバッチにも並べられる文にする。計上の版はtriggerが計上の番号と
    * 明細を写し、締めた期間、貸借の不一致、訂正の重複をデータベースでも拒否する。
    */
-  statements(entry: JournalEntryEntity, key: string, references: readonly D1PreparedStatement[]) {
+  statements(entry: JournalEntryEntity, key: string, evidence: readonly D1PreparedStatement[]) {
     const snapshot = entry.toSnapshot()
     const revision = snapshot.expected_revision + 1
 
@@ -239,18 +240,25 @@ export class JournalEntryRepository {
 
     return [
       ...this.c.var.revisions.access.guards,
-      ...references,
+      ...evidence,
       insert,
       ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
     ]
   }
 
-  async save(entry: JournalEntryEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 版を一つ足し、新しく結ぶ証憑の添付を同時に紐付ける。 */
+  async save(entry: JournalEntryEntity, key: string) {
+    const evidence = await new JournalEvidenceAdapter(this.c).prepare(entry)
+
+    if (evidence instanceof ApplicationError) {
+      return evidence
+    }
+
     const snapshot = entry.toSnapshot()
     const revision = snapshot.expected_revision + 1
 
     try {
-      await this.c.env.DB.batch(this.statements(entry, key, references))
+      await this.c.env.DB.batch(this.statements(entry, key, evidence))
 
       return { id: snapshot.id, revision }
     } catch (error) {
@@ -294,8 +302,8 @@ export class JournalEntryRepository {
         return new ConflictError(failure, undefined, { cause: error })
       }
 
-      if (references.length && /malformed JSON|integer overflow/i.test(message)) {
-        return new ConflictError("reference_unavailable", undefined, { cause: error })
+      if (evidence.length && /malformed JSON|integer overflow/i.test(message)) {
+        return new ConflictError("journal_evidence_invalid", undefined, { cause: error })
       }
 
       if (/constraint|catalog_revision_conflict/i.test(message)) {

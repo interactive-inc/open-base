@@ -1,10 +1,10 @@
+import { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/create-attachment-preservation"
-import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 
 const root = "compliance/privacy-requests"
 const provisions = "compliance/privacy-provisions"
@@ -758,10 +758,7 @@ test("従業員の添付がすべて保全されていれば、消去の申請�
     .bind(attachmentId, employee.accountId, `att/${attachmentId}`, "a".repeat(64))
     .run()
   const preserved = await new CreateAttachmentPreservation(createContext(db), {
-    attachmentPreservationRepository: new AttachmentPreservationRepository(createContext(db)),
-    authorization: {
-      assertions: [],
-    },
+    preservations: new OpenAuthorizedPreservations(createContext(db), { assertions: [] }),
   }).execute({
     id: crypto.randomUUID(),
     attachmentId,

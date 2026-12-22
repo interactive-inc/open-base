@@ -5,7 +5,7 @@ import type { CompanyActorValue } from "@open-base/core/company/workforce/domain
 import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
 import type { Context } from "hono"
 import type { CompanyResourceWriteGuard } from "@/lib/company/ports/company-resource-write-guard"
-import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/ports/machine-actor"
+import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 
 export type CompanyHttpEnvironment = {
   Bindings: { DB?: D1Database; COMPANY_TIME_ZONE?: string; NOW?: string }

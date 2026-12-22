@@ -1,12 +1,10 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { FacilityGuards } from "@/api/http/asset/facility-guards"
+import { IsFacilityBooked } from "@open-base/core/asset/booking/interface/queries/is-facility-booked"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { RecordAsset } from "@open-base/core/asset/equipment/application/record-asset"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
@@ -44,28 +42,22 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("equipment:write", "equipment:read")
 
-    const facilities = new FacilityGuards(c, actor.now)
     const context = withRevisionAccess(c, actor)
     const repository = new AssetRepository(context)
     const recordAsset = new RecordAsset(context, {
       assetRepository: repository,
-      isActive: async (id) => {
-        const openCompanyEmployeeDirectory = new OpenCompanyEmployeeDirectory(c)
-        const recipient = await openCompanyEmployeeDirectory.findById(
-          restoreWorkforceId("employee", id),
-        )
-        if (recipient instanceof Error) {
-          throw new HTTPException(503, { message: "employee_directory_unavailable" })
-        }
-        return recipient?.employment?.status === "ACTIVE"
-      },
-      unbooked: facilities.unbooked,
     })
     const result = await recordAsset.execute({
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
       now: actor.now,
+      isHolderActive:
+        command.holder_id !== null && (await c.var.employees.active([command.holder_id])),
+      isFacilityBooked: await new IsFacilityBooked(context).execute({
+        id: command.id,
+        now: actor.now,
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -1,9 +1,8 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { OrganizationAmbiguousError } from "@open-base/core/external/organization/domain/errors"
 import {
-  fakeWriteEffect,
+  createUnitContext,
   repositoryFake,
-  unitContext,
 } from "@open-base/core/lib/database/context.test-support"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
@@ -23,8 +22,10 @@ import {
 const newId = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 const crm = { kind: "crm-account", id: "A-1" }
 const page = { kind: "doc-page", id: "p-1" }
-const latestGuard = fakeWriteEffect({ name: "latest" })
-const receiptStatement = fakeWriteEffect({ name: "receipt" })
+const unitContext = createUnitContext(
+  () => new Date(0),
+  () => newId,
+)
 
 const registrationOf = (
   extra: Partial<OrganizationRegistration> = {},
@@ -44,11 +45,8 @@ function fake(
     conflicts?: number
   } = {},
 ) {
-  const saved: Array<{ organization: OrganizationEntity; after: readonly object[] }> = []
-  const receipts: Array<{
-    receipt: OrganizationRegistrationEntity
-    references: readonly object[]
-  }> = []
+  const saved: Array<{ organization: OrganizationEntity }> = []
+  const receipts: OrganizationRegistrationEntity[] = []
   const disclosed: Array<ReadonlyArray<{ id: string; revision: number }>> = []
   const prepared: OrganizationRegistrationEntity[] = []
   let conflicts = state.conflicts ?? 0
@@ -59,21 +57,22 @@ function fake(
         replay: state.replay ? { snapshot: organizationOf(), revision: 1 } : null,
         latest: null,
       }),
-      requireLatestRevision: () => latestGuard,
       disclose: async (records: ReadonlyArray<{ id: string; revision: number }>) => {
         disclosed.push(records)
       },
       save: async (
         organization: OrganizationEntity,
         _key: string,
-        _references: readonly object[],
-        after: readonly object[] = [],
+        receipt?: OrganizationRegistrationEntity,
       ) => {
         if (conflicts > 0) {
           conflicts -= 1
           return new ConflictError("catalog_write_conflict")
         }
-        saved.push({ organization, after })
+        saved.push({ organization })
+        if (receipt) {
+          prepared.push(receipt)
+        }
         return {
           id: organization.id,
           revision: organization.baseRevision + 1,
@@ -82,21 +81,16 @@ function fake(
     }),
     registrationsRepository: repositoryFake(OrganizationRegistrationRepository, {
       find: async () => state.receipt ?? null,
-      prepareSave: (receipt: OrganizationRegistrationEntity) => {
-        prepared.push(receipt)
-        return receiptStatement
-      },
-      save: async (receipt: OrganizationRegistrationEntity, references: readonly object[]) => {
-        receipts.push({ receipt, references })
+      save: async (receipt: OrganizationRegistrationEntity) => {
+        receipts.push(receipt)
         return receipt.result
       },
     }),
-    newId: () => newId,
   }
   return { context, saved, receipts, disclosed, prepared }
 }
 
-test("外部リンクを持つ組織が無ければ最初の版を作り、受付を版と同じバッチに並べる", async () => {
+test("外部リンクを持つ組織が無ければ最初の版を作り、受付を版と一緒に保存する", async () => {
   const { context, saved, prepared } = fake()
   const result = await new RegisterOrganization(unitContext, context).execute({
     ...registrationOf({ aliases: ["Example Holdings", "Example"] }),
@@ -112,7 +106,6 @@ test("外部リンクを持つ組織が無ければ最初の版を作り、受�
     corporateNumber: null,
     status: "active",
   })
-  expect(saved[0]?.after).toEqual([receiptStatement])
   expect(prepared[0]).toMatchObject({ organizationId: newId, outcome: "created" })
 })
 
@@ -134,7 +127,7 @@ test("外部リンクで見つけた組織に、足りない外部リンクと�
   })
 })
 
-test("足すものが無ければ版を足さず、読んだ版が最新のままであることを確かめて受付だけを残す", async () => {
+test("足すものが無ければ版を足さず、読んだ版の受付だけを残す", async () => {
   const current = organizationOf({ links: [crm] })
   const { context, saved, receipts, disclosed } = fake({ matches: [current] })
   const result = await new RegisterOrganization(unitContext, context).execute({
@@ -143,7 +136,11 @@ test("足すものが無ければ版を足さず、読んだ版が最新のま�
   })
   expect(result).toEqual({ id: current.id, revision: 1, outcome: "unchanged" })
   expect(saved).toEqual([])
-  expect(receipts[0]?.references).toEqual([latestGuard])
+  expect(receipts[0]).toMatchObject({
+    organizationId: current.id,
+    revision: 1,
+    outcome: "unchanged",
+  })
   expect(disclosed).toEqual([[{ id: current.id, revision: 1 }]])
 })
 

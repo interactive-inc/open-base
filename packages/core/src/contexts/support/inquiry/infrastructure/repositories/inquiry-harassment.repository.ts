@@ -63,7 +63,7 @@ export class InquiryHarassmentRepository {
     return (result?.results.length ?? 0) > 0
   }
 
-  save(entity: InquiryHarassmentEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(entity: InquiryHarassmentEntity, key: string) {
     const command = {
       id: entity.id,
       expected_revision: entity.baseRevision,
@@ -75,6 +75,6 @@ export class InquiryHarassmentRepository {
       reason: entity.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

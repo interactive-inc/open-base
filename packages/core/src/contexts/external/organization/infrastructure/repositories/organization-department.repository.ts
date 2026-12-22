@@ -53,7 +53,7 @@ export class OrganizationDepartmentRepository {
 
   /**
    * 組織のすべての部署の最新の版と、組織の部署の版の数を一度に読む。版の数は、保存までに別の要求が部署を変えて
-   * いないかを `requireTreeUnchanged` で確かめるのに使う。上限を超える組織では `organization_department_limit` の失敗を返す。
+   * いないかを `save` で確かめるのに使う。上限を超える組織では `organization_department_limit` の失敗を返す。
    */
   async readTree(organizationId: string) {
     const latest = alias(departments, "latest")
@@ -90,14 +90,6 @@ export class OrganizationDepartmentRepository {
     return { departments: found.map(parse), revisions: count?.results[0]?.revisions ?? 0 }
   }
 
-  /** 読んでから保存するまでに、組織の部署の版が増えていないことを確かめる文。 */
-  requireTreeUnchanged(organizationId: string, revisions: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT count(*) FROM ${departments} WHERE ${ofOrganization(departments, organizationId)}) = ${revisions}`,
-    )
-  }
-
   /**
    * 部署が組織に記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることはメモのtriggerが
    * 確かめる。組織は最初の版から変えない。
@@ -124,7 +116,11 @@ export class OrganizationDepartmentRepository {
     return (result?.results.length ?? 0) > 0
   }
 
-  save(department: DepartmentEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /**
+   * 版を一つ足す。`treeRevisions` は木を確かめたときに読んだ、組織の部署の版の数。二人が同時に別の部署を直すと、
+   * それぞれは正しくても合わせた木が循環しうるので、版の数が変わっていれば同じバッチで取り消す。
+   */
+  save(department: DepartmentEntity, key: string, treeRevisions: number) {
     const command = {
       id: department.id,
       expected_revision: department.baseRevision,
@@ -137,24 +133,24 @@ export class OrganizationDepartmentRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
+      references: [
+        batchGuard(
+          this.c.env.DB,
+          sql`(SELECT count(*) FROM ${departments} WHERE ${ofOrganization(departments, department.organizationId)}) = ${treeRevisions}`,
+        ),
+      ],
     })
   }
 
   /**
    * 部署を全ての版ごと消し、消したことを同じバッチで監査に残す。別の組織の部署は無いものとして扱う。別の部署が親か統合先
-   * として指す部署と、メモが指す部署は trigger が拒否し、他の業務からの参照は `references` で確かめる。
+   * として指す部署と、メモが指す部署は trigger が拒否する。
    */
-  delete(
-    command: RevisionToDelete,
-    organizationId: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  delete(command: RevisionToDelete, organizationId: string) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
       owner: ofOrganization(departments, organizationId),
-      references,
     })
   }
 }

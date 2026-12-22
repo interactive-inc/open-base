@@ -6,7 +6,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { InvoiceIntegration } from "@/api/http/accounting/invoice-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { readInvoiceJournal } from "@/api/http/accounting/read-invoice-journal"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { invoicePaymentInputSchema } from "@/api/http/accounting/invoice-payment-input"
 import { RecordInvoicePayment } from "@open-base/core/accounting/invoice/application/record-invoice-payment"
@@ -50,19 +52,25 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("invoice:payment", "invoice:read")
-    const integration = new InvoiceIntegration(c, actor)
+    const recording = command.change.type === "recorded"
+    if (recording) {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "counterparty_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const invoicePaymentRepository = new InvoicePaymentRepository(context)
     const invoiceReceivableAdapter = new InvoiceReceivableAdapter(context)
     const recordInvoicePayment = new RecordInvoicePayment(context, {
       invoicePaymentRepository,
       invoiceReceivableAdapter,
-      references: integration.payer,
-      effects: integration.journal.payment,
+      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
     const result = await recordInvoicePayment.execute({
       ...command,
       key: key.data,
+      journal: recording ? readInvoiceJournal(c) : null,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

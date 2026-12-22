@@ -65,7 +65,7 @@ export function taxOf(
         : Math.floor((sum * rate.numerator) / (rate.denominator + rate.numerator))
     const consideration = price_basis === "exclusive" ? sum : sum - tax
     return {
-      kind: "taxable",
+      kind: "taxable" as const,
       reduced: rate.reduced,
       rate: { numerator: rate.numerator, denominator: rate.denominator },
       rate_percent: rate.numerator,

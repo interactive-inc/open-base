@@ -2,10 +2,8 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import { expect, test } from "vitest"
-import {
-  ReadBudgetVariance,
-  type ReadBudgetActuals,
-} from "@open-base/core/accounting/budget/interface/queries/read-budget-variance"
+import { ReadPostedAccountTotals } from "@open-base/core/accounting/journal/interface/queries/read-posted-account-totals"
+import { ReadBudgetVariance } from "@open-base/core/accounting/budget/interface/queries/read-budget-variance"
 import {
   type BudgetSnapshot,
   BudgetEntity,
@@ -58,33 +56,39 @@ function fake(latest: BudgetRevision | null, chosen: BudgetRevision | null) {
       return latest ? { latest, chosen } : null
     },
   })
-  const readActuals: ReadBudgetActuals = async (input) => {
-    reads.push(input)
-    return {
-      accounts: [
-        {
-          id: sales,
-          revision: 1,
-          code: "400",
-          name: "Sales",
-          normal_side: "credit",
-          status: "active",
-        },
-        {
-          id: supplies,
-          revision: 1,
-          code: "500",
-          name: "Supplies",
-          normal_side: "debit",
-          status: "active",
-        },
-      ],
-      closed_months: ["2027-04"],
-      totals: [],
-      last_posting_number: null,
-    }
+  const readPostedAccountTotals = repositoryFake(ReadPostedAccountTotals, {
+    execute: async (input) => {
+      reads.push(input)
+      return {
+        accounts: [
+          {
+            id: sales,
+            revision: 1,
+            code: "400",
+            name: "Sales",
+            normal_side: "credit",
+            status: "active",
+          },
+          {
+            id: supplies,
+            revision: 1,
+            code: "500",
+            name: "Supplies",
+            normal_side: "debit",
+            status: "active",
+          },
+        ],
+        closed_months: ["2027-04"],
+        totals: [],
+        last_posting_number: null,
+      }
+    },
+  })
+  return {
+    query: new ReadBudgetVariance(unitContext, budgetRepository, readPostedAccountTotals),
+    reads,
+    finds,
   }
-  return { query: new ReadBudgetVariance(unitContext, readActuals, budgetRepository), reads, finds }
 }
 
 test("最後に確定した版の科目と年度の月で実績を読み、補正の下書きは比べない", async () => {

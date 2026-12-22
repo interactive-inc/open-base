@@ -58,11 +58,7 @@ export class ShiftRepository {
       (value) => shiftSnapshotSchema.parse(value),
     )
   }
-  save(entity: ShiftEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (entity.action === "apply" && references.length !== 1) {
-      throw new Error("missing_approval_guard")
-    }
-
+  save(entity: ShiftEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
@@ -70,7 +66,6 @@ export class ShiftRepository {
     return this.c.var.revisions.save(storage, {
       command: ShiftRepository.revisionOf(entity),
       key,
-      references,
     })
   }
 }

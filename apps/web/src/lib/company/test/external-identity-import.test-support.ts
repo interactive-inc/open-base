@@ -132,14 +132,16 @@ export async function createExternalIdentityImportTestContext(
   }
   const actor = { accountId, tokenVersion: 0, credentialId, issuedAtMs: now.getTime() }
   const clock = { at: now }
-  const application = new ApplyExternalIdentities(createContext(database), {
+  const applyExternalIdentities = new ApplyExternalIdentities(createContext(database), {
     externalIdentityImportRepository: new ExternalIdentityImportRepository({
       ...createContext(database),
       env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
     }),
-    actor,
-    now: () => clock.at,
   })
+  const application = {
+    execute: (command: ExternalIdentityImportInput) =>
+      applyExternalIdentities.execute({ ...command, actor, now: clock.at }),
+  }
   const input: ExternalIdentityImportInput = {
     commandId: "import:first",
     expectedRevision: revision,

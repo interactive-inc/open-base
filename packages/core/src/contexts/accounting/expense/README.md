@@ -12,16 +12,17 @@
 
 ## 承認
 
-承認と取消は、ドメインが申請の本文（`lib/expense-approval-rules.ts`）を作り、合成側がSystemの `workflow/interface/operations/verify-approved-submission` で取得した承認を渡す。ドメインは本文と版が一致し、申請した人以外が承認したことを確かめる。承認の申請者は下書きの版を記録した人、取消の申請者は取り消す人。
+承認と取消は、ドメインが申請の本文（`lib/expense-approval-rules.ts`）を作り、`application/record-expense` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは本文と版が一致し、申請した人以外が承認したことを確かめる。承認の申請者は下書きの版を記録した人、取消の申請者は取り消す人。
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存しないため、合成側（`apps/web/src/api/http/accounting/expense-integration.ts`）が各所有者の公開操作を呼び、`application` の `ExpenseReferences` として渡す。
+経費の記録は、取引先、消費税、仕訳の公開された照会と操作を直接使う。確かめられなければ、理由ごとの符号で断ってから保存する。
 
-- 支払先の登録と税額は `apps/web/src/api/http/accounting/expense-tax-calculation.ts` が `accounting/tax` の `open-tax-registrations` と `open-tax-calculator` で求め、`domain/services/reconcile-expense-tax.service.ts` が明細と照合する。読んだ登録情報の版は `require-tax-profile-version` で同じバッチに確かめる。
-- 証憑はSystemの添付を `system-attachment-evidence` で申請した人の持ち物として確かめ、版の追記と同じバッチで結び付ける。支払先の取引先は `external/counterparty` の照合の文を同じバッチに並べる。
-- 仕訳の下書きは `apps/web/src/api/http/accounting/expense-journal-writer.ts` が `accounting/journal` の `journal-drafts` で作り、版の追記と同じバッチに並べる。
+- 支払先の登録と税額は `interface/queries/calculate-expense-tax` が `accounting/tax` の `open-tax-registrations` と `open-tax-calculator` で求め、`domain/services/reconcile-expense-tax.service.ts` が明細と照合する。
+- 支払先の取引先は `external/counterparty` の `is-party-active` で支払った日に有効な仕入先かを、`is-customer-version-current` で名称と版が最新かを確かめる。
+- 証憑はSystemの添付を申請した人の持ち物として確かめ、版の追記と同じバッチで結び付ける。結び付きは版と一緒に残らなければならないので、保存と同時に行う。経費は添付を使う業務として登録していないため、`interface/ports/expense-evidence-links` をWebの `ExpenseAttachmentEvidence` が実装する。
+- 仕訳の下書きは `infrastructure/repositories/expense.repository.ts` が `accounting/journal` の `journal-drafts` で作り、版の追記と同じバッチで保存する。勘定科目はrouteが設定から読んで渡す。
 
 ## 検証
 
-版の遷移と照合は `domain` の隣の単体試験、確認の順序と同じバッチに並べる文は `application` の型付きの偽物で、保存、権限、承認、税額、証憑、trigger、仕訳の下書きは `apps/web/src/routes/accounting.expenses.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移と照合は `domain` の隣の単体試験、確認の順序は `application` の型付きの偽物で、保存、権限、承認、税額、証憑、trigger、仕訳の下書きは `apps/web/src/routes/accounting.expenses.d1.test.ts` でローカルD1に対して確かめる。

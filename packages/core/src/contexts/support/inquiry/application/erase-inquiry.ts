@@ -1,5 +1,5 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { calendarDate } from "@open-base/core/lib/utils"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -11,24 +11,19 @@ const isInquiryVisibleService = new IsInquiryVisibleService()
 type Deps = Readonly<{
   inquiriesRepository: InquiryRepository
   erasuresRepository: InquiryErasureRepository
-}> &
-  InquiryErasureReferences
-
-/** 合成側が設定と会社の日付から用意する。 */
-export type InquiryErasureReferences = Readonly<{
-  canReadEscalated: boolean
-  /** 会社の営業日。 */
-  today: string
-  /** 設定した保存期間の日数。未設定なら null で、保存期間による消去をしない。 */
-  retentionDays: number | null
-  /** 記録した時刻を会社の日付にする。 */
-  businessDateOf: (recordedAt: string) => string
 }>
 
 type Props = Readonly<{
   inquiry_id: string
   basis: "retention_expired" | "individual_number"
   key: string
+  canReadEscalated: boolean
+  /** 会社の営業日。 */
+  today: string
+  /** 終了した版を記録した時刻を日付にする、会社の時間帯。 */
+  timeZone: string
+  /** 設定した保存期間の日数。未設定なら null で、保存期間による消去をしない。 */
+  retentionDays: number | null
 }>
 
 /**
@@ -48,7 +43,7 @@ export class EraseInquiry {
   async execute(props: Props) {
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
 
-    if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated)) {
+    if (!state || !isInquiryVisibleService.isInquiryVisible(state, props.canReadEscalated)) {
       return new NotFoundError("inquiry_not_found")
     }
 
@@ -67,14 +62,14 @@ export class EraseInquiry {
     }
 
     const erasure = InquiryErasureEntity.plan(
-      omitKeys(props, ["key"]),
+      { inquiry_id: props.inquiry_id, basis: props.basis },
       {
         revision: state.revision,
         status: state.inquiry.status,
-        recordedOn: this.deps.businessDateOf(state.recordedAt),
+        recordedOn: calendarDate(state.recordedAt, props.timeZone),
       },
-      this.deps.today,
-      this.deps.retentionDays,
+      props.today,
+      props.retentionDays,
     )
 
     if (erasure instanceof ApplicationError) {

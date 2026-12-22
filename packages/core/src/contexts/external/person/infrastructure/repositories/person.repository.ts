@@ -8,10 +8,10 @@ import {
 } from "@open-base/core/database/schema/external/person/people"
 import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 import type { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
+import type { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
+import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
@@ -93,19 +93,14 @@ export class PersonRepository {
     return (result?.results ?? []).map(parse)
   }
 
-  /** 人物の最新の版が読んだ版のままであることを、保存と同じバッチで確かめる文。 */
-  requireLatestRevision(id: string, revision: number) {
-    return batchGuard(this.c.env.DB, isLatestCatalogRevision(storage, { recordId: id, revision }))
-  }
-
   /** 保存せずに返す人物の識別子と版を監査に残す。氏名と外部リンクは残さない。 */
   disclose(records: ReadonlyArray<{ id: string; revision: number }>) {
     return this.c.var.revisions.access.disclose(storage.target, records)
   }
 
   /**
-   * 人物が記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることはメモのtriggerと、
-   * 他の業務の `requireKnownPerson` の文が確かめる。
+   * 人物が記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることはメモのtriggerが
+   * 確かめる。
    */
   async exists(id: string) {
     const statement = toD1Statement(
@@ -124,13 +119,8 @@ export class PersonRepository {
     return (result?.results.length ?? 0) > 0
   }
 
-  /** 版を一つ足す。`after` は版を記録した後に同じバッチで流す文（足した版を指す登録の受付など）。 */
-  save(
-    person: PersonEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-    after: readonly D1PreparedStatement[] = [],
-  ) {
+  /** 版を一つ足す。登録で足す版は、足した版を指す受付を同じバッチで記録する。 */
+  save(person: PersonEntity, key: string, receipt?: PersonRegistrationEntity) {
     const command = {
       id: person.id,
       expected_revision: person.baseRevision,
@@ -145,20 +135,18 @@ export class PersonRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
-      after,
+      after: receipt ? [new PersonRegistrationRepository(this.c).prepareSave(receipt)] : [],
     })
   }
 
   /**
-   * 人物を全ての版ごと消し、消したことを同じバッチで監査に残す。メモが指す人物は trigger が拒否し、他の業務からの参照は
-   * `references` で確かめる。消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
+   * 人物を全ての版ごと消し、消したことを同じバッチで監査に残す。メモが指す人物は trigger が拒否する。
+   * 消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
    */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+  delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      references,
     })
   }
 }

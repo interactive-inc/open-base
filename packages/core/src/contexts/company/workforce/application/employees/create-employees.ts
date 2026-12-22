@@ -1,5 +1,6 @@
 import type { OpenCompanyRevisionRepository } from "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
 import type { EmployeeChangeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-change.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EmployeeChangeEntity } from "@open-base/core/company/workforce/domain/entities/employee-change.entity"
 import { type CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -8,7 +9,7 @@ import {
   CompanyForbiddenError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 
 type Result =
   | CompanyResourceWriteResult
@@ -16,7 +17,6 @@ type Result =
   | Readonly<{ kind: "invalid"; error: CompanyResourceValidationError }>
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   employeeChangeRepository: EmployeeChangeRepository
   companyRevisionRepository: OpenCompanyRevisionRepository
 }>
@@ -29,6 +29,7 @@ type Props = Readonly<{
   evidenceReferences?: CompanyChangeInput["evidenceReferences"]
   corrections?: CompanyChangeInput["corrections"]
   resources: CompanyChangeInput["resources"]
+  actor: CompanyActorValue
 }>
 
 /** 従業員を登録する。 */
@@ -41,7 +42,7 @@ export class CreateEmployees {
   }
 
   async execute(props: Props): Promise<Result> {
-    const aggregate = EmployeeChangeEntity.plan("create", this.deps.actor, props)
+    const aggregate = EmployeeChangeEntity.plan("create", props.actor, omitKeys(props, ["actor"]))
 
     if (aggregate instanceof CompanyForbiddenError) {
       return { kind: "forbidden" }

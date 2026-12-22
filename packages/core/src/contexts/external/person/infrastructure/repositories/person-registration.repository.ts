@@ -2,8 +2,14 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { personRegistrationReceipts as receipts } from "@open-base/core/database/schema/external/person/people"
+import {
+  personHeads as heads,
+  personRegistrationReceipts as receipts,
+  personRevisions as people,
+} from "@open-base/core/database/schema/external/person/people"
 import { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 人物の登録の受付。受付は書き換えず、消さない。 */
@@ -80,18 +86,24 @@ export class PersonRegistrationRepository {
     )
   }
 
-  /** 版を足さなかった登録の受付だけを記録する。照合した版が変わっていれば記録しない。 */
-  async save(receipt: PersonRegistrationEntity, references: readonly D1PreparedStatement[]) {
+  /** 版を足さなかった登録の受付だけを記録する。照合した版が最新でなくなっていれば、同じバッチで取り消す。 */
+  async save(receipt: PersonRegistrationEntity) {
     try {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
-        ...references,
+        batchGuard(
+          this.c.env.DB,
+          isLatestCatalogRevision(
+            { table: people, head: heads },
+            { recordId: receipt.personId, revision: receipt.revision },
+          ),
+        ),
         this.prepareSave(receipt),
       ])
 
       return receipt.result
     } catch (error) {
-      const stale = references.length > 0 && /malformed JSON/i.test(String(error))
+      const stale = /malformed JSON/i.test(String(error))
 
       if (stale || (error instanceof Error && /constraint/i.test(error.message))) {
         return new ConflictError("catalog_write_conflict", undefined, { cause: error })

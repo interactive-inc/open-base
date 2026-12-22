@@ -2,7 +2,6 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { DevelopmentRepository } from "@open-base/core/talent/development/infrastructure/repositories/development.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { DevelopmentEntity } from "@open-base/core/talent/development/domain/entities/development.entity"
 
 type Deps = Readonly<{
@@ -34,12 +33,13 @@ export class RecordDevelopment {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "employeeId", "today"])
     const loaded = await this.deps.developmentRepository.load(props.id, props.key)
     const previous = loaded.previous
     const replay = loaded.replay
 
     if (replay) {
-      return sameJson(replay.snapshot.command, omitKeys(props, ["key", "employeeId", "today"]))
+      return sameJson(replay.snapshot.command, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -48,17 +48,10 @@ export class RecordDevelopment {
       return new ConflictError("stale_development_revision")
     }
 
-    const references: WriteEffect[] = []
-
-    const entity = DevelopmentEntity.change(
-      previous,
-      omitKeys(props, ["key", "employeeId", "today"]),
-      props.employeeId,
-      props.today,
-    )
+    const entity = DevelopmentEntity.change(previous, change, props.employeeId, props.today)
 
     return entity
-      ? this.deps.developmentRepository.save(entity, props.key, references)
+      ? this.deps.developmentRepository.save(entity, props.key)
       : new ConflictError("invalid_development_transition")
   }
 }

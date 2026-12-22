@@ -6,7 +6,7 @@ import { RequireAttachmentContent } from "@open-base/core/system/attachment/inte
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { z } from "zod"
 import type { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
+import type { AttachmentProof } from "@open-base/core/system/attachment/domain/values/attachments/attachment-proof.value"
 import { PreservedRecordRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record.repository"
 import { PreservedRecordDisclosurePolicyRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 

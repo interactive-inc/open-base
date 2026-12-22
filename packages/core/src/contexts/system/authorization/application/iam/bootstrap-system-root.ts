@@ -1,11 +1,8 @@
-import type { IdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
-import type { IdentitySubject } from "@open-base/core/system/identity/lib/authentication/identity-subject"
-import type { RoleBindingId } from "@open-base/core/system/authorization/lib/access/role-binding"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
+import type { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
+import type { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import type { InvalidSystemPasswordReason } from "@open-base/core/system/identity/domain/errors"
 import {
   type AccountId,
   zAccountId,
@@ -18,50 +15,9 @@ import {
 } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
 
-type SystemRootBootstrapWrite = Readonly<{
-  accountId: AccountId
-  identityId: IdentityId
-  identitySubject: IdentitySubject
-  email: string
-  passwordHash: string | null
-  identityProvider: "password" | "passkey" | "oidc"
-  rootBindingId: RoleBindingId
-  occurredAt: Date
-  auditEvent: SystemAuditEventProps<AccountId>
-}>
-
-type SystemRootBootstrapAdapterResult =
-  | Readonly<{
-      kind: "created"
-      enrollment: Readonly<{
-        token: string
-        expiresAt: Date
-      }> | null
-      accountId: AccountId
-      identityId: IdentityId
-      rootBindingId: RoleBindingId
-      email: string
-    }>
-  | Readonly<{
-      kind: "already_initialized"
-      accountId: AccountId | null
-      identityId: IdentityId | null
-      rootBindingId: RoleBindingId | null
-      email: string | null
-      state: "complete" | "account_exists_without_bootstrap_state"
-    }>
-
-export type SystemPasswordHasher = Readonly<{
-  hash: (password: string) => Promise<string | Error>
-}>
-
 type Deps = Readonly<{
   passwordHasher: SystemPasswordHasher
-  rootBootstrapAdapter: Readonly<{
-    bootstrap: (
-      write: SystemRootBootstrapWrite,
-    ) => Promise<SystemRootBootstrapAdapterResult | Error>
-  }>
+  rootBootstrapAdapter: D1SystemRootBootstrapAdapter
 }>
 
 type Props = Readonly<{ email: string; now: Date }> &
@@ -73,13 +29,6 @@ type Props = Readonly<{ email: string; now: Date }> &
 
 export type BootstrapSystemRootCommand = Props
 
-type BootstrapSystemRootResult =
-  | SystemRootBootstrapAdapterResult
-  | Readonly<{
-      kind: "invalid_input"
-      reason: "invalid_email" | "invalid_time" | "invalid_subject" | InvalidSystemPasswordReason
-    }>
-
 /** AccountEntity・Identity・credential・root binding・監査をCompanyなしで初期化する。 */
 export class BootstrapSystemRoot {
   constructor(
@@ -89,7 +38,7 @@ export class BootstrapSystemRoot {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<BootstrapSystemRootResult | Error> {
+  async execute(props: Props) {
     if (!Number.isSafeInteger(props.now.getTime())) {
       return Object.freeze({ kind: "invalid_input" as const, reason: "invalid_time" as const })
     }
@@ -123,13 +72,7 @@ export class BootstrapSystemRoot {
     }
 
     const passwordHash =
-      password === null
-        ? null
-        : await this.deps.passwordHasher
-            .hash(password.toString())
-            .catch((caught: unknown) =>
-              caught instanceof Error ? caught : new Error("failed to hash System password"),
-            )
+      password === null ? null : await this.deps.passwordHasher.hash(password.toString())
 
     if (passwordHash instanceof Error) {
       return passwordHash

@@ -1,3 +1,4 @@
+import { OpenAuthorizedFinalization } from "@open-base/core/system/record/interface/operations/open-authorized-finalization"
 import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
 import { disclosurePolicyFields } from "@open-base/core/system/record/lib/preservation/preserved-record-disclosure-policy-fields"
 import { attachmentPreservationFields } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
@@ -21,7 +22,6 @@ import { RecordPreservationProposalValue } from "@open-base/core/system/record/d
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { PreservedRecordDisclosurePolicyRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 import { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
-import { FinalizePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/finalize-preserved-record-persistence.adapter"
 import { GET as RECORD_CONTENT } from "@/routes/system.preserved-records.$recordId.content"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { SystemHTTPException } from "@/lib/system/errors"
@@ -87,8 +87,8 @@ describe("添付の保管と取り出し", () => {
 
     const stored = await new StoreAttachment(context, {
       writer: new StoreEncryptedAttachmentAdapter(context),
-      storage: context,
     }).execute({
+      storage: context,
       ownerAccountId,
       fileName: "領収書.pdf",
       contentType: "application/pdf",
@@ -133,8 +133,8 @@ describe("添付の保管と取り出し", () => {
 
     const rejectedType = await new StoreAttachment(context, {
       writer: new StoreEncryptedAttachmentAdapter(context),
-      storage: context,
     }).execute({
+      storage: context,
       ownerAccountId,
       fileName: "script.exe",
       contentType: "application/octet-stream",
@@ -146,8 +146,8 @@ describe("添付の保管と取り出し", () => {
 
     const rejectedSize = await new StoreAttachment(context, {
       writer: new StoreEncryptedAttachmentAdapter(context),
-      storage: context,
     }).execute({
+      storage: context,
       ownerAccountId,
       fileName: "huge.pdf",
       contentType: "application/pdf",
@@ -172,8 +172,8 @@ describe("添付の保管と取り出し", () => {
 
     const stored = await new StoreAttachment(context, {
       writer: new StoreEncryptedAttachmentAdapter(context),
-      storage: context,
     }).execute({
+      storage: context,
       ownerAccountId,
       fileName: "領収書.pdf",
       contentType: "application/pdf",
@@ -229,8 +229,9 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
       contentDigest: fixture.digest,
     }
     const prepared = await new StorePreservedRecordContent(context, {
-      attachments: new OpenStoreEncryptedAttachment(context).forStorage(context),
+      attachments: new OpenStoreEncryptedAttachment(context),
     }).execute({
+      storage: context,
       source,
       content: new TextEncoder().encode(fixture.text),
       ownerAccountId,
@@ -328,8 +329,8 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
     expect(restored.source.fields()).toEqual(source)
     const ordinaryUpload = await new StoreAttachment(context, {
       writer: new StoreEncryptedAttachmentAdapter(context),
-      storage: context,
     }).execute({
+      storage: context,
       ownerAccountId,
       fileName: "record.json",
       contentType: prepared.attachment.contentType,
@@ -402,8 +403,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("")
     const prepared = await new StorePreservedRecordContent(context, {
-      attachments: new OpenStoreEncryptedAttachment(context).forStorage(context),
+      attachments: new OpenStoreEncryptedAttachment(context),
     }).execute({
+      storage: context,
       source: {
         sourceNamespace: "sample-source",
         ownerContext: "sample-records",
@@ -722,8 +724,7 @@ test("encrypted original is verified before atomic finalization and failed sourc
       throw technicalGuards
     }
     const application = new FinalizePreservedRecord(context, {
-      ...context,
-      persistence: new FinalizePreservedRecordPersistenceAdapter(context).withAuthorization({
+      persistence: new OpenAuthorizedFinalization(context, {
         ...context,
         authorization,
         executionGuards: [executionEvidence.guard],
@@ -761,8 +762,8 @@ test("encrypted original is verified before atomic finalization and failed sourc
       return object
     })
     const attempts = await Promise.all([
-      application.execute({ record, disclosure, preservation }),
-      application.execute({ record, disclosure, preservation }),
+      application.execute({ storage: context, record, disclosure, preservation }),
+      application.execute({ storage: context, record, disclosure, preservation }),
     ])
     read.mockRestore()
     if (scenario === "denied") {
@@ -774,7 +775,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       expect(completed instanceof Error).toBe(!allowed)
     }
     if (allowed) {
-      expect(await application.execute({ record, disclosure, preservation })).toEqual(record)
+      expect(
+        await application.execute({ storage: context, record, disclosure, preservation }),
+      ).toEqual(record)
       const approvedIntent = await RecordPreservationProposalValue.restore(started.proposal.body)
       if (approvedIntent instanceof Error) {
         throw approvedIntent
@@ -787,7 +790,7 @@ test("encrypted original is verified before atomic finalization and failed sourc
       if (replay instanceof Error) {
         throw replay
       }
-      expect(await application.execute(replay)).toEqual(record)
+      expect(await application.execute({ ...replay, storage: context })).toEqual(record)
 
       const changedPolicy = PreservedRecordDisclosurePolicyEntity.create({
         ...disclosurePolicyFields(disclosure),
@@ -797,7 +800,12 @@ test("encrypted original is verified before atomic finalization and failed sourc
         throw changedPolicy
       }
       expect(
-        await application.execute({ record, disclosure: changedPolicy, preservation }),
+        await application.execute({
+          record,
+          disclosure: changedPolicy,
+          preservation,
+          storage: context,
+        }),
       ).toBeInstanceOf(Error)
       const changedHold = AttachmentPreservationEntity.create({
         ...attachmentPreservationFields(preservation),
@@ -807,7 +815,12 @@ test("encrypted original is verified before atomic finalization and failed sourc
         throw changedHold
       }
       expect(
-        await application.execute({ record, disclosure, preservation: changedHold }),
+        await application.execute({
+          record,
+          disclosure,
+          preservation: changedHold,
+          storage: context,
+        }),
       ).toBeInstanceOf(Error)
       const clock = { at: now }
       const readContext = { env: context.env, var: { ...context.var, now: () => clock.at } }
@@ -1104,7 +1117,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       } finally {
         revoke.mockRestore()
       }
-      expect(await application.execute({ record, disclosure, preservation })).toBeInstanceOf(Error)
+      expect(
+        await application.execute({ storage: context, record, disclosure, preservation }),
+      ).toBeInstanceOf(Error)
       await execSql(context.env.DB, "UPDATE test_source_authority SET allowed = 1")
       const revokedPolicy = PreservedRecordDisclosurePolicyEntity.create({
         ...disclosurePolicyFields(disclosure),
@@ -1189,8 +1204,9 @@ test("25MiBの原記録を暗号化して準備し、保存実体から完全に
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("")
   const prepared = await new StorePreservedRecordContent(context, {
-    attachments: new OpenStoreEncryptedAttachment(context).forStorage(context),
+    attachments: new OpenStoreEncryptedAttachment(context),
   }).execute({
+    storage: context,
     source: {
       sourceNamespace: "example-source",
       ownerContext: "sample-records",
@@ -1253,8 +1269,8 @@ test("添付の名前と実体を一緒に保全候補へ固定し、取得後�
   const context = await createAttachmentContext(new SystemAttachmentTestBucket())
   const stored = await new StoreAttachment(context, {
     writer: new StoreEncryptedAttachmentAdapter(context),
-    storage: context,
   }).execute({
+    storage: context,
     ownerAccountId,
     fileName: "original.pdf",
     contentType: "application/pdf",
@@ -1308,8 +1324,9 @@ test("添付の名前と実体を一緒に保全候補へ固定し、取得後�
   })
   expect(original.contentBytes()).toEqual(receiptBytes())
   const preserved = await new StorePreservedRecordContent(context, {
-    attachments: new OpenStoreEncryptedAttachment(context).forStorage(context),
+    attachments: new OpenStoreEncryptedAttachment(context),
   }).execute({
+    storage: context,
     source: captured.source.fields(),
     content: captured.content.toBytes(),
     ownerAccountId,

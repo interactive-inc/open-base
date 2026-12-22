@@ -53,9 +53,8 @@ export const POST = factory.createHandlers(
     const candidateErasureRepository = new CandidateErasureRepository(context)
     const eraseCandidate = new EraseCandidate(context, {
       candidateErasureRepository,
-      today: today,
     })
-    const result = await eraseCandidate.execute({ ...command, key: key.data })
+    const result = await eraseCandidate.execute({ ...command, key: key.data, today })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

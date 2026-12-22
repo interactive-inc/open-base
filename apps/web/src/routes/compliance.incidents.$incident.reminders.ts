@@ -1,6 +1,5 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { IncidentNotificationAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
 import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -27,20 +26,17 @@ export const POST = factory.createHandlers(
     const incidentsRepository = new IncidentRepository(context)
     const reportsRepository = new IncidentReportRepository(context)
     const directoryAdapter = new IncidentDirectoryAdapter(context)
-    const notificationAdapter = new IncidentNotificationAdapter(context)
     const remindIncidentDeadline = new RemindIncidentDeadline(context, {
       incidentsRepository,
-      notificationAdapter,
-      now: actor.now,
       reportsRepository,
       directoryAdapter,
-      today: calendar.today,
-      dateOf: calendar.dateOf,
-      gdprApplies: calendar.gdprApplies,
     })
     const result = await remindIncidentDeadline.execute({
       incidentId: c.req.valid("param").incident,
       deadline: c.req.valid("json").deadline,
+      today: calendar.today,
+      timeZone: c.env.COMPANY_TIME_ZONE,
+      gdprApplies: calendar.gdprApplies,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

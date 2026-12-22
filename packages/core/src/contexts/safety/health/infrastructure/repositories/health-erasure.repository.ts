@@ -10,14 +10,6 @@ import { HealthAccessEventRepository } from "@open-base/core/safety/health/infra
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-/** 消去を求めた要求の文脈。合成側が個人情報の請求の対応を記録する人と要求から作る。 */
-export type HealthErasureAccess = Readonly<{
-  guards: ReadonlyArray<D1PreparedStatement>
-  accountId: string
-  requestId: string
-  now: Date
-}>
-
 /** 消去の候補。従業員の記録ごとの最新の版、種類、最後の版を記録した日。 */
 type HealthErasureCandidate = Readonly<{
   id: string
@@ -37,10 +29,7 @@ export class HealthErasureRepository {
   constructor(private readonly c: Context) {}
 
   /** 従業員の健康の記録を、記録ごとの最新の版と最後の版を記録した日で返す。中身は返さない。 */
-  async readCandidates(
-    employeeId: string,
-    access: HealthErasureAccess,
-  ): Promise<HealthErasureCandidate[]> {
+  async readCandidates(employeeId: string): Promise<HealthErasureCandidate[]> {
     const result = (
       await this.c.env.DB.batch<{
         id: string
@@ -60,7 +49,7 @@ export class HealthErasureRepository {
               WHERE latest.record_id = current.record_id)
           ORDER BY current.record_id`,
         ),
-        ...access.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -83,8 +72,9 @@ export class HealthErasureRepository {
   async erase(
     targets: ReadonlyArray<HealthErasureTarget>,
     input: Readonly<{ employeeId: string; privacyActionId: string; today: string }>,
-    access: HealthErasureAccess,
   ) {
+    const access = this.c.var.revisions.access
+
     const statements = targets.flatMap((target) => [
       batchGuard(
         this.c.env.DB,
@@ -102,12 +92,8 @@ export class HealthErasureRepository {
       toD1Statement(this.c.env.DB, sql`DELETE FROM ${records} WHERE record_id = ${target.id}`),
     ])
 
-    const event = new HealthAccessEventRepository(this.c).prepare({
-      accountId: access.accountId,
-      requestId: access.requestId,
-      occurredAt: access.now,
+    const event = new HealthAccessEventRepository(this.c).prepareAccess({
       action: "erased",
-      outcome: "succeeded",
       scope: null,
       subjectEmployeeId: input.employeeId,
       records: targets.map((target) => ({

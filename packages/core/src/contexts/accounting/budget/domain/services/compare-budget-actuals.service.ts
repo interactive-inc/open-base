@@ -2,7 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { BudgetSnapshot } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
 
-/** 予算の科目の、読んだ時点の最新の版。合成側が仕訳と帳簿の公開操作から渡す。 */
+/** 予算の科目の、読んだ時点の最新の版。照会が仕訳と帳簿の公開操作から渡す。 */
 export type BudgetJournalAccount = Readonly<{
   id: string
   revision: number
@@ -21,7 +21,7 @@ type BudgetJournalTotal = Readonly<{
   credit_yen: number
 }>
 
-/** 合成側が仕訳と帳簿の公開操作で一度に読む実績の元。 */
+/** 照会が仕訳と帳簿の公開操作で一度に読む実績の元。 */
 export type BudgetJournalFacts = Readonly<{
   accounts: readonly BudgetJournalAccount[]
   /** 年度の月のうち、読んだ時点で締めてある月。 */

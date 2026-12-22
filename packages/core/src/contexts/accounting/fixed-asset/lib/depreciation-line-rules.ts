@@ -11,8 +11,8 @@ export type FixedAssetJournalLine = Readonly<{
 }>
 
 /**
- * 仕訳と帳簿へ渡す下書きの材料。業務context同士は依存しないため、合成側が役割を勘定科目に置き換えて
- * 仕訳の公開操作に渡す。`source` は元の記録で、同じ記録から下書きを二つ作らない。
+ * 仕訳と帳簿へ渡す下書きの材料。`FixedAssetJournal` が役割を勘定科目に置き換え、仕訳の公開操作に渡す。
+ *`source` は元の記録で、同じ記録から下書きを二つ作らない。
  */
 export type FixedAssetJournalDraft = Readonly<{
   entry_id: string
@@ -39,7 +39,7 @@ const schema = z.strictObject({
   cost_yen: FixedAssetChangeValue.yenSchema,
 })
 
-/** 仕訳の下書きの一行の役割。合成側が `FIXED_ASSET_JOURNAL_ACCOUNTS` の勘定科目に置き換える。 */
+/** 仕訳の下書きの一行の役割。`FixedAssetJournal` が `FIXED_ASSET_JOURNAL_ACCOUNTS` の勘定科目に置き換える。 */
 const FIXED_ASSET_JOURNAL_ROLES = [
   "depreciation",
   "accumulated",

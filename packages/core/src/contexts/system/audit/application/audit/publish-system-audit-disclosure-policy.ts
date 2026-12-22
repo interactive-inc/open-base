@@ -1,13 +1,10 @@
-import type { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
+import type { OpenAuthorizedDisclosurePolicies } from "@open-base/core/system/audit/interface/operations/open-authorized-disclosure-policies"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
-type Deps = Readonly<{
-  systemAuditDisclosurePolicyRepository: SystemAuditDisclosurePolicyRepository
-  authorization: Parameters<SystemAuditDisclosurePolicyRepository["withAuthorization"]>[0]
-}>
+type Deps = Readonly<{ policies: OpenAuthorizedDisclosurePolicies }>
 
 type Props = Readonly<{
   scope: string
@@ -43,10 +40,7 @@ export class PublishSystemAuditDisclosurePolicy {
       return command
     }
 
-    const existing = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
-      this.deps.authorization,
-      command.commandId,
-    )
+    const existing = await this.deps.policies.findCommand(command.commandId)
 
     if (existing instanceof Error) {
       return existing
@@ -58,20 +52,14 @@ export class PublishSystemAuditDisclosurePolicy {
         : new SystemAuditDisclosureError("conflict")
     }
 
-    const before = await this.deps.systemAuditDisclosurePolicyRepository.findCurrent(
-      this.deps.authorization,
-      command.scope,
-    )
+    const before = await this.deps.policies.findCurrent(command.scope)
 
     if (before instanceof Error) {
       return before
     }
 
     if ((before?.revision ?? 0) !== command.expectedRevision) {
-      const raced = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
-        this.deps.authorization,
-        command.commandId,
-      )
+      const raced = await this.deps.policies.findCommand(command.commandId)
 
       if (raced instanceof Error) {
         return raced
@@ -96,11 +84,7 @@ export class PublishSystemAuditDisclosurePolicy {
       return policy
     }
 
-    const result = await this.deps.systemAuditDisclosurePolicyRepository.append(
-      this.deps.authorization,
-      policy,
-      before,
-    )
+    const result = await this.deps.policies.append(policy, before)
 
     if (result === undefined) {
       return { policy, replayed: false }
@@ -110,10 +94,7 @@ export class PublishSystemAuditDisclosurePolicy {
       return result
     }
 
-    const raced = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
-      this.deps.authorization,
-      command.commandId,
-    )
+    const raced = await this.deps.policies.findCommand(command.commandId)
 
     if (raced instanceof Error) {
       return raced

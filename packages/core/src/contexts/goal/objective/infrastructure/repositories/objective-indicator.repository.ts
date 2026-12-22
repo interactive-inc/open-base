@@ -8,8 +8,11 @@ import {
 } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 import type { ObjectiveMeasurementDefinition } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
+import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/latest-objective-sql"
+import { objectiveManagerSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-manager-sql"
 import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
@@ -81,11 +84,11 @@ export class ObjectiveIndicatorRepository {
     }
   }
 
-  save(
-    indicator: ObjectiveIndicatorEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  /**
+   * 版を一つ足す。記録する人が測る目標を登録した人か今の責任者で、目標が有効なままであることを、権限の再確認として同じ
+   * バッチで確かめる。
+   */
+  save(indicator: ObjectiveIndicatorEntity, key: string, viewer: ObjectiveViewer) {
     const command = {
       id: indicator.id,
       expected_revision: indicator.baseRevision,
@@ -104,7 +107,15 @@ export class ObjectiveIndicatorRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
+      references: [
+        batchGuard(
+          this.c.env.DB,
+          latestObjectiveSql(
+            sql`${indicator.objectiveId}`,
+            sql`json_extract(scope.snapshot_json, '$.status') = 'active' AND ${objectiveManagerSql(viewer.employeeId)}`,
+          ),
+        ),
+      ],
     })
   }
 

@@ -6,61 +6,13 @@ import {
 } from "@open-base/core/lib/errors"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import type { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
-import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
 
-type WhistleblowingRecordReference = Readonly<{
-  type:
-    | "report"
-    | "report_revision"
-    | "entry"
-    | "reporter_message"
-    | "access_event"
-    | "exclusion"
-    | "employee"
-  id: string
-  revision: number
-}>
-type WhistleblowingAccessAction =
-  | "submitted"
-  | "followed_up"
-  | "message_added"
-  | "listed"
-  | "read"
-  | "revised"
-  | "entry_appended"
-  | "audit_read"
-  | "excluded"
-  | "exclusion_lifted"
-  | "exclusions_listed"
-  | "summary_read"
-  | "resealed"
-type WhistleblowingHandlerAction = Exclude<
-  WhistleblowingAccessAction,
-  "submitted" | "followed_up" | "message_added" | "resealed"
->
-type WhistleblowingHandlerAccess<Effect> = Readonly<{
-  guards: ReadonlyArray<Effect>
-  accountId: string
-  employeeId: string
-  requestId: string
-  now: Date
-  kinds: ReadonlyArray<string>
-  record: (
-    action: WhistleblowingHandlerAction,
-    reportId: string | null,
-    records: ReadonlyArray<WhistleblowingRecordReference>,
-  ) => Effect
-}>
-
-type WhistleblowingReportAccess<Effect> = WhistleblowingHandlerAccess<Effect> &
-  WhistleblowingContentContext
-
 type Deps = Readonly<{
-  access: WhistleblowingReportAccess<WriteEffect>
+  contents: JsonSealer
   reportsRepository: WhistleblowingReportRevisionRepository
   entriesRepository: WhistleblowingEntryRepository
 }>
@@ -74,7 +26,9 @@ type Props = Readonly<{
   body: string
   corrects_id: string | null
   key: string
-  context: Readonly<{ today: string; decidedByHuman: boolean }>
+  /** 担当者の判定（`requireWhistleblowingHandler`）が返した従業員、受け持つ種類、会社の今日。 */
+  handler: Readonly<{ employeeId: string; kinds: ReadonlyArray<string>; today: string }>
+  decidedByHuman: boolean
 }>
 
 /**
@@ -92,11 +46,14 @@ export class AppendWhistleblowingEntry {
   }
 
   async execute(props: Props) {
-    if (!props.context.decidedByHuman) {
+    const command = omitKeys(props, ["key", "handler", "decidedByHuman"])
+    const access = { ...props.handler, contents: this.deps.contents }
+
+    if (!props.decidedByHuman) {
       return new ForbiddenError("whistleblowing_human_handler_required")
     }
 
-    const loaded = await this.deps.entriesRepository.load(props.id, props.key, this.deps.access)
+    const loaded = await this.deps.entriesRepository.load(props.id, props.key, access)
 
     if (loaded instanceof ApplicationError) {
       return loaded
@@ -106,7 +63,7 @@ export class AppendWhistleblowingEntry {
     const existing = loaded.existing
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -115,7 +72,7 @@ export class AppendWhistleblowingEntry {
       return new ConflictError("whistleblowing_entry_exists")
     }
 
-    const state = await this.deps.reportsRepository.readState(props.report_id, this.deps.access)
+    const state = await this.deps.reportsRepository.readState(props.report_id, access)
 
     if (state instanceof ApplicationError) {
       return state
@@ -128,14 +85,14 @@ export class AppendWhistleblowingEntry {
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
-        : await this.deps.entriesRepository.readCorrected(props.corrects_id, this.deps.access)
+        : await this.deps.entriesRepository.readCorrected(props.corrects_id, access)
 
     if (correction instanceof ApplicationError) {
       return correction
     }
 
-    const entry = WhistleblowingEntryEntity.append(omitKeys(props, ["key", "context"]), {
-      today: props.context.today,
+    const entry = WhistleblowingEntryEntity.append(command, {
+      today: props.handler.today,
       ...correction,
     })
 
@@ -143,6 +100,6 @@ export class AppendWhistleblowingEntry {
       return entry
     }
 
-    return this.deps.entriesRepository.save(entry, props.key, [], this.deps.access)
+    return this.deps.entriesRepository.save(entry, props.key, access)
   }
 }

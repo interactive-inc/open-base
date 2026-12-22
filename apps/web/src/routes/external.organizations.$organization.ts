@@ -5,7 +5,12 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { OrganizationReferences } from "@/api/http/external/organization-references"
+import { IsPartyReferencedByAffiliations } from "@open-base/core/external/affiliation/interface/queries/is-party-referenced-by-affiliations"
+import { IsOwnerReferencedByContacts } from "@open-base/core/external/contact/interface/queries/is-owner-referenced-by-contacts"
+import { IsSubjectReferencedByCounterparties } from "@open-base/core/external/counterparty/interface/queries/is-subject-referenced-by-counterparties"
+import { IsExternalReferencedByInquiries } from "@open-base/core/support/inquiry/interface/queries/is-external-referenced-by-inquiries"
+import { IsPartyReferencedByPrivacyRecords } from "@open-base/core/compliance/privacy/interface/queries/is-party-referenced-by-privacy-records"
+import { IsPartyReferencedByShareholders } from "@open-base/core/governance/shareholder/interface/queries/is-party-referenced-by-shareholders"
 import { DeleteOrganization } from "@open-base/core/external/organization/application/delete-organization"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 
@@ -14,23 +19,46 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、読んだ最新の版で組織を全ての版ごと消す。部署、メモ、所属、連絡先、取引先、問い合わせ、個人情報の第三者提供、株主名簿からの参照が残れば断り、版と参照を削除と同じバッチで照合して、消したことを監査に残す
+// @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、読んだ最新の版で組織を全ての版ごと消す。部署、メモ、所属、連絡先、取引先、問い合わせ、個人情報の第三者提供、株主名簿からの参照が残れば断り、版を削除と同じバッチで照合して、消したことを監査に残す
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
     const actor = await c.var.requireEmployedActor("organization:write", "organization:read")
-    const references = new OrganizationReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const organizationsRepository = new OrganizationRepository(context)
-    const deleteOrganization = new DeleteOrganization(context, {
-      organizationsRepository,
-      ...references.deletion,
-    })
+    const deleteOrganization = new DeleteOrganization(context, { organizationsRepository })
+    const { organization } = c.req.valid("param")
+    const isReferenced =
+      (await new IsPartyReferencedByAffiliations(context).execute({
+        type: "organization",
+        id: organization,
+      })) ||
+      (await new IsOwnerReferencedByContacts(context).execute({
+        type: "organization",
+        id: organization,
+      })) ||
+      (await new IsSubjectReferencedByCounterparties(context).execute({
+        type: "organization",
+        id: organization,
+      })) ||
+      (await new IsExternalReferencedByInquiries(context).execute({
+        type: "organization",
+        id: organization,
+      })) ||
+      (await new IsPartyReferencedByPrivacyRecords(context).execute({
+        type: "organization",
+        id: organization,
+      })) ||
+      (await new IsPartyReferencedByShareholders(context).execute({
+        type: "organization",
+        id: organization,
+      }))
     const result = await deleteOrganization.execute({
-      id: c.req.valid("param").organization,
+      id: organization,
       ...c.req.valid("query"),
+      isReferenced,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

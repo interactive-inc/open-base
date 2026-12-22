@@ -1,5 +1,4 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
@@ -137,7 +136,6 @@ test("対象者でない人と古い本文の版の確認は記録しない", as
 test("未確認の人だけに知らせ、同じ冪等キーの再送では二度送らない", async () => {
   const base = acknowledgmentStore({ list: [acknowledged, { ...acknowledged, revision: 1 }] })
   const saved: Array<Omit<AnnouncementReminder, "sent_at">> = []
-  const notified: unknown[] = []
   let replay: AnnouncementReminder | null = null
   const store = {
     ...base,
@@ -149,40 +147,32 @@ test("未確認の人だけに知らせ、同じ冪等キーの再送では二�
       },
     }),
   }
-  const delivery = {
-    today: "2027-04-10",
-    at: new Date("2027-04-10"),
-    notificationAdapter: repositoryFake(AnnouncementNotificationAdapter, {
-      notify: (_at, input) => {
-        notified.push(input.accountIds)
-        return []
-      },
-    }),
-  }
   const input = { revision: 2, reason: "Due this week" }
-  const result = await new RemindAnnouncement(unitContext, { ...store, ...delivery }).execute({
+  const result = await new RemindAnnouncement(unitContext, store).execute({
     id: announcement.id,
     ...input,
     key: "key",
+    today: "2027-04-10",
   })
   expect(result).toMatchObject({ announcement_id: announcement.id, recipients: [other] })
-  expect(notified).toEqual([[other.account_id]])
+  expect(saved).toMatchObject([{ recipients: [other] }])
   replay = result as AnnouncementReminder
   expect(
-    await new RemindAnnouncement(unitContext, { ...store, ...delivery }).execute({
+    await new RemindAnnouncement(unitContext, store).execute({
       id: announcement.id,
       ...input,
       key: "key",
+      today: "2027-04-10",
     }),
   ).toEqual(result)
   const idempotencyKeyReused = await new RemindAnnouncement(unitContext, {
     ...store,
-    ...delivery,
   }).execute({
     id: announcement.id,
     ...input,
     reason: "Other",
     key: "key",
+    today: "2027-04-10",
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
@@ -191,8 +181,7 @@ test("未確認の人だけに知らせ、同じ冪等キーの再送では二�
   const announcementNotFound = await new RemindAnnouncement(unitContext, {
     ...store,
     announcementsRepository: repositoryFake(AnnouncementRepository, { latest: async () => null }),
-    ...delivery,
-  }).execute({ id: announcement.id, ...input, key: "next" })
+  }).execute({ id: announcement.id, ...input, key: "next", today: "2027-04-10" })
   expect(announcementNotFound).toBeInstanceOf(NotFoundError)
   expect(announcementNotFound).toMatchObject({ code: "announcement_not_found" })
 })

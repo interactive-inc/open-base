@@ -4,13 +4,11 @@ import {
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import { expect, test } from "vitest"
-import {
-  RecordBudget,
-  type BudgetReferences,
-} from "@open-base/core/accounting/budget/application/record-budget"
+import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
+import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { RecordBudget } from "@open-base/core/accounting/budget/application/record-budget"
 import {
   type BudgetSnapshot,
   BudgetEntity,
@@ -27,9 +25,15 @@ import {
   unitOf,
 } from "@open-base/core/accounting/budget/test/budget.test-support"
 
-const accountGuard = fakeWriteEffect({ name: "accounts" })
-const approvalGuard = fakeWriteEffect({ name: "approval" })
+/** 承認の照合が返す文。ユースケースは使わない。 */
+const unusedGuard = fakeWriteEffect({ name: "approval" })
 const recordedAt = "2027-03-20T00:00:00.000Z"
+const inputs = {
+  accountId: approver,
+  procedure: "budget_review@1",
+  at: new Date("2027-03-22T00:00:00.000Z"),
+  organizationUnit: null,
+}
 
 function draftSnapshot(command: Readonly<BudgetChangeValue> = draftOf()) {
   const entity = BudgetEntity.change(null, command, {
@@ -49,9 +53,8 @@ function fake(state: {
   replay?: { snapshot: BudgetSnapshot; revision: number }
   others?: BudgetSnapshot[]
   unavailable?: string[]
-  unit?: boolean
 }) {
-  const saved: Array<{ budget: BudgetEntity; references: readonly object[] }> = []
+  const saved: BudgetEntity[] = []
   const calls: string[] = []
   const context = {
     budgetRepository: repositoryFake(BudgetRepository, {
@@ -64,40 +67,48 @@ function fake(state: {
         calls.push("overlap")
         return state.others ?? []
       },
-      save: async (budget: BudgetEntity, _key: string, references: readonly object[]) => {
-        saved.push({ budget, references })
+      save: async (budget: BudgetEntity) => {
+        saved.push(budget)
         return { id: budget.id, revision: budget.expectedRevision + 1 }
       },
     }),
   }
-  const preparation: BudgetReferences<WriteEffect> = {
-    accountId: approver,
-    authorize: async (number, author, submittedAt) => {
-      calls.push(`authorize:${number}:${author}:${submittedAt}`)
-      const payload = state.latest && BudgetEntity.approvalPayloadOf(state.latest)
-      if (!payload) {
-        throw new Error("no payload")
-      }
-      return { approval: approvalFor(payload, { number }), guard: approvalGuard }
-    },
-    accounts: async (ids) => {
-      calls.push(`accounts:${ids.join(",")}`)
-      return { unavailable: state.unavailable ?? [], guard: accountGuard }
-    },
-    organizationUnit: async (id) => {
-      calls.push(`unit:${id}`)
-      return state.unit === false ? null : unitOf(id)
-    },
+  const preparation = {
+    approval: repositoryFake(VerifyApprovedSubmission, {
+      execute: async (props) => {
+        calls.push(`authorize:${props.number}:${props.author}:${props.submittedAt}`)
+        const payload = state.latest && BudgetEntity.approvalPayloadOf(state.latest)
+        if (!payload) {
+          throw new Error("no payload")
+        }
+        return { approval: approvalFor(payload, { number: props.number }), guard: unusedGuard }
+      },
+    }),
+    readJournalAccounts: repositoryFake(ReadJournalAccounts, {
+      execute: async (props) => {
+        const ids = [...new Set(props.accountIds)]
+        calls.push(`accounts:${ids.join(",")}`)
+        return ids.map((id) => ({
+          id,
+          revision: 1,
+          code: "400",
+          name: "Account",
+          normal_side: "credit" as const,
+          status: state.unavailable?.includes(id) ? ("voided" as const) : ("active" as const),
+        }))
+      },
+    }),
   }
   return { context, preparation, saved, calls }
 }
 
-test("最初の下書きは重なる予算を探し、明細の科目の検査を保存と同じバッチに並べる", async () => {
+test("最初の下書きは重なる予算を探し、明細の科目を確かめて保存する", async () => {
   const { context, preparation, saved, calls } = fake({})
   const command = draftOf()
   expect(
     await new RecordBudget(unitContext, { ...context, ...preparation }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
@@ -105,8 +116,7 @@ test("最初の下書きは重なる予算を探し、明細の科目の検査�
     revision: 1,
   })
   expect(calls).toEqual(["overlap", `accounts:${sales},${supplies}`])
-  expect(saved[0]?.references).toEqual([accountGuard])
-  expect(saved[0]?.budget.draftedBy).toBe(approver)
+  expect(saved[0]?.draftedBy).toBe(approver)
 })
 
 test("無いか取り消した科目と、今日ない組織の単位では保存しない", async () => {
@@ -117,25 +127,27 @@ test("無いか取り消した科目と、今日ない組織の単位では保�
       ...missing.preparation,
     }).execute({
       ...draftOf(),
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "budget_account_unavailable" })
   expect(missing.saved).toEqual([])
   const scope = { kind: "organization" as const, organization_id: unitId }
-  const closed = fake({ unit: false })
+  const closed = fake({})
   expect(
     await new RecordBudget(unitContext, {
       ...closed.context,
       ...closed.preparation,
     }).execute({
       ...draftOf({ scope }),
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "budget_organization_unavailable" })
-  expect(closed.calls).toEqual([`unit:${unitId}`])
+  expect([closed.calls, closed.saved]).toEqual([[], []])
 })
 
-test("確定は下書きを記録した人と下書きの版の時刻で承認を確かめ、承認の検査を同じバッチに並べる", async () => {
+test("確定は下書きを記録した人と下書きの版の時刻で承認を確かめ、今日の組織の単位の版を固定する", async () => {
   const scope = { kind: "organization" as const, organization_id: unitId }
   const latest = draftSnapshot(draftOf({ scope }))
   const { context, preparation, saved, calls } = fake({ latest })
@@ -147,19 +159,16 @@ test("確定は下書きを記録した人と下書きの版の時刻で承認�
   expect(
     await new RecordBudget(unitContext, { ...context, ...preparation }).execute({
       ...command,
+      ...inputs,
+      organizationUnit: unitOf(),
       key: crypto.randomUUID(),
     }),
   ).toEqual({
     id: command.id,
     revision: 2,
   })
-  expect(calls).toEqual([
-    `unit:${unitId}`,
-    `authorize:7:${drafter}:${recordedAt}`,
-    `accounts:${sales},${supplies}`,
-  ])
-  expect(saved[0]?.references).toEqual([approvalGuard, accountGuard])
-  expect(saved[0]?.budget.confirmation?.organization_unit).toEqual(unitOf())
+  expect(calls).toEqual([`authorize:7:${drafter}:${recordedAt}`, `accounts:${sales},${supplies}`])
+  expect(saved[0]?.confirmation?.organization_unit).toEqual(unitOf())
 })
 
 test("取消は科目を確かめず、下書きでない版は承認を求めずに拒否する", async () => {
@@ -173,12 +182,12 @@ test("取消は科目を確かめず、下書きでない版は承認を求め�
     }).execute({
       ...command,
       change: { type: "cancelled" },
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toEqual({ id: latest.id, revision: 2 })
   expect(cancel.calls).toEqual([])
-  expect(cancel.saved[0]?.references).toEqual([])
-  const cancelled = cancel.saved[0]!.budget.toSnapshot()
+  const cancelled = cancel.saved[0]!.toSnapshot()
   const after = fake({ latest: cancelled })
   expect(
     await new RecordBudget(unitContext, {
@@ -188,6 +197,7 @@ test("取消は科目を確かめず、下書きでない版は承認を求め�
       ...command,
       expected_revision: 2,
       change: { type: "confirmed", application_number: 7 },
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "budget_cancelled" })
@@ -204,6 +214,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...replay.preparation,
     }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toEqual({ id: stored.id, revision: 1 })
@@ -214,6 +225,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     }).execute({
       ...command,
       title: "Other",
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
@@ -224,6 +236,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...stale.preparation,
     }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "budget_revision_conflict" })

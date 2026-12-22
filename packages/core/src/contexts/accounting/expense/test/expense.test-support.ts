@@ -75,7 +75,7 @@ export function taxingOf(
           ? Math.ceil(exact)
           : Math.floor(exact + 0.5)
     return {
-      kind: "taxable",
+      kind: "taxable" as const,
       reduced: rate.reduced,
       rate: { numerator: rate.numerator, denominator: rate.denominator },
       rate_percent: rate.numerator,

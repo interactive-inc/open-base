@@ -45,7 +45,30 @@ export class SurveyRepository {
       (value) => surveySnapshotSchema.parse(value),
     )
   }
-  save(entity: SurveyEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 最新の版。誰の調査でも読むので、呼び出し側が読める人かを確かめる。 */
+  async latest(id: string) {
+    const table = surveyCatalogRevisions
+
+    const result = (
+      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision, snapshot_json FROM ${table} WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
+
+    const row = result?.results[0]
+
+    return row
+      ? {
+          revision: row.revision,
+          snapshot: surveySnapshotSchema.parse(JSON.parse(row.snapshot_json)),
+        }
+      : null
+  }
+  save(entity: SurveyEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
@@ -71,7 +94,6 @@ export class SurveyRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
   /**

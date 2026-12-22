@@ -1,4 +1,4 @@
-import type { IssueSystemSessionResult } from "@open-base/core/system/identity/interface/ports/system-session-issuance"
+import type { IssueSystemSessionResult } from "@open-base/core/system/identity/application/auth/issue-system-session"
 import { zSessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { requireIssuedSystemSession } from "@system/test/require-issued-system-session.test-support"

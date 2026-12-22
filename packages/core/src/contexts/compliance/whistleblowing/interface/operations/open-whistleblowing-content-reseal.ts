@@ -1,11 +1,10 @@
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   ResealWhistleblowingContent,
   type WhistleblowingResealActor,
 } from "@open-base/core/compliance/whistleblowing/application/reseal-whistleblowing-content"
 import { WhistleblowingContentResealAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-content-reseal.adapter"
-import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
-import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
 
 /**
  * 鍵を替えた後に、古い鍵で暗号化した通報の中身を今の鍵で暗号化し直す公開操作。合成側が、配備を運用する人の本人で
@@ -16,13 +15,12 @@ import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whi
 export class WhistleblowingContentReseal {
   private readonly contents: WhistleblowingContentResealAdapter
   private readonly operation: ResealWhistleblowingContent
-  constructor(c: Context, sealer: WhistleblowingContentSealer) {
+  constructor(c: Context, sealer: JsonSealer) {
     this.contents = new WhistleblowingContentResealAdapter(c)
 
     this.operation = new ResealWhistleblowingContent(c, {
       sealer,
       whistleblowingContentResealAdapter: this.contents,
-      eventsRepository: new WhistleblowingAccessEventRepository(c),
     })
 
     Object.freeze(this)

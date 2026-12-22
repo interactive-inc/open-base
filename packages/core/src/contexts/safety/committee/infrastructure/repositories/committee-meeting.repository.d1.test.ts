@@ -40,19 +40,18 @@ async function setup() {
   const meetings = new CommitteeMeetingRepository(
     withRevisionAccess(createContext(context.db), context),
   )
-  const checkEmployees = async () => []
-  return { db, committees, meetings, disclosed, checkEmployees }
+  return { db, committees, meetings, disclosed }
 }
 
 test("委員会と開催の記録を版で残し、一覧の読み取りを監査に渡す", async () => {
-  const { committees, meetings, disclosed, checkEmployees } = await setup()
+  const { committees, meetings, disclosed } = await setup()
   expect(
     await new RecordCommittee(unitContext, {
       committeesRepository: committees,
-      checkEmployees,
     }).execute({
       ...committeeOf(),
       key: crypto.randomUUID(),
+      areEmployeesActive: true,
     }),
   ).toEqual({ id: committeeId, revision: 1 })
   expect(
@@ -72,19 +71,45 @@ test("委員会と開催の記録を版で残し、一覧の読み取りを監�
   expect(disclosed).toEqual(["committee_meeting"])
 })
 
-test("読んだ委員会の版が保存の前に変わっていれば、開催の記録を取り消して競合にする", async () => {
-  const { committees, meetings, checkEmployees } = await setup()
+test("同じ冪等キーの再送は、委員が退職した後も保存済みの版を返す", async () => {
+  const { committees } = await setup()
+  const command = { ...committeeOf(), key: crypto.randomUUID() }
+  await new RecordCommittee(unitContext, { committeesRepository: committees }).execute({
+    ...command,
+    areEmployeesActive: true,
+  })
+  expect(
+    await new RecordCommittee(unitContext, {
+      committeesRepository: committees,
+    }).execute({ ...command, areEmployeesActive: false }),
+  ).toEqual({ id: committeeId, revision: 1 })
+})
+
+test("読んだ後に委員会が解散していれば、開催の記録を残さず競合にする", async () => {
+  const { committees, meetings } = await setup()
   await new RecordCommittee(unitContext, {
     committeesRepository: committees,
-    checkEmployees,
   }).execute({
     ...committeeOf(),
     key: crypto.randomUUID(),
+    areEmployeesActive: true,
   })
   const stale = {
     committeesRepository: repositoryFake(
       CommitteeRepository,
-      { requireRevision: (id: string) => committees.requireRevision(id, 0) },
+      {
+        readState: async (id: string) => {
+          const read = await committees.readState(id)
+          await new RecordCommittee(unitContext, {
+            committeesRepository: committees,
+          }).execute({
+            ...committeeOf({ expected_revision: 1, status: "dissolved", reason: "Merged." }),
+            key: crypto.randomUUID(),
+            areEmployeesActive: true,
+          })
+          return read
+        },
+      },
       committees,
     ),
     meetingsRepository: meetings,
@@ -95,17 +120,17 @@ test("読んだ委員会の版が保存の前に変わっていれば、開催�
       key: crypto.randomUUID(),
       context: { today },
     }),
-  ).toMatchObject({ constructor: ConflictError, code: "reference_unavailable" })
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })
 
 test("triggerは議長の無い構成、解散した委員会への開催、更新と削除を拒否する", async () => {
-  const { db, committees, checkEmployees } = await setup()
+  const { db, committees } = await setup()
   await new RecordCommittee(createContext(db), {
     committeesRepository: committees,
-    checkEmployees,
   }).execute({
     ...committeeOf(),
     key: crypto.randomUUID(),
+    areEmployeesActive: true,
   })
   const insert = (table: string, recordId: string, revision: number, snapshot: object) =>
     db

@@ -7,7 +7,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { InquiryReferences } from "@/api/http/support/inquiry-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { ReadOrganizationCorporateNumber } from "@open-base/core/external/organization/interface/queries/read-organization-corporate-number"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 import { RecordInquiryLink } from "@open-base/core/support/inquiry/application/record-inquiry-link"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
@@ -35,13 +37,17 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("inquiry:read")
-    const references = new InquiryReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const { inquiry } = c.req.valid("param")
     const query = c.req.valid("query")
     const inquiryRepository = new InquiryRepository(context)
     const state = await inquiryRepository.readState(inquiry)
-    if (!isInquiryVisibleService.isInquiryVisible(state, references.canReadEscalated)) {
+    if (
+      !isInquiryVisibleService.isInquiryVisible(
+        state,
+        actor.permissionKeys.has("inquiry:escalated:read"),
+      )
+    ) {
       throw new HTTPException(404, { message: "inquiry_not_found" })
     }
     const inquiryLinkRepository = new InquiryLinkRepository(context)
@@ -53,7 +59,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と問い合わせの参照と結び付けの権限、結び付け先の参照権限を検査し、確定を人の本人の確認か法人番号の一致に限り、法人番号を同じバッチで確かめる
+// @authorization permission - 在籍と問い合わせの参照と結び付けの権限、結び付け先の参照権限を検査し、確定を人の本人の確認か法人番号の一致に限る
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -68,16 +74,25 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "inquiry_mismatch" })
     }
     const actor = await c.var.requireEmployedActor("inquiry:link", "inquiry:read")
-    const references = new InquiryReferences(c, actor)
+    requireReadableFeature(c, actor, {
+      key: command.target.type,
+      message: `${command.target.type}_reference_forbidden`,
+    })
     const context = withRevisionAccess(c, actor)
     const inquiriesRepository = new InquiryRepository(context)
     const linksRepository = new InquiryLinkRepository(context)
     const recordInquiryLink = new RecordInquiryLink(context, {
       inquiriesRepository,
       linksRepository,
-      ...references.link,
+      isKnownPerson: new IsKnownPerson(context),
+      readOrganizationCorporateNumber: new ReadOrganizationCorporateNumber(context),
     })
-    const result = await recordInquiryLink.execute({ ...command, key: key.data })
+    const result = await recordInquiryLink.execute({
+      ...command,
+      key: key.data,
+      canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
+      confirmedByHuman: c.var.resolveOperationPrincipal() === "human",
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

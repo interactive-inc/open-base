@@ -1,19 +1,13 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
 import type { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { calendarDate, omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
 
 type Deps = Readonly<{
   consentsRepository: WrittenConsentRepository
   proposalsRepository: WrittenResolutionRepository
-
-  /** 合成側が用意する、今の時刻、届いた日時を会社の暦日に直す関数、要求の主体。 */
-
-  now: Date
-  dateOf: (instant: string) => string
-  decidedByHuman: boolean
 }>
 
 type Props = Readonly<{
@@ -28,6 +22,11 @@ type Props = Readonly<{
   document: { attachment_id: string; sha256: string } | null
   note: string | null
   key: string
+  now: Date
+  /** 届いた日時を会社の暦日に直すタイムゾーン。 */
+  timeZone: string | undefined
+  /** 要求が人の本人から来たか。 */
+  decidedByHuman: boolean
 }>
 
 /**
@@ -44,18 +43,24 @@ export class RecordWrittenConsent {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "now", "timeZone", "decidedByHuman"])
+    const timeZone = props.timeZone
     const loaded = await this.deps.consentsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     if (existing) {
       return new ConflictError("resolution_consent_exists")
+    }
+
+    if (!timeZone) {
+      return new UnavailableError("company_time_zone_unavailable")
     }
 
     const results = await Promise.all([
@@ -66,10 +71,10 @@ export class RecordWrittenConsent {
     const proposal = results[0]
     const consents = results[1]
 
-    const consent = WrittenConsentEntity.record(omitKeys(props, ["key"]), {
-      now: this.deps.now,
-      dateOf: this.deps.dateOf,
-      decidedByHuman: this.deps.decidedByHuman,
+    const consent = WrittenConsentEntity.record(command, {
+      now: props.now,
+      dateOf: (instant) => calendarDate(instant, timeZone),
+      decidedByHuman: props.decidedByHuman,
       proposal,
       consents,
     })

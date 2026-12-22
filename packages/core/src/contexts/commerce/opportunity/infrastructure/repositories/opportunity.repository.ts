@@ -35,25 +35,40 @@ export class OpportunityRepository {
       query,
     )
   }
-  load(id: string, revision: number) {
-    return this.c.var.revisions.snapshot(opportunityCatalogRevisions, { id, revision }, (value) =>
-      OpportunityChangeValue.schema.parse(value),
-    )
-  }
-  save(entity: OpportunityEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return this.c.var.revisions.save(storage, {
-      command: OpportunityRepository.revisionOf(entity),
+  /** 同じ冪等キーで記録した版と、最新の版を読む。 */
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(opportunityCatalogRevisions, {
+      id,
       key,
-      references,
+      compare: "latest",
+    })
+
+    return {
+      replay: loaded.replay ? this.restore(loaded.replay.snapshot_json) : null,
+      latest: loaded.current ? this.restore(loaded.current.snapshot_json) : null,
+    }
+  }
+
+  /** 最新の版の番号。記録が無ければ null。 */
+  async latestRevision(id: string): Promise<number | null> {
+    const rows = await this.list({ id, history: false, offset: 0, limit: 1 })
+
+    return rows[0]?.revision ?? null
+  }
+
+  save(opportunity: OpportunityEntity, key: string) {
+    return this.c.var.revisions.save(storage, {
+      command: OpportunityRepository.revisionOf(opportunity),
+      key,
     })
   }
 
-  /** 商談を全ての版ごと消す。他の業務からの参照は `references` で確かめる。 */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
-    return this.c.var.revisions.delete(storage, {
-      id: command.id,
-      expected_revision: command.expected_revision,
-      references,
-    })
+  /** 商談を全ての版ごと消す。 */
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, command)
+  }
+
+  private restore(json: string): OpportunityCommand {
+    return OpportunityChangeValue.schema.parse(JSON.parse(json))
   }
 }

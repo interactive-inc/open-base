@@ -7,6 +7,7 @@ import { type PrivacyRequestStatus } from "@open-base/core/compliance/privacy/do
 import { privacyTransitionRules } from "@open-base/core/compliance/privacy/lib/privacy-transition-rules"
 
 type PrivacyVerificationContext = Readonly<{
+  requestRevision: number
   status: PrivacyRequestStatus
   hasAgent: boolean
   now: Date
@@ -17,6 +18,8 @@ type PrivacyVerificationContext = Readonly<{
 type Props = Readonly<{
   id: string
   requestId: string
+  /** 記録の前に読んだ請求の版。 */
+  requestRevision: number
   subject: "requester" | "agent"
   method:
     | "other"
@@ -36,6 +39,7 @@ type Props = Readonly<{
 export class PrivacyVerificationEntity {
   readonly id
   readonly requestId
+  readonly requestRevision
   readonly subject
   readonly method
   readonly result
@@ -45,6 +49,7 @@ export class PrivacyVerificationEntity {
   private constructor(props: Props) {
     this.id = props.id
     this.requestId = props.requestId
+    this.requestRevision = props.requestRevision
     this.subject = props.subject
     this.method = props.method
     this.result = props.result
@@ -78,6 +83,7 @@ export class PrivacyVerificationEntity {
     return new PrivacyVerificationEntity({
       id: next.id,
       requestId: next.request_id,
+      requestRevision: context.requestRevision,
       subject: next.subject,
       method: next.method,
       result: next.result,

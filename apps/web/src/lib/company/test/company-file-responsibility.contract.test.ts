@@ -665,7 +665,11 @@ describe("Company file responsibility contract", () => {
         }
         if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
           const method = node.expression.name.text
-          if (method === "execute" && !ts.isIdentifier(node.expression.expression)) {
+          const target = node.expression.expression
+          // 真偽を返す照会は、渡すPropsの項目の中で一行で呼ぶ。
+          const isCheck =
+            ts.isNewExpression(target) && /^(?:Is|Are|Has)[A-Z]/.test(target.expression.getText())
+          if (method === "execute" && !ts.isIdentifier(target) && !isCheck) {
             violations.push(file + ": execute")
           }
           if (method === "json" && node.arguments.some(ts.isAwaitExpression)) {

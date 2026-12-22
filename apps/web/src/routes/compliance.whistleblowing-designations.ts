@@ -3,6 +3,7 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
 import { whistleblowingDesignationRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -42,7 +43,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と指定の変更の権限を検査して人の本人だけが案と解除の案を書き、指定と解除はSystemの申請で案を書いた人とも代理とも異なる人の承認を同じバッチで照合し、受諾は権限ではなく指定された本人であることで許す
+// @authorization permission - 在籍と指定の変更の権限を検査して人の本人だけが案と解除の案を書き、指定と解除はSystemの申請で案を書いた人とも代理とも異なる人の承認を確かめ、受諾は権限ではなく指定された本人であることで許す
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", whistleblowingDesignationRules.whistleblowingDesignationSchema),
@@ -61,13 +62,19 @@ export const POST = factory.createHandlers(
     const employeeAdapter = new WhistleblowingEmployeeAdapter(context)
     const recordWhistleblowingDesignation = new RecordWhistleblowingDesignation(context, {
       designationsRepository,
+      approval: new VerifyRequestApproval(c),
+      employeeAdapter,
+    })
+    const result = await recordWhistleblowingDesignation.execute({
+      ...command,
+      key: key.data,
       today: actor.today,
       actorEmployeeId: actor.employeeId ?? "",
       decidedByHuman: actor.human,
-      authorize: actor.authorize,
-      employeeAdapter,
+      accountId: actor.accountId,
+      procedure: c.env.WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE,
+      at: actor.now,
     })
-    const result = await recordWhistleblowingDesignation.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

@@ -9,8 +9,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 人物が記録されているかを読む。保存の前に失敗の理由を返すための読み取りで、原子性は `requireKnownPerson` が保存と
- * 同じバッチで守る。氏名は返さない。
+ * 人物が記録されているかを読む。氏名は返さない。
  */
 export class IsKnownPerson {
   constructor(private readonly c: Context) {

@@ -4,13 +4,13 @@ import {
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
 import { expect, test } from "vitest"
-import {
-  RecordExpense,
-  type ExpenseReferences,
-} from "@open-base/core/accounting/expense/application/record-expense"
+import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
+import { CalculateExpenseTax } from "@open-base/core/accounting/expense/interface/queries/calculate-expense-tax"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import {
   type ExpenseCorrectedTarget,
   type ExpenseSnapshot,
@@ -23,29 +23,42 @@ import {
   draftOf,
   draftSnapshot,
   employee,
+  evidenceOf,
   settler,
   taxingOf,
   today,
 } from "@open-base/core/accounting/expense/test/expense.test-support"
 
-const guard = fakeWriteEffect({ kind: "approval-guard" })
-const taxGuard = fakeWriteEffect({ kind: "tax-guard" })
-const reference = fakeWriteEffect({ kind: "reference" })
-const effect = fakeWriteEffect({ kind: "journal-draft" })
+/** 承認の照合が返す文。ユースケースは使わない。 */
+const unusedGuard = fakeWriteEffect({ kind: "approval-guard" })
 const recordedAt = "2027-04-11T00:00:00Z"
+const accounts = {
+  expense: crypto.randomUUID(),
+  payable: crypto.randomUUID(),
+  cash: crypto.randomUUID(),
+}
+const inputs = {
+  accountId: claimant,
+  employeeId: employee,
+  today,
+  settles: false,
+  procedure: "expense_review@1",
+  at: new Date("2027-04-12T00:00:00Z"),
+  taxPeriodStart: "04-01",
+  journal: { entryId: crypto.randomUUID(), accounts },
+}
 
 function fake(
   state: {
     replay?: { snapshot: ExpenseSnapshot; revision: number }
     latest?: ExpenseSnapshot
     corrected?: ExpenseCorrectedTarget
-    prior?: number
+    failure?: ConflictError
   } = {},
 ) {
   const saved: {
     expense: ExpenseEntity
-    references: readonly object[]
-    effects: readonly object[]
+    entry: Parameters<ExpenseRepository["save"]>[2]
   }[] = []
   const reads: unknown[][] = []
   const store = {
@@ -59,17 +72,15 @@ function fake(
         reads.push(["corrected", id])
         return state.corrected ?? null
       },
-      priorFromPayee: async (...args) => {
-        reads.push(["prior", ...args])
-        return state.prior ?? 0
-      },
       save: async (
         expense: ExpenseEntity,
         _key: string,
-        references: readonly WriteEffect[],
-        effects?: readonly WriteEffect[],
+        entry: Parameters<ExpenseRepository["save"]>[2],
       ) => {
-        saved.push({ expense, references, effects: effects ?? [] })
+        if (state.failure) {
+          return state.failure
+        }
+        saved.push({ expense, entry })
         return { id: expense.id, revision: expense.expectedRevision + 1 }
       },
     }),
@@ -77,27 +88,45 @@ function fake(
   return { store, saved, reads }
 }
 
-function preparation(overrides: Partial<ExpenseReferences<WriteEffect>> = {}) {
+function preparation(
+  state: {
+    approval?: ReturnType<typeof approvalFor>
+    tax?: ConflictError
+    inactive?: boolean
+    outdated?: boolean
+  } = {},
+) {
   const calls: unknown[][] = []
-  const prepare: ExpenseReferences<WriteEffect> = {
-    accountId: claimant,
-    employeeId: employee,
-    today,
-    settles: false,
-    authorize: async (...args) => {
-      calls.push(["authorize", ...args])
-      throw new Error("unexpected authorization")
-    },
-    draft: async (expense, prior) => {
-      calls.push(["draft"])
-      if (expense.payee.counterparty) {
-        calls.push(["prior", await prior(expense.payee.counterparty.id, "2027-04-01")])
-      }
-      return { ...taxingOf(expense), guards: [taxGuard] }
-    },
-    references: async (expense) => (expense.checksPayee ? [reference] : []),
-    effects: async (expense) => (expense.status === "approved" ? [effect] : []),
-    ...overrides,
+  const prepare = {
+    approval: repositoryFake(VerifyApprovedSubmission, {
+      execute: async (props) => {
+        calls.push(["authorize", props.number, props.author, props.submittedAt])
+        if (!state.approval) {
+          throw new Error("unexpected authorization")
+        }
+        return { approval: state.approval, guard: unusedGuard }
+      },
+    }),
+    calculateExpenseTax: repositoryFake(CalculateExpenseTax, {
+      execute: async (props) => {
+        calls.push(["tax", props.taxPeriodStart])
+        return (state.tax ?? taxingOf(props.expense)) as Awaited<
+          ReturnType<CalculateExpenseTax["execute"]>
+        >
+      },
+    }),
+    isPartyActive: repositoryFake(IsPartyActive, {
+      execute: async (props) => {
+        calls.push(["active", props.id, props.role, props.date])
+        return !state.inactive
+      },
+    }),
+    isCustomerVersionCurrent: repositoryFake(IsCustomerVersionCurrent, {
+      execute: async (props) => {
+        calls.push(["current", props.id])
+        return !state.outdated
+      },
+    }),
   }
   return { prepare, calls }
 }
@@ -112,8 +141,8 @@ function approving(draft: ExpenseSnapshot): Readonly<ExpenseChangeValue> {
   }
 }
 
-test("下書きは税額と控除の割合を消費税の公開操作で求め、照合と証憑の紐付けを同じバッチに並べる", async () => {
-  const { store, saved, reads } = fake({ prior: 3000 })
+test("下書きは税額と控除の割合を求め、支払先が有効で最新の版かを確かめて保存する", async () => {
+  const { store, saved, reads } = fake()
   const { prepare, calls } = preparation()
   const command = draftOf({
     payee: {
@@ -125,18 +154,46 @@ test("下書きは税額と控除の割合を消費税の公開操作で求め�
   expect(
     await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
     id: command.id,
     revision: 1,
   })
-  expect(calls).toEqual([["draft"], ["prior", 3000]])
-  expect(reads).toEqual([
-    ["prior", command.payee.counterparty!.id, "2027-04-01", command.spent_on, command.id],
+  const supplier = command.payee.counterparty!.id
+  expect(calls).toEqual([
+    ["tax", "04-01"],
+    ["active", supplier, "supplier", command.spent_on],
+    ["current", supplier],
   ])
-  expect(saved[0]?.references).toEqual([taxGuard, reference])
-  expect(saved[0]?.effects).toEqual([])
+  expect(reads).toEqual([])
+  expect(saved[0]?.entry).toBeNull()
+})
+
+test("支払先が有効でない、名称か版が古い下書きは保存しない", async () => {
+  const command = draftOf({
+    payee: {
+      name: "Example Supplier",
+      registration_number: null,
+      counterparty: { id: crypto.randomUUID(), revision: 1, name: "Example Supplier" },
+    },
+    evidence: [evidenceOf()],
+  })
+  for (const [state, code] of [
+    [{ inactive: true, outdated: true }, "expense_supplier_inactive"],
+    [{ outdated: true }, "expense_supplier_outdated"],
+  ] as const) {
+    const { store, saved } = fake()
+    expect(
+      await new RecordExpense(unitContext, { ...store, ...preparation(state).prepare }).execute({
+        ...command,
+        ...inputs,
+        key: crypto.randomUUID(),
+      }),
+    ).toMatchObject({ constructor: ConflictError, code })
+    expect(saved).toEqual([])
+  }
 })
 
 test("登録番号が登録情報と合わない、計算できない下書きは保存しない", async () => {
@@ -146,10 +203,11 @@ test("登録番号が登録情報と合わない、計算できない下書き�
     "expense_tax_mismatch",
   ] as const) {
     const { store, saved } = fake()
-    const { prepare } = preparation({ draft: async () => new ConflictError(failure) })
+    const { prepare } = preparation({ tax: new ConflictError(failure) })
     expect(
       await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
         ...draftOf(),
+        ...inputs,
         key: crypto.randomUUID(),
       }),
     ).toMatchObject({ constructor: ConflictError, code: failure })
@@ -165,6 +223,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordExpense(unitContext, { ...replay.store, ...prepare }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
@@ -175,6 +234,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     await new RecordExpense(unitContext, { ...replay.store, ...prepare }).execute({
       ...command,
       purpose: "Other",
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
@@ -183,26 +243,23 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordExpense(unitContext, { ...stale.store, ...prepare }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "expense_revision_conflict" })
 })
 
-test("承認の版は立て替えた本人の申請の承認を確かめ、承認の確認と仕訳の下書きを同じバッチに並べる", async () => {
+test("承認の版は立て替えた本人の申請の承認を確かめ、仕訳の下書きを渡して保存する", async () => {
   const draft = draftSnapshot()
   const approval = approvalFor(ExpenseEntity.approvalPayloadOf(draft)!)!
   const { store, saved } = fake({ latest: draft })
-  const { prepare, calls } = preparation({
-    accountId: settler,
-    settles: true,
-    authorize: async (...args) => {
-      calls.push(["authorize", ...args])
-      return { approval, guard }
-    },
-  })
+  const { prepare, calls } = preparation({ approval })
   expect(
     await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
       ...approving(draft),
+      ...inputs,
+      accountId: settler,
+      settles: true,
       key: crypto.randomUUID(),
     }),
   ).toEqual({
@@ -210,21 +267,21 @@ test("承認の版は立て替えた本人の申請の承認を確かめ、承�
     revision: 2,
   })
   expect(calls).toEqual([["authorize", 7, claimant, recordedAt]])
-  expect(saved[0]?.references).toEqual([guard])
-  expect(saved[0]?.effects).toEqual([effect])
+  expect(saved[0]?.entry).toMatchObject({ id: inputs.journal.entryId })
 })
 
-test("仕訳の下書きを作れなければ承認の版も保存しない", async () => {
+test("仕訳の下書きを保存できなければ、その理由をそのまま返す", async () => {
   const draft = draftSnapshot()
   const approval = approvalFor(ExpenseEntity.approvalPayloadOf(draft)!)!
-  const { store, saved } = fake({ latest: draft })
-  const { prepare } = preparation({
-    authorize: async () => ({ approval, guard }),
-    effects: async () => new ConflictError("journal_account_invalid"),
+  const { store, saved } = fake({
+    latest: draft,
+    failure: new ConflictError("journal_account_invalid"),
   })
+  const { prepare } = preparation({ approval })
   expect(
     await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
       ...approving(draft),
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_account_invalid" })
@@ -241,6 +298,7 @@ test("取り消した経費を直す申請は元の経費を読み、取り消�
       ...preparation().prepare,
     }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "expense_correction_invalid" })
@@ -254,6 +312,7 @@ test("取り消した経費を直す申請は元の経費を読み、取り消�
       ...preparation().prepare,
     }).execute({
       ...command,
+      ...inputs,
       key: crypto.randomUUID(),
     }),
   ).toEqual({ id: command.id, revision: 1 })

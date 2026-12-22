@@ -80,23 +80,13 @@ type WhistleblowingAccessEvent =
     }>
 
 /**
- * 担当者の読み書きの文脈。合成側が担当者であることを確かめてから作る。`guards` は資格と指定が保存の時にも変わって
- * いないこと（通報を指す要求ではその通報から外されていないことも）を確かめる文、`employeeId` は担当者の従業員で、
- * 外された通報を除くのに使う。`kinds` は受け持つ種類、`record` は監査の一行を足す文を作る。
+ * 担当者の判定（`requireWhistleblowingHandler`）が返した担当者。`employeeId` は外された通報を除くのに使う従業員、
+ * `kinds` は受け持つ種類、`today` は監査に残す会社の日。資格と指定と除外を確かめる文は、認可済みの主体が持つ。
  */
-export type WhistleblowingHandlerContext = Readonly<{
-  db: D1Database
-  guards: ReadonlyArray<D1PreparedStatement>
-  accountId: string
+export type WhistleblowingHandler = Readonly<{
   employeeId: string
-  requestId: string
-  now: Date
   kinds: ReadonlyArray<string>
-  record: (
-    action: WhistleblowingHandlerAction,
-    reportId: string | null,
-    records: ReadonlyArray<WhistleblowingRecordReference>,
-  ) => D1PreparedStatement
+  today: string
 }>
 
 type WhistleblowingAccessEventQuery = Readonly<{
@@ -111,6 +101,30 @@ type WhistleblowingAccessEventQuery = Readonly<{
  */
 export class WhistleblowingAccessEventRepository {
   constructor(private readonly c: Context) {}
+
+  /** いまの担当者が成功させた読み書きの一行を足す文。行った人、要求、時刻は認可済みの主体から取る。 */
+  prepareAccess(
+    access: Readonly<{
+      action: WhistleblowingHandlerAction
+      occurredOn: string
+      reportId: string | null
+      records: ReadonlyArray<WhistleblowingRecordReference>
+    }>,
+  ): D1PreparedStatement {
+    const actor = this.c.var.revisions.access
+
+    return this.prepare({
+      actor: "handler",
+      accountId: actor.accountId,
+      requestId: actor.requestId,
+      occurredAt: actor.now,
+      occurredOn: access.occurredOn,
+      action: access.action,
+      outcome: "succeeded",
+      reportId: access.reportId,
+      records: access.records,
+    })
+  }
 
   /** 一行を足す文。業務の保存と同じバッチに並べるか、拒否なら単独で実行する。 */
   prepare(event: WhistleblowingAccessEvent): D1PreparedStatement {
@@ -151,7 +165,7 @@ export class WhistleblowingAccessEventRepository {
    * 担当者が監査を日の新しい順に読む。受け持つ種類の通報のうち外されていない通報の行と、通報を指さない行だけを返す。通報で絞れるが、人や部署や
    * 期間では絞らない。返す前に、読んだ行の識別子を同じ表に残し、残せなければ返さない。
    */
-  async list(query: WhistleblowingAccessEventQuery, handler: WhistleblowingHandlerContext) {
+  async list(query: WhistleblowingAccessEventQuery, handler: WhistleblowingHandler) {
     const conditions: SQL[] = [
       sql`(${events.reportId} IS NULL OR ${events.reportId} IN (
         SELECT id FROM ${reports}
@@ -205,7 +219,7 @@ export class WhistleblowingAccessEventRepository {
             .limit(query.limit)
             .offset(query.offset),
         ),
-        ...handler.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -216,12 +230,13 @@ export class WhistleblowingAccessEventRepository {
     const rows = result.results
 
     await this.c.env.DB.batch([
-      ...handler.guards,
-      handler.record(
-        "audit_read",
-        query.reportId ?? null,
-        rows.map((row) => ({ type: "access_event" as const, id: row.id, revision: 1 })),
-      ),
+      ...this.c.var.revisions.access.guards,
+      this.prepareAccess({
+        action: "audit_read",
+        occurredOn: handler.today,
+        reportId: query.reportId ?? null,
+        records: rows.map((row) => ({ type: "access_event" as const, id: row.id, revision: 1 })),
+      }),
     ])
 
     return rows.map((source) => ({

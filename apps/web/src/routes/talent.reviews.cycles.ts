@@ -53,9 +53,8 @@ export const POST = factory.createHandlers(
       reviewCycleRepository,
       reviewAccessAdapter,
       reviewWorkflowAdapter,
-      session: context,
     })
-    const result = await createReviewCycle.execute({ ...input, command })
+    const result = await createReviewCycle.execute({ ...input, command, session: context })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

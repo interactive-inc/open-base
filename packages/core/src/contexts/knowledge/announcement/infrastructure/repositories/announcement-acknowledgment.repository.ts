@@ -174,12 +174,4 @@ export class AnnouncementAcknowledgmentRepository {
       throw error
     }
   }
-
-  /** 告知を消すときに、その告知の確認の記録を全て消す文。告知の削除と同じバッチに並べる。 */
-  prepareDelete(announcementId: string) {
-    return toD1Statement(
-      this.c.env.DB,
-      sql`DELETE FROM ${ack} WHERE ${ack.announcementId} = ${announcementId}`,
-    )
-  }
 }

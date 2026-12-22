@@ -8,7 +8,13 @@ import {
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const incidentId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-const open = { status: "open" as const, now, corrected: null, alreadyCorrected: false }
+const open = {
+  status: "open" as const,
+  incidentRevision: 1,
+  now,
+  corrected: null,
+  alreadyCorrected: false,
+}
 
 test("対応中の事故にだけ、今までに行った経過を足す", () => {
   expect(IncidentEntryEntity.append(entryOf(incidentId), open)).toBeInstanceOf(IncidentEntryEntity)

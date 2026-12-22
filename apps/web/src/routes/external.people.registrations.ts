@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PersonReferences } from "@/api/http/external/person-references"
+import { readInternalEmails } from "@/api/http/external/read-internal-emails"
 import { personRegistrationSchema } from "@/api/http/external/person-registration.schema"
 import { RegisterPerson } from "@open-base/core/external/person/application/register-person"
 import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
@@ -25,21 +25,17 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("person:write", "person:read")
     const context = withRevisionAccess(c, actor)
-    const references = new PersonReferences(context)
     const peopleRepository = new PersonRepository(context)
     const registrationsRepository = new PersonRegistrationRepository(context)
     const registerPerson = new RegisterPerson(context, {
       peopleRepository,
-      externalEmailGuard: (emails) =>
-        references.externalEmailGuard(
-          emails,
-          c.var.businessDateOf(actor.now.toISOString()),
-          actor.guards,
-        ),
       registrationsRepository,
-      newId: () => crypto.randomUUID(),
     })
-    const result = await registerPerson.execute({ ...registration, key: key.data })
+    const result = await registerPerson.execute({
+      ...registration,
+      key: key.data,
+      internalEmails: await readInternalEmails(c, actor, registration.links),
+    })
     if (result instanceof PersonAmbiguousError) {
       return c.json({ error: result.message, code: result.code, person_ids: result.personIds }, 409)
     }

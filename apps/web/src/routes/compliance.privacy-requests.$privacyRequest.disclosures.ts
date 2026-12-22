@@ -6,7 +6,11 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PrivacyReferences } from "@/api/http/compliance/privacy-references"
+import { PrivacyRecordOwnersGateway } from "@/api/http/compliance/privacy-record-owners"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
+import { ReadShareholder } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder"
+import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 import { privacyDisclosureCommandSchema } from "@/api/http/compliance/privacy-disclosure-command"
 import { RecordPrivacyDisclosure } from "@open-base/core/compliance/privacy/application/record-privacy-disclosure"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
@@ -30,14 +34,37 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("privacy:disclose", "privacy:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
-    const references = new PrivacyReferences(c, actor, today)
+    if (
+      command.sources.includes("provision") &&
+      !actor.permissionKeys.has("privacy:provision:read")
+    ) {
+      throw new HTTPException(403, { message: "privacy_provision_reference_forbidden" })
+    }
+    if (command.sources.includes("shareholder")) {
+      const message = "shareholder_reference_forbidden"
+      requireReadableFeature(c, actor, { key: "shareholder", message })
+      if (!actor.permissionKeys.has("shareholder:personal:read")) {
+        throw new HTTPException(403, { message })
+      }
+    }
+    if (command.sources.includes("inquiry")) {
+      const message = "inquiry_reference_forbidden"
+      requireReadableFeature(c, actor, { key: "inquiry", message })
+      if (!actor.permissionKeys.has("inquiry:disclose")) {
+        throw new HTTPException(403, { message })
+      }
+    }
     const context = withRevisionAccess(c, actor)
     const requestsRepository = new PrivacyRequestRepository(context)
     const actionsRepository = new PrivacyActionRepository(context)
+    const provisionsRepository = new PrivacyProvisionRepository(context)
     const recordPrivacyDisclosure = new RecordPrivacyDisclosure(context, {
       requestsRepository,
       actionsRepository,
-      exportSource: references.exportSource,
+      provisionsRepository,
+      readShareholdersLinkedTo: new ReadShareholdersLinkedTo(context),
+      readShareholder: new ReadShareholder(context),
+      recordOwners: new PrivacyRecordOwnersGateway(c, actor, today),
     })
     const result = await recordPrivacyDisclosure.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {

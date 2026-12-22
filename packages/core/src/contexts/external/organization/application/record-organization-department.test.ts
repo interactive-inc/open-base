@@ -1,9 +1,5 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 import { expect, test } from "vitest"
@@ -18,7 +14,6 @@ import {
 
 const parent = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 const child = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-const guard = fakeWriteEffect({ name: "tree" })
 
 function fake(
   state: {
@@ -28,8 +23,7 @@ function fake(
     organization?: boolean
   } = {},
 ) {
-  const saved: Array<{ department: DepartmentEntity; references: readonly object[] }> = []
-  const checked: Array<[string, number]> = []
+  const saved: Array<{ department: DepartmentEntity; treeRevisions: number }> = []
   const context = {
     organizationsRepository: repositoryFake(OrganizationRepository, {
       exists: async () => state.organization ?? true,
@@ -40,23 +34,19 @@ function fake(
         state.tree instanceof ConflictError
           ? state.tree
           : { departments: state.tree ?? [], revisions: state.revisions ?? 0 },
-      requireTreeUnchanged: (id: string, revisions: number) => {
-        checked.push([id, revisions])
-        return guard
-      },
-      save: async (department: DepartmentEntity, _key: string, references: readonly object[]) => {
-        saved.push({ department, references })
+      save: async (department: DepartmentEntity, _key: string, treeRevisions: number) => {
+        saved.push({ department, treeRevisions })
         return { id: department.id, revision: department.baseRevision + 1 }
       },
     }),
   }
-  return { context, saved, checked }
+  return { context, saved }
 }
 
 const root = departmentOf(parent, [periodOf("2027-04-01", null)])
 
-test("組織の木に差し替えて確かめ、読んだ木が変わっていないことを同じバッチで確かめる", async () => {
-  const { context, saved, checked } = fake({ tree: [root], revisions: 3 })
+test("組織の木に差し替えて確かめ、読んだ木の版の数を保存に渡す", async () => {
+  const { context, saved } = fake({ tree: [root], revisions: 3 })
   const department = departmentOf(child, [periodOf("2027-04-01", null, { parent_id: parent })])
   expect(
     await new RecordOrganizationDepartment(unitContext, context).execute({
@@ -67,8 +57,8 @@ test("組織の木に差し替えて確かめ、読んだ木が変わってい�
     id: child,
     revision: 1,
   })
-  expect(checked).toEqual([[organizationId, 3]])
-  expect(saved[0]?.references).toEqual([guard])
+  expect(saved[0]?.department.organizationId).toBe(organizationId)
+  expect(saved[0]?.treeRevisions).toBe(3)
 })
 
 test("保存する版で前の版を置き換えてから循環を確かめる", async () => {

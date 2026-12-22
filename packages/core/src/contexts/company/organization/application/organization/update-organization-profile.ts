@@ -1,4 +1,5 @@
 import type { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   OrganizationProfileChangeEntity,
@@ -12,10 +13,7 @@ import type { CompanyActorValue } from "@open-base/core/company/workforce/domain
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   organizationProfileChangeRepository: OrganizationProfileChangeRepository
-  now: Date
-  timeZone: string | undefined
 }>
 
 type Props = Readonly<{
@@ -27,6 +25,9 @@ type Props = Readonly<{
   locale: string
   timeZone: string
   fiscalYearStartMonth: number
+  actor: CompanyActorValue
+  now: Date
+  businessTimeZone: string | undefined
 }>
 
 /** 確認した会社プロフィールを、表示した版と営業日で更新する。 */
@@ -39,13 +40,13 @@ export class UpdateOrganizationProfile {
   }
   async execute(props: Props) {
     if (
-      !this.deps.actor.canAccessOrganization(props.version.organizationId) ||
-      !this.deps.actor.hasCapability("company:write")
+      !props.actor.canAccessOrganization(props.version.organizationId) ||
+      !props.actor.hasCapability("company:write")
     ) {
       return new CompanyForbiddenError()
     }
 
-    if (!Number.isSafeInteger(this.deps.now.getTime())) {
+    if (!Number.isSafeInteger(props.now.getTime())) {
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
         "organization_profile_unavailable",
@@ -53,8 +54,8 @@ export class UpdateOrganizationProfile {
     }
 
     const observedOn = new ResolveCompanyBusinessDateService().resolve({
-      now: this.deps.now.toISOString(),
-      timeZone: this.deps.timeZone,
+      now: props.now.toISOString(),
+      timeZone: props.businessTimeZone,
     })
 
     if (observedOn instanceof Error) {
@@ -66,10 +67,10 @@ export class UpdateOrganizationProfile {
     }
 
     const command = OrganizationProfileChangeEntity.create({
-      ...props,
-      actorAccountId: this.deps.actor.accountId,
+      ...omitKeys(props, ["actor", "now", "businessTimeZone"]),
+      actorAccountId: props.actor.accountId,
       observedOn,
-      recordedAt: this.deps.now.getTime(),
+      recordedAt: props.now.getTime(),
     })
 
     if (command instanceof Error) {

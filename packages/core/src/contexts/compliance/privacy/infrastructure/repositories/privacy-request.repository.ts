@@ -151,7 +151,7 @@ export class PrivacyRequestRepository {
     )
   }
 
-  save(request: PrivacyRequestEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(request: PrivacyRequestEntity, key: string) {
     const command = {
       id: request.id,
       expected_revision: request.baseRevision,
@@ -167,6 +167,6 @@ export class PrivacyRequestRepository {
       reason: request.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

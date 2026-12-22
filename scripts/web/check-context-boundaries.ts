@@ -275,6 +275,17 @@ function canUse(source: string, target: string) {
   return false
 }
 
+/**
+ * 業務の入口は、ほかの業務の公開した照会と操作を組み立ててよい。上の業務に使われているかを読んで真偽で渡すため、
+ * 向きは問わない。業務の間の向きは check-domain-boundaries がcoreで調べる。
+ */
+function isComposedByRoute(source: string, module: string) {
+  return (
+    !/^(?:system|company)(?:\/|$)/.test(source) &&
+    /^[^/]+\/[^/]+\/interface\/(?:queries|operations)\//.test(module)
+  )
+}
+
 /** webのHTTP入口とlibの依存を調べる。core内の依存は check-domain-boundaries が調べる。 */
 export function inspectImports(file: string, text: string, owner: string | null) {
   const { references, unresolved } = readModuleReferences(file, text)
@@ -326,7 +337,10 @@ export function inspectImports(file: string, text: string, owner: string | null)
     if (!target) {
       continue
     }
-    if (!owner || (owner !== "api" && !canUse(owner, target))) {
+    if (
+      !owner ||
+      (owner !== "api" && !canUse(owner, target) && !isComposedByRoute(owner, module))
+    ) {
       deny("別の業務への依存: " + ref)
     }
     if (

@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm"
 import { counterpartyCatalogRevisions as counterparties } from "@open-base/core/database/schema/external/counterparty/counterparties"
 import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import type { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
@@ -29,15 +28,20 @@ export class CustomerRepository {
   }
 
   /**
-   * 指定した版を読む。主体を指す前の版（`0046_external_affiliations_contacts.sql` より前の版）は今の命令の形に
-   * 合わないので、無いものとして扱う。最新の版は移行で主体を持つので、版の競合として断る。
+   * 同じ冪等キーで記録した版と、最新の版を読む。主体を指す前の版（`0046_external_affiliations_contacts.sql` より前の版）は
+   * 今の命令の形に合わないので、無いものとして扱う。最新の版は移行で主体を持つ。
    */
-  load(id: string, revision: number) {
-    return this.c.var.revisions.snapshot(counterparties, { id, revision }, (value) => {
-      const parsed = CustomerChangeValue.schema.safeParse(value)
-
-      return parsed.success ? parsed.data : null
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(counterparties, {
+      id,
+      key,
+      compare: "latest",
     })
+
+    return {
+      replay: loaded.replay ? this.restore(loaded.replay.snapshot_json) : null,
+      latest: loaded.current ? this.restore(loaded.current.snapshot_json) : null,
+    }
   }
 
   /** 別の取引先が同じ組織か人物を指しているか。 */
@@ -52,12 +56,7 @@ export class CustomerRepository {
     return result?.results[0]?.taken === 1
   }
 
-  /** 別の取引先が同じ組織か人物を指していないことを、保存と同じバッチで確かめる文。 */
-  requireSubjectFree(id: string, subjectId: string) {
-    return batchGuard(this.c.env.DB, sql`NOT ${subjectTaken(id, subjectId)}`)
-  }
-
-  save(entity: CustomerEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(entity: CustomerEntity, key: string) {
     const command = {
       id: entity.id,
       expected_revision: entity.baseRevision,
@@ -73,16 +72,20 @@ export class CustomerRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 
-  /** 取引先を全ての版ごと消し、消したことを同じバッチで監査に残す。他の業務からの参照は `references` で確かめる。 */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+  /** 取引先を全ての版ごと消し、消したことを同じバッチで監査に残す。他の業務からの参照はユースケースが先に確かめる。 */
+  delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      references,
     })
+  }
+
+  private restore(json: string) {
+    const parsed = CustomerChangeValue.schema.safeParse(JSON.parse(json))
+
+    return parsed.success ? parsed.data : null
   }
 }

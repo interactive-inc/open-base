@@ -57,10 +57,13 @@ export const POST = factory.createHandlers(
     const inspectionsRepository = new ResolutionInspectionRepository(context)
     const recordResolutionInspection = new RecordResolutionInspection(context, {
       inspectionsRepository,
-      today: today,
+    })
+    const result = await recordResolutionInspection.execute({
+      ...command,
+      key: key.data,
+      today,
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
     })
-    const result = await recordResolutionInspection.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

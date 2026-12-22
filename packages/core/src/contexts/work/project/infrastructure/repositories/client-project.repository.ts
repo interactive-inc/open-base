@@ -6,6 +6,7 @@ import {
   projectRecords,
   projectRevisions,
 } from "@open-base/core/database/schema/work/project/projects"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
 import {
@@ -97,23 +98,22 @@ export class ClientProjectRepository {
 
     return ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))
   }
-  requireCapacity(
+
+  /** 割当の合計が受注の明細の数量を超えないことを、保存と同じバッチで確かめる文。 */
+  private requireCapacity(
     allocation: { order_id: string; line_number: number; quantity: number },
     limit: number,
   ) {
-    return toD1Statement(
+    return batchGuard(
       this.c.env.DB,
-      sql`
-          SELECT CASE WHEN coalesce(sum(json_extract(snapshot_json,'$.allocation.quantity')),0)+${allocation.quantity}<=${limit}
-          THEN 1 ELSE json_extract('', '$') END AS ok
-          FROM project_current
+      sql`(SELECT coalesce(sum(json_extract(snapshot_json,'$.allocation.quantity')),0) FROM project_current
           WHERE json_extract(snapshot_json,'$.allocation.order_id')=${allocation.order_id}
           AND json_extract(snapshot_json,'$.allocation.line_number')=${allocation.line_number}
-          AND json_extract(snapshot_json,'$.status')<>'cancelled'
- `,
+          AND json_extract(snapshot_json,'$.status')<>'cancelled')+${allocation.quantity}<=${limit}`,
     )
   }
-  async save(entity: ClientProjectEntity, key: string, references: readonly D1PreparedStatement[]) {
+
+  async save(entity: ClientProjectEntity, key: string) {
     const command = this.toFields(entity)
     const db = this.c.env.DB
     const snapshot = JSON.stringify(this.toRecord(entity))
@@ -144,8 +144,13 @@ export class ClientProjectRepository {
 
     const writes = command.expected_revision === 0 ? [create, append] : [append]
 
+    const capacity =
+      entity.allocation && entity.orderedQuantity !== null
+        ? [this.requireCapacity(entity.allocation, entity.orderedQuantity)]
+        : []
+
     try {
-      await db.batch([...this.c.var.revisions.access.guards, ...references, ...writes])
+      await db.batch([...this.c.var.revisions.access.guards, ...capacity, ...writes])
 
       return { id: command.id, revision }
     } catch (error) {
@@ -155,8 +160,8 @@ export class ClientProjectRepository {
         return replay
       }
 
-      if (references.length && error instanceof Error && /malformed JSON/i.test(error.message)) {
-        return new ConflictError("client_project_reference_unavailable", undefined, {
+      if (capacity.length && error instanceof Error && /malformed JSON/i.test(error.message)) {
+        return new ConflictError("project_allocation_exceeded", undefined, {
           cause: error,
         })
       }
@@ -174,14 +179,9 @@ export class ClientProjectRepository {
 
   /**
    * 案件か工数を全ての版ごと消し、記録の行も同じバッチで消す。誰の工数でも消せ、
-   * 種類の違う記録は無いものとして扱う。工数が残る案件はtriggerが削除を拒否する。工程と作業報告など
-   * 他の業務からの参照は、合成側が用意した文（`references`）を同じバッチで先に流して確かめる。
+   * 種類の違う記録は無いものとして扱う。工数が残る案件はtriggerが削除を拒否する。
    */
-  delete(
-    kind: ClientProjectChange["kind"],
-    command: RevisionToDelete,
-    references: readonly D1PreparedStatement[] = [],
-  ) {
+  delete(kind: ClientProjectChange["kind"], command: RevisionToDelete) {
     const db = this.c.env.DB
 
     return this.c.var.revisions.delete(
@@ -191,7 +191,6 @@ export class ClientProjectRepository {
         expected_revision: command.expected_revision,
         owner: sql`EXISTS (SELECT 1 FROM ${projectRecords} record WHERE record.id = ${projectRevisions.recordId}
           AND record.kind = ${kind})`,
-        references,
         trailing: [
           toD1Statement(
             db,

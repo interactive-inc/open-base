@@ -11,13 +11,6 @@ type FindCompanyAccountProfileProps = Readonly<{
   accountId: string
 }>
 
-type CompanyAccountProfilePort = Readonly<{
-  find: (
-    props: FindCompanyAccountProfileProps,
-  ) => Promise<CompanyAccountProfileEntity | null | Error>
-  save: (profile: CompanyAccountProfileEntity) => Promise<void | Error>
-}>
-
 type CompanyAccountProfileRow = Readonly<{
   organization_id: string
   account_id: string
@@ -27,7 +20,7 @@ type CompanyAccountProfileRow = Readonly<{
 }>
 
 /** company_account_profilesのD1永続化。 */
-export class CompanyAccountProfileRepository implements CompanyAccountProfilePort {
+export class CompanyAccountProfileRepository {
   constructor(private readonly c: Context) {}
 
   async find(

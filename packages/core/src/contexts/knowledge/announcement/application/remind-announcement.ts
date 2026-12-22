@@ -1,5 +1,4 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import type { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
@@ -12,12 +11,15 @@ type Deps = Readonly<{
   announcementsRepository: AnnouncementRepository
   acknowledgmentsRepository: AnnouncementAcknowledgmentRepository
   remindersRepository: AnnouncementReminderRepository
-  today: string
-  notificationAdapter: AnnouncementNotificationAdapter
-  at: Date
 }>
 
-type Props = Readonly<{ revision: number; reason?: string | undefined; id: string; key: string }>
+type Props = Readonly<{
+  revision: number
+  reason?: string | undefined
+  id: string
+  key: string
+  today: string
+}>
 
 /**
  * 最新の本文の版をまだ確認していない対象者に知らせ、知らせた相手を記録する。同じ冪等キーの再送は記録済みの
@@ -56,7 +58,7 @@ export class RemindAnnouncement {
 
     const recipients = announcementAcknowledgmentService.pendingRecipients(latest.snapshot, {
       revision: props.revision,
-      today: this.deps.today,
+      today: props.today,
       acknowledged,
     })
 
@@ -64,23 +66,9 @@ export class RemindAnnouncement {
       return recipients
     }
 
-    const reminderId = this.c.var.uuid()
-
-    const notifications = this.deps.notificationAdapter.notify(this.deps.at, {
-      kind: "reminded",
-      announcementId: latest.snapshot.id,
-      title: latest.snapshot.title,
-      publicationKey: `${latest.snapshot.id}:reminder:${reminderId}`,
-      accountIds: recipients.flatMap((recipient) => recipient.account_id ?? []),
-    })
-
-    if (notifications instanceof ApplicationError) {
-      return notifications
-    }
-
     return this.deps.remindersRepository.save(
       {
-        id: reminderId,
+        id: this.c.var.uuid(),
         announcement_id: props.id,
         revision: props.revision,
         reason: props.reason ?? null,
@@ -88,8 +76,8 @@ export class RemindAnnouncement {
       },
       {
         key: props.key,
-        today: this.deps.today,
-        notifications,
+        today: props.today,
+        title: latest.snapshot.title,
       },
     )
   }

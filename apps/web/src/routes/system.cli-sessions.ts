@@ -73,10 +73,10 @@ export const POST = systemFactory.createHandlers(
       sessionRepository,
       materialService,
       accessTokenIssuer,
-      sessionTtlMilliseconds,
-      sessionMaxLifetimeMilliseconds,
     })
     const issued = await issueSystemSession.execute({
+      sessionTtlMilliseconds,
+      sessionMaxLifetimeMilliseconds,
       accountId: account.id,
       tokenVersion: consumed.tokenVersion,
       now,

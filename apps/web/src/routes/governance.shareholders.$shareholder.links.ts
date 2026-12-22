@@ -1,6 +1,8 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ShareholderSubject } from "@/api/http/governance/shareholder-subject"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ShareholderLinkValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -14,7 +16,7 @@ import { ShareholderLinkRepository } from "@open-base/core/governance/shareholde
 
 const params = z.strictObject({ shareholder: z.uuid().lowercase() })
 
-// @authorization permission - 在籍と株主名簿の参照と結び付けの権限を検査し、人の本人だけが記載と社外の人物か組織との結び付けを根拠とともに記録し、相手の機能と参照の権限を確かめ、相手が記録されていることを保存と同じバッチで確かめ、記載の値は変えない
+// @authorization permission - 在籍と株主名簿の参照と結び付けの権限を検査し、人の本人だけが記載と社外の人物か組織との結び付けを根拠とともに記録し、相手の機能と参照の権限を確かめ、相手が記録されていることを保存の前に確かめ、記載の値は変えない
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -31,17 +33,27 @@ export const POST = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("shareholder:link", "shareholder:read")
     c.var.businessDateOf(actor.now.toISOString())
 
-    const shareholderSubject = new ShareholderSubject(c, actor)
+    if (command.subject) {
+      requireReadableFeature(c, actor, {
+        key: command.subject.type,
+        message: `${command.subject.type}_reference_forbidden`,
+      })
+    }
+
     const context = withRevisionAccess(c, actor)
     const shareholdersRepository = new ShareholderRepository(context)
     const linksRepository = new ShareholderLinkRepository(context)
     const recordShareholderLink = new RecordShareholderLink(context, {
       shareholdersRepository,
       linksRepository,
-      decidedByHuman: shareholderSubject.decidedByHuman,
-      checkSubject: shareholderSubject.checkSubject,
+      isKnownPerson: new IsKnownPerson(context),
+      isKnownOrganization: new IsKnownOrganization(context),
     })
-    const result = await recordShareholderLink.execute({ ...command, key: key.data })
+    const result = await recordShareholderLink.execute({
+      ...command,
+      key: key.data,
+      decidedByHuman: c.var.resolveOperationPrincipal() === "human",
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

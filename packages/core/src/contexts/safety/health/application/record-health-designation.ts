@@ -1,31 +1,18 @@
-import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
+import {
+  ApplicationError,
+  ConflictError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 import type { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 
 type Deps = Readonly<{
+  approval: VerifyApprovedSubmission
   designationsRepository: HealthDesignationRepository
-
-  /** 合成側がCompanyの名簿、Systemの承認、要求の主体から用意する。 */
-
-  today: string
-  /** 要求した人の従業員。受諾は指定された本人に限る。 */
-  actorEmployeeId: string
-  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
-  decidedByHuman: boolean
-  /**
-   * 指定する従業員が今日在籍しアカウントと結び付いていることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。
-   */
-  checkEmployee: (employeeId: string) => Promise<readonly WriteEffect[] | NotFoundError>
-  /** 申請番号の承認を、案を書いた版を記録した人とその時刻で確かめる。 */
-  authorize: (
-    number: number,
-    author: string,
-    submittedAt: string,
-  ) => Promise<{ approval: ApprovedSubmission; guard: WriteEffect }>
 }>
 
 type Props = Readonly<{
@@ -44,12 +31,25 @@ type Props = Readonly<{
     | { type: "released" }
   reason: string
   key: string
+  today: string
+  /** 要求した人の従業員。受諾は指定された本人に限る。 */
+  actorEmployeeId: string
+  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
+  decidedByHuman: boolean
+  /** 指定する従業員が今日在籍し、アカウントと結び付いているか。入口が読んで渡す。 */
+  isEmployeeActiveWithAccount: boolean
+  /** 承認の案件を読むアカウント。 */
+  accountId: string
+  at: Date
+  /** 指定を承認する手続き（`<key>@<revision>`）。 */
+  procedure: string | undefined
 }>
 
 /**
  * 健康の情報の担当者の指定の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。同じ従業員に
  * 終わっていない指定は一つだけ。指定は、案を書いた版をその版を記録した人が申請し、本人とも代理とも異なる人が承認した
- * ことを合成側で確かめ、同じバッチで照合する。案と指定と受諾では、指定する従業員の在籍を確かめる。
+ * ことを確かめる。承認した案件は取り消せないので、保存の時には確かめ直さない。案と指定と受諾では、指定する従業員の
+ * 在籍を確かめる。
  */
 export class RecordHealthDesignation {
   constructor(
@@ -60,12 +60,23 @@ export class RecordHealthDesignation {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, [
+      "key",
+      "today",
+      "actorEmployeeId",
+      "decidedByHuman",
+      "isEmployeeActiveWithAccount",
+      "accountId",
+      "at",
+      "procedure",
+    ])
+
     const loaded = await this.deps.designationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -78,21 +89,35 @@ export class RecordHealthDesignation {
       return new ConflictError("health_designation_open")
     }
 
-    const change = props.change
+    let authorization = null
 
-    const authorization =
-      state && change.type === "designated"
-        ? await this.deps.authorize(
-            change.application_number,
-            state.actorAccountId,
-            state.recordedAt,
-          )
-        : null
+    if (state && props.change.type === "designated" && props.decidedByHuman) {
+      authorization = await this.deps.approval.execute({
+        number: props.change.application_number,
+        author: state.actorAccountId,
+        submittedAt: state.recordedAt,
+        accountId: props.accountId,
+        procedure: props.procedure,
+        at: props.at,
+      })
 
-    const designation = HealthDesignationEntity.change(state, omitKeys(props, ["key"]), {
-      today: this.deps.today,
-      actorEmployeeId: this.deps.actorEmployeeId,
-      decidedByHuman: this.deps.decidedByHuman,
+      if (authorization instanceof UnavailableError) {
+        return new UnavailableError("health_designation_approval_unavailable", undefined, {
+          cause: authorization,
+        })
+      }
+
+      if (authorization instanceof ApplicationError) {
+        return new ConflictError("health_designation_approval_invalid", undefined, {
+          cause: authorization,
+        })
+      }
+    }
+
+    const designation = HealthDesignationEntity.change(state, change, {
+      today: props.today,
+      actorEmployeeId: props.actorEmployeeId,
+      decidedByHuman: props.decidedByHuman,
       approval: authorization?.approval ?? null,
     })
 
@@ -100,26 +125,13 @@ export class RecordHealthDesignation {
       return designation
     }
 
-    const references: WriteEffect[] = []
-
-    if (state) {
-      references.push(this.deps.designationsRepository.requireRevision(props.id, state.revision))
+    if (
+      ["proposed", "designated", "acknowledged"].includes(props.change.type) &&
+      !props.isEmployeeActiveWithAccount
+    ) {
+      return new NotFoundError("employee_not_found")
     }
 
-    if (authorization) {
-      references.push(authorization.guard)
-    }
-
-    if (["proposed", "designated", "acknowledged"].includes(change.type)) {
-      const employee = await this.deps.checkEmployee(props.employee_id)
-
-      if (employee instanceof ApplicationError) {
-        return employee
-      }
-
-      references.push(...employee)
-    }
-
-    return this.deps.designationsRepository.save(designation, props.key, references)
+    return this.deps.designationsRepository.save(designation, props.key)
   }
 }

@@ -5,7 +5,7 @@ import { EmploymentChangeEntity } from "@open-base/core/company/employment/domai
 import { EmploymentChangeRepository } from "@open-base/core/company/employment/infrastructure/repositories/employment-change.repository"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { EmploymentActor } from "@open-base/core/company/employment/interface/ports/employment-actor"
+import type { EmploymentActor } from "@open-base/core/company/employment/domain/values/employment-actor.value"
 
 const actor: EmploymentActor = {
   accountId: "actor",

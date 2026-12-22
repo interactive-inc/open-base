@@ -71,15 +71,15 @@ export const POST = externalIdentityFactory.createHandlers(
     const externalIdentityImportRepository = new ExternalIdentityImportRepository(c)
     const applyExternalIdentities = new ApplyExternalIdentities(c, {
       externalIdentityImportRepository,
+    })
+    const result = await applyExternalIdentities.execute({
       actor: {
         accountId: claims.sub,
         tokenVersion: claims.ver,
         credentialId: claims.machineCredentialId,
         issuedAtMs: claims.issuedAtMs,
       },
-      now: c.var.now,
-    })
-    const result = await applyExternalIdentities.execute({
+      now: c.var.now(),
       commandId: body.command_id,
       expectedRevision: body.expected_revision,
       reason: body.reason,

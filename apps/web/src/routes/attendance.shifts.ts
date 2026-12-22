@@ -6,6 +6,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { shiftInputSchema } from "@/api/http/attendance/shift-input"
 import { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
@@ -55,20 +56,13 @@ export const POST = factory.createHandlers(
     const repository = new ShiftRepository(context)
     const recordShift = new RecordShift(context, {
       shiftRepository: repository,
-      authorize: (number, submittedAt) =>
-        c.var.verifyApproval({
-          number,
-          author: actor.accountId,
-          submittedAt,
-          procedure: c.env.SHIFT_APPROVAL_PROCEDURE,
-          accountId: actor.accountId,
-          at: actor.now,
-          subject: "attendance",
-        }),
+      approval: new VerifyRequestApproval(c),
     })
     const result = await recordShift.execute({
       ...command,
       key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.SHIFT_APPROVAL_PROCEDURE,
       employeeId: actor.employeeId,
       now: actor.now,
       zone: zone,

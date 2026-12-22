@@ -1,26 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { OpenAuditedReconciliations } from "@open-base/core/system/integration/interface/operations/open-audited-reconciliations"
 import { ExternalAssertionEntity } from "@open-base/core/system/integration/domain/entities/external-assertion.entity"
 import { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 
-type SystemReconciliationWriteResult =
-  | Readonly<{
-      kind: "written"
-      run: ReconciliationRunEntity
-    }>
-  | Readonly<{
-      kind: "conflict"
-    }>
-  | Readonly<{
-      kind: "unavailable"
-      cause: unknown
-    }>
-
-type Deps = Readonly<{
-  write: (
-    assertion: ExternalAssertionEntity,
-    run: ReconciliationRunEntity,
-  ) => Promise<SystemReconciliationWriteResult>
-}>
+type Deps = Readonly<{ reconciliations: OpenAuditedReconciliations }>
 
 type Props = Readonly<{
   assertion: unknown
@@ -36,7 +19,7 @@ export class ReconcileIntegrationExchange {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<SystemReconciliationWriteResult | Error> {
+  async execute(props: Props) {
     const assertion = ExternalAssertionEntity.create(props.assertion)
 
     if (assertion instanceof Error) {
@@ -49,6 +32,6 @@ export class ReconcileIntegrationExchange {
       return run
     }
 
-    return this.deps.write(assertion, run)
+    return this.deps.reconciliations.write(assertion, run)
   }
 }

@@ -1,21 +1,9 @@
+import type { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { LoginRateLimitKeyValue } from "@open-base/core/system/identity/domain/values/auth/login-rate-limit-key.value"
 
 type Deps = Readonly<{
-  rateLimit: Readonly<{
-    isLimited: (
-      props: Readonly<{
-        key: string
-        now?: number
-      }>,
-    ) => Promise<boolean>
-    record: (
-      props: Readonly<{
-        key: string
-        now?: number
-      }>,
-    ) => Promise<void>
-  }>
+  rateLimit: LoginRateLimitAdapter
 }>
 
 type Props = Readonly<{

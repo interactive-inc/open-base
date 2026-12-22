@@ -113,6 +113,22 @@ export class WorkExecutionRepository {
     return this.read(access, statement)
   }
 
+  /** 同じ主体が同じ版に同じ内容を記録していれば、その版を返す。定義の記録の再送を見分ける。 */
+  async findRecordedDefinition(access: RoutineAccess, input: RoutineDefinition) {
+    const result = (
+      await this.c.env.DB.batch<{ id: string; revision: number; snapshot_json: string }>([
+        this.recordedDefinition(access, input),
+        ...access.guards,
+      ])
+    )[0]
+
+    const prior = result?.results[0]
+
+    return prior?.snapshot_json === JSON.stringify(input)
+      ? { id: prior.id, revision: prior.revision }
+      : null
+  }
+
   async saveDefinition(access: RoutineAccess, input: RoutineDefinition) {
     const db = this.c.env.DB
     const revision = input.expected_revision + 1
@@ -129,17 +145,9 @@ export class WorkExecutionRepository {
     `,
     )
 
-    const replay = toD1Statement(
-      db,
-      sql`
-      SELECT id, revision, snapshot_json FROM ${routineDefinitions}
-      WHERE slug = ${input.slug} AND revision = ${revision} AND actor_account_id = ${access.accountId}
-    `,
-    )
-
     return this.write(access, {
       write,
-      replay,
+      replay: this.recordedDefinition(access, input),
       snapshot,
     })
   }
@@ -442,6 +450,16 @@ export class WorkExecutionRepository {
 
       throw error
     }
+  }
+
+  private recordedDefinition(access: RoutineAccess, input: RoutineDefinition) {
+    return toD1Statement(
+      this.c.env.DB,
+      sql`
+      SELECT id, revision, snapshot_json FROM ${routineDefinitions}
+      WHERE slug = ${input.slug} AND revision = ${input.expected_revision + 1} AND actor_account_id = ${access.accountId}
+    `,
+    )
   }
 
   private async write(

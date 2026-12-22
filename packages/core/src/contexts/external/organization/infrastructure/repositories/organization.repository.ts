@@ -8,7 +8,8 @@ import {
 } from "@open-base/core/database/schema/external/organization/organizations"
 import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import type { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import type { OrganizationRegistrationEntity } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"
+import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -97,11 +98,6 @@ export class OrganizationRepository {
     return (result?.results ?? []).map(parse)
   }
 
-  /** 組織の最新の版が読んだ版のままであることを、保存と同じバッチで確かめる文。 */
-  requireLatestRevision(id: string, revision: number) {
-    return batchGuard(this.c.env.DB, isLatestCatalogRevision(storage, { recordId: id, revision }))
-  }
-
   /** 保存せずに返す組織の識別子と版を監査に残す。外部リンクは残さない。 */
   disclose(records: ReadonlyArray<{ id: string; revision: number }>) {
     return this.c.var.revisions.access.disclose(storage.target, records)
@@ -109,7 +105,7 @@ export class OrganizationRepository {
 
   /**
    * 組織が記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることは部署とメモのtrigger
-   * と、他の業務の `requireKnownOrganization` の文が確かめる。
+   * が確かめる。
    */
   async exists(id: string) {
     const statement = toD1Statement(
@@ -132,44 +128,28 @@ export class OrganizationRepository {
   async isCorporateNumberTaken(id: string, corporateNumber: string) {
     const statement = toD1Statement(
       this.c.env.DB,
-      sql`SELECT EXISTS ${this.taken(id, corporateNumber)} AS taken`,
+      new QueryBuilder()
+        .select({ one: sql<number>`1` })
+        .from(organizations)
+        .where(
+          and(
+            ne(organizations.recordId, id),
+            sql`json_extract(${organizations.snapshotJson}, '$.corporate_number') = ${corporateNumber}`,
+            isLatestCatalogRevision(storage, organizations),
+          ),
+        )
+        .limit(1),
     )
 
     const result = (
-      await this.c.env.DB.batch<{ taken: number }>([
-        statement,
-        ...this.c.var.revisions.access.guards,
-      ])
+      await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
     )[0]
 
-    return result?.results[0]?.taken === 1
+    return (result?.results.length ?? 0) > 0
   }
 
-  /** 別の組織の最新の版が同じ法人番号を持たないことを、保存と同じバッチで確かめる文。 */
-  requireCorporateNumberFree(id: string, corporateNumber: string) {
-    return batchGuard(this.c.env.DB, sql`NOT EXISTS ${this.taken(id, corporateNumber)}`)
-  }
-
-  private taken(id: string, corporateNumber: string) {
-    return new QueryBuilder()
-      .select({ one: sql`1` })
-      .from(organizations)
-      .where(
-        and(
-          ne(organizations.recordId, id),
-          sql`json_extract(${organizations.snapshotJson}, '$.corporate_number') = ${corporateNumber}`,
-          isLatestCatalogRevision(storage, organizations),
-        ),
-      )
-  }
-
-  /** 版を一つ足す。`after` は版を記録した後に同じバッチで流す文（足した版を指す登録の受付など）。 */
-  save(
-    organization: OrganizationEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-    after: readonly D1PreparedStatement[] = [],
-  ) {
+  /** 版を一つ足す。登録で足す版は、足した版を指す受付を同じバッチで記録する。 */
+  save(organization: OrganizationEntity, key: string, receipt?: OrganizationRegistrationEntity) {
     const command = {
       id: organization.id,
       expected_revision: organization.baseRevision,
@@ -184,20 +164,18 @@ export class OrganizationRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
-      after,
+      after: receipt ? [new OrganizationRegistrationRepository(this.c).prepareSave(receipt)] : [],
     })
   }
 
   /**
-   * 組織を全ての版ごと消し、消したことを同じバッチで監査に残す。部署とメモが指す組織は trigger が拒否し、他の業務からの
-   * 参照は `references` で確かめる。消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
+   * 組織を全ての版ごと消し、消したことを同じバッチで監査に残す。部署とメモが指す組織は trigger が拒否する。
+   * 消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
    */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+  delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      references,
     })
   }
 }

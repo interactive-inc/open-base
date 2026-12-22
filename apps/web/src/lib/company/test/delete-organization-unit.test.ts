@@ -188,9 +188,9 @@ test.each([
   try {
     const deleted = await new DeleteOrganizationUnit(company, {
       validator: new ValidateOrganizationChange(company),
-      actor,
       organizationWorkforceChangeRepository,
     }).execute({
+      actor,
       operationId: testLiteralId("delete-action"),
       code: "DEPARTMENT",
       expectedOrganizationRevision: 1,

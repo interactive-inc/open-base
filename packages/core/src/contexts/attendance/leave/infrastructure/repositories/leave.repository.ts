@@ -54,7 +54,7 @@ export class LeaveRepository {
       (value) => leaveSnapshotSchema.parse(value),
     )
   }
-  save(entity: LeaveEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(entity: LeaveEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
@@ -62,7 +62,6 @@ export class LeaveRepository {
     return this.c.var.revisions.save(storage, {
       command: LeaveRepository.revisionOf(entity),
       key,
-      references,
     })
   }
 }

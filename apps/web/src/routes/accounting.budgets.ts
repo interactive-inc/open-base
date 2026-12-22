@@ -6,7 +6,10 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { BudgetIntegration } from "@/api/http/accounting/budget-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
+import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { budgetInputSchema } from "@/api/http/accounting/budget-input"
 import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
@@ -37,7 +40,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍、予算の変更権限、仕訳の参照権限を検査し、確定は下書きを記録した人以外のSystemの承認を求め、明細の科目と組織の単位を同じバッチで照合する
+// @authorization permission - 在籍、予算の変更権限、仕訳の参照権限を検査し、確定は下書きを記録した人以外のSystemの承認を求め、明細の科目と組織の単位を保存の前に確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", budgetInputSchema),
@@ -48,17 +51,43 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("budget:write", "budget:read")
-    const integration = new BudgetIntegration(c, actor)
+    if (command.change.type !== "cancelled" && command.lines.length > 0) {
+      requireReadableFeature(c, actor, {
+        key: "journal",
+        message: "journal_reference_forbidden",
+      })
+    }
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const found =
+      command.scope.kind === "organization"
+        ? await new ReadOrganizationUnits(c).findActiveOn(command.scope.organization_id, today)
+        : null
     const context = withRevisionAccess(c, actor)
     const budgetRepository = new BudgetRepository(context)
     const recordBudget = new RecordBudget(context, {
       budgetRepository,
-      accountId: integration.accountId,
-      authorize: integration.authorize,
-      accounts: integration.accounts,
-      organizationUnit: integration.organizationUnit,
+      approval: new VerifyRequestApproval(c),
+      readJournalAccounts: new ReadJournalAccounts(context),
     })
-    const result = await recordBudget.execute({ ...command, key: key.data })
+    const result = await recordBudget.execute({
+      ...command,
+      key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.BUDGET_APPROVAL_PROCEDURE,
+      at: actor.now,
+      organizationUnit:
+        command.scope.kind === "organization" && found
+          ? {
+              id: command.scope.organization_id,
+              period_id: String(found.unit.periodId),
+              period_revision: found.unit.revision,
+              code: found.unit.code,
+              name: found.unit.officialName,
+              organization_revision: found.revision,
+              as_of: today,
+            }
+          : null,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

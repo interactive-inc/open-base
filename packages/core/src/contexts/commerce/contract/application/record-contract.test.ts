@@ -1,5 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import { expect, test } from "vitest"
 import { RecordContract } from "@open-base/core/commerce/contract/application/record-contract"
@@ -46,72 +48,98 @@ const command: ContractCommand = {
   reason: "Signed",
 }
 
-function fake(state: {
-  replay?: { snapshot: ContractSnapshot; revision: number }
-  latest?: ContractSnapshot
-}) {
-  const saved: ContractEntity[] = []
-  return {
-    saved,
-    repository: {
+const today = "2026-01-15"
+
+function fake(
+  state: {
+    replay?: { snapshot: ContractSnapshot; revision: number }
+    latest?: ContractSnapshot
+    isActive?: boolean
+    isCurrent?: boolean
+  } = {},
+) {
+  const saved: { contract: ContractEntity }[] = []
+  const checked: unknown[] = []
+  const deps = {
+    contractRepository: repositoryFake(ContractRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       save: async (contract: ContractEntity) => {
-        saved.push(contract)
+        saved.push({ contract })
         return { id: contract.id, revision: contract.expectedRevision + 1 }
       },
-    },
+    }),
+    isPartyActive: repositoryFake(IsPartyActive, {
+      execute: async (props) => {
+        checked.push(props)
+        return state.isActive ?? true
+      },
+    }),
+    isCustomerVersionCurrent: repositoryFake(IsCustomerVersionCurrent, {
+      execute: async (props) => {
+        checked.push(props)
+        return state.isCurrent ?? true
+      },
+    }),
   }
+  return { deps, saved, checked }
 }
 
-test("照合の文を準備してから版を保存する", async () => {
-  const { repository, saved } = fake({})
-  const prepared: ContractEntity[] = []
-  const result = await new RecordContract(unitContext, {
-    contractRepository: repositoryFake(ContractRepository, repository),
-    prepareReferences: async (contract) => {
-      prepared.push(contract)
-      return []
-    },
-  }).execute({ ...command, key: crypto.randomUUID() })
+test("取引先を確かめて保存する", async () => {
+  const { deps, saved, checked } = fake()
+  const result = await new RecordContract(unitContext, deps).execute({
+    ...command,
+    key: crypto.randomUUID(),
+    today,
+  })
   expect(result).toEqual({ id: command.id, revision: 1 })
-  expect(prepared).toEqual(saved)
-  expect(saved[0]?.deadlineOn).toBeNull()
+  expect(checked).toEqual([
+    { id: command.counterparty_id, role: "supplier", date: today },
+    { id: command.counterparty_id, revision: 1, name: "Example Supplier" },
+  ])
+  expect(saved[0]?.contract.deadlineOn).toBeNull()
 })
 
-test("同じ冪等キーの再送は保存済みの版を返し、内容の違いを拒否する", async () => {
-  const snapshot = { ...command, deadline_on: null }
-  const { repository, saved } = fake({ replay: { snapshot, revision: 1 } })
-  const never = async () => {
-    throw new Error("must not prepare")
-  }
-  expect(
-    await new RecordContract(unitContext, {
-      contractRepository: repositoryFake(ContractRepository, repository),
-      prepareReferences: never,
-    }).execute({
+test("利用中でない取引先、古い取引先の版を理由ごとに断って保存しない", async () => {
+  for (const [state, code] of [
+    [{ isActive: false }, "contract_counterparty_inactive"],
+    [{ isCurrent: false }, "contract_counterparty_outdated"],
+  ] as const) {
+    const { deps, saved } = fake(state)
+    const result = await new RecordContract(unitContext, deps).execute({
       ...command,
-      key: "key",
-    }),
-  ).toEqual({
-    id: command.id,
-    revision: 1,
+      key: crypto.randomUUID(),
+      today,
+    })
+    expectFailure(result, ConflictError, code)
+    expect(saved).toEqual([])
+  }
+})
+
+test("同じ冪等キーの再送は、取引先が使えなくなった後も保存済みの版を返し、内容の違いを拒否する", async () => {
+  const snapshot = { ...command, deadline_on: null }
+  const { deps, saved, checked } = fake({
+    replay: { snapshot, revision: 1 },
+    isActive: false,
+    isCurrent: false,
   })
+  expect(
+    await new RecordContract(unitContext, deps).execute({ ...command, key: "key", today }),
+  ).toEqual({ id: command.id, revision: 1 })
   expectFailure(
-    await new RecordContract(unitContext, {
-      contractRepository: repositoryFake(ContractRepository, repository),
-      prepareReferences: never,
-    }).execute({
+    await new RecordContract(unitContext, deps).execute({
       ...command,
       terms: "Other",
       key: "key",
+      today,
     }),
     ConflictError,
     "idempotency_key_reused",
   )
+  expect(checked).toEqual([])
   expect(saved).toEqual([])
 })
 
-test("古い版を前提にした変更は照合する前に競合として返す", async () => {
+test("古い版を前提にした変更は取引先を確かめる前に競合として返す", async () => {
   const latest = {
     ...command,
     expected_revision: 1,
@@ -119,18 +147,15 @@ test("古い版を前提にした変更は照合する前に競合として返�
     terms: "Fixed",
     deadline_on: null,
   }
-  const { repository } = fake({ latest })
-  const result = await new RecordContract(unitContext, {
-    contractRepository: repositoryFake(ContractRepository, repository),
-    prepareReferences: async () => {
-      throw new Error("must not prepare")
-    },
-  }).execute({
+  const { deps, checked } = fake({ latest })
+  const result = await new RecordContract(unitContext, deps).execute({
     ...command,
     expected_revision: 1,
     terms: "Other",
     change: { type: "corrected" },
     key: "key",
+    today,
   })
   expectFailure(result, ConflictError, "contract_revision_conflict")
+  expect(checked).toEqual([])
 })

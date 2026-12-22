@@ -2,6 +2,7 @@ import {
   PrivacyVerificationValue,
   type PrivacyVerificationChange,
 } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
+import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { privacyRequestVerifications as verifications } from "@open-base/core/database/schema/compliance/privacy/privacy"
@@ -46,11 +47,8 @@ export class PrivacyVerificationRepository {
     }
   }
 
-  save(
-    verification: PrivacyVerificationEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  /** 読んだ請求の版が最新のままであることを、保存と同じバッチで確かめる。 */
+  save(verification: PrivacyVerificationEntity, key: string) {
     const command = {
       id: verification.id,
       expected_revision: 0 as const,
@@ -62,6 +60,15 @@ export class PrivacyVerificationRepository {
       note: verification.note,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references: [
+        new PrivacyRequestRepository(this.c).requireRevision(
+          verification.requestId,
+          verification.requestRevision,
+        ),
+      ],
+    })
   }
 }

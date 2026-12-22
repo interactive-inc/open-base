@@ -53,7 +53,7 @@ export const invalidIdentityBindingReasons = Object.freeze([
 
 type InvalidIdentityBindingReason = (typeof invalidIdentityBindingReasons)[number]
 
-export type InvalidSystemPasswordReason = "password_too_long" | "password_too_short"
+type InvalidSystemPasswordReason = "password_too_long" | "password_too_short"
 
 type InvalidSystemAccessTokenSecretReason = "missing" | "placeholder" | "too_short"
 

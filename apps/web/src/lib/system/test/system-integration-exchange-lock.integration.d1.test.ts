@@ -1,3 +1,4 @@
+import { OpenAuditedExchanges } from "@open-base/core/system/integration/interface/operations/open-audited-exchanges"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { UpdateIntegrationExchange } from "@open-base/core/system/integration/application/integration/update-integration-exchange"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
@@ -175,18 +176,15 @@ function updateFromSnapshot(
   snapshot: IntegrationExchangeEntity,
   transition: Transition,
 ) {
-  const repository = new SystemIntegrationExchangeRepository(createContext(fixture.context.env.DB))
   const event = createAuditEvent(transition)
   const auditStatements = new SystemAuditEventRepository(
     createContext(fixture.context.env.DB),
   ).prepareAppend(event)
   const service = new UpdateIntegrationExchange(createContext(fixture.database), {
-    find: () => Promise.resolve(snapshot),
-    write: (exchange, expectedExchange) =>
-      repository.write(exchange, expectedExchange, auditStatements),
+    exchanges: new OpenAuditedExchanges(createContext(fixture.context.env.DB), auditStatements),
   })
   return service.execute({
-    id: exchangeId,
+    current: snapshot,
     status: transition.status,
     at: transition.at,
     externalReference: null,

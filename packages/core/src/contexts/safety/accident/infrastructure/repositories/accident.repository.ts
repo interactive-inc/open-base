@@ -4,7 +4,6 @@ import { sql } from "drizzle-orm"
 import { accidentRevisions as accidents } from "@open-base/core/database/schema/safety/accident/accidents"
 import { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 import type { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: accidents, target: "accident" }
@@ -76,15 +75,7 @@ export class AccidentRepository {
     return (rows?.results ?? []).map((row) => ({ accident: parse(row), revision: row.revision }))
   }
 
-  requireRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(${accidents.revision}) FROM ${accidents}
-        WHERE ${accidents.recordId} = ${id}) = ${revision}`,
-    )
-  }
-
-  save(accident: AccidentEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(accident: AccidentEntity, key: string) {
     const command = {
       id: accident.id,
       expected_revision: accident.baseRevision,
@@ -100,6 +91,6 @@ export class AccidentRepository {
       reason: accident.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

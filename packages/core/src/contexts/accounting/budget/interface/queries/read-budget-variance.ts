@@ -1,16 +1,9 @@
-import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  type BudgetJournalFacts,
-  CompareBudgetActualsService,
-} from "@open-base/core/accounting/budget/domain/services/compare-budget-actuals.service"
+import { ReadPostedAccountTotals } from "@open-base/core/accounting/journal/interface/queries/read-posted-account-totals"
+import { CompareBudgetActualsService } from "@open-base/core/accounting/budget/domain/services/compare-budget-actuals.service"
 import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
-
-/** 計上済みの仕訳を科目・月別に集計し、月の締め状況とともに取得する。 */
-export type ReadBudgetActuals = (
-  input: Readonly<{ accountIds: readonly string[]; months: readonly string[] }>,
-) => Promise<BudgetJournalFacts>
 
 type Props = Readonly<{ id: string; revision: number | undefined; asOf: string }>
 
@@ -21,8 +14,10 @@ type Props = Readonly<{ id: string; revision: number | undefined; asOf: string }
 export class ReadBudgetVariance {
   constructor(
     c: Context,
-    private readonly readActuals: ReadBudgetActuals,
     private readonly budgetRepository: BudgetRepository = new BudgetRepository(c),
+    private readonly readPostedAccountTotals: ReadPostedAccountTotals = new ReadPostedAccountTotals(
+      c,
+    ),
   ) {
     Object.freeze(this)
   }
@@ -46,10 +41,14 @@ export class ReadBudgetVariance {
       return new ConflictError("budget_actuals_unattributed")
     }
 
-    const journal = await this.readActuals({
+    const journal = await this.readPostedAccountTotals.execute({
       accountIds: [...new Set(snapshot.lines.map((line) => line.account_id))],
       months: budgetMonthRules.list(snapshot.fiscal_year),
     })
+
+    if (journal instanceof ApplicationError) {
+      return journal
+    }
 
     return new CompareBudgetActualsService().compareBudgetActuals({
       budget: chosen,

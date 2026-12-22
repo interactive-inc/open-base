@@ -1,30 +1,23 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import {
+  ApplicationError,
+  ConflictError,
+  NotFoundError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
-import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
 import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 
 const isIdentityVerifiedService = new IsIdentityVerifiedService()
 
 type Deps = Readonly<{
-  now: Date
-  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
-  decidedByHuman: boolean
-  /** 請求者が台帳にいることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。台帳にいない人は確かめない。 */
-  checkRequester: (
-    requester: PrivacyRequester,
-  ) => Promise<readonly WriteEffect[] | ApplicationError>
-  /** 申請番号の承認を、案を書いた版を記録した人とその時刻で確かめる。 */
-  authorize: (
-    number: number,
-    author: string,
-    submittedAt: string,
-  ) => Promise<{ approval: ApprovedSubmission; guard: WriteEffect }>
   requestsRepository: PrivacyRequestRepository
+  approval: VerifyApprovedSubmission
+  isKnownPerson: IsKnownPerson
 }>
 
 type Props = Readonly<{
@@ -80,12 +73,19 @@ type Props = Readonly<{
   } | null
   reason: string
   key: string
+  now: Date
+  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
+  decidedByHuman: boolean
+  accountId: string
+  procedure: string | undefined
+  /** 請求者が従業員のとき、今日の名簿にいるか。 */
+  isRequesterEmployeeKnown: boolean
 }>
 
 /**
  * 個人情報の請求の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。最初の版では台帳の
  * 請求者を確かめる。応じない部分を含めて終える版は、案を書いた直前の版をその版を記録した人が申請し、本人とも代理とも
- * 異なる人が承認したことを合成側で確かめ、同じバッチで照合する。対応済みと一部の対応は本人確認を済ませてから記録する。
+ * 異なる人が承認したことを確かめる。対応済みと一部の対応は本人確認を済ませてから記録する。
  */
 export class RecordPrivacyRequest {
   constructor(
@@ -96,12 +96,21 @@ export class RecordPrivacyRequest {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, [
+      "key",
+      "now",
+      "decidedByHuman",
+      "accountId",
+      "procedure",
+      "isRequesterEmployeeKnown",
+    ])
+
     const loaded = await this.deps.requestsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -114,12 +123,29 @@ export class RecordPrivacyRequest {
       latest?.proposal &&
       PrivacyRequestEntity.isNonCompliance(props.status) &&
       applicationNumber !== null
-        ? await this.deps.authorize(applicationNumber, state.actorAccountId, state.recordedAt)
+        ? await this.deps.approval.execute({
+            number: applicationNumber,
+            author: state.actorAccountId,
+            submittedAt: state.recordedAt,
+            accountId: props.accountId,
+            procedure: props.procedure,
+            at: props.now,
+          })
         : null
 
-    const request = PrivacyRequestEntity.change(latest, omitKeys(props, ["key"]), {
-      now: this.deps.now,
-      decidedByHuman: this.deps.decidedByHuman,
+    if (authorization instanceof UnavailableError) {
+      return new UnavailableError("privacy_approval_unavailable", undefined, {
+        cause: authorization,
+      })
+    }
+
+    if (authorization instanceof ApplicationError) {
+      return new ConflictError("privacy_approval_invalid", undefined, { cause: authorization })
+    }
+
+    const request = PrivacyRequestEntity.change(latest, command, {
+      now: props.now,
+      decidedByHuman: props.decidedByHuman,
       verified: state
         ? isIdentityVerifiedService.isIdentityVerified(
             state.verification,
@@ -133,18 +159,18 @@ export class RecordPrivacyRequest {
       return request
     }
 
-    const references: WriteEffect[] = authorization ? [authorization.guard] : []
-
-    if (!latest) {
-      const requester = await this.deps.checkRequester(props.requester)
-
-      if (requester instanceof ApplicationError) {
-        return requester
-      }
-
-      references.push(...requester)
+    if (
+      !latest &&
+      props.requester.type === "person" &&
+      !(await this.deps.isKnownPerson.execute({ id: props.requester.person_id }))
+    ) {
+      return new NotFoundError("person_not_found")
     }
 
-    return this.deps.requestsRepository.save(request, props.key, references)
+    if (!latest && props.requester.type === "employee" && !props.isRequesterEmployeeKnown) {
+      return new NotFoundError("employee_not_found")
+    }
+
+    return this.deps.requestsRepository.save(request, props.key)
   }
 }

@@ -3,13 +3,13 @@ import {
   WhistleblowingEntryValue,
   type WhistleblowingEntry,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { whistleblowingEntries as entries } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
 import type { WhistleblowingReportAccess } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
-import { toWhistleblowingRevisionAccess } from "@open-base/core/compliance/whistleblowing/lib/to-whistleblowing-revision-access"
-import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { openRecord } from "@open-base/core/lib/crypto/open-record"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -26,7 +26,7 @@ export class WhistleblowingEntryRepository {
 
   /** 保存した記録を開いて読む。開けなければ失敗を返し、平文を返さない。 */
   static async openEntry(
-    contents: WhistleblowingContentSealer,
+    contents: JsonSealer,
     row: Readonly<{ record_id: string; snapshot_json: string }>,
   ): Promise<WhistleblowingEntry | Error> {
     const opened = await openRecord(
@@ -65,13 +65,11 @@ export class WhistleblowingEntryRepository {
 
   /** 同じ冪等キーで記録した記録と、同じ識別子の記録を一度に読む。開けない記録があれば失敗を返す。 */
   async load(id: string, key: string, access: WhistleblowingReportAccess) {
-    const loaded = await this.c.var.revisions
-      .forActor(toWhistleblowingRevisionAccess(access, []))
-      .load(entries, {
-        id,
-        key,
-        compare: "first",
-      })
+    const loaded = await this.c.var.revisions.load(entries, {
+      id,
+      key,
+      compare: "first",
+    })
 
     const replay = loaded.replay
     const current = loaded.current
@@ -117,7 +115,7 @@ export class WhistleblowingEntryRepository {
         sql`SELECT snapshot_json FROM ${entries}
           WHERE json_extract(snapshot_json, '$.corrects_id') = ${id} LIMIT 1`,
       ),
-      ...access.guards,
+      ...this.c.var.revisions.access.guards,
     ])
 
     const target = batch2[0]
@@ -136,12 +134,7 @@ export class WhistleblowingEntryRepository {
    * 記録を足し、同じバッチで通報の監査に識別子を残す。本文を暗号化できなければ書かずに
    * `whistleblowing_content_unavailable` を返す。
    */
-  async save(
-    entry: WhistleblowingEntryEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-    access: WhistleblowingReportAccess,
-  ) {
+  async save(entry: WhistleblowingEntryEntity, key: string, access: WhistleblowingReportAccess) {
     const id = entry.id
     const reportId = entry.reportId
     const stored = await sealRecord(access.contents, this.toRecord(entry), PLAIN, bindingOf(id))
@@ -155,17 +148,22 @@ export class WhistleblowingEntryRepository {
     const expected = JSON.stringify(this.toRecord(entry))
 
     return this.c.var.revisions
-      .forActor(
-        toWhistleblowingRevisionAccess(access, [
-          access.record("entry_appended", reportId, [{ type: "entry", id, revision: 1 }]),
-        ]),
-      )
+      .forActor({
+        ...this.c.var.revisions.access,
+        audit: () => [
+          new WhistleblowingAccessEventRepository(this.c).prepareAccess({
+            action: "entry_appended",
+            occurredOn: access.today,
+            reportId,
+            records: [{ type: "entry", id, revision: 1 }],
+          }),
+        ],
+      })
       .save(
         { table: entries, target: "whistleblowing_entry" },
         {
           command: stored as { id: string; expected_revision: number },
           key,
-          references,
           same: async (prior) => {
             const opened = await WhistleblowingEntryRepository.openEntry(access.contents, prior)
 

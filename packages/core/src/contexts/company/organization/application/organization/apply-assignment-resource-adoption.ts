@@ -1,4 +1,5 @@
 import type { AssignmentResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/assignment-resource-adoption.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   AssignmentResourceAdoptionEntity,
@@ -9,9 +10,7 @@ import type { CompanyActorValue } from "@open-base/core/company/workforce/domain
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   assignmentResourceAdoptionRepository: AssignmentResourceAdoptionRepository
-  now: Date
 }>
 
 type Props = Readonly<{
@@ -22,6 +21,8 @@ type Props = Readonly<{
   observedOn: string
   snapshotDigest: string
   mappings?: AssignmentResourceAdoptionInput["mappings"]
+  actor: CompanyActorValue
+  now: Date
 }>
 
 /** 確認した所属と上長の全期間履歴を公開正本へ接続する。 */
@@ -34,16 +35,16 @@ export class ApplyAssignmentResourceAdoption {
   }
   async execute(props: Props) {
     if (
-      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      !this.deps.actor.hasCapability("company:admin")
+      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !props.actor.hasCapability("company:admin")
     ) {
       return new CompanyForbiddenError()
     }
 
     const command = AssignmentResourceAdoptionEntity.create({
-      ...props,
-      actorAccountId: this.deps.actor.accountId,
-      recordedAt: this.deps.now.getTime(),
+      ...omitKeys(props, ["actor", "now"]),
+      actorAccountId: props.actor.accountId,
+      recordedAt: props.now.getTime(),
     })
 
     if (command instanceof Error) {

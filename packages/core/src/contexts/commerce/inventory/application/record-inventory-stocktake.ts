@@ -2,7 +2,6 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
-import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -10,13 +9,9 @@ import { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/dom
 
 type Deps = Readonly<{
   inventoryStocktakeRepository: InventoryStocktakeRepository
-  inventoryMovementRepository: InventoryMovementRepository
   inventoryItemRepository: InventoryItemRepository
   inventoryLocationRepository: InventoryLocationRepository
   inventoryEntryAdapter: InventoryEntryAdapter
-
-  /** 合成側が用意する、会社の今日。 */
-  today: string
 }>
 
 type Props = Readonly<{
@@ -29,6 +24,8 @@ type Props = Readonly<{
   adjustment_id: string | null
   reason: string
   key: string
+  /** 会社の今日。 */
+  today: string
 }>
 
 /**
@@ -45,12 +42,13 @@ export class RecordInventoryStocktake {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "today"])
     const loaded = await this.deps.inventoryStocktakeRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -69,8 +67,8 @@ export class RecordInventoryStocktake {
     const stocktakes = results[2]
     const entries = results[3]
 
-    const stocktake = InventoryStocktakeEntity.change(latest, omitKeys(props, ["key"]), {
-      today: this.deps.today,
+    const stocktake = InventoryStocktakeEntity.change(latest, change, {
+      today: props.today,
       items,
       locations,
       stocktakes,
@@ -81,11 +79,6 @@ export class RecordInventoryStocktake {
       return stocktake
     }
 
-    return this.deps.inventoryStocktakeRepository.save(stocktake, props.key, [
-      this.deps.inventoryEntryAdapter.requireCount(filter, entries.length),
-      ...(stocktake.adjustment
-        ? this.deps.inventoryMovementRepository.prepare(stocktake.adjustment, props.key)
-        : []),
-    ])
+    return this.deps.inventoryStocktakeRepository.save(stocktake, props.key, entries.length)
   }
 }

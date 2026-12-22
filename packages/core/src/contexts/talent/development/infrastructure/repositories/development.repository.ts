@@ -32,7 +32,7 @@ export class DevelopmentRepository {
       (value) => developmentSnapshotSchema.parse(value),
     )
   }
-  save(entity: DevelopmentEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(entity: DevelopmentEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
@@ -61,7 +61,6 @@ export class DevelopmentRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
   /** 本人の育成の記録を全ての版ごと消す。他の人の記録は無いものとして扱う。 */

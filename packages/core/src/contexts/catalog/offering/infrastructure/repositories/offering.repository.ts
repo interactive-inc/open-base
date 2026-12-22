@@ -38,27 +38,39 @@ export class OfferingRepository {
     )
   }
 
-  load(id: string, revision: number) {
-    return this.c.var.revisions.snapshot(offeringCatalogRevisions, { id, revision }, (value) =>
-      offeringChange.parse(value),
-    )
-  }
-  save(entity: OfferingEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return this.c.var.revisions.save(storage, {
-      command: OfferingRepository.revisionOf(entity),
+  /** 同じ冪等キーで記録した版と、最新の版を読む。 */
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(offeringCatalogRevisions, {
+      id,
       key,
-      references,
+      compare: "latest",
+    })
+
+    const replay = loaded.replay
+    const current = loaded.current
+
+    return {
+      replay: replay ? offeringChange.parse(JSON.parse(replay.snapshot_json)) : null,
+      latest: current ? offeringChange.parse(JSON.parse(current.snapshot_json)) : null,
+    }
+  }
+
+  /** 最新の版の番号。記録が無ければ null。 */
+  async latestRevision(id: string): Promise<number | null> {
+    const rows = await this.list({ id, history: false, offset: 0, limit: 1 })
+
+    return rows[0]?.revision ?? null
+  }
+
+  save(offering: OfferingEntity, key: string) {
+    return this.c.var.revisions.save(storage, {
+      command: OfferingRepository.revisionOf(offering),
+      key,
     })
   }
-  /**
-   * 商品・サービスを全ての版ごと消す。在庫、見積、受注、案件からの参照は
-   * `references` で、削除と同じバッチで確かめる。
-   */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
-    return this.c.var.revisions.delete(storage, {
-      id: command.id,
-      expected_revision: command.expected_revision,
-      references,
-    })
+
+  /** 商品・サービスを全ての版ごと消す。 */
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, command)
   }
 }

@@ -2,7 +2,8 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import type { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { OrderReferences } from "@open-base/core/commerce/order/interface/ports/order-references"
+import type { IsQuotationCurrent } from "@open-base/core/commerce/quotation/interface/queries/is-quotation-current"
+import type { ReadSubmittedQuotation } from "@open-base/core/commerce/quotation/interface/queries/read-submitted-quotation"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
 import { ApprovalProcedureValue } from "@open-base/core/commerce/order/domain/values/approval-procedure.value"
 import { ApprovedQuotationValue } from "@open-base/core/commerce/order/domain/values/approved-quotation.value"
@@ -11,7 +12,8 @@ import { OrderChangeValue } from "@open-base/core/commerce/order/domain/values/o
 type Deps = Readonly<{
   orderRepository: OrderRepository
   approval: VerifyApprovedSubmission
-  references: OrderReferences
+  readSubmittedQuotation: ReadSubmittedQuotation
+  isQuotationCurrent: IsQuotationCurrent
 }>
 
 type Props = Readonly<{
@@ -26,6 +28,8 @@ type Props = Readonly<{
   key: string
   accountId: string
   procedure: string | undefined
+  /** 取り消していない案件に割り当てているか。案件は受注を参照する側なので、入口が読んで渡す。 */
+  isAllocated: boolean
   at: Date
 }>
 
@@ -64,7 +68,7 @@ export class RecordOrder {
         return new ConflictError("invalid_order_transition")
       }
 
-      if (await this.deps.references.isAllocated(change.id)) {
+      if (props.isAllocated) {
         return new ConflictError("order_allocated")
       }
 
@@ -79,16 +83,22 @@ export class RecordOrder {
       return new UnavailableError("order_approval_unavailable")
     }
 
-    const quotation = await this.deps.references.readQuotation(
-      change.quotationId,
-      change.quotationRevision,
-    )
+    const quotation = await this.deps.readSubmittedQuotation.execute({
+      id: change.quotationId,
+      revision: change.quotationRevision,
+    })
 
     if (!quotation) {
       return new ConflictError("order_approval_invalid")
     }
 
-    if (!quotation.isCurrent) {
+    const isQuotationCurrent = await this.deps.isQuotationCurrent.execute({
+      id: change.quotationId,
+      revision: change.quotationRevision,
+      today: props.at.toISOString().slice(0, 10),
+    })
+
+    if (!isQuotationCurrent) {
       return new ConflictError("order_quotation_outdated")
     }
 

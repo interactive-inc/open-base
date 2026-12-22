@@ -8,9 +8,9 @@ import {
 } from "@open-base/core/database/schema/company/revision/journal"
 import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { type PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/ports/journal"
+import { type PreparedCompanyResourceJournal } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import {
   CompanyRevisionEntity,
   type ResourceHead,

@@ -16,14 +16,24 @@ type Props = Readonly<{
   sessionMaxLifetimeMilliseconds?: number
 }>
 
+type Lifetime = "sessionTtlMilliseconds" | "sessionMaxLifetimeMilliseconds"
+
 export type SystemSessionApplications = Readonly<{
-  issue: IssueSystemSession
+  issue: Readonly<{
+    execute: (
+      command: Omit<Parameters<IssueSystemSession["execute"]>[0], Lifetime>,
+    ) => ReturnType<IssueSystemSession["execute"]>
+  }>
   authenticate: Readonly<{
     execute: (
       command: Readonly<{ rawToken: string; now: Date }>,
     ) => ReturnType<SystemSessionRepository["authenticate"]>
   }>
-  rotate: RotateSystemSession
+  rotate: Readonly<{
+    execute: (
+      command: Omit<Parameters<RotateSystemSession["execute"]>[0], Lifetime>,
+    ) => ReturnType<RotateSystemSession["execute"]>
+  }>
   revoke: RevokeSystemSession
 }>
 
@@ -40,28 +50,31 @@ export function createSystemSessionApplications(props: Props): SystemSessionAppl
   const materialService = new SystemSessionMaterialService()
   const accessTokenIssuer = new SystemAccessTokenIssuer(props.jwtSecret)
 
+  const lifetime = {
+    sessionTtlMilliseconds: props.sessionTtlMilliseconds,
+    sessionMaxLifetimeMilliseconds: props.sessionMaxLifetimeMilliseconds ?? 2_592_000_000,
+  }
+  const issue = new IssueSystemSession(c, {
+    accountRepository,
+    sessionRepository,
+    materialService,
+    accessTokenIssuer,
+  })
+  const rotate = new RotateSystemSession(c, {
+    accountRepository,
+    sessionRepository,
+    systemAuditEventRepository: auditAppender,
+    materialService,
+    accessTokenIssuer,
+  })
+
   return Object.freeze({
-    issue: new IssueSystemSession(c, {
-      accountRepository,
-      sessionRepository,
-      materialService,
-      accessTokenIssuer,
-      sessionTtlMilliseconds: props.sessionTtlMilliseconds,
-      sessionMaxLifetimeMilliseconds: props.sessionMaxLifetimeMilliseconds ?? 2_592_000_000,
-    }),
+    issue: { execute: (command) => issue.execute({ ...command, ...lifetime }) },
     authenticate: Object.freeze({
       execute: (command: Parameters<SystemSessionRepository["authenticate"]>[0]) =>
         sessionRepository.authenticate(command, materialService),
     }),
-    rotate: new RotateSystemSession(c, {
-      accountRepository,
-      sessionRepository,
-      systemAuditEventRepository: auditAppender,
-      materialService,
-      accessTokenIssuer,
-      sessionTtlMilliseconds: props.sessionTtlMilliseconds,
-      sessionMaxLifetimeMilliseconds: props.sessionMaxLifetimeMilliseconds ?? 2_592_000_000,
-    }),
+    rotate: { execute: (command) => rotate.execute({ ...command, ...lifetime }) },
     revoke: new RevokeSystemSession(c, { sessionRepository, materialService }),
   })
 }

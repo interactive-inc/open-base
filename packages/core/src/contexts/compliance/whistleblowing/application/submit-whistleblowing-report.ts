@@ -1,20 +1,13 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
-import type { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import type { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
 import { FollowUpCodeValue } from "@open-base/core/compliance/whistleblowing/domain/values/follow-up-code.value"
 
 type Deps = Readonly<{
-  sealer: JsonSealerPort
-  /** 会社の今日。受け付けた日として残す。 */
-  today: string
-  eventsRepository: WhistleblowingAccessEventRepository
-  newId: () => string
-  random: (length: number) => Uint8Array
-
+  sealer: JsonSealer
   reportsRepository: WhistleblowingReportRepository
 }>
 
@@ -47,6 +40,8 @@ type Props = Readonly<{
   personnel_action_ids: string[]
   sensitive_information_consent: boolean
   key: string
+  /** 会社の今日。受け付けた日として残す。 */
+  today: string
 }>
 
 /**
@@ -64,19 +59,20 @@ export class SubmitWhistleblowingReport {
   }
 
   async execute(props: Props): Promise<WhistleblowingReceipt | ApplicationError> {
-    const report = WhistleblowingReportEntity.receive(omitKeys(props, ["key"]))
+    const command = omitKeys(props, ["key", "today"])
+    const report = WhistleblowingReportEntity.receive(command)
     const keySha256 = await FollowUpCodeValue.sha256Hex(`submission:${props.key}`)
 
     // 中身のハッシュに冪等キーを混ぜ、表を読めても中身を推し当てて確かめられないようにする。
     const digest = await FollowUpCodeValue.sha256Hex(
       JSON.stringify({
         key: props.key,
-        submission: omitKeys(props, ["key"]),
+        submission: command,
       }),
     )
 
     const replayed = async () => {
-      const replay = await this.deps.reportsRepository.findReplay(keySha256, this.deps.today)
+      const replay = await this.deps.reportsRepository.findReplay(keySha256, props.today)
 
       if (!replay) {
         return null
@@ -105,28 +101,22 @@ export class SubmitWhistleblowingReport {
       return prior
     }
 
-    const code = FollowUpCodeValue.generate(this.deps.random)
-    const id = this.deps.newId()
+    const code = FollowUpCodeValue.generate((length) =>
+      crypto.getRandomValues(new Uint8Array(length)),
+    )
+
+    const id = this.c.var.uuid()
 
     const result = await this.deps.reportsRepository.submit(
       {
         id,
         report,
-        receivedOn: this.deps.today,
+        receivedOn: props.today,
         codeSha256: await code.digest(),
         sealedCode: await code.seal(props.key),
         keySha256,
         digest,
-        expiresOn: WhistleblowingReportEntity.keyExpiresOn(this.deps.today),
-        effects: [
-          this.deps.eventsRepository.prepare({
-            actor: "reporter",
-            occurredOn: this.deps.today,
-            action: "submitted",
-            reportId: id,
-            records: [{ type: "report", id, revision: 0 }],
-          }),
-        ],
+        expiresOn: WhistleblowingReportEntity.keyExpiresOn(props.today),
       },
       this.deps.sealer,
     )
@@ -140,7 +130,7 @@ export class SubmitWhistleblowingReport {
     }
 
     return {
-      received_on: this.deps.today,
+      received_on: props.today,
       follow_up_code: code.display(),
       replayed: false,
     }

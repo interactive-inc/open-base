@@ -2,6 +2,7 @@ import {
   InventoryItemChangeValue,
   type InventoryItemCommand,
 } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
+import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
@@ -117,11 +118,15 @@ export class InventoryItemRepository {
     }
   }
 
-  save(item: InventoryItemEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 品目の版を足す。`entryCount` は確かめた時に読んだ増減の数で、保存の時にも変わっていないことを同じバッチで確かめる。 */
+  save(item: InventoryItemEntity, key: string, entryCount: number) {
     return this.c.var.revisions.save(storage, {
       command: InventoryItemRepository.revisionOf(item),
       key,
-      references,
+      references:
+        item.expectedRevision === 0
+          ? []
+          : [new InventoryEntryAdapter(this.c).requireCount({ item_id: item.id }, entryCount)],
     })
   }
 

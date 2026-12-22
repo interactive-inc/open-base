@@ -1,13 +1,10 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
-import type { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
+import type { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
-type Deps = Readonly<{
-  attachmentPreservationRepository: AttachmentPreservationRepository
-  authorization: Parameters<AttachmentPreservationRepository["withAuthorization"]>[0]
-}>
+type Deps = Readonly<{ preservations: OpenAuthorizedPreservations }>
 
 type Props = Readonly<{
   id: string
@@ -36,10 +33,7 @@ export class ReleaseAttachmentPreservation {
       return command
     }
 
-    const existing = await this.deps.attachmentPreservationRepository.find(
-      this.deps.authorization,
-      command.id,
-    )
+    const existing = await this.deps.preservations.find(command.id)
 
     if (existing instanceof Error) {
       return existing
@@ -81,11 +75,7 @@ export class ReleaseAttachmentPreservation {
       return audit
     }
 
-    const written = await this.deps.attachmentPreservationRepository.write(
-      this.deps.authorization,
-      preservation,
-      audit,
-    )
+    const written = await this.deps.preservations.write(preservation, audit)
 
     if (written === "written") {
       return { kind: "released" as const, preservation }
@@ -95,10 +85,7 @@ export class ReleaseAttachmentPreservation {
       return written
     }
 
-    const raced = await this.deps.attachmentPreservationRepository.find(
-      this.deps.authorization,
-      command.id,
-    )
+    const raced = await this.deps.preservations.find(command.id)
 
     if (raced instanceof Error) {
       return raced

@@ -52,26 +52,6 @@ type HealthAccessEvent =
       reseal: ResealSummary
     }>
 
-/**
- * 担当者の読み書きの文脈。合成側が担当者であることを確かめてから作る。`guards` は資格、在籍、指定が保存の時にも変わって
- * いないことを確かめる文、`scopes` は受け持つ範囲、`record` は閲覧の記録の一行を足す文を作る。
- */
-export type HealthHandlerContext = Readonly<{
-  db: D1Database
-  guards: ReadonlyArray<D1PreparedStatement>
-  accountId: string
-  employeeId: string
-  requestId: string
-  now: Date
-  scopes: ReadonlyArray<HealthScope>
-  record: (
-    action: Exclude<HealthAccessAction, "resealed">,
-    scope: HealthScope | null,
-    subjectEmployeeId: string | null,
-    records: ReadonlyArray<HealthRecordReference>,
-  ) => D1PreparedStatement
-}>
-
 type HealthAccessEventQuery = Readonly<{
   subjectEmployeeId?: string
   offset: number
@@ -84,6 +64,29 @@ type HealthAccessEventQuery = Readonly<{
  */
 export class HealthAccessEventRepository {
   constructor(private readonly c: Context) {}
+
+  /** いまの主体が成功させた読み書きの一行を足す文。行った人、要求、時刻は認可済みの主体から取る。 */
+  prepareAccess(
+    access: Readonly<{
+      action: Exclude<HealthAccessAction, "resealed">
+      scope: HealthScope | null
+      subjectEmployeeId: string | null
+      records: ReadonlyArray<HealthRecordReference>
+    }>,
+  ): D1PreparedStatement {
+    const actor = this.c.var.revisions.access
+
+    return this.prepare({
+      accountId: actor.accountId,
+      requestId: actor.requestId,
+      occurredAt: actor.now,
+      action: access.action,
+      outcome: "succeeded",
+      scope: access.scope,
+      subjectEmployeeId: access.subjectEmployeeId,
+      records: access.records,
+    })
+  }
 
   /** 一行を足す文。業務の保存と同じバッチに並べるか、拒否なら単独で実行する。 */
   prepare(event: HealthAccessEvent): D1PreparedStatement {
@@ -113,11 +116,11 @@ export class HealthAccessEventRepository {
    * 担当者が閲覧の記録を新しい順に読む。受け持つ範囲の行と、範囲を持たない行だけを返す。対象の従業員で絞れる。返す前に、
    * 読んだ行の識別子を同じ表に残し、残せなければ返さない。
    */
-  async list(query: HealthAccessEventQuery, handler: HealthHandlerContext) {
+  async list(query: HealthAccessEventQuery, scopes: ReadonlySet<HealthScope>) {
     const conditions: SQL[] = [
       or(
         isNull(events.scope),
-        sql`${events.scope} IN (SELECT value FROM json_each(${JSON.stringify(handler.scopes)}))`,
+        sql`${events.scope} IN (SELECT value FROM json_each(${JSON.stringify([...scopes])}))`,
       )!,
     ]
 
@@ -163,7 +166,7 @@ export class HealthAccessEventRepository {
             .limit(query.limit)
             .offset(query.offset),
         ),
-        ...handler.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -174,13 +177,13 @@ export class HealthAccessEventRepository {
     const rows = result.results
 
     await this.c.env.DB.batch([
-      ...handler.guards,
-      handler.record(
-        "audit_read",
-        null,
-        query.subjectEmployeeId ?? null,
-        rows.map((row) => ({ type: "access_event" as const, id: row.id, revision: 1 })),
-      ),
+      ...this.c.var.revisions.access.guards,
+      this.prepareAccess({
+        action: "audit_read",
+        scope: null,
+        subjectEmployeeId: query.subjectEmployeeId ?? null,
+        records: rows.map((row) => ({ type: "access_event" as const, id: row.id, revision: 1 })),
+      }),
     ])
 
     return rows.map((source) => ({

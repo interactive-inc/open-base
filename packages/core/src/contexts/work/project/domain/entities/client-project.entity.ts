@@ -1,5 +1,5 @@
 import { type ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 import {
   ClientProjectChangeValue,
@@ -18,6 +18,12 @@ const source = z.discriminatedUnion("kind", [
 export type ReferenceSource = z.infer<typeof source>
 const sources = z.strictObject({ customer: source, offering: source.nullable() })
 type Sources = z.infer<typeof sources>
+type References = Readonly<{
+  customerId: string | null
+  offeringId: string | null
+  objective: Readonly<{ id: string; revision: number }> | null
+  allocation: Readonly<{ order_id: string; line_number: number; quantity: number }> | null
+}>
 type ClientProjectAllocation =
   | { order_id: string; line_number: number; quantity: number }
   | undefined
@@ -44,6 +50,7 @@ type Props = Readonly<{
   workedOn: string | undefined
   minutes: number | undefined
   provenance: Sources | null
+  orderedQuantity: number | null
 }>
 
 export class ClientProjectEntity {
@@ -67,6 +74,15 @@ export class ClientProjectEntity {
   readonly workedOn
   readonly minutes
   readonly provenance
+  /** 新しく割り当てる受注の明細の数量。保存と同時に割当の合計の上限を確かめるために持ち、版には残さない。 */
+  readonly orderedQuantity
+
+  static readonly noReferences: References = Object.freeze({
+    customerId: null,
+    offeringId: null,
+    objective: null,
+    allocation: null,
+  })
 
   private constructor(props: Props) {
     this.kind = props.kind
@@ -89,6 +105,7 @@ export class ClientProjectEntity {
     this.workedOn = props.workedOn
     this.minutes = props.minutes
     this.provenance = props.provenance
+    this.orderedQuantity = props.orderedQuantity
     Object.freeze(this)
   }
   static restore(value: unknown): ClientProjectEntity | UnavailableError {
@@ -111,12 +128,34 @@ export class ClientProjectEntity {
             }
           : sources.parse(reference_sources)
 
-    return ClientProjectEntity.fromVersion(command, provenance)
+    return ClientProjectEntity.fromVersion(command, provenance, null)
+  }
+
+  /** 前の版から新しく指す参照。変えていない参照は、参照先が後で止まっていても確かめ直さない。 */
+  static addedReferences(
+    previous: ClientProjectEntity | null,
+    command: ClientProjectChange,
+  ): References {
+    if (command.kind === "effort") {
+      return ClientProjectEntity.noReferences
+    }
+
+    const before = previous?.kind === "project" ? previous : null
+
+    return {
+      customerId: before?.customerId === command.customer_id ? null : command.customer_id,
+      offeringId: before?.offeringId === command.offering_id ? null : command.offering_id,
+      objective: sameJson(before?.objective, command.objective)
+        ? null
+        : (command.objective ?? null),
+      allocation: previous ? null : (command.allocation ?? null),
+    }
   }
 
   private static fromVersion(
     command: ClientProjectChangeValue,
     provenance: Sources | null,
+    orderedQuantity: number | null,
   ): ClientProjectEntity | UnavailableError {
     if (
       command.action.kind === "project" &&
@@ -149,12 +188,17 @@ export class ClientProjectEntity {
       workedOn: "worked_on" in command.action ? command.action.worked_on : undefined,
       minutes: "minutes" in command.action ? command.action.minutes : undefined,
       provenance,
+      orderedQuantity,
     })
   }
   static change(
     previous: ClientProjectEntity | null,
     input: ClientProjectChange,
-    resolved: { customer?: ReferenceSource; offering?: ReferenceSource },
+    resolved: Readonly<{
+      customer: ReferenceSource
+      offering: ReferenceSource
+      orderedQuantity: number | null
+    }>,
   ): ClientProjectEntity | ApplicationError {
     const prior = previous
     const command = ClientProjectChangeValue.parse(input)
@@ -168,7 +212,7 @@ export class ClientProjectEntity {
         return new ConflictError("client_project_write_conflict")
       }
 
-      return ClientProjectEntity.fromVersion(command, null)
+      return ClientProjectEntity.fromVersion(command, null, null)
     }
 
     const before = prior?.kind === "project" ? prior : null
@@ -213,6 +257,10 @@ export class ClientProjectEntity {
       return new ConflictError("project_allocation_local_only")
     }
 
-    return ClientProjectEntity.fromVersion(command, { customer, offering: offering ?? null })
+    return ClientProjectEntity.fromVersion(
+      command,
+      { customer, offering: offering ?? null },
+      resolved.orderedQuantity,
+    )
   }
 }

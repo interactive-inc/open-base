@@ -6,7 +6,7 @@ import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/
 import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 import { budgetApprovalRules } from "@open-base/core/accounting/budget/lib/budget-approval-rules"
 
-/** 確定の版に固定する組織の単位の版。合成側がCompanyの公開操作で確定する日の状態を読む。 */
+/** 確定の版に固定する組織の単位の版。入口がCompanyの公開操作で確定する日の状態を読む。 */
 export const budgetOrganizationUnitSchema = z.strictObject({
   id: z.uuid().lowercase(),
   period_id: z.string().min(1).max(200),
@@ -69,7 +69,7 @@ export type BudgetContext = Readonly<{
   accountId: string
   /** 確定の版で、直前の下書きの版を本文にした承認。 */
   approval: ApprovedSubmission | null
-  /** 組織の単位の今日の版。`BudgetEntity.requiresOrganizationUnit` が真の版で合成側が読む。 */
+  /** 組織の単位の今日の版。`BudgetEntity.requiresOrganizationUnit` が真の版で使う。 */
   organizationUnit: BudgetOrganizationUnit | null
   /** 同じ組織の単位で年度が重なる、取り消していない他の予算の最新の版。 */
   others: readonly BudgetSnapshot[]

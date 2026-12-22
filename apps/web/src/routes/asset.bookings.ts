@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { FacilityGuards } from "@/api/http/asset/facility-guards"
+import { IsFacilityAvailable } from "@open-base/core/asset/equipment/interface/queries/is-facility-available"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordBooking } from "@open-base/core/asset/booking/application/record-booking"
 import { zValidator } from "@hono/zod-validator"
@@ -46,12 +46,11 @@ export const POST = factory.createHandlers(
       "equipment:read",
     )
 
-    const facilities = new FacilityGuards(c, actor.now)
     const context = withRevisionAccess(c, actor)
     const repository = new BookingRepository(context)
     const recordBooking = new RecordBooking(context, {
       bookingRepository: repository,
-      available: facilities.available,
+      isFacilityAvailable: new IsFacilityAvailable(context),
     })
     const result = await recordBooking.execute({
       ...command,

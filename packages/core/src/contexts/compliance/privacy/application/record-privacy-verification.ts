@@ -6,8 +6,6 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
 
 type Deps = Readonly<{
-  now: Date
-  recordedByHuman: boolean
   requestsRepository: PrivacyRequestRepository
   verificationsRepository: PrivacyVerificationRepository
 }>
@@ -27,6 +25,9 @@ type Props = Readonly<{
   verified_at: string
   note: string | null
   key: string
+  now: Date
+  /** 要求が人の本人から来たか。 */
+  recordedByHuman: boolean
 }>
 
 /**
@@ -42,12 +43,13 @@ export class RecordPrivacyVerification {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "now", "recordedByHuman"])
     const loaded = await this.deps.verificationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -62,19 +64,18 @@ export class RecordPrivacyVerification {
       return new NotFoundError("privacy_request_not_found")
     }
 
-    const verification = PrivacyVerificationEntity.record(omitKeys(props, ["key"]), {
+    const verification = PrivacyVerificationEntity.record(command, {
+      requestRevision: state.revision,
       status: state.request.status,
       hasAgent: state.request.agent !== null,
-      now: this.deps.now,
-      recordedByHuman: this.deps.recordedByHuman,
+      now: props.now,
+      recordedByHuman: props.recordedByHuman,
     })
 
     if (verification instanceof ApplicationError) {
       return verification
     }
 
-    return this.deps.verificationsRepository.save(verification, props.key, [
-      this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
-    ])
+    return this.deps.verificationsRepository.save(verification, props.key)
   }
 }

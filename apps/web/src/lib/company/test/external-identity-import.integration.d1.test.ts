@@ -568,10 +568,11 @@ describe("外部identityとCompany正本の同期", () => {
         ...createContext(database),
         env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
       }),
-      actor: c.actor,
-      now: () => c.clock.at,
     })
-    expect(await late.execute(c.input)).toMatchObject({ kind: "applied", replayed: true })
+    expect(await late.execute({ ...c.input, actor: c.actor, now: c.clock.at })).toMatchObject({
+      kind: "applied",
+      replayed: true,
+    })
     expect(hidden).toBe(true)
   })
 

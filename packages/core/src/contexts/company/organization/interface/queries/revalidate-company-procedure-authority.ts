@@ -3,7 +3,7 @@ import type { ApplicationWorkflowStep } from "@open-base/core/company/organizati
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/interface/ports/task-views"
+import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/domain/values/workflow/system-task-view.value"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
 
 /** 固定済みTaskの条件を判断時点の会社上の資格へ再適用する。 */

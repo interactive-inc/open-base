@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpenSystemAuditEventQuery } from "@open-base/core/system/audit/interface/operations/open-system-audit-event-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
+import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
 import type { SystemAuditDisclosedEvent } from "@open-base/core/system/audit/lib/events/system-audit-disclosed-event"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"

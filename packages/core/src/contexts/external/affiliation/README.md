@@ -1,6 +1,6 @@
 # 社外の所属
 
-社外の人物（`external/person`）が社外の組織（`external/organization`）に、任意で部署を添えて属することと、所属に付けた相手側の決裁の流れでの役割、所属へのメモを所有する。所属は人物と組織のcontextを直接読まず、公開操作の結果を合成側から受け取る。期間の検査は `lib/period` の技術の部品を使う。
+社外の人物（`external/person`）が社外の組織（`external/organization`）に、任意で部署を添えて属することと、所属に付けた相手側の決裁の流れでの役割、所属へのメモを所有する。人物と組織の表は直接読まず、下に並ぶ業務として公開の照会（`external/person` と `external/organization` の `interface/queries`）を直接呼ぶ。期間の検査は `lib/period` の技術の部品を使う。
 
 ## 版と記録
 
@@ -8,7 +8,7 @@
 - 人物、組織、部署は最初の版から変えない。人物と組織の版は所属を足しても増えない。異動と退職は所属の版で確かめ、人物と組織の版とは別に記録する。
 - 終わり方は退職（`left`）、異動（`transferred`、`next_id`）、不明（`unknown`）で、終了日があるときだけ持つ。異動の次の所属は、同じ人物と組織の有効な所属で、この所属の終了日に始まるものに限る。
 - 兼任はできる。同じ人物、組織、部署（部署の無い所属どうしを含む）の有効な所属の期間は重ねない（`HalfOpenPeriod.overlaps`）。
-- 部署を指す所属は、その組織の部署が存在した期間に隙間なく含まれる。部署の期間と版は組織の公開操作（`read-department-periods`）で読み、読んだ版が保存の時にも最新であることを `require-department-revision` で保存と同じバッチに並べる。
+- 部署を指す所属は、その組織の部署が存在した期間に隙間なく含まれる。部署の期間は組織の公開の照会（`read-department-periods`）で保存の前に読んで確かめる。
 - 取り消した（`voided`）所属には版を足さない。
 
 ## 決裁の流れでの役割
@@ -25,11 +25,11 @@
 
 ## データベースの保護
 
-版の連番、更新の拒否、人物、組織、部署の固定、取り消した所属への版、同じ人物、組織、部署の期間の重なり、異動の次の所属、役割の所属の固定と取り下げ、記録の無い所属への役割とメモ、同じ所属で同じ役割の重なりは、`0046_external_affiliations_contacts.sql` のtriggerとCHECKでも確かめる。部署の期間の包含は部署の公開操作で読んで確かめ、部署の版を保存と同じバッチで確かめる。
+版の連番、更新の拒否、人物、組織、部署の固定、取り消した所属への版、同じ人物、組織、部署の期間の重なり、異動の次の所属、役割の所属の固定と取り下げ、記録の無い所属への役割とメモ、同じ所属で同じ役割の重なりは、`0046_external_affiliations_contacts.sql` のtriggerとCHECKでも確かめる。部署の期間の包含は保存の前に読んで確かめる。
 
 ## 削除
 
-所属、役割、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-affiliation`、`delete-affiliation-role`、`delete-affiliation-note`）。`0069_loosen_commerce_external_records.sql`が、役割、メモ、別の所属の異動の次として指す所属の削除をtriggerで拒否する。連絡先からの参照は合成側（`apps/web/src/api/http/external/affiliation-references.ts`）が `external/contact` の `interface/queries/require-owner-unreferenced-by-contacts` の文を削除と同じバッチに並べて確かめる。人物、組織、部署を消すときは、`interface/queries/require-party-unreferenced-by-affiliations` が、所属のどの版もそれを指していないことを確かめる文を返す。
+所属、役割、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-affiliation`、`delete-affiliation-role`、`delete-affiliation-note`）。`0069_loosen_commerce_external_records.sql`が、役割、メモ、別の所属の異動の次として指す所属の削除をtriggerで拒否する。連絡先からの参照は、入口のroute（`apps/web/src/routes/external.affiliations.$affiliation.ts`）が `external/contact` の `interface/queries/is-owner-referenced-by-contacts` で読み、真偽をユースケースに渡す（`affiliation_referenced`）。人物、組織、部署を消すときは、`interface/queries/is-party-referenced-by-affiliations` が、所属のどれかの版がそれを指しているかを答える。
 
 ## 検証
 

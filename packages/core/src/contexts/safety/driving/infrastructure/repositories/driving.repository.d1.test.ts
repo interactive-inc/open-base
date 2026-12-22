@@ -1,4 +1,4 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake } from "@open-base/core/lib/database/context.test-support"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -17,7 +17,11 @@ import {
   managerOf,
   now,
   today,
+  vehicleId,
 } from "@open-base/core/safety/driving/test/driving.test-support"
+import { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
+import { IsVehicleReferencedByDriving } from "@open-base/core/safety/driving/interface/queries/is-vehicle-referenced-by-driving"
+import { vehicleOf } from "@open-base/core/asset/vehicle/test/vehicle.test-support"
 import { AlcoholCheckRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-check.repository"
 import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
 import { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/infrastructure/repositories/detector-maintenance.repository"
@@ -45,16 +49,10 @@ async function setup() {
     },
     audit: () => [],
   }
-  const preparation = {
-    today,
-    now,
-    checkEmployees: async () => [],
-    checkVehicle: async () => [],
-  }
   return {
     db,
     disclosed,
-    preparation,
+    isVehicleRegistered: repositoryFake(IsVehicleRegistered, { execute: async () => true }),
     managers: new DrivingManagerRepository(withRevisionAccess(createContext(context.db), context)),
     detectorsRepository: new AlcoholDetectorRepository(
       withRevisionAccess(createContext(context.db), context),
@@ -87,19 +85,21 @@ test("選任、検知器と点検、酒気帯びの確認、日誌を版で残�
   expect(
     await new RecordDrivingManager(createContext(s.db), {
       managersRepository: s.managers,
-      ...s.preparation,
     }).execute({
       ...managerOf(),
       key,
+      today,
+      isEmployeeRegistered: true,
     }),
   ).toEqual({ id: managerOf().id, revision: 1 })
   expect(
     await new RecordDrivingManager(createContext(s.db), {
       managersRepository: s.managers,
-      ...s.preparation,
     }).execute({
       ...managerOf(),
       key,
+      today,
+      isEmployeeRegistered: true,
     }),
   ).toEqual({ id: managerOf().id, revision: 1 })
   await new RecordAlcoholDetector(createContext(s.db), {
@@ -111,31 +111,41 @@ test("選任、検知器と点検、酒気帯びの確認、日誌を版で残�
   expect(
     await new RecordDetectorMaintenance(createContext(s.db), {
       ...s,
-      ...s.preparation,
     }).execute({
       ...maintenanceOf(),
       key: crypto.randomUUID(),
+      today,
+      isEmployeeRegistered: true,
     }),
   ).toEqual({ id: maintenanceOf().id, revision: 1 })
   expect(
-    await new RecordAlcoholCheck(createContext(s.db), { ...s, ...s.preparation }).execute({
+    await new RecordAlcoholCheck(createContext(s.db), s).execute({
       ...checkOf(),
       key: crypto.randomUUID(),
+      today,
+      now,
+      areEmployeesRegistered: true,
     }),
   ).toEqual({
     id: checkOf().id,
     revision: 1,
   })
   expect(
-    await new RecordAlcoholCheck(createContext(s.db), { ...s, ...s.preparation }).execute({
+    await new RecordAlcoholCheck(createContext(s.db), s).execute({
       ...checkOf({ phase: "after", id: crypto.randomUUID(), detector: null }),
       key: crypto.randomUUID(),
+      today,
+      now,
+      areEmployeesRegistered: true,
     }),
   ).toEqual(expect.objectContaining({ revision: 1 }))
   expect(
-    await new RecordDrivingLog(createContext(s.db), { ...s, ...s.preparation }).execute({
+    await new RecordDrivingLog(createContext(s.db), s).execute({
       ...logOf(),
       key: crypto.randomUUID(),
+      today,
+      now,
+      isEmployeeRegistered: true,
     }),
   ).toEqual({
     id: logOf().id,
@@ -159,6 +169,61 @@ test("選任、検知器と点検、酒気帯びの確認、日誌を版で残�
   expect(s.disclosed).toEqual(["driving_alcohol_check", "driving_log"])
 })
 
+test("保存した後に従業員と車両が台帳から消えても、同じ冪等キーの再送は保存済みの版を返す", async () => {
+  const s = await setup()
+  const key = crypto.randomUUID()
+  await new RecordDrivingLog(createContext(s.db), s).execute({
+    ...logOf(),
+    key,
+    today,
+    now,
+    isEmployeeRegistered: true,
+  })
+  const gone = {
+    logsRepository: s.logsRepository,
+    isVehicleRegistered: repositoryFake(IsVehicleRegistered, { execute: async () => false }),
+  }
+  expect(
+    await new RecordDrivingLog(createContext(s.db), gone).execute({
+      ...logOf(),
+      key,
+      today,
+      now,
+      isEmployeeRegistered: false,
+    }),
+  ).toEqual({ id: logOf().id, revision: 1 })
+  expect(
+    await new RecordDrivingLog(createContext(s.db), gone).execute({
+      ...logOf({ id: crypto.randomUUID() }),
+      key: crypto.randomUUID(),
+      today,
+      now,
+      isEmployeeRegistered: false,
+    }),
+  ).toMatchObject({ constructor: NotFoundError, code: "employee_not_found" })
+})
+
+test("台帳に無い車両の運転は残さず、台帳に足した車両の運転を残すと車両は参照中になる", async () => {
+  const s = await setup()
+  const c = createContext(s.db)
+  const deps = { logsRepository: s.logsRepository, isVehicleRegistered: new IsVehicleRegistered(c) }
+  const drive = () =>
+    new RecordDrivingLog(c, deps).execute({
+      ...logOf(),
+      key: crypto.randomUUID(),
+      isEmployeeRegistered: true,
+      today,
+      now,
+    })
+  expect(await drive()).toMatchObject({ constructor: NotFoundError, code: "vehicle_not_found" })
+  await insertOf(s.db)("vehicle_revisions", vehicleId, 1, vehicleOf({ id: vehicleId }))
+  const isReferenced = new IsVehicleReferencedByDriving(c)
+  expect(await isReferenced.execute({ vehicleId })).toBe(false)
+  expect(await drive()).toEqual({ id: logOf().id, revision: 1 })
+  expect(await isReferenced.execute({ vehicleId })).toBe(true)
+  expect(await isReferenced.execute({ vehicleId: crypto.randomUUID() })).toBe(false)
+})
+
 test("読んだ版が保存の前に変わっていれば、訂正を取り消して競合にする", async () => {
   const s = await setup()
   await new RecordAlcoholDetector(createContext(s.db), {
@@ -167,27 +232,45 @@ test("読んだ版が保存の前に変わっていれば、訂正を取り消�
     ...detectorOf(),
     key: crypto.randomUUID(),
   })
-  await new RecordAlcoholCheck(createContext(s.db), { ...s, ...s.preparation }).execute({
+  await new RecordAlcoholCheck(createContext(s.db), s).execute({
     ...checkOf(),
     key: crypto.randomUUID(),
+    today,
+    now,
+    areEmployeesRegistered: true,
   })
   const stale = {
     detectorsRepository: s.detectorsRepository,
     checksRepository: repositoryFake(
       AlcoholCheckRepository,
-      { requireRevision: (id: string) => s.checksRepository.requireRevision(id, 0) },
+      {
+        load: async (id: string, key: string) => {
+          const loaded = await s.checksRepository.load(id, key)
+          await new RecordAlcoholCheck(createContext(s.db), s).execute({
+            ...checkOf({ expected_revision: 1, instruction: "Wait.", reason: "Added first." }),
+            key: crypto.randomUUID(),
+            today,
+            now,
+            areEmployeesRegistered: true,
+          })
+          return loaded
+        },
+      },
       s.checksRepository,
     ),
   }
   expect(
     await new RecordAlcoholCheck(createContext(s.db), {
       ...stale,
-      ...s.preparation,
+      isVehicleRegistered: s.isVehicleRegistered,
     }).execute({
       ...checkOf({ expected_revision: 1, instruction: "Rest.", reason: "Added." }),
       key: crypto.randomUUID(),
+      today,
+      now,
+      areEmployeesRegistered: true,
     }),
-  ).toMatchObject({ constructor: ConflictError, code: "reference_unavailable" })
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })
 
 test("triggerは無い検知器の参照、固定した項目の変更、取り消した記録への版、更新と削除を拒否する", async () => {

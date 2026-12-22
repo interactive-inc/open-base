@@ -7,7 +7,6 @@ import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/reco
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import { z } from "zod"
 import { createProposalSeriesIdFromDigest } from "@open-base/core/system/workflow/lib/cases/proposal-series-id"
-import type { RecordPreservationSubmissionContext } from "@open-base/core/system/record/interface/ports/record-preservation-submission-context"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import type { ProcedureKey } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import {
@@ -21,8 +20,53 @@ import { RecordPreservationProposalValue } from "@open-base/core/system/record/d
 import { StorePreservedRecordContent } from "@open-base/core/system/record/application/records/store-preserved-record-content"
 import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
 import { RecordPreservationSubmissionError } from "@open-base/core/system/record/application/records/errors"
+import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
+import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
-type OperationOptions = RecordPreservationSubmissionContext
+/** 所有元の取得資格・原文と、外部で解決した判断資格を明示的に受け取る。 */
+type OperationOptions = Context &
+  SystemAttachmentStorageContext &
+  SystemAttachmentScanContext &
+  Readonly<{
+    source: Readonly<{
+      ownerContext: string
+      recordKind: string
+      recordId: string
+      sourceNamespace: string
+      authorize: () => Promise<Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }> | Error>
+      capture: () => Promise<
+        | Readonly<{
+            source: PreservedRecordSourceValue
+            content: AttachmentBytes
+            actorAccountId: string
+            sourceAuthorizationRef: unknown
+            assertions: ReadonlyArray<D1PreparedStatement>
+          }>
+        | Error
+      >
+    }>
+    prepareTask: (
+      input: Readonly<{
+        procedureKey: ProcedureKey
+        proposal: RecordPreservationProposalValue
+        applicantAccountId: AccountId
+        at: Date
+      }>,
+    ) => Promise<
+      | Readonly<{
+          definition: Readonly<{ key: string; revision: number }>
+          resolved: Readonly<{
+            task: StartSystemProcedureTask
+            guards: ReadonlyArray<D1PreparedStatement>
+          }>
+        }>
+      | Error
+    >
+  }>
+
 type Reply = Readonly<{
   httpStatus: 200 | 201
   body: Readonly<{ number: number; case_id: string; record_id: string; status: string }>
@@ -283,8 +327,9 @@ export class SubmitRecordPreservationAdapter {
     }
 
     const stored = await new StorePreservedRecordContent(this.c, {
-      attachments: new OpenStoreEncryptedAttachment(this.c).forStorage(options),
+      attachments: new OpenStoreEncryptedAttachment(this.c),
     }).execute({
+      storage: options,
       source: captured.source.fields(),
       content: captured.content,
       ownerAccountId: authentication.accountId,

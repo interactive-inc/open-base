@@ -4,8 +4,6 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { RecordRecognition } from "@open-base/core/talent/recognition/application/record-recognition"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
@@ -45,22 +43,13 @@ export const POST = factory.createHandlers(
     const repository = new RecognitionRepository(context)
     const recordRecognition = new RecordRecognition(context, {
       recognitionRepository: repository,
-      isActive: async (id) => {
-        const openCompanyEmployeeDirectory = new OpenCompanyEmployeeDirectory(c)
-        const recipient = await openCompanyEmployeeDirectory.findById(
-          restoreWorkforceId("employee", id),
-        )
-        if (recipient instanceof Error) {
-          throw new HTTPException(503, { message: "employee_directory_unavailable" })
-        }
-        return recipient?.employment?.status === "ACTIVE"
-      },
     })
     const result = await recordRecognition.execute({
       ...command,
       key: key.data,
       sender: actor.employeeId,
       now: actor.now,
+      isRecipientActive: await c.var.employees.active([command.recipient_id]),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

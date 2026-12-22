@@ -121,7 +121,7 @@ export class AffiliationRepository {
     return status === "active" || status === "voided" ? status : null
   }
 
-  save(affiliation: AffiliationEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(affiliation: AffiliationEntity, key: string) {
     const command = {
       id: affiliation.id,
       expected_revision: affiliation.baseRevision,
@@ -139,19 +139,17 @@ export class AffiliationRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 
   /**
    * 所属を全ての版ごと消し、消したことを同じバッチで監査に残す。役割とメモが指す所属と、別の所属が異動先として指す所属は
-   * trigger が拒否し、連絡先からの参照は `references` で確かめる。
+   * trigger が拒否し、連絡先からの参照はユースケースが先に確かめる。
    */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+  delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      references,
     })
   }
 }

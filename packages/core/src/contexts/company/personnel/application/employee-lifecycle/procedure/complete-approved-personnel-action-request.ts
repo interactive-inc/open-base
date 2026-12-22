@@ -1,14 +1,7 @@
-import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import type { PersonnelActionProjection } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
-import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/values/direct-personnel-action-command.value"
-import type { PersonnelActionSummary } from "@open-base/core/company/personnel/lib/personnel-action-summary"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { PersonnelActionKind } from "@open-base/core/company/employment/lib/personnel-action-kind"
-import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import type { FindPersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/find-personnel-action-request.adapter"
+import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion.adapter"
+import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
+import type { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/revalidate-personnel-action-execution.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
 import type { ResolveActiveSystemAccountId } from "@open-base/core/company/profile/interface/operations/resolve-active-system-account-id"
@@ -22,99 +15,12 @@ import {
 import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
 
-type Input = Readonly<{
-  request: PersonnelActionRequestRecord
-  session: CompanyPersonnelSession
-  executedAt: Date
-}>
-
-type PersonnelActionRecord = {
-  id: string
-  employeeId: EmployeeId
-  kind: PersonnelActionKind
-  eventOn: string
-  recordedAt: number
-  recordedByAccountId: AccountId | null
-  requestedByEmployeeId: EmployeeId | null
-  sourceType: "application" | "direct" | "system"
-  sourceApplicationId: number | null
-  correctsActionId: string | null
-  operationId: string
-  payloadFingerprint: string
-  summary: PersonnelActionSummary
-}
-
-type PersonnelActionPersistenceProps = {
-  command: DirectPersonnelActionCommand
-  action: PersonnelActionRecord
-  projection: PersonnelActionProjection
-  scheduleBefore: LifecycleSchedule
-  businessDate: string
-  employeeCodes: ReadonlyMap<EmployeeId, string>
-  revisions: {
-    employeeRevision: number
-    organizationRevision: number
-  }
-  prospectiveEmployee?: {
-    code: string
-    name: string
-    email?: string | null
-    accountId?: string
-  }
-}
-
-type PreparedPersonnelActionCompletion = {
-  action: PersonnelActionRecord
-  persistence: PersonnelActionPersistenceProps
-}
-
-type Deps<Effect> = Readonly<{
-  requests: Readonly<{
-    findPersonnelActionRequest: (
-      session: CompanyPersonnelSession,
-      selector: Readonly<
-        | {
-            id: string
-          }
-        | {
-            applicationId: number
-          }
-      >,
-    ) => Promise<PersonnelActionRequestRecord | null | CompanyOperationError>
-  }>
-  execution: Readonly<{
-    prepare: (input: Input) => Promise<ReadonlyArray<Effect> | CompanyOperationError>
-  }>
-  completion: Readonly<{
-    prepare: (command: {
-      session: CompanyPersonnelSession
-      employeeId: EmployeeId | null
-      input: PersonnelActionInput
-      sourceApplicationId: number | null
-      idempotencyKey?: string
-      requestedByEmployeeId: EmployeeId
-      expectedCompanyRevision?: number
-      expectedEmployeeRevision: number
-      expectedOrganizationRevision: number | null
-      expectedPayloadFingerprint: string
-    }) => Promise<PreparedPersonnelActionCompletion | CompanyOperationError>
-  }>
+type Deps = Readonly<{
+  requests: FindPersonnelActionRequestAdapter
+  execution: RevalidatePersonnelActionExecutionAdapter
+  completion: PersonnelActionCompletionAdapter
   accounts: ResolveActiveSystemAccountId
-  persistence: Readonly<{
-    executeAuthorized: (
-      props: Readonly<{
-        authorization: ExecutionAuthorizationSnapshot
-        proposalDigest: ProposalDigest
-        executedAt: Date
-        executionGuards: ReadonlyArray<Effect>
-        persistence: PersonnelActionPersistenceProps
-        request: Readonly<{
-          id: string
-          applicationId: number
-        }>
-      }>,
-    ) => Promise<true | CompanyOperationError | Error>
-  }>
+  persistence: PersonnelActionPersistenceAdapter
 }>
 
 type Props = Readonly<{
@@ -124,12 +30,12 @@ type Props = Readonly<{
 }>
 
 /** 承認済みの人事変更申請を実行する。 */
-export class CompleteApprovedPersonnelActionRequest<Effect> {
+export class CompleteApprovedPersonnelActionRequest {
   private static readonly operationKey = "company.personnel-action.apply"
 
   constructor(
     private readonly c: Context,
-    private readonly deps: Deps<Effect>,
+    private readonly deps: Deps,
   ) {
     Object.freeze(this)
   }

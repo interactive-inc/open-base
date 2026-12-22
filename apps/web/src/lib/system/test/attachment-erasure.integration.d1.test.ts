@@ -1,3 +1,4 @@
+import { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
@@ -17,7 +18,6 @@ import { zAccountId } from "@open-base/core/system/identity/lib/authentication/a
 import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
 import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
 import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
 import { systemAttachmentSchema } from "@open-base/core/database/schema/system/attachment/system-attachment"
@@ -120,8 +120,8 @@ async function createFixture() {
   const store = async (fileName: string) => {
     const stored = await new StoreAttachment(context, {
       writer: new StoreEncryptedAttachmentAdapter(context),
-      storage: context,
     }).execute({
+      storage: context,
       ownerAccountId: subjectAccountId,
       fileName,
       contentType: "application/pdf",
@@ -258,10 +258,7 @@ async function createFixture() {
   const preserve = async (attachmentId: string) => {
     const current = await row(attachmentId)
     const created = await new CreateAttachmentPreservation(context, {
-      attachmentPreservationRepository: new AttachmentPreservationRepository(context),
-      authorization: {
-        assertions: [],
-      },
+      preservations: new OpenAuthorizedPreservations(context, { assertions: [] }),
     }).execute({
       id: crypto.randomUUID(),
       attachmentId,

@@ -41,6 +41,15 @@ export class CustomerEntity {
     this.reason = props.reason
     Object.freeze(this)
   }
+
+  /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
+  static isSame(recorded: CustomerChangeValue, change: CustomerChangeValue): boolean {
+    return (
+      JSON.stringify(new CustomerChangeValue(recorded)) ===
+      JSON.stringify(new CustomerChangeValue(change))
+    )
+  }
+
   static change(previous: CustomerChangeValue | null, input: CustomerChangeValue) {
     const command = new CustomerChangeValue(input)
 

@@ -30,7 +30,6 @@ export const POST = factory.createHandlers(
     const registerOrganization = new RegisterOrganization(context, {
       organizationsRepository,
       registrationsRepository,
-      newId: () => crypto.randomUUID(),
     })
     const result = await registerOrganization.execute({ ...registration, key: key.data })
     if (result instanceof OrganizationAmbiguousError) {

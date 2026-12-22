@@ -69,7 +69,7 @@ export class AffiliationRoleRepository {
     return result?.results[0]?.taken === 1
   }
 
-  save(role: AffiliationRoleEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(role: AffiliationRoleEntity, key: string) {
     const command = {
       id: role.id,
       expected_revision: role.baseRevision,
@@ -84,7 +84,6 @@ export class AffiliationRoleRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 

@@ -5,7 +5,10 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { CommerceReferences } from "@/api/http/commerce/commerce-references"
+import { IsOpportunityReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-opportunity-referenced-by-activities"
+import { IsOpportunityReferencedByQuotations } from "@open-base/core/commerce/quotation/interface/queries/is-opportunity-referenced-by-quotations"
+import { IsOpportunityReferencedByOrders } from "@open-base/core/commerce/order/interface/queries/is-opportunity-referenced-by-orders"
+import { IsOpportunityReferencedByTargetSnapshots } from "@open-base/core/commerce/target/interface/queries/is-opportunity-referenced-by-target-snapshots"
 import { DeleteOpportunity } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 
@@ -14,23 +17,29 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と商談台帳の変更権限を検査し、読んだ最新の版で商談を全ての版ごと消す。営業活動、見積、受注、営業目標の見込みの写しからの参照が残れば断り、版と参照を削除と同じバッチで照合する
+// @authorization permission - 在籍と商談台帳の変更権限を検査し、読んだ最新の版で商談を全ての版ごと消す。営業活動、見積、受注、営業目標の見込みの写しからの参照が残れば断る
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
     const actor = await c.var.requireEmployedActor("opportunity:write", "opportunity:read")
-    const references = new CommerceReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const opportunityRepository = new OpportunityRepository(context)
     const deleteOpportunity = new DeleteOpportunity(context, {
       opportunityRepository,
-      ...references.opportunityDeletion,
     })
+    const id = c.req.valid("param").opportunity
+    const references = await Promise.all([
+      new IsOpportunityReferencedByActivities(context).execute({ opportunityId: id }),
+      new IsOpportunityReferencedByQuotations(context).execute({ opportunityId: id }),
+      new IsOpportunityReferencedByOrders(context).execute({ opportunityId: id }),
+      new IsOpportunityReferencedByTargetSnapshots(context).execute({ opportunityId: id }),
+    ])
     const result = await deleteOpportunity.execute({
-      id: c.req.valid("param").opportunity,
+      id,
       ...c.req.valid("query"),
+      isReferenced: references.includes(true),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -7,22 +7,20 @@ import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interf
 import { ResolveWhistleblowingHandlerService } from "@open-base/core/compliance/whistleblowing/domain/services/resolve-whistleblowing-handler.service"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
-import {
-  WhistleblowingAccessEventRepository,
-  type WhistleblowingHandlerContext,
-} from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
-import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { whistleblowingContents } from "@/api/http/compliance/whistleblowing-contents"
 import { ApplicationError } from "@open-base/core/lib/errors"
 
 const resolveWhistleblowingHandlerService = new ResolveWhistleblowingHandlerService()
 
 /** 担当者の読み書きの種類。拒否もこの種類で通報の監査に残す。 */
-type WhistleblowingHandlerAction = Parameters<WhistleblowingHandlerContext["record"]>[0]
+type WhistleblowingHandlerAction = Parameters<
+  WhistleblowingAccessEventRepository["prepareAccess"]
+>[0]["action"]
 
 /**
- * 担当者の読み書きの文脈。通常の権限の外にある拒否で、ロール、技術的な権限、管理者、監査の閲覧、例外の権限を
- * 根拠にしない。人の本人のサインインのセッションで、今日在籍し、受諾して解除していない指定を持つ従業員だけを
+ * 担当者の読み書きの主体。`withRevisionAccess` に渡して使う。通常の権限の外にある拒否で、ロール、技術的な権限、
+ * 管理者、監査の閲覧、例外の権限を根拠にしない。人の本人のサインインのセッションで、今日在籍し、受諾して解除していない指定を持つ従業員だけを
  * 通す。通報を指す要求は、担当者がその通報から外されていないことも求める。資格、指定、除外が読み書きの時にも
  * 変わっていないことを同じバッチで確かめる。拒否は通報の監査に残す。評価できなければ拒否する。
  */
@@ -30,15 +28,11 @@ export async function requireWhistleblowingHandler(
   c: Context<HonoEnv>,
   action: WhistleblowingHandlerAction,
   reportId: string | null = null,
-): Promise<
-  WhistleblowingHandlerContext &
-    WhistleblowingContentContext & { today: string; decidedByHuman: true }
-> {
+) {
   c.header("Cache-Control", "no-store")
   const session = c.var.session
   const authentication = c.var.bearerReadAuthentication
   const now = c.var.now()
-  const db = c.env.DB
   const requestId = c.var.auditContext.requestId
   if (!session || !authentication || authentication.accountId !== session.accountId) {
     throw new HTTPException(403, { message: "human_session_required" })
@@ -121,8 +115,9 @@ export async function requireWhistleblowingHandler(
     throw new HTTPException(403, { message: "authorization_changed" })
   }
   return {
-    db,
-    ...whistleblowingContents(c),
+    contents: whistleblowingContents(c),
+    handler: { employeeId, kinds: [...grant.kinds], today },
+    decidedByHuman: true,
     guards: [
       ...assertions,
       companyGuard,
@@ -130,23 +125,12 @@ export async function requireWhistleblowingHandler(
       ...(reportId === null ? [] : [exclusions.requireNotExcluded(reportId, employeeId)]),
     ],
     accountId: session.accountId,
-    employeeId,
     requestId,
     now,
-    today,
-    decidedByHuman: true,
-    kinds: [...grant.kinds],
-    record: (recorded, id, records) =>
-      events.prepare({
-        actor: "handler",
-        accountId: session.accountId,
-        requestId,
-        occurredAt: now,
-        occurredOn: today,
-        action: recorded,
-        outcome: "succeeded",
-        reportId: id,
-        records,
-      }),
+    disclose: async () => {},
+    // 通報の読み書きはSystemの監査に残さない。通報の監査の行はRepositoryが作る。
+    audit: (): never => {
+      throw new Error("whistleblowing_audit_required")
+    },
   }
 }

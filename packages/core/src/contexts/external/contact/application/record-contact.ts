@@ -2,21 +2,18 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import { type ContactOwner } from "@open-base/core/external/contact/domain/values/contact-change.value"
+import type { IsKnownAffiliation } from "@open-base/core/external/affiliation/interface/queries/read-known-affiliation"
+import type { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
+import type { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
 
 type Deps = Readonly<{
   contactsRepository: ContactRepository
-}> &
-  ContactChecks<WriteEffect>
-
-/** 合成側が人物、所属、組織の公開操作から用意する。連絡先は持ち主のcontextを直接読まない。 */
-export type ContactChecks<Effect extends object> = Readonly<{
-  /** 持ち主が記録されているか。 */
-  isKnownOwner: (owner: ContactOwner) => Promise<boolean>
-  /** 持ち主が記録されていることを、保存と同じバッチで確かめる文。 */
-  requireKnownOwner: (owner: ContactOwner) => Effect
+  isKnownPerson: IsKnownPerson
+  isKnownAffiliation: IsKnownAffiliation
+  isKnownOrganization: IsKnownOrganization
+  readDepartmentPeriods: ReadDepartmentPeriods
 }>
 
 type Props = Readonly<{
@@ -57,7 +54,7 @@ type Props = Readonly<{
 
 /**
  * 連絡先の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。最初の版では持ち主が記録されて
- * いることを読んで確かめ、保存と同じバッチでも確かめる。持ち主は最初の版から変えないので、後の版では確かめ直さない。
+ * いることを確かめる。持ち主は最初の版から変えないので、後の版では確かめ直さない。
  */
 export class RecordContact {
   constructor(
@@ -84,16 +81,31 @@ export class RecordContact {
       return contact
     }
 
-    if (latest) {
-      return this.deps.contactsRepository.save(contact, props.key, [])
-    }
-
-    if (!(await this.deps.isKnownOwner(props.owner))) {
+    if (!latest && !(await this.isKnownOwner(props.owner))) {
       return new NotFoundError("contact_owner_not_found")
     }
 
-    return this.deps.contactsRepository.save(contact, props.key, [
-      this.deps.requireKnownOwner(props.owner),
-    ])
+    return this.deps.contactsRepository.save(contact, props.key)
+  }
+
+  private async isKnownOwner(owner: Props["owner"]) {
+    if (owner.type === "person") {
+      return this.deps.isKnownPerson.execute({ id: owner.person_id })
+    }
+
+    if (owner.type === "affiliation") {
+      return this.deps.isKnownAffiliation.execute({ id: owner.affiliation_id })
+    }
+
+    if (owner.type === "organization") {
+      return this.deps.isKnownOrganization.execute({ id: owner.organization_id })
+    }
+
+    const department = await this.deps.readDepartmentPeriods.execute({
+      organizationId: owner.organization_id,
+      id: owner.department_id,
+    })
+
+    return department !== null
   }
 }

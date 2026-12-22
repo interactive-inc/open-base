@@ -146,7 +146,7 @@ export class PlanReportRepository {
     return result?.results[0]?.found === 1
   }
 
-  save(report: PlanReportEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(report: PlanReportEntity, key: string) {
     const command = {
       id: report.id,
       expected_revision: report.baseRevision,
@@ -162,7 +162,7 @@ export class PlanReportRepository {
       status: report.status,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 
   /** 作業報告を全ての版ごと消す。読んだ後に版が足されていれば `reference_unavailable` を返す。 */

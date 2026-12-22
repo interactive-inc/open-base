@@ -141,11 +141,11 @@ export const POST = companyFactory.createHandlers(
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const organizationResourceAdoptionRepository = new OrganizationResourceAdoptionRepository(c)
     const applyOrganizationResourceAdoption = new ApplyOrganizationResourceAdoption(c, {
-      actor,
       organizationResourceAdoptionRepository,
-      now: context.var.companyClock?.() ?? new Date(),
     })
     const applied = await applyOrganizationResourceAdoption.execute({
+      actor,
+      now: context.var.companyClock?.() ?? new Date(),
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })

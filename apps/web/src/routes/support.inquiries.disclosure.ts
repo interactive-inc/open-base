@@ -4,7 +4,6 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { InquiryReferences } from "@/api/http/support/inquiry-references"
 import { InquiryDisclosureAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-disclosure.adapter"
 
 const querySchema = z.strictObject({
@@ -24,12 +23,11 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("inquiry:disclose", "inquiry:read")
-    const references = new InquiryReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const inquiryDisclosureAdapter = new InquiryDisclosureAdapter(context)
     const result = await inquiryDisclosureAdapter.export(
       c.req.valid("query"),
-      references.canReadEscalated,
+      actor.permissionKeys.has("inquiry:escalated:read"),
     )
     return c.json(result)
   },

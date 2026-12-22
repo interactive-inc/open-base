@@ -1,3 +1,4 @@
+import { OpenAuthorizedFinalization } from "@open-base/core/system/record/interface/operations/open-authorized-finalization"
 import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
@@ -5,7 +6,6 @@ import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/o
 import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
 import { z } from "zod"
 import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/lib/cases/execution-authorization-id"
-import type { RecordPreservationExecutionContext } from "@open-base/core/system/record/interface/ports/record-preservation-execution-context"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { RecordPreservationExecutionError } from "@open-base/core/system/record/application/records/errors"
 import { recordPreservationIntentSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
@@ -13,8 +13,34 @@ import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { FinalizePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/finalize-preserved-record-persistence.adapter"
 import { FinalizePreservedRecord } from "@open-base/core/system/record/application/records/finalize-preserved-record"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
-type OperationOptions = RecordPreservationExecutionContext
+/** 原記録の再検査と、承認時点・実行時点の判断資格を外部から受け取る。 */
+type OperationOptions = Context &
+  SystemAttachmentStorageContext &
+  Readonly<{
+    source: Readonly<{
+      ownerContext: string
+      recordKind: string
+      recordId: string
+      sourceNamespace: string
+      revalidate: (
+        source: PreservedRecordSourceValue,
+      ) => Promise<Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }> | Error>
+    }>
+    prepareExecution: (
+      input: Readonly<{
+        applicationId: number
+        caseId: string
+        seriesId: string
+        proposal: RecordPreservationProposalValue
+        executorAccountId: AccountId
+        executedAt: Date
+      }>,
+    ) => Promise<ReadonlyArray<D1PreparedStatement> | Error>
+  }>
+
 type Command = Readonly<{
   authentication: SystemReadAuthentication
   number: number
@@ -200,15 +226,14 @@ export class ExecuteRecordPreservationAdapter {
     }
 
     const completed = await new FinalizePreservedRecord(this.c, {
-      env: options.env,
-      persistence: new FinalizePreservedRecordPersistenceAdapter(this.c).withAuthorization({
+      persistence: new OpenAuthorizedFinalization(this.c, {
         assertions,
         authorization,
         executionGuards: [qualification[0], ...qualification.slice(1)],
       }),
 
       verifier: new VerifyPreservedRecordContentAdapter(this.c),
-    }).execute(finalization)
+    }).execute({ ...finalization, storage: { env: options.env } })
 
     if (completed instanceof Error) {
       return new RecordPreservationExecutionError("conflict")

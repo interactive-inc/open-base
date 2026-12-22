@@ -2,9 +2,13 @@ import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordClientProject } from "@open-base/core/work/project/application/record-client-project"
-import { readOrderAllocation } from "@/api/http/commerce/read-order-allocation"
-import { projectReferences } from "@/api/http/work/project-references"
-import { objectiveReference } from "@/api/http/goal/objective-reference"
+import { ReadAddedProjectReferences } from "@open-base/core/work/project/interface/queries/read-added-project-references"
+import { IsOfferingActive } from "@open-base/core/catalog/offering/interface/queries/is-offering-active"
+import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { resolveProjectReference } from "@/api/http/work/resolve-project-reference"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -49,7 +53,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 現在の在籍と操作権限を検査し、工数の変更は記録本人に限る。上位の目標の参照は目標の参照権限と閲覧の範囲を同じバッチで照合する
+// @authorization permission - 現在の在籍と操作権限を検査し、工数の変更は記録本人に限る。新しく指す取引先、商品、目標、受注は、それぞれの参照権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", ClientProjectChangeValue.schema),
@@ -63,32 +67,62 @@ export const POST = factory.createHandlers(
     const actor = await c.var.requireEmployedActor(permission)
     const context = withRevisionAccess(c, actor)
     const repository = new ClientProjectRepository(context)
-    const checks = {
-      usesExternalReferences:
-        c.env.PROJECT_CUSTOMER_CONNECTOR !== undefined ||
-        c.env.PROJECT_OFFERING_CONNECTOR !== undefined,
-      readAllocation: readOrderAllocation(context, actor.permissionKeys, c.env.ENABLED_OPT_IN_APPS),
-      requireReference: projectReferences(
-        context,
-        actor.permissionKeys,
-        c.env.ENABLED_OPT_IN_APPS,
-        actor.now,
-        {
-          env: c.env,
-          accountId: actor.accountId,
-          requestId: actor.requestId,
-          guards: actor.guards,
-        },
-      ),
-      requireObjective: objectiveReference(c, actor),
+    const readAddedReferences = new ReadAddedProjectReferences(context)
+    const added = await readAddedReferences.execute({ command, key: key.data })
+    if (added.customerId) {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "project_reference_forbidden",
+      })
     }
+    if (added.offeringId) {
+      requireReadableFeature(c, actor, { key: "offering", message: "project_reference_forbidden" })
+    }
+    if (added.objective) {
+      requireReadableFeature(c, actor, {
+        key: "objective",
+        message: "objective_reference_forbidden",
+      })
+    }
+    if (added.allocation) {
+      for (const feature of ["order", "opportunity", "quotation"] as const) {
+        requireReadableFeature(c, actor, { key: feature, message: "order_reference_forbidden" })
+      }
+    }
+    const local = { kind: "local" } as const
+    const customerSource = added.customerId
+      ? await resolveProjectReference(context, actor, {
+          connector: c.env.PROJECT_CUSTOMER_CONNECTOR,
+          directory: c.env.PROJECT_REFERENCE_DIRECTORY,
+          kind: "customer",
+          id: added.customerId,
+        })
+      : local
+    const offeringSource = added.offeringId
+      ? await resolveProjectReference(context, actor, {
+          connector: c.env.PROJECT_OFFERING_CONNECTOR,
+          directory: c.env.PROJECT_REFERENCE_DIRECTORY,
+          kind: "offering",
+          id: added.offeringId,
+        })
+      : local
     const recordClientProject = new RecordClientProject(context, {
       clientProjectRepository: repository,
-      checks,
+      isPartyActive: new IsPartyActive(context),
+      isOfferingActive: new IsOfferingActive(context),
+      isObjectiveVisible: new IsObjectiveVisible(context),
+      readOrderAgreement: new ReadOrderAgreement(context),
     })
     const result = await recordClientProject.execute({
       ...command,
       key: key.data,
+      at: actor.now,
+      customerSource,
+      offeringSource,
+      objectiveViewer: await c.var.employees.primaryAssignmentOn(
+        actor.employeeId,
+        c.var.businessDateOf(actor.now.toISOString()),
+      ),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

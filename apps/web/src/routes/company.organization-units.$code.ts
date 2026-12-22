@@ -125,11 +125,11 @@ export const PUT = companyFactory.createHandlers(
     const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
     const validator = new ValidateOrganizationChange(company)
     const updateOrganizationUnit = new UpdateOrganizationUnit(company, {
-      actor,
       organizationWorkforceChangeRepository,
       validator,
     })
     const result = await updateOrganizationUnit.execute({
+      actor,
       operationId,
       code: context.req.valid("param").code,
       expectedOrganizationRevision: body.expected_organization_revision,
@@ -199,11 +199,11 @@ export const DELETE = companyFactory.createHandlers(
     const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
     const validator = new ValidateOrganizationChange(company)
     const deleteOrganizationUnit = new DeleteOrganizationUnit(company, {
-      actor,
       organizationWorkforceChangeRepository,
       validator,
     })
     const result = await deleteOrganizationUnit.execute({
+      actor,
       operationId,
       expectedOrganizationRevision: body.expected_organization_revision,
       expectedAsOf: body.expected_as_of,

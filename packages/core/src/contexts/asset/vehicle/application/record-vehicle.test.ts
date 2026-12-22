@@ -1,10 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { VehicleChangeValue } from "@open-base/core/asset/vehicle/domain/values/vehicle-change.value"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
 import { expect, test } from "vitest"
 import { RecordVehicle } from "@open-base/core/asset/vehicle/application/record-vehicle"
@@ -15,27 +11,24 @@ import {
   vehicleOf,
 } from "@open-base/core/asset/vehicle/test/vehicle.test-support"
 
-const guardOf = (name: string) => fakeWriteEffect({ name })
-
 function fake(
   state: { vehicle?: Readonly<VehicleChangeValue>; replay?: Readonly<VehicleChangeValue> } = {},
 ) {
-  const saved: Array<readonly object[]> = []
+  const saved: VehicleEntity[] = []
   const vehicles = {
     load: async () => ({
       replay: state.replay ? { snapshot: state.replay, revision: 1 } : null,
       state: state.vehicle ? { vehicle: state.vehicle, revision: 1 } : null,
     }),
-    requireRevision: (id: string, revision: number) => guardOf(`vehicle:${id}:${revision}`),
-    save: async (entity: VehicleEntity, _key: string, references: readonly object[]) => {
-      saved.push(references)
+    save: async (entity: VehicleEntity) => {
+      saved.push(entity)
       return { id: entity.id, revision: entity.expectedRevision + 1 }
     },
   }
   return { context: { vehicleRepository: repositoryFake(VehicleRepository, vehicles) }, saved }
 }
 
-test("登録は版を足し、変更は読んだ版を同じバッチで確かめる", async () => {
+test("登録は版を足し、変更は読んだ版の次の版を足す", async () => {
   const first = fake()
   expect(
     await new RecordVehicle(unitContext, first.context).execute({
@@ -47,7 +40,7 @@ test("登録は版を足し、変更は読んだ版を同じバッチで確か�
     id: vehicleId,
     revision: 1,
   })
-  expect(first.saved[0]).toEqual([])
+  expect(first.saved.map((entity) => entity.expectedRevision)).toEqual([0])
   const next = fake({ vehicle: vehicleOf() })
   expect(
     await new RecordVehicle(unitContext, next.context).execute({
@@ -60,7 +53,7 @@ test("登録は版を足し、変更は読んだ版を同じバッチで確か�
       context: { today },
     }),
   ).toEqual({ id: vehicleId, revision: 2 })
-  expect(next.saved[0]).toEqual([guardOf(`vehicle:${vehicleId}:1`)])
+  expect(next.saved.map((entity) => entity.expectedRevision)).toEqual([1])
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。古い版は競合にする", async () => {

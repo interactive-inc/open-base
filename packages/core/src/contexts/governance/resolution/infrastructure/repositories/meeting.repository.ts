@@ -107,7 +107,7 @@ export class MeetingRepository {
     }
   }
 
-  save(meeting: MeetingEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(meeting: MeetingEntity, key: string) {
     const command = {
       frozen: meeting.frozen,
       id: meeting.id,
@@ -129,7 +129,6 @@ export class MeetingRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 }

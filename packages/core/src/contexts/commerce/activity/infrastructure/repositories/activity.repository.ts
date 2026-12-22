@@ -33,24 +33,21 @@ export class ActivityRepository {
       query,
     )
   }
-  load(id: string, revision: number) {
-    return this.c.var.revisions.snapshot(activityCatalogRevisions, { id, revision }, (value) => {
-      const row = revisionSchema.parse(value)
-
-      return ActivityEntity.restore({
-        id: row.id,
-        expectedRevision: row.expected_revision,
-        opportunityId: row.opportunity_id,
-        name: row.name,
-        channel: row.channel,
-        occurredAt: row.occurred_at,
-        notes: row.notes,
-        status: row.status,
-        reason: row.reason,
-      })
+  /** 同じ冪等キーで記録した版と、最新の版を読む。 */
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(activityCatalogRevisions, {
+      id,
+      key,
+      compare: "latest",
     })
+
+    return {
+      replay: loaded.replay ? this.restore(loaded.replay.snapshot_json) : null,
+      latest: loaded.current ? this.restore(loaded.current.snapshot_json) : null,
+    }
   }
-  save(entity: ActivityEntity, key: string, references: readonly D1PreparedStatement[]) {
+
+  save(entity: ActivityEntity, key: string) {
     const command: Revision = {
       id: entity.id,
       expected_revision: entity.expectedRevision,
@@ -66,12 +63,27 @@ export class ActivityRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 
   /** 営業活動を全ての版ごと消す。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
+  }
+
+  private restore(json: string) {
+    const row = revisionSchema.parse(JSON.parse(json))
+
+    return ActivityEntity.restore({
+      id: row.id,
+      expectedRevision: row.expected_revision,
+      opportunityId: row.opportunity_id,
+      name: row.name,
+      channel: row.channel,
+      occurredAt: row.occurred_at,
+      notes: row.notes,
+      status: row.status,
+      reason: row.reason,
+    })
   }
 }

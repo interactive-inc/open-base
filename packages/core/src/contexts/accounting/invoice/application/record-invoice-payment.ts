@@ -3,20 +3,14 @@ import type { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoic
 import type { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
 import { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 
 type Deps = Readonly<{
   invoicePaymentRepository: InvoicePaymentRepository
   invoiceReceivableAdapter: InvoiceReceivableAdapter
-
-  /** 取引先の版と名称を、版の追記と同じバッチで確かめる文。 */
-  references: (payment: InvoicePaymentEntity) => Promise<readonly WriteEffect[]>
-  /** 記録の版と同じバッチに並べる、他のcontextへの引き渡し（仕訳の下書きなど）の文。 */
-  effects: (
-    payment: InvoicePaymentEntity,
-    key: string,
-  ) => Promise<readonly WriteEffect[] | ApplicationError>
+  isCustomerVersionCurrent: IsCustomerVersionCurrent
 }>
 
 type Props = Readonly<{
@@ -32,6 +26,11 @@ type Props = Readonly<{
   change: { type: "recorded" } | { type: "reallocated" } | { type: "voided" }
   reason: string
   key: string
+  /** 記録の版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
+  journal: {
+    entryId: string
+    accounts: { receivable: string; revenue: string; tax: string; cash: string }
+  } | null
 }>
 
 /**
@@ -47,12 +46,13 @@ export class RecordInvoicePayment {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "journal"])
     const loaded = await this.deps.invoicePaymentRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(InvoicePaymentEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(InvoicePaymentEntity.commandOf(replay.snapshot), command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -66,23 +66,29 @@ export class RecordInvoicePayment {
       props.id,
     )
 
-    const payment = InvoicePaymentEntity.change(latest, omitKeys(props, ["key"]), targets)
+    const payment = InvoicePaymentEntity.change(latest, command, targets)
 
     if (payment instanceof ApplicationError) {
       return payment
     }
 
-    const effects = await this.deps.effects(payment, props.key)
+    if (payment.checksCounterparty) {
+      const isPayerCurrent = await this.deps.isCustomerVersionCurrent.execute({
+        id: payment.counterparty.id,
+        revision: payment.counterparty.revision,
+        name: payment.counterparty.name,
+      })
 
-    if (effects instanceof ApplicationError) {
-      return effects
+      if (!isPayerCurrent) {
+        return new ConflictError("invoice_payment_counterparty_outdated")
+      }
     }
 
-    return this.deps.invoicePaymentRepository.save(
-      payment,
-      props.key,
-      await this.deps.references(payment),
-      effects,
-    )
+    const entry =
+      payment.change.type === "recorded" && props.journal
+        ? new InvoiceJournal().payment(payment, props.journal.accounts, props.journal.entryId)
+        : null
+
+    return this.deps.invoicePaymentRepository.save(payment, props.key, entry)
   }
 }

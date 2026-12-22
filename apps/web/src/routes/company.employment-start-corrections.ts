@@ -202,11 +202,11 @@ export const POST = companyFactory.createHandlers(
       writeGuard: context.var.companyResourceWriteGuard,
     })
     const applyOrganizationChange = new ApplyOrganizationChange(c, {
-      actor,
       organizationChangeRepository,
       companyRevisionRepository,
     })
     const result = await applyOrganizationChange.execute({
+      actor,
       commandId: headers["idempotency-key"],
       expectedRevision,
       reason: body.reason,

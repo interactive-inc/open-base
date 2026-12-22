@@ -1,3 +1,4 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
@@ -17,11 +18,12 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const query = c.req.valid("query")
-    const handler = await requireWhistleblowingHandler(c, "audit_read", query.report ?? null)
-    const whistleblowingAccessEventRepository = new WhistleblowingAccessEventRepository(c)
+    const actor = await requireWhistleblowingHandler(c, "audit_read", query.report ?? null)
+    const context = withRevisionAccess(c, actor)
+    const whistleblowingAccessEventRepository = new WhistleblowingAccessEventRepository(context)
     const data = await whistleblowingAccessEventRepository.list(
       { reportId: query.report, offset: query.offset, limit: query.limit },
-      handler,
+      actor.handler,
     )
     return c.json({
       data,

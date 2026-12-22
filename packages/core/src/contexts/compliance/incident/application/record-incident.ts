@@ -12,8 +12,6 @@ import { IncidentEntity } from "@open-base/core/compliance/incident/domain/entit
 
 type Deps = Readonly<{
   directoryAdapter: IncidentDirectoryAdapter
-  now: Date
-  today: string
   incidentsRepository: IncidentRepository
 }>
 
@@ -37,6 +35,8 @@ type Props = Readonly<{
   status: "closed" | "open"
   reason: string
   key: string
+  now: Date
+  today: string
 }>
 
 /**
@@ -52,18 +52,19 @@ export class RecordIncident {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "now", "today"])
     const loaded = await this.deps.incidentsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const previous = state?.incident ?? null
-    const incident = IncidentEntity.change(previous, omitKeys(props, ["key"]), this.deps.now)
+    const incident = IncidentEntity.change(previous, command, props.now)
 
     if (incident instanceof ApplicationError) {
       return incident
@@ -84,7 +85,7 @@ export class RecordIncident {
     const assignee = props.assignee_employee_id
 
     if (assignee !== null && assignee !== previous?.assignee_employee_id) {
-      const account = await this.deps.directoryAdapter.recipientOf(assignee, this.deps.today)
+      const account = await this.deps.directoryAdapter.recipientOf(assignee, props.today)
 
       if (account instanceof Error) {
         return new UnavailableError("employee_directory_unavailable", undefined, { cause: account })

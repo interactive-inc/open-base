@@ -4,7 +4,6 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { drivingLogRevisions as records } from "@open-base/core/database/schema/safety/driving/driving"
 import type { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_log" }
@@ -68,16 +67,7 @@ export class DrivingLogRepository {
     return row ? { log: parse(row), revision: row.revision } : null
   }
 
-  /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
-  requireRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(${records.revision}) FROM ${records}
-        WHERE ${records.recordId} = ${id}) = ${revision}`,
-    )
-  }
-
-  save(record: DrivingLogEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(record: DrivingLogEntity, key: string) {
     const command = {
       id: record.id,
       expected_revision: record.baseRevision,
@@ -92,6 +82,6 @@ export class DrivingLogRepository {
       reason: record.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

@@ -61,11 +61,14 @@ export const POST = factory.createHandlers(
       movementsRepository,
       classesRepository,
       shareholdersRepository,
-      today: today,
+    })
+    const result = await recordShareholderMovement.execute({
+      ...command,
+      key: key.data,
+      today,
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
       certificatesIssued: parseShareholderCertificatesIssued(c.env.SHAREHOLDER_CERTIFICATES_ISSUED),
     })
-    const result = await recordShareholderMovement.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

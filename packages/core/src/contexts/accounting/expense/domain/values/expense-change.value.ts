@@ -86,7 +86,7 @@ export class ExpenseChangeValue {
 
   /**
    * 領収書の税率ごとの記載の一行。金額は税込で、`stated_tax_minor` は領収書に書かれた消費税額（書かれて
-   * いなければnull）。区分と経過措置の値は消費税の公開操作が検証する。業務context同士は依存しないため、
+   * いなければnull）。区分と経過措置の値は消費税の公開操作が検証し、
    * ここでは形だけを確かめる。税率は経費の支払った日で選ぶ。
    */
   static readonly lineSchema = z

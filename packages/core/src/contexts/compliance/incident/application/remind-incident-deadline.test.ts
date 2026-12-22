@@ -1,8 +1,5 @@
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import {
-  type IncidentReminder,
-  IncidentNotificationAdapter,
-} from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
+import { type IncidentReminder } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
 import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
@@ -15,13 +12,13 @@ import {
   storedReportOf,
 } from "@open-base/core/compliance/incident/test/application.test-support"
 import {
-  dateOf,
   employeeId,
   incidentOf,
   reportOf,
   failureOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
+const execution = { today: "2026-01-01", timeZone: "Asia/Tokyo", gdprApplies: false }
 const accountId = "abababab-abab-4bab-8bab-abababababab"
 
 function fake(
@@ -29,25 +26,13 @@ function fake(
   options: {
     reports?: ReturnType<typeof reportOf>[]
     account?: string | null
-    gdpr?: boolean
   } = {},
 ) {
   const reminded: IncidentReminder[] = []
-  let pending: IncidentReminder | undefined
   const context = {
-    now: new Date("2027-04-10"),
-    notificationAdapter: repositoryFake(IncidentNotificationAdapter, {
-      publication: (input) => {
-        pending = input
-        return []
-      },
-    }),
     incidentsRepository: repositoryFake(IncidentRepository, {
-      remind: async () => {
-        if (!pending) {
-          throw new Error("missing notification")
-        }
-        reminded.push(pending)
+      remind: async (reminder) => {
+        reminded.push(reminder)
         return null
       },
       readState: async () => (incident ? stateOf(incident) : null),
@@ -57,9 +42,6 @@ function fake(
     }),
   }
   const dependencies = {
-    gdprApplies: options.gdpr ?? false,
-    dateOf,
-    today: "2026-01-01",
     directoryAdapter: repositoryFake(IncidentDirectoryAdapter, {
       recipientOf: async () => (options.account === undefined ? accountId : options.account),
     }),
@@ -73,6 +55,7 @@ test("未了の期限を担当者に知らせ、事故、期限、最後の日�
   const { context, dependencies, reminded } = fake(assigned)
   expect(
     await new RemindIncidentDeadline(unitContext, { ...context, ...dependencies }).execute({
+      ...execution,
       incidentId: assigned.id,
       deadline: "final",
     }),
@@ -103,6 +86,7 @@ test("満たした期限、当てない期限、担当者のいない事故、�
         ...met.context,
         ...met.dependencies,
       }).execute({
+        ...execution,
         incidentId: assigned.id,
         deadline: "preliminary",
       }),
@@ -115,6 +99,7 @@ test("満たした期限、当てない期限、担当者のいない事故、�
         ...gdpr.context,
         ...gdpr.dependencies,
       }).execute({
+        ...execution,
         incidentId: assigned.id,
         deadline: "gdpr",
       }),
@@ -128,6 +113,7 @@ test("満たした期限、当てない期限、担当者のいない事故、�
         ...none.context,
         ...none.dependencies,
       }).execute({
+        ...execution,
         incidentId: unassigned.id,
         deadline: "final",
       }),
@@ -140,6 +126,7 @@ test("満たした期限、当てない期限、担当者のいない事故、�
         ...gone.context,
         ...gone.dependencies,
       }).execute({
+        ...execution,
         incidentId: assigned.id,
         deadline: "final",
       }),
@@ -152,7 +139,7 @@ test("満たした期限、当てない期限、担当者のいない事故、�
       await new RemindIncidentDeadline(unitContext, {
         ...closed.context,
         ...closed.dependencies,
-      }).execute({ incidentId: assigned.id, deadline: "final" }),
+      }).execute({ ...execution, incidentId: assigned.id, deadline: "final" }),
     ),
   ).toEqual([ConflictError, "incident_closed"])
 })
@@ -168,23 +155,38 @@ test("通知保存時に事故の版が変わったら、送信済みとして�
       fixture.context.incidentsRepository,
     ),
   })
-  expect(failureOf(await reminder.execute({ incidentId: assigned.id, deadline: "final" }))).toEqual(
-    [ConflictError, "catalog_write_conflict"],
-  )
+  expect(
+    failureOf(await reminder.execute({ ...execution, incidentId: assigned.id, deadline: "final" })),
+  ).toEqual([ConflictError, "catalog_write_conflict"])
   expect(fixture.reminded).toEqual([])
 })
 
-test("通知を作れなければ担当者への通知や監査を保存しない", async () => {
+test("通知を作れなければ、その理由を返す", async () => {
   const fixture = fake(assigned)
-  const notificationAdapter = repositoryFake(IncidentNotificationAdapter, {
-    publication: () => new Error("notification unavailable"),
-  })
   const reminder = new RemindIncidentDeadline(unitContext, {
     ...fixture.context,
     ...fixture.dependencies,
-    notificationAdapter,
+    incidentsRepository: repositoryFake(
+      IncidentRepository,
+      { remind: async () => new UnavailableError("incident_notification_unavailable") },
+      fixture.context.incidentsRepository,
+    ),
   })
-  const result = await reminder.execute({ incidentId: assigned.id, deadline: "final" })
+  const result = await reminder.execute({
+    ...execution,
+    incidentId: assigned.id,
+    deadline: "final",
+  })
   expect(failureOf(result)).toEqual([UnavailableError, "incident_notification_unavailable"])
+  expect(fixture.reminded).toEqual([])
+})
+
+test("会社の時間帯が無ければ期限を求めない", async () => {
+  const fixture = fake(assigned)
+  const result = await new RemindIncidentDeadline(unitContext, {
+    ...fixture.context,
+    ...fixture.dependencies,
+  }).execute({ ...execution, timeZone: undefined, incidentId: assigned.id, deadline: "final" })
+  expect(failureOf(result)).toEqual([UnavailableError, "company_time_zone_unavailable"])
   expect(fixture.reminded).toEqual([])
 })

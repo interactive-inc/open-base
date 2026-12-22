@@ -1,5 +1,4 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/survey/surveys"
 import { surveyResponseCatalogRevisions } from "@open-base/core/database/schema/talent/survey/responses"
@@ -34,23 +33,10 @@ export class ResponseRepository {
       (value) => responseSnapshotSchema.parse(value),
     )
   }
-  save(entity: ResponseEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(entity: ResponseEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
-
-    const form = surveyCatalogRevisions
-
-    const guard = toD1Statement(
-      this.c.env.DB,
-      sql`SELECT CASE WHEN EXISTS(
-      SELECT 1 FROM ${form} form WHERE form.record_id=${entity.surveyId} AND form.revision=${entity.surveyRevision}
-      AND form.revision=(SELECT max(revision) FROM ${form} x WHERE x.record_id=form.record_id)
-      AND json_extract(form.snapshot_json,'$.status')='open' AND json_extract(form.snapshot_json,'$.command.deadline')>${this.c.var.revisions.access.now.toISOString()}
-      AND json_array_length(form.snapshot_json,'$.command.questions')=${entity.answers.length}
-      AND EXISTS(SELECT 1 FROM json_each(form.snapshot_json,'$.command.participants') p WHERE p.value=${this.c.var.revisions.employeeId})
-    ) THEN 1 ELSE json_extract('', '$') END AS ok`,
-    )
 
     const command = {
       id: entity.id,
@@ -69,11 +55,7 @@ export class ResponseRepository {
       status: entity.status,
     }
 
-    return this.c.var.revisions.save(storage, {
-      command,
-      key,
-      references: entity.action === "withdraw" ? references : [...references, guard],
-    })
+    return this.c.var.revisions.save(storage, { command, key })
   }
   /** 回答した本人の回答を全ての版ごと消す。他の人の回答は無いものとして扱う。 */
   delete(command: RevisionToDelete) {

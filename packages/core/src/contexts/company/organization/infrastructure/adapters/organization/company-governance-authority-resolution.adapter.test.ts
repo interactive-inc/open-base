@@ -1,4 +1,5 @@
-import { unitContext } from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
@@ -53,9 +54,9 @@ function fixture() {
     ]).flat(),
   ]
   return {
-    repository: {
+    repository: repositoryFake(ReadCompanyResources, {
       findMany: async () => ({ ok: true as const, organizationRevision: 7, resources }),
-    },
+    }),
     input: {
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       asOf,

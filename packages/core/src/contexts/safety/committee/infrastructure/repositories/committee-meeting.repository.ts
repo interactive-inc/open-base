@@ -7,7 +7,6 @@ import {
   type CommitteeMeeting,
 } from "@open-base/core/safety/committee/domain/values/committee-change.value"
 import type { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: meetings, target: "committee_meeting" }
@@ -71,15 +70,7 @@ export class CommitteeMeetingRepository {
     return row ? { meeting: parse(row), revision: row.revision } : null
   }
 
-  requireRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(${meetings.revision}) FROM ${meetings}
-        WHERE ${meetings.recordId} = ${id}) = ${revision}`,
-    )
-  }
-
-  save(meeting: CommitteeMeetingEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(meeting: CommitteeMeetingEntity, key: string) {
     const command = {
       id: meeting.id,
       expected_revision: meeting.baseRevision,
@@ -95,6 +86,6 @@ export class CommitteeMeetingRepository {
       reason: meeting.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

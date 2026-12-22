@@ -7,7 +7,6 @@ import {
   type AccidentReport,
 } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 import type { AccidentReportEntity } from "@open-base/core/safety/accident/domain/entities/accident-report.entity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: reports, target: "accident_report" }
@@ -71,15 +70,7 @@ export class AccidentReportRepository {
     return row ? { report: parse(row), revision: row.revision } : null
   }
 
-  requireRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT max(${reports.revision}) FROM ${reports}
-        WHERE ${reports.recordId} = ${id}) = ${revision}`,
-    )
-  }
-
-  save(report: AccidentReportEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(report: AccidentReportEntity, key: string) {
     const command = {
       id: report.id,
       expected_revision: report.baseRevision,
@@ -94,6 +85,6 @@ export class AccidentReportRepository {
       reason: report.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

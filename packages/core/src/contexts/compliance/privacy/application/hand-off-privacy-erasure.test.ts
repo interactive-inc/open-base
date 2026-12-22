@@ -1,11 +1,12 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { type PrivacyErasureOutcome } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
-import { unitContext } from "@open-base/core/lib/database/context.test-support"
+import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/interface/ports/privacy-record-owners"
+import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
 import { HandOffPrivacyErasure } from "@open-base/core/compliance/privacy/application/hand-off-privacy-erasure"
 import {
   actionStoreOf,
-  guardOf,
   stateOf,
 } from "@open-base/core/compliance/privacy/test/application.test-support"
 import {
@@ -22,20 +23,39 @@ const erasureRequest = requestOf({
   status: "in_progress",
 })
 
+const linkedShareholderId = nextId()
+
 function handOffOf(outcome: PrivacyErasureOutcome) {
   const calls: string[] = []
   return {
     calls,
-    handOff: async (target: { type: string }, actionId: string, requester: { type: string }) => {
-      calls.push(`${target.type}:${actionId}:${requester.type}`)
-      return outcome
+    owners: {
+      recordOwners: {
+        exportInquiries: async () => {
+          throw new Error("unexpected export")
+        },
+        eraseInquiry: async (props) => {
+          calls.push(`inquiry:${props.actionId}`)
+          return outcome
+        },
+        requestEmployeeErasure: async (props) => {
+          calls.push(`employee:${props.actionId}:${props.employeeId}`)
+          return outcome
+        },
+      } satisfies PrivacyRecordOwners,
+      readShareholdersLinkedTo: repositoryFake(ReadShareholdersLinkedTo, {
+        execute: async (props) => {
+          calls.push(`shareholder:${props.subject.type}`)
+          return [{ shareholder_id: linkedShareholderId, link_revision: 1 }]
+        },
+      }),
     },
   }
 }
 
 test("従業員の消去は個人データの消去の申請に渡し、申請の番号を記録する", async () => {
   const { store, saved } = actionStoreOf(stateOf(erasureRequest))
-  const { calls, handOff } = handOffOf({
+  const { calls, owners } = handOffOf({
     type: "handed_off",
     application_number: 3,
     preserved_count: 1,
@@ -43,7 +63,7 @@ test("従業員の消去は個人データの消去の申請に渡し、申請�
   const id = nextId()
   const result = await new HandOffPrivacyErasure(unitContext, {
     ...store,
-    handOff,
+    ...owners,
   }).execute({
     id,
     request_id: erasureRequest.id,
@@ -52,16 +72,16 @@ test("従業員の消去は個人データの消去の申請に渡し、申請�
     key: "key",
   })
   expect(result).toMatchObject({ id, outcome: { type: "handed_off", application_number: 3 } })
-  expect(calls).toEqual([`employee:${id}:employee`])
-  expect(saved[0]?.references).toEqual([guardOf("revision:1")])
+  expect(calls).toEqual([`employee:${id}:${employeeId}`])
+  expect(saved[0]).toMatchObject({ requestId: erasureRequest.id, requestRevision: 1 })
 })
 
 test("保全で消せないと分かっているときは引き渡さず、理由だけを残す", async () => {
   const { store, saved } = actionStoreOf(stateOf(erasureRequest))
-  const { calls, handOff } = handOffOf({ type: "erased", revision: 1 })
+  const { calls, owners } = handOffOf({ type: "erased", revision: 1 })
   const result = await new HandOffPrivacyErasure(unitContext, {
     ...store,
-    handOff,
+    ...owners,
   }).execute({
     id: nextId(),
     request_id: erasureRequest.id,
@@ -75,11 +95,11 @@ test("保全で消せないと分かっているときは引き渡さず、理�
 })
 
 test("引き渡し先の無い記録、別の従業員、本人確認の無い請求には引き渡さない", async () => {
-  const { handOff, calls } = handOffOf({ type: "erased", revision: 1 })
+  const { owners, calls } = handOffOf({ type: "erased", revision: 1 })
   const other = actionStoreOf(stateOf(erasureRequest))
   expect(
     failureOf(
-      await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
+      await new HandOffPrivacyErasure(unitContext, { ...other.store, ...owners }).execute({
         id: nextId(),
         request_id: erasureRequest.id,
         target: { type: "other", owner: "paper archive", description: "Signed forms" },
@@ -90,7 +110,7 @@ test("引き渡し先の無い記録、別の従業員、本人確認の無い�
   ).toEqual([ConflictError, "privacy_erasure_owner_unknown"])
   expect(
     failureOf(
-      await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
+      await new HandOffPrivacyErasure(unitContext, { ...other.store, ...owners }).execute({
         id: nextId(),
         request_id: erasureRequest.id,
         target: { type: "employee", employee_id: nextId(), template_code: "erasure" },
@@ -102,7 +122,7 @@ test("引き渡し先の無い記録、別の従業員、本人確認の無い�
   // 株主名簿の記載は社外の人物の請求に限り、従業員の請求からは引き渡さない。
   expect(
     failureOf(
-      await new HandOffPrivacyErasure(unitContext, { ...other.store, handOff }).execute({
+      await new HandOffPrivacyErasure(unitContext, { ...other.store, ...owners }).execute({
         id: nextId(),
         request_id: erasureRequest.id,
         target: { type: "shareholder", shareholder_id: nextId() },
@@ -116,7 +136,7 @@ test("引き渡し先の無い記録、別の従業員、本人確認の無い�
   )
   expect(
     failureOf(
-      await new HandOffPrivacyErasure(unitContext, { ...unverified.store, handOff }).execute({
+      await new HandOffPrivacyErasure(unitContext, { ...unverified.store, ...owners }).execute({
         id: nextId(),
         request_id: erasureRequest.id,
         target: { type: "inquiry", inquiry_id: nextId(), basis: "retention_expired" },
@@ -128,30 +148,38 @@ test("引き渡し先の無い記録、別の従業員、本人確認の無い�
   expect(calls).toEqual([])
 })
 
-test("株主名簿の記載は請求者の人物とともに渡し、名簿に残す義務の理由を記録する", async () => {
+test("株主名簿の記載は請求者の人物に結び付いていることを確かめ、名簿に残す義務の理由を記録する", async () => {
   const ofPerson = requestOf({
     kind: "erasure",
     requester: { type: "person", person_id: personId },
     status: "in_progress",
   })
   const { store, saved } = actionStoreOf(stateOf(ofPerson))
-  const { calls, handOff } = handOffOf({
-    type: "blocked",
-    reason_kind: "statutory_retention",
-    detail: "Kept in the shareholder register",
-  })
+  const { calls, owners } = handOffOf({ type: "erased", revision: 1 })
   const id = nextId()
   const result = await new HandOffPrivacyErasure(unitContext, {
     ...store,
-    handOff,
+    ...owners,
   }).execute({
     id,
     request_id: ofPerson.id,
-    target: { type: "shareholder", shareholder_id: nextId() },
+    target: { type: "shareholder", shareholder_id: linkedShareholderId },
     blocked: null,
     key: "key",
   })
   expect(result).toMatchObject({ outcome: { type: "blocked", reason_kind: "statutory_retention" } })
-  expect(calls).toEqual([`shareholder:${id}:person`])
+  expect(calls).toEqual(["shareholder:person"])
+  expect(saved).toHaveLength(1)
+  expect(
+    failureOf(
+      await new HandOffPrivacyErasure(unitContext, { ...store, ...owners }).execute({
+        id: nextId(),
+        request_id: ofPerson.id,
+        target: { type: "shareholder", shareholder_id: nextId() },
+        blocked: null,
+        key: "key",
+      }),
+    ),
+  ).toEqual([NotFoundError, "shareholder_link_not_found"])
   expect(saved).toHaveLength(1)
 })

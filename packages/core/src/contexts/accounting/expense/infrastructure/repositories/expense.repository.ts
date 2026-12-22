@@ -1,4 +1,5 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ExpenseEvidenceAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-evidence.adapter"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
@@ -10,6 +11,8 @@ import {
   type ExpenseSnapshot,
   ExpenseEntity,
 } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
+import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
+import type { ExpenseJournal } from "@open-base/core/accounting/expense/domain/services/expense-journal.service"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -190,10 +193,10 @@ export class ExpenseRepository {
   }
 
   /**
-   * 版の追記と監査を、他のcontextの文と同じバッチに並べられる文にする。triggerが同じ内容の証憑の
+   * 版の追記と監査の文。triggerが同じ内容の証憑の
    * 二重の申請、承認した内容の変更、証憑の取り外し、本人の払い戻しの記録をデータベースでも拒否する。
    */
-  statements(entity: ExpenseEntity, key: string, references: readonly D1PreparedStatement[]) {
+  private statements(entity: ExpenseEntity, key: string, evidence: readonly D1PreparedStatement[]) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
 
@@ -227,27 +230,42 @@ export class ExpenseRepository {
 
     return [
       ...this.c.var.revisions.access.guards,
-      ...references,
+      ...evidence,
       insert,
       ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
     ]
   }
 
   /**
-   * 版を一つ足す。`effects` は同じバッチで後に並べる他のcontextの文（仕訳の下書きなど）。
+   * 版を一つ足し、証憑の添付を同時に紐付ける。`journal` は同じバッチで作る仕訳の下書き。
+   * 下書きを作らない版では null。
    * 同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
    */
   async save(
     entity: ExpenseEntity,
     key: string,
-    references: readonly D1PreparedStatement[],
-    effects: readonly D1PreparedStatement[] = [],
+    journal: ReturnType<ExpenseJournal["expense" | "reimbursement"]> | null,
   ) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
 
+    const evidence = await new ExpenseEvidenceAdapter(this.c).prepare(entity, journal !== null)
+
+    if (evidence instanceof ApplicationError) {
+      return evidence
+    }
+
+    const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
+
+    if (prepared instanceof ApplicationError) {
+      return prepared
+    }
+
     try {
-      await this.c.env.DB.batch([...this.statements(entity, key, references), ...effects])
+      await this.c.env.DB.batch([
+        ...this.statements(entity, key, evidence),
+        ...(prepared?.statements ?? []),
+      ])
 
       return { id: snapshot.id, revision }
     } catch (error) {
@@ -291,11 +309,8 @@ export class ExpenseRepository {
         return new ConflictError(failure, undefined, { cause: error })
       }
 
-      if (
-        (references.length || effects.length) &&
-        /malformed JSON|integer overflow/i.test(message)
-      ) {
-        return new ConflictError("reference_unavailable", undefined, { cause: error })
+      if (evidence.length && /malformed JSON|integer overflow/i.test(message)) {
+        return new ConflictError("expense_evidence_invalid", undefined, { cause: error })
       }
 
       if (/constraint|catalog_revision_conflict/i.test(message)) {

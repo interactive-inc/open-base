@@ -185,11 +185,10 @@ export class BudgetRepository {
     }
   }
 
-  save(budget: BudgetEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(budget: BudgetEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: budget.toSnapshot(),
       key,
-      references,
     })
   }
 

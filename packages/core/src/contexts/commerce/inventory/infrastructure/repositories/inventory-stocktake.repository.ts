@@ -2,6 +2,8 @@ import {
   InventoryStocktakeChangeValue,
   type InventoryStocktakeCommand,
 } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
+import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
+import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
@@ -108,18 +110,22 @@ export class InventoryStocktakeRepository {
   }
 
   /**
-   * 棚卸の版を足す。`references` は保存の前に並べる文で、確定の版では差異の調整を足す文を含める。調整を先に足すので、
-   * 版を足すtriggerは調整の後の在庫が数えた数と一致することを確かめられる。
+   * 棚卸の版を足す。`entryCount` は確かめた時に読んだ置き場の増減の数で、保存の時にも変わっていないことを同じバッチで
+   * 確かめる。確定の版では差異の調整を先に足すので、版を足すtriggerは調整の後の在庫が数えた数と一致することを
+   * 確かめられる。
    */
-  save(
-    stocktake: InventoryStocktakeEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  save(stocktake: InventoryStocktakeEntity, key: string, entryCount: number) {
+    const filter = { location_id: stocktake.locationId }
+
     return this.c.var.revisions.save(storage, {
       command: InventoryStocktakeRepository.revisionOf(stocktake),
       key,
-      references,
+      references: [
+        new InventoryEntryAdapter(this.c).requireCount(filter, entryCount),
+        ...(stocktake.adjustment
+          ? new InventoryMovementRepository(this.c).prepare(stocktake.adjustment, key)
+          : []),
+      ],
     })
   }
 }

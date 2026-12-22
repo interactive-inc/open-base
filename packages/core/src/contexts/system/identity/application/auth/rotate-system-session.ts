@@ -6,10 +6,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CreateSessionAuditService } from "@open-base/core/system/identity/domain/services/create-session-audit.service"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/values/audit/system-session-audit-context.value"
-import type {
-  SystemAccessTokenIssuer,
-  SystemSessionMaterial,
-} from "@open-base/core/system/identity/interface/ports/system-session-issuance"
+import type { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
+import type { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { SessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
 import { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
@@ -23,13 +21,14 @@ type Deps = Readonly<{
   accountRepository: SystemAccountRepository
   sessionRepository: SystemSessionRepository
   systemAuditEventRepository: OpenAuditWriter
-  materialService: SystemSessionMaterial
+  materialService: SystemSessionMaterialService
   accessTokenIssuer: SystemAccessTokenIssuer
-  sessionTtlMilliseconds: number
-  sessionMaxLifetimeMilliseconds: number
 }>
 
 type Props = Readonly<{
+  /** 配備の設定。Session の期限と、認証からの絶対寿命。 */
+  sessionTtlMilliseconds: number
+  sessionMaxLifetimeMilliseconds: number
   rawToken: string
   now: Date
   auditContext: SystemSessionAuditContext
@@ -61,14 +60,14 @@ export class RotateSystemSession {
 
   async execute(props: Props): Promise<RotateSystemSessionResult | Error> {
     const nowEpochMilliseconds = props.now.getTime()
-    const expiresAtEpochMilliseconds = nowEpochMilliseconds + this.deps.sessionTtlMilliseconds
+    const expiresAtEpochMilliseconds = nowEpochMilliseconds + props.sessionTtlMilliseconds
 
     if (
       !Number.isSafeInteger(nowEpochMilliseconds) ||
-      !Number.isSafeInteger(this.deps.sessionTtlMilliseconds) ||
-      this.deps.sessionTtlMilliseconds <= 0 ||
-      !Number.isSafeInteger(this.deps.sessionMaxLifetimeMilliseconds) ||
-      this.deps.sessionMaxLifetimeMilliseconds <= 0 ||
+      !Number.isSafeInteger(props.sessionTtlMilliseconds) ||
+      props.sessionTtlMilliseconds <= 0 ||
+      !Number.isSafeInteger(props.sessionMaxLifetimeMilliseconds) ||
+      props.sessionMaxLifetimeMilliseconds <= 0 ||
       !Number.isSafeInteger(expiresAtEpochMilliseconds)
     ) {
       return new Error("System SessionEntity rotation time is invalid")
@@ -96,11 +95,11 @@ export class RotateSystemSession {
       return this.rejectKnown(current, "reused", props)
     }
 
-    const lifetimeEnd = current.getLifetimeEnd(this.deps.sessionMaxLifetimeMilliseconds)
+    const lifetimeEnd = current.getLifetimeEnd(props.sessionMaxLifetimeMilliseconds)
 
     if (
       lifetimeEnd === null ||
-      current.exceedsLifetime(props.now, this.deps.sessionMaxLifetimeMilliseconds)
+      current.exceedsLifetime(props.now, props.sessionMaxLifetimeMilliseconds)
     ) {
       return this.rejectKnown(current, "invalid", props, "session_lifetime_exceeded")
     }

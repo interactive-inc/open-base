@@ -9,16 +9,13 @@ import type { ReviewSheetRepository } from "@open-base/core/talent/review/infras
 import type { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type {
-  ReviewCommand,
-  ReviewSession,
-} from "@open-base/core/talent/review/interface/ports/review-context"
+import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
+import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 
 type Deps = Readonly<{
   reviewSheetRepository: ReviewSheetRepository
   reviewWorkflowAdapter: ReviewWorkflowAdapter
   reviewAccessAdapter: ReviewAccessAdapter
-  session: ReviewSession
 }>
 
 type Props = Readonly<
@@ -61,6 +58,7 @@ type Props = Readonly<
   ) & {
     id: string
     command: ReviewCommand
+    session: ReviewSession
   }
 >
 
@@ -82,7 +80,7 @@ export class ChangeReviewSheet {
     }
 
     const access = await this.deps.reviewAccessAdapter.prepare(
-      this.deps.session,
+      props.session,
       props.operation === "decide" ? "review:decide" : "review:write",
     )
 
@@ -90,15 +88,12 @@ export class ChangeReviewSheet {
       return access
     }
 
-    if (
-      props.operation !== "decide" &&
-      sheet.ownerAccountId !== this.deps.session.actor.accountId
-    ) {
+    if (props.operation !== "decide" && sheet.ownerAccountId !== props.session.actor.accountId) {
       return new ForbiddenError("sheet_owner_required")
     }
 
     const replay = await this.deps.reviewSheetRepository.replay(
-      this.deps.session.actor.accountId,
+      props.session.actor.accountId,
       props.command,
     )
 
@@ -107,7 +102,7 @@ export class ChangeReviewSheet {
     }
 
     if (replay !== null) {
-      const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, sheet)
+      const read = await this.deps.reviewAccessAdapter.revealReplay(props.session, sheet)
 
       if (read instanceof ApplicationError) {
         return read
@@ -132,7 +127,7 @@ export class ChangeReviewSheet {
         return current
       }
 
-      const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, current)
+      const read = await this.deps.reviewAccessAdapter.revealReplay(props.session, current)
 
       if (read instanceof ApplicationError) {
         return read
@@ -144,7 +139,7 @@ export class ChangeReviewSheet {
       ]
     }
 
-    const at = this.deps.session.now().toISOString()
+    const at = props.session.now().toISOString()
 
     switch (props.operation) {
       case "revise_goals": {
@@ -155,7 +150,7 @@ export class ChangeReviewSheet {
         }
 
         return this.deps.reviewSheetRepository.save(
-          this.deps.session.actor.accountId,
+          props.session.actor.accountId,
           next,
           props.expected_revision,
           props.command,
@@ -171,7 +166,7 @@ export class ChangeReviewSheet {
         }
 
         return this.deps.reviewSheetRepository.save(
-          this.deps.session.actor.accountId,
+          props.session.actor.accountId,
           next,
           props.expected_revision,
           props.command,
@@ -187,7 +182,7 @@ export class ChangeReviewSheet {
         }
 
         return this.deps.reviewSheetRepository.save(
-          this.deps.session.actor.accountId,
+          props.session.actor.accountId,
           next,
           props.expected_revision,
           props.command,
@@ -197,7 +192,7 @@ export class ChangeReviewSheet {
       }
       case "submit_goals":
         return this.deps.reviewWorkflowAdapter.submit(
-          this.deps.session,
+          props.session,
           sheet,
           "goals",
           props.command,
@@ -205,7 +200,7 @@ export class ChangeReviewSheet {
         )
       case "submit_evaluation":
         return this.deps.reviewWorkflowAdapter.submit(
-          this.deps.session,
+          props.session,
           sheet,
           "evaluation",
           props.command,
@@ -213,15 +208,15 @@ export class ChangeReviewSheet {
         )
       case "decide":
         return this.deps.reviewWorkflowAdapter.decide(
-          this.deps.session,
+          props.session,
           sheet,
-          omitKeys(props, ["id", "command"]),
+          omitKeys(props, ["id", "command", "session"]),
           props.command,
           access.guards,
         )
       case "cancel":
         return this.deps.reviewWorkflowAdapter.cancel(
-          this.deps.session,
+          props.session,
           sheet,
           props.command,
           access.guards,

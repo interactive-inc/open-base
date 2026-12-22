@@ -1,15 +1,10 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { ReadShareholderRevisionsOn } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder-revisions-on"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 import { expect, test } from "vitest"
 import { RecordMeeting } from "@open-base/core/governance/resolution/application/record-meeting"
-import type { ShareholderFreeze } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
 import type { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import {
   frozenOf,
@@ -19,25 +14,25 @@ import {
   today,
 } from "@open-base/core/governance/resolution/test/resolution.test-support"
 
-/** 会議を読む偽物。保存したものと、同じバッチに並べた文を残す。 */
+/** 会議を読む偽物。保存したものを残す。 */
 function meetings(
   state: {
     latest?: ReturnType<typeof meetingVersionOf>
     replay?: ReturnType<typeof meetingVersionOf>
   } = {},
 ) {
-  const saved: Array<{ entity: MeetingEntity; statements: readonly unknown[] }> = []
+  const saved: MeetingEntity[] = []
   return {
     saved,
     load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
-    save: async (entity: MeetingEntity, _key: string, statements: readonly object[]) => {
-      saved.push({ entity, statements })
+    save: async (entity: MeetingEntity) => {
+      saved.push(entity)
       return { id: entity.id, revision: entity.baseRevision + 1 }
     },
   }
 }
 
-test("出席する取締役と監査役と株主を会議の日の版で固定し、固定の文を保存と同じバッチに並べる", async () => {
+test("出席する取締役と監査役と株主を会議の日の版で固定する", async () => {
   const shareholderAttendee = {
     id: nextId(),
     kind: "shareholder" as const,
@@ -48,26 +43,27 @@ test("出席する取締役と監査役と株主を会議の日の版で固定�
   const meeting = meetingOf({ body: "shareholders" })
   const command = { ...meeting, attendees: [...meeting.attendees, shareholderAttendee] }
   const calls: Array<{ references: unknown; on: string }> = []
-  const statement = fakeWriteEffect({})
   const officerAdapter = repositoryFake(ResolutionOfficerAdapter, {
     freeze: async (officers, on) => {
       calls.push({ references: officers, on })
       return frozenOf(command, 4).officers
     },
   })
-  const freezeShareholders: ShareholderFreeze<WriteEffect> = async (shareholders, on) => {
-    calls.push({ references: shareholders, on })
-    return { shareholders: frozenOf(command, 4).shareholders, statements: [statement] }
-  }
+  const readShareholderRevisionsOn = repositoryFake(ReadShareholderRevisionsOn, {
+    execute: async (props) => {
+      calls.push({ references: props.ids, on: props.on })
+      return new Map([[shareholderAttendee.shareholder_id, 4]])
+    },
+  })
   const store = meetings()
   expect(
     await new RecordMeeting(unitContext, {
       meetingsRepository: repositoryFake(MeetingRepository, store),
-      today,
       officerAdapter,
-      freezeShareholders,
+      readShareholderRevisionsOn,
     }).execute({
       ...command,
+      today,
       key: "key",
     }),
   ).toEqual({
@@ -85,16 +81,10 @@ test("出席する取締役と監査役と株主を会議の日の版で固定�
     },
     {
       on: "2027-06-25",
-      references: [
-        {
-          attendee_id: shareholderAttendee.id,
-          shareholder_id: shareholderAttendee.shareholder_id,
-        },
-      ],
+      references: [shareholderAttendee.shareholder_id],
     },
   ])
-  expect(store.saved[0]!.statements).toEqual([statement])
-  expect(store.saved[0]!.entity.frozen.shareholders[0]!.shareholder_revision).toBe(4)
+  expect(store.saved[0]!.frozen.shareholders[0]!.shareholder_revision).toBe(4)
 })
 
 test("固定できない相手は保存せずに理由を返し、再送は保存済みの版を返す", async () => {
@@ -108,11 +98,11 @@ test("固定できない相手は保存せずに理由を返し、再送は保�
   }
   const resolutionOfficerNotFound = await new RecordMeeting(unitContext, {
     meetingsRepository: repositoryFake(MeetingRepository, store),
-    today,
     officerAdapter: missing,
-    freezeShareholders: never,
+    readShareholderRevisionsOn: repositoryFake(ReadShareholderRevisionsOn, { execute: never }),
   }).execute({
     ...command,
+    today,
     key: "key",
   })
   expect(resolutionOfficerNotFound).toBeInstanceOf(NotFoundError)
@@ -122,11 +112,11 @@ test("固定できない相手は保存せずに理由を返し、再送は保�
   expect(
     await new RecordMeeting(unitContext, {
       meetingsRepository: repositoryFake(MeetingRepository, replayed),
-      today,
       officerAdapter: repositoryFake(ResolutionOfficerAdapter, { freeze: never }),
-      freezeShareholders: never,
+      readShareholderRevisionsOn: repositoryFake(ReadShareholderRevisionsOn, { execute: never }),
     }).execute({
       ...command,
+      today,
       key: "key",
     }),
   ).toEqual({
@@ -135,10 +125,9 @@ test("固定できない相手は保存せずに理由を返し、再送は保�
   })
   const idempotencyKeyReused = await new RecordMeeting(unitContext, {
     meetingsRepository: repositoryFake(MeetingRepository, replayed),
-    today,
     officerAdapter: repositoryFake(ResolutionOfficerAdapter, { freeze: never }),
-    freezeShareholders: never,
-  }).execute({ ...command, title: "Other", key: "key" })
+    readShareholderRevisionsOn: repositoryFake(ReadShareholderRevisionsOn, { execute: never }),
+  }).execute({ ...command, title: "Other", today, key: "key" })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
 })

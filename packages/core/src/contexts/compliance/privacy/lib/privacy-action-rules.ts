@@ -2,8 +2,6 @@ import { z } from "zod"
 import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
 import { PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 
-export type PrivacyCorrectionTarget = z.infer<typeof privacyCorrectionTargetSchema>
-
 export type PrivacyDisclosureSource = (typeof PRIVACY_DISCLOSURE_SOURCES)[number]
 
 export type PrivacyDisclosureReference = z.infer<typeof privacyDisclosureReferenceSchema>

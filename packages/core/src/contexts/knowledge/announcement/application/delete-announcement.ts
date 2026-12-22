@@ -1,14 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
-import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
-import type { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
 type Deps = Readonly<{
   announcementsRepository: AnnouncementRepository
-  acknowledgmentsRepository: AnnouncementAcknowledgmentRepository
-  remindersRepository: AnnouncementReminderRepository
 }>
 
 type Props = Readonly<{ id: string; expected_revision: number }>
@@ -27,12 +23,7 @@ export class DeleteAnnouncement {
   }
 
   async execute(props: Props) {
-    const command = new RevisionToDelete(props)
-
-    const result = await this.deps.announcementsRepository.delete(command, [
-      this.deps.acknowledgmentsRepository.prepareDelete(command.id),
-      this.deps.remindersRepository.prepareDelete(command.id),
-    ])
+    const result = await this.deps.announcementsRepository.delete(new RevisionToDelete(props))
 
     if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("announcement_not_found", undefined, { cause: result })

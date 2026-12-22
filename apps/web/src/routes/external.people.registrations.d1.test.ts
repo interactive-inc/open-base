@@ -3,7 +3,7 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { AccountHoldsEmailSql } from "@open-base/core/system/identity/interface/queries/account-holds-email-sql"
 import { EmployeeHoldsEmailSql } from "@open-base/core/company/workforce/interface/queries/employee-holds-email-sql"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Json = Record<string, unknown>
@@ -189,13 +189,13 @@ test("在籍する従業員と閉じていないアカウントのメールア�
     ),
   ).toMatchObject({ status: 409, body: { error: "person_internal_email" } })
   expect(await count()).toBe(3)
-  // 保存と同じバッチの確かめは、社内の人のメールアドレスがあればバッチ全体を取り消す。
-  const guard = (emails: string[]) =>
-    batchGuard(
+  // 閉じたアカウントと社外のメールアドレスは、社内の人のものとして扱わない。
+  const internal = (emails: string[]) =>
+    checkCondition(
       db,
-      sql`NOT (${new EmployeeHoldsEmailSql().execute({ businessDate: "2026-01-01", emails })} OR ${new AccountHoldsEmailSql().execute({ emails })})`,
+      sql`(${new EmployeeHoldsEmailSql().execute({ businessDate: "2026-01-01", emails })} OR ${new AccountHoldsEmailSql().execute({ emails })})`,
     )
-  await expect(db.batch([guard(["agent@example.com"])])).rejects.toThrow()
+  expect(await internal(["agent@example.com"])).toBe(true)
   // 従業員のメールアドレスは、在籍する日にだけ社内の人のものとして扱う。
   const employed = async (date: string) => {
     const [result] = await db.batch<{ hit: number }>([
@@ -208,5 +208,5 @@ test("在籍する従業員と閉じていないアカウントのメールア�
   }
   expect(await employed(fixture.at.toISOString().slice(0, 10))).toBe(1)
   expect(await employed("2000-01-01")).toBe(0)
-  await expect(db.batch([guard(["you@example.com", "closed@example.com"])])).resolves.toBeDefined()
+  expect(await internal(["you@example.com", "closed@example.com"])).toBe(false)
 })

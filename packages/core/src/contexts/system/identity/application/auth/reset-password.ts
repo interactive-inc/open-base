@@ -1,4 +1,5 @@
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
+import type { CompleteSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/complete-system-password-reset-challenge.adapter"
+import type { FindSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/find-system-password-reset-challenge.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
@@ -11,41 +12,16 @@ import { hashPasswordResetToken } from "@open-base/core/system/identity/lib/auth
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
 
-type SystemPasswordResetChallenge = Readonly<{
-  id: string
-  accountId: string
-  identityId: string
-  accountTokenVersion: number
-}>
-
-type Request = Readonly<{
-  challengeId: string
-  tokenHash: PasswordResetTokenHash
-  accountId: string
-  identityId: string
-  accountTokenVersion: number
-  passwordHash: string
-  completedAt: Date
-  metadataJson: string | null
-}>
-
 type Deps = Readonly<{
-  challengeReader: Readonly<{
-    findSystemPasswordResetChallenge: (
-      tokenHash: PasswordResetTokenHash,
-      now: Date,
-    ) => Promise<SystemPasswordResetChallenge | null | Error>
-  }>
-  challengeWriter: Readonly<{
-    completeSystemPasswordResetChallenge: (props: Request) => Promise<boolean | Error>
-  }>
-  pepperSecret: string | undefined
-  auditContext: SystemRequestAudit
+  challengeReader: FindSystemPasswordResetChallengeAdapter
+  challengeWriter: CompleteSystemPasswordResetChallengeAdapter
 }>
 
 type Props = Readonly<{
   rawToken: string
   newPassword: string
+  pepperSecret: string | undefined
+  auditContext: SystemRequestAudit
 }>
 
 export class ResetPassword {
@@ -66,7 +42,7 @@ export class ResetPassword {
       return new PasswordResetTokenInvalidApplicationError()
     }
 
-    if (this.deps.pepperSecret === undefined || this.deps.pepperSecret === "") {
+    if (props.pepperSecret === undefined || props.pepperSecret === "") {
       return new PepperSecretMissingApplicationError()
     }
 
@@ -89,12 +65,12 @@ export class ResetPassword {
       return new PasswordResetTokenInvalidApplicationError()
     }
 
-    const passwordHash = await hashPassword(password.toString(), this.deps.pepperSecret)
+    const passwordHash = await hashPassword(password.toString(), props.pepperSecret)
 
     const metadataJson = StableSystemAuditJsonValue.create({
-      client_ip: this.deps.auditContext.clientIp,
-      client_name: this.deps.auditContext.clientName,
-      request_id: this.deps.auditContext.requestId,
+      client_ip: props.auditContext.clientIp,
+      client_name: props.auditContext.clientName,
+      request_id: props.auditContext.requestId,
     })
 
     if (metadataJson instanceof Error) {

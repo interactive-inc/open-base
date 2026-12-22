@@ -6,7 +6,11 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PrivacyReferences } from "@/api/http/compliance/privacy-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import { HasPersonRevision } from "@open-base/core/external/person/interface/queries/has-person-revision"
+import { HasInquiryCorrection } from "@open-base/core/support/inquiry/interface/queries/has-inquiry-correction"
 import { privacyActionCommandSchema } from "@/api/http/compliance/privacy-action-command"
 import { RecordPrivacyAction } from "@open-base/core/compliance/privacy/application/record-privacy-action"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
@@ -42,7 +46,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と個人情報の請求の参照と変更の権限を検査し、本人確認を済ませた終えていない請求に種類の合う対応だけを足し、訂正は所有する業務の公開操作で訂正した版を確かめて同じバッチに並べる
+// @authorization permission - 在籍と個人情報の請求の参照と変更の権限を検査し、本人確認を済ませた終えていない請求に種類の合う対応だけを足し、訂正は所有する業務の公開操作で訂正した版が記録されていることを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -57,17 +61,49 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "privacy_request_mismatch" })
     }
     const actor = await c.var.requireEmployedActor("privacy:write", "privacy:read")
-    const today = c.var.businessDateOf(actor.now.toISOString())
-    const references = new PrivacyReferences(c, actor, today)
     const context = withRevisionAccess(c, actor)
+    const target = command.action.kind === "correction" ? command.action.target : null
+    if (target?.type === "person") {
+      requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
+    }
+    let isEmployeeRevisionRecorded = false
+    if (target?.type === "employee") {
+      const found = await new ReadCompanyResources(c).findMany({
+        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        types: ["employee"],
+        ids: [target.employee_id],
+        includeEnded: true,
+      })
+      if (!found.ok) {
+        throw new HTTPException(503, { message: "employee_directory_unavailable" })
+      }
+      // 会社の版は追記だけで、記録された版より前の版はすべて残っている。
+      isEmployeeRevisionRecorded = found.resources.some(
+        (resource) => resource.id === target.employee_id && resource.revision >= target.revision,
+      )
+    }
+    let isInquiryCorrectionRecorded = false
+    if (target?.type === "inquiry_entry") {
+      requireReadableFeature(c, actor, { key: "inquiry", message: "inquiry_reference_forbidden" })
+      isInquiryCorrectionRecorded = await new HasInquiryCorrection(context).execute({
+        inquiryId: target.inquiry_id,
+        entryId: target.entry_id,
+        canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
+      })
+    }
     const requestsRepository = new PrivacyRequestRepository(context)
     const actionsRepository = new PrivacyActionRepository(context)
     const recordPrivacyAction = new RecordPrivacyAction(context, {
       requestsRepository,
       actionsRepository,
-      checkCorrection: references.checkCorrection,
+      hasPersonRevision: new HasPersonRevision(context),
     })
-    const result = await recordPrivacyAction.execute({ ...command, key: key.data })
+    const result = await recordPrivacyAction.execute({
+      ...command,
+      key: key.data,
+      isEmployeeRevisionRecorded,
+      isInquiryCorrectionRecorded,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

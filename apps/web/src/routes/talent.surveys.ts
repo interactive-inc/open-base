@@ -47,13 +47,13 @@ export const POST = factory.createHandlers(
     const repository = new SurveyRepository(context)
     const recordSurvey = new RecordSurvey(context, {
       surveyRepository: repository,
-      active: c.var.employees.active,
     })
     const result = await recordSurvey.execute({
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
       now: actor.now,
+      areParticipantsActive: await c.var.employees.active(command.participants),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

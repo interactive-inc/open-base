@@ -56,4 +56,19 @@ export class ActivityEntity {
 
     return new ActivityEntity(next)
   }
+
+  /** この版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
+  isResultOf(change: ActivityChangeValue): boolean {
+    return (
+      this.id === change.id &&
+      this.expectedRevision === change.expectedRevision &&
+      this.opportunityId === change.opportunityId &&
+      this.name === change.name &&
+      this.channel === change.channel &&
+      this.occurredAt === change.occurredAt &&
+      this.notes === change.notes &&
+      this.status === change.status &&
+      this.reason === change.reason
+    )
+  }
 }

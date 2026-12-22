@@ -1,52 +1,21 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { CalculateExpenseTax } from "@open-base/core/accounting/expense/interface/queries/calculate-expense-tax"
+import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ExpenseJournal } from "@open-base/core/accounting/expense/domain/services/expense-journal.service"
 import { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
-
-/**
- * 下書きと訂正の版の、支払先の登録、税額、控除の割合と、計算に使った登録情報の版を同じバッチで確かめる文。
- */
-export type ExpenseDrafting<Effect extends object> =
-  | Readonly<{
-      supplier: unknown
-      tax: unknown
-      deductions: unknown
-      tax_period: unknown
-      guards: readonly Effect[]
-    }>
-  | ConflictError
-
-/** 課税期間の初日から支払った日までに、同じ取引先へ立て替えた他の経費の税込の合計を求める。 */
-export type ExpensePriorTotal = (counterpartyId: string, from: string) => Promise<number>
-
-export type ExpenseReferences<Effect extends object> = Readonly<{
-  accountId: string
-  employeeId: string
-  /** 会社の営業日。新しく足した証憑の入力の日にする。 */
-  today: string
-  /** 承認した経費の取消と払い戻しの記録をする権限を持つか。 */
-  settles: boolean
-  /** 申請番号の承認を、申請した人と、承認する版の前の版を記録した時刻で確かめる。 */
-  authorize: (
-    number: number,
-    author: string,
-    submittedAt: string,
-  ) => Promise<{ approval: ApprovedSubmission; guard: Effect }>
-  /** 業務context同士は依存しないため、合成側が消費税の公開操作で登録、税額、控除の割合を求める。 */
-  draft: (expense: Omit<Props, "key">, prior: ExpensePriorTotal) => Promise<ExpenseDrafting<Effect>>
-  /** 支払先の取引先と、新しく結ぶ証憑のSystemの添付を、版の追記と同じバッチで確かめる文。 */
-  references: (expense: ExpenseEntity) => Promise<readonly Effect[]>
-  /** 承認と払い戻しの版と同じバッチに並べる、他のcontextへの引き渡し（仕訳の下書き）の文。 */
-  effects: (expense: ExpenseEntity, key: string) => Promise<readonly Effect[] | ApplicationError>
-}>
 
 type Deps = Readonly<{
   expenseRepository: ExpenseRepository
-}> &
-  ExpenseReferences<WriteEffect>
+  approval: VerifyApprovedSubmission
+  calculateExpenseTax: CalculateExpenseTax
+  isPartyActive: IsPartyActive
+  isCustomerVersionCurrent: IsCustomerVersionCurrent
+}>
 
 type Props = Readonly<{
   id: string
@@ -91,6 +60,21 @@ type Props = Readonly<{
     | { type: "discarded" }
   reason: string
   key: string
+  accountId: string
+  employeeId: string
+  /** 会社の営業日。新しく足した証憑の入力の日にする。 */
+  today: string
+  /** 承認した経費の取消と払い戻しの記録をする権限を持つか。 */
+  settles: boolean
+  procedure: string | undefined
+  at: Date
+  /** 登録の無い相手からの仕入の上限を数える、課税期間の初日の月日。決めていなければ null。 */
+  taxPeriodStart: string | null
+  /** 承認と払い戻しの版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
+  journal: {
+    entryId: string
+    accounts: { expense: string; payable: string; cash: string }
+  } | null
 }>
 
 /** 経費の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。 */
@@ -103,78 +87,84 @@ export class RecordExpense {
   }
 
   async execute(props: Props) {
-    const plan = await this.planExpense(omitKeys(props, ["key"]), props.key)
+    const command = omitKeys(props, [
+      "key",
+      "accountId",
+      "employeeId",
+      "today",
+      "settles",
+      "procedure",
+      "at",
+      "taxPeriodStart",
+      "journal",
+    ])
 
-    if (plan instanceof ApplicationError) {
-      return plan
-    }
-
-    if ("replay" in plan) {
-      return plan.replay
-    }
-
-    return this.deps.expenseRepository.save(plan.expense, props.key, plan.references, plan.effects)
-  }
-  /**
-   * 経費の版を一つ足す前の確認。再送なら保存済みの版を、そうでなければ検証した版と、同じバッチで照合する
-   * 文と、同じバッチで引き渡す文を返す。
-   */
-  private async planExpense(input: Omit<Props, "key">, key: string) {
-    const command = input
-    const loaded = await this.deps.expenseRepository.load(command.id, key)
+    const loaded = await this.deps.expenseRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
 
     if (replay) {
       return sameJson(ExpenseEntity.commandOf(replay.snapshot), command)
-        ? { replay: { id: command.id, revision: replay.revision } }
+        ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision) {
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("expense_revision_conflict")
     }
 
-    const change = command.change
+    const change = props.change
     const drafting = change.type === "drafted" || change.type === "revised"
 
-    const prior: ExpensePriorTotal = (counterpartyId, from) =>
-      this.deps.expenseRepository.priorFromPayee(counterpartyId, from, command.spent_on, command.id)
-
-    const drafted = drafting ? await this.deps.draft(command, prior) : null
+    const drafted = drafting
+      ? await this.deps.calculateExpenseTax.execute({
+          expense: command,
+          taxPeriodStart: props.taxPeriodStart,
+        })
+      : null
 
     if (drafted instanceof ApplicationError) {
       return drafted
     }
 
     const approving = change.type === "approved" || change.type === "voided"
-    const author = change.type === "approved" ? latest?.prepared_by : this.deps.accountId
+    const author = change.type === "approved" ? latest?.prepared_by : props.accountId
 
     const authorization =
       approving && latest && recordedAt && author
-        ? await this.deps.authorize(change.application_number, author, recordedAt)
+        ? await this.deps.approval.execute({
+            number: change.application_number,
+            author,
+            submittedAt: recordedAt,
+            procedure: props.procedure,
+            accountId: props.accountId,
+            at: props.at,
+          })
         : null
 
+    if (authorization instanceof UnavailableError) {
+      return new UnavailableError("expense_approval_unavailable", undefined, {
+        cause: authorization,
+      })
+    }
+
+    if (authorization instanceof ApplicationError) {
+      return new ConflictError("expense_approval_invalid", undefined, { cause: authorization })
+    }
+
     const corrected =
-      change.type === "drafted" && command.corrects
-        ? await this.deps.expenseRepository.findCorrected(command.corrects.expense_id)
+      change.type === "drafted" && props.corrects
+        ? await this.deps.expenseRepository.findCorrected(props.corrects.expense_id)
         : null
 
     const expense = ExpenseEntity.change(latest, command, {
-      accountId: this.deps.accountId,
-      employeeId: this.deps.employeeId,
-      today: this.deps.today,
-      settles: this.deps.settles,
+      accountId: props.accountId,
+      employeeId: props.employeeId,
+      today: props.today,
+      settles: props.settles,
       approval: authorization?.approval ?? null,
-      drafting: drafted
-        ? {
-            supplier: drafted.supplier,
-            tax: drafted.tax,
-            deductions: drafted.deductions,
-            tax_period: drafted.tax_period,
-          }
-        : null,
+      drafting: drafted,
       corrected,
     })
 
@@ -182,18 +172,45 @@ export class RecordExpense {
       return expense
     }
 
-    const effects = await this.deps.effects(expense, key)
+    const supplier = expense.checksPayee ? expense.payee.counterparty : null
 
-    if (effects instanceof ApplicationError) {
-      return effects
+    if (supplier) {
+      const isSupplierActive = await this.deps.isPartyActive.execute({
+        id: supplier.id,
+        role: "supplier",
+        date: expense.spentOn,
+      })
+
+      if (!isSupplierActive) {
+        return new ConflictError("expense_supplier_inactive")
+      }
+
+      const isSupplierCurrent = await this.deps.isCustomerVersionCurrent.execute({
+        id: supplier.id,
+        revision: supplier.revision,
+        name: supplier.name,
+      })
+
+      if (!isSupplierCurrent) {
+        return new ConflictError("expense_supplier_outdated")
+      }
     }
 
-    const references = [
-      ...(authorization ? [authorization.guard] : []),
-      ...(drafted?.guards ?? []),
-      ...(await this.deps.references(expense)),
-    ]
+    const entry = props.journal ? this.journalOf(expense, props.journal) : null
 
-    return { expense, references, effects }
+    return this.deps.expenseRepository.save(expense, props.key, entry)
+  }
+
+  /** 承認の版は経費の計上、払い戻しの版は未払金の支払の下書きを起こす。ほかの版では作らない。 */
+  private journalOf(expense: ExpenseEntity, journal: NonNullable<Props["journal"]>) {
+    if (expense.status === "approved") {
+      return new ExpenseJournal().expense(expense, journal.accounts, journal.entryId)
+    }
+
+    if (expense.status === "reimbursed") {
+      return new ExpenseJournal().reimbursement(expense, journal.accounts, journal.entryId)
+    }
+
+    return null
   }
 }

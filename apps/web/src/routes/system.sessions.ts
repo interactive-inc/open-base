@@ -159,10 +159,10 @@ export const POST = sessionFactory.createHandlers(
       sessionRepository,
       materialService,
       accessTokenIssuer,
-      sessionTtlMilliseconds,
-      sessionMaxLifetimeMilliseconds,
     })
     const issuance = await issueSystemSession.execute({
+      sessionTtlMilliseconds,
+      sessionMaxLifetimeMilliseconds,
       accountId: authentication.accountId,
       tokenVersion: authentication.tokenVersion,
       now,
@@ -236,10 +236,10 @@ export const PATCH = sessionFactory.createHandlers(
       systemAuditEventRepository,
       materialService,
       accessTokenIssuer,
-      sessionTtlMilliseconds,
-      sessionMaxLifetimeMilliseconds,
     })
     const rotation = await rotateSystemSession.execute({
+      sessionTtlMilliseconds,
+      sessionMaxLifetimeMilliseconds,
       rawToken: context.req.valid("json").refresh_token,
       now,
       auditContext: { authorizationJson: null, metadataJson: null },

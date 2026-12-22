@@ -2,11 +2,14 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import type {
-  AttachmentErasureTargets,
-  AttachmentKeyDestructionPort,
-} from "@open-base/core/system/attachment/interface/ports/attachment-key-destruction"
 import type { AttachmentErasureScope } from "@open-base/core/system/attachment/lib/attachments/attachment-erasure-request-body"
+
+/** 破棄範囲を今の保存状態で解決した結果。保全中の添付は破棄対象へ入れない。 */
+type AttachmentErasureTargets = Readonly<{
+  erasable: ReadonlyArray<string>
+  preserved: ReadonlyArray<string>
+  erased: ReadonlyArray<string>
+}>
 
 type TargetRow = Readonly<{ id: string; erased: number; preserved: number }>
 
@@ -23,7 +26,7 @@ function preservedCondition(at: number): SQL {
  * D1の添付行から包んだDEKを消し、`erased` へ移す。本体とメタデータの行は残し、
  * 業務記録からの参照と監査の対象を保つ。保全中の添付はDBのtriggerも破棄を拒否する。
  */
-export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestructionPort<D1PreparedStatement> {
+export class AttachmentKeyDestructionAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

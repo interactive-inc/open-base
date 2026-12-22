@@ -11,10 +11,8 @@ import {
   ATTACHMENT_MAX_BYTE_SIZE,
   ATTACHMENT_MAX_FILE_NAME_LENGTH,
 } from "@open-base/core/system/attachment/lib/attachments/attachment-content-constants"
-import type {
-  AttachmentStorageCommand,
-  StoredAttachment,
-} from "@open-base/core/system/attachment/interface/ports/attachment-storage"
+import type { AttachmentScanState } from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
 import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-scan.adapter"
 import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
@@ -22,6 +20,25 @@ import type { SystemAttachmentScanContext } from "@open-base/core/system/attachm
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 
 const attachmentScanPolicy = new AttachmentScanPolicy()
+
+type AttachmentStorageCommand = Readonly<{
+  ownerAccountId: string
+  fileName: string
+  contentType: string
+  content: AttachmentBytes
+  now: Date
+}>
+
+export type StoredAttachment = Readonly<{
+  id: string
+  fileName: string
+  contentType: string
+  byteSize: number
+  plaintextSha256: string
+  createdAt: Date
+  /** 預けた時点の内容の検査の状態。clean か unscanned になるまで取り出しと紐付けを拒否する。 */
+  scan: AttachmentScanState
+}>
 
 type OperationOptions = SystemAttachmentStorageContext & SystemAttachmentScanContext
 
@@ -32,10 +49,6 @@ type OperationOptions = SystemAttachmentStorageContext & SystemAttachmentScanCon
 export class StoreEncryptedAttachmentAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
-  }
-
-  forStorage(options: OperationOptions) {
-    return Object.freeze({ run: this.run.bind(this, options) })
   }
 
   async run(

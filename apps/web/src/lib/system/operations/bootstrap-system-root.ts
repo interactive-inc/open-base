@@ -1,8 +1,8 @@
+import type { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import {
   BootstrapSystemRoot,
   type BootstrapSystemRootCommand,
-  type SystemPasswordHasher,
 } from "@open-base/core/system/authorization/application/iam/bootstrap-system-root"
 import { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
 

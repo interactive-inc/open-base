@@ -1,45 +1,16 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
 import { FixedAssetEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
-import type { FixedAssetJournalDraft } from "@open-base/core/accounting/fixed-asset/lib/depreciation-line-rules"
-import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/depreciation/check-sme-cap"
 
 type Deps = Readonly<{
   fixedAssetRepository: FixedAssetRepository
-}> &
-  FixedAssetReferences<WriteEffect>
-
-/** 仕訳と帳簿へ下書きを渡す準備。仕訳の勘定科目を設定していなければ null。 */
-export type FixedAssetJournalWriter<Effect extends object> = Readonly<{
-  /** この要求で作る下書きの仕訳の識別子。 */
-  entryId: string
-  /** 下書きを検証し、保存と同じバッチに並べる文を返す。 */
-  open: (
-    draft: FixedAssetJournalDraft,
-    key: string,
-  ) => Promise<readonly Effect[] | ApplicationError>
-}>
-
-/** 合成側がSystemの承認、Companyの組織、仕訳と帳簿の公開操作から用意する。 */
-export type FixedAssetReferences<Effect extends object> = Readonly<{
-  accountId: string
-  /** 承認の要る取得価額の基準。 */
-  thresholdYen: number
-  /** 申請番号の承認を、申請した人と申請の版を記録した時刻で確かめる。 */
-  authorize: (
-    number: number,
-    author: string,
-    submittedAt: string,
-  ) => Promise<{ approval: ApprovedSubmission; guard: Effect }>
-  /** 組織の単位が今日あるか。 */
-  organizationUnit: (organizationUnitId: string) => Promise<boolean>
-  /** 日付を含む仕訳の期間を締めていなければ、保存の時まで締めないことを確かめる文。締めてあれば `closed`。 */
-  openPeriod: (date: string) => Promise<Effect | "closed">
-  journal: FixedAssetJournalWriter<Effect> | null
+  approval: VerifyApprovedSubmission
+  readJournalDateClosure: ReadJournalDateClosure
 }>
 
 const NEEDS_LAST = new Set(["correction_requested", "corrected", "disposed"])
@@ -104,11 +75,30 @@ type Props = Readonly<{
   reason: string
   non_core_lending?: true | undefined
   key: string
+  accountId: string
+  procedure: string | undefined
+  at: Date
+  /** 承認の要る取得価額の基準。 */
+  thresholdYen: number
+  /** 内容か訂正の内容が指す組織の単位が、今日あるか。指していなければ使わない。 */
+  isOrganizationUnitActive: boolean
+  /** 除却の記録で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
+  journal: {
+    entryId: string
+    accounts: {
+      depreciation: string
+      accumulated: string
+      asset: string
+      proceeds: string
+      gain: string
+      loss: string
+    }
+  } | null
 }>
 
 /**
  * 固定資産の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。承認の申請番号を持つ版は、
- * 直前の申請の版を本文にした本人以外の承認を合成側で確かめ、同じバッチで照合する。組織の単位は変えた版で今日あることを
+ * 直前の申請の版を本文にした本人以外の承認を確かめる。組織の単位は変えた版で今日あることを
  * 確かめる。除却と売却の記録は、除却の日の仕訳の期間を締めていないことを確かめ、除却の月までの償却と仕訳の下書きを
  * 同じバッチで記録する。
  */
@@ -121,13 +111,23 @@ export class RecordFixedAsset {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, [
+      "key",
+      "accountId",
+      "procedure",
+      "at",
+      "thresholdYen",
+      "isOrganizationUnitActive",
+      "journal",
+    ])
+
     const loaded = await this.deps.fixedAssetRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
 
     if (replay) {
-      return sameJson(FixedAssetEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(FixedAssetEntity.commandOf(replay.snapshot), command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -138,25 +138,37 @@ export class RecordFixedAsset {
 
     const change = props.change
 
-    const target =
-      change.type === "correction_requested"
-        ? (props.correction ?? omitKeys(props, ["key"]))
-        : omitKeys(props, ["key"])
+    const target = change.type === "correction_requested" ? (props.correction ?? command) : command
 
     const unit = target.organization_unit_id
 
-    if (unit !== null && unit !== latest?.organization_unit_id) {
-      if (!(await this.deps.organizationUnit(unit))) {
-        return new ConflictError("fixed_asset_organization_unavailable")
-      }
+    if (unit !== null && unit !== latest?.organization_unit_id && !props.isOrganizationUnitActive) {
+      return new ConflictError("fixed_asset_organization_unavailable")
     }
 
     const number = "application_number" in change ? change.application_number : null
 
     const authorization =
       number !== null && latest && recordedAt
-        ? await this.deps.authorize(number, latest.requested_by, recordedAt)
+        ? await this.deps.approval.execute({
+            number,
+            author: latest.requested_by,
+            submittedAt: recordedAt,
+            procedure: props.procedure,
+            accountId: props.accountId,
+            at: props.at,
+          })
         : null
+
+    if (authorization instanceof UnavailableError) {
+      return new UnavailableError("fixed_asset_approval_unavailable", undefined, {
+        cause: authorization,
+      })
+    }
+
+    if (authorization instanceof ApplicationError) {
+      return new ConflictError("fixed_asset_approval_invalid", undefined, { cause: authorization })
+    }
 
     const last =
       latest && NEEDS_LAST.has(change.type)
@@ -170,56 +182,32 @@ export class RecordFixedAsset {
         ? await this.deps.fixedAssetRepository.smeUsage(disposal.fiscal_year)
         : 0
 
-    const asset = FixedAssetEntity.change(latest, omitKeys(props, ["key"]), {
-      accountId: this.deps.accountId,
+    const asset = FixedAssetEntity.change(latest, command, {
+      accountId: props.accountId,
       approval: authorization?.approval ?? null,
-      thresholdYen: this.deps.thresholdYen,
+      thresholdYen: props.thresholdYen,
       last,
       smeUsedYen: smeUsed,
-      journalEntryId: disposal ? (this.deps.journal?.entryId ?? null) : null,
+      journalEntryId: disposal ? (props.journal?.entryId ?? null) : null,
     })
 
     if (asset instanceof ApplicationError) {
       return asset
     }
 
-    const references = authorization ? [authorization.guard] : []
-
     if (disposal) {
-      const period = await this.deps.openPeriod(disposal.on)
+      const closure = await this.deps.readJournalDateClosure.execute({ date: disposal.on })
 
-      if (period === "closed") {
+      if (closure.closed_periods.length) {
         return new ConflictError("fixed_asset_period_closed")
-      }
-
-      references.push(period)
-
-      const catchUp = asset.disposalResult?.catch_up
-      const cap = asset.rule.sme_annual_cap_yen
-
-      if (props.method === "immediate_sme" && catchUp && catchUp.amount_yen > 0 && cap !== null) {
-        references.push(
-          this.deps.fixedAssetRepository.smeGuard(
-            disposal.fiscal_year,
-            catchUp.amount_yen,
-            SmallAssetCap.smeCapOf(cap, disposal.fiscal_year),
-          ),
-        )
-      }
-
-      const draft = FixedAssetEntity.disposalJournalDraftOf(asset.toSnapshot())
-
-      if (draft && this.deps.journal) {
-        const statements = await this.deps.journal.open(draft, props.key)
-
-        if (statements instanceof ApplicationError) {
-          return statements
-        }
-
-        references.push(...statements)
       }
     }
 
-    return this.deps.fixedAssetRepository.save(asset, props.key, references)
+    const draft = FixedAssetEntity.disposalJournalDraftOf(asset.toSnapshot())
+
+    const entry =
+      draft && props.journal ? new FixedAssetJournal().entry(draft, props.journal.accounts) : null
+
+    return this.deps.fixedAssetRepository.save(asset, props.key, entry)
   }
 }

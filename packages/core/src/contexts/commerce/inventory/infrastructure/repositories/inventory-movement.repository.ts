@@ -3,6 +3,7 @@ import {
   type InventoryMovementCommand,
   type InventoryMovementKind,
 } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
+import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
@@ -118,11 +119,17 @@ export class InventoryMovementRepository {
     }
   }
 
-  save(movement: InventoryMovementEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 入出庫を足す。`entryCount` は確かめた時に読んだ、触れる品目と置き場の組の増減の数で、保存の時にも変わっていないことを同じバッチで確かめる。 */
+  save(movement: InventoryMovementEntity, key: string, entryCount: number) {
+    const pairs = movement.entries.map((entry) => ({
+      item_id: entry.item_id,
+      location_id: entry.location_id,
+    }))
+
     return this.c.var.revisions.save(storage, {
       command: InventoryMovementRepository.revisionOf(movement),
       key,
-      references,
+      references: [new InventoryEntryAdapter(this.c).requireCount({ pairs }, entryCount)],
     })
   }
 

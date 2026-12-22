@@ -1,4 +1,5 @@
 import type { CompanyBootstrapRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/company-bootstrap.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   CompanyBootstrapEntity,
@@ -13,11 +14,7 @@ import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workf
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   companyBootstrapRepository: CompanyBootstrapRepository
-  commitAssertions?: Parameters<CompanyBootstrapRepository["initialize"]>[1]
-  now: Date
-  timeZone: string | undefined
 }>
 
 type Props = Readonly<{
@@ -33,6 +30,9 @@ type Props = Readonly<{
   fiscalYearStartMonth: number
   organizationName: string
   initialResponsibilities: CompanyBootstrapInput["initialResponsibilities"]
+  actor: CompanyActorValue
+  now: Date
+  businessTimeZone: string | undefined
 }>
 
 /** 明示した会社情報と最初の従業員で、空のCompanyを初期化する。 */
@@ -45,15 +45,15 @@ export class InitializeCompany {
   }
   async execute(props: Props) {
     if (
-      !this.deps.actor.hasCapability("company:admin") ||
-      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
+      !props.actor.hasCapability("company:admin") ||
+      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
     ) {
       return new CompanyForbiddenError()
     }
 
     const observedOn = new ResolveCompanyBusinessDateService().resolve({
-      now: this.deps.now.toISOString(),
-      timeZone: this.deps.timeZone,
+      now: props.now.toISOString(),
+      timeZone: props.businessTimeZone,
     })
 
     if (observedOn instanceof Error) {
@@ -65,16 +65,16 @@ export class InitializeCompany {
     }
 
     const command = CompanyBootstrapEntity.create({
-      ...props,
-      accountId: this.deps.actor.accountId,
+      ...omitKeys(props, ["actor", "now", "businessTimeZone"]),
+      accountId: props.actor.accountId,
       observedOn,
-      recordedAt: this.deps.now.getTime(),
+      recordedAt: props.now.getTime(),
     })
 
     if (command instanceof Error) {
       return command
     }
 
-    return this.deps.companyBootstrapRepository.initialize(command, this.deps.commitAssertions)
+    return this.deps.companyBootstrapRepository.initialize(command)
   }
 }

@@ -12,5 +12,5 @@ export function anonymousReporter(c: Context<HonoEnv>) {
   c.header("Referrer-Policy", "no-referrer")
   const now = c.var.now()
   const today = c.var.businessDateOf(now.toISOString())
-  return { ...whistleblowingContents(c), today, nowMs: now.getTime() }
+  return { contents: whistleblowingContents(c), today, nowMs: now.getTime() }
 }

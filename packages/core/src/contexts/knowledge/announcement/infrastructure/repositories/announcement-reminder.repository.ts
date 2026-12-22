@@ -1,4 +1,5 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
@@ -111,12 +112,27 @@ export class AnnouncementReminderRepository {
 
   /**
    * 通知の記録を足す。読んだ後に告知が訂正、取り下げ、終了したか、知らせる相手が確認を済ませていれば、
-   * 同じバッチの検査で取り消す。通知の文は同じバッチに並べる。
+   * 同じバッチの検査で取り消す。通知も同じバッチで送る。
    */
   async save(
     reminder: Omit<AnnouncementReminder, "sent_at">,
-    input: Readonly<{ key: string; today: string; notifications: readonly D1PreparedStatement[] }>,
-  ): Promise<AnnouncementReminder | ConflictError> {
+    input: Readonly<{ key: string; today: string; title: string }>,
+  ): Promise<AnnouncementReminder | ConflictError | UnavailableError> {
+    const notifications = new AnnouncementNotificationAdapter(this.c).notify(
+      this.c.var.revisions.access.now,
+      {
+        kind: "reminded",
+        announcementId: reminder.announcement_id,
+        title: input.title,
+        publicationKey: `${reminder.announcement_id}:reminder:${reminder.id}`,
+        accountIds: reminder.recipients.flatMap((recipient) => recipient.account_id ?? []),
+      },
+    )
+
+    if (notifications instanceof UnavailableError) {
+      return notifications
+    }
+
     const head = alias(announcementRevisions, "head")
     const latest = alias(announcementRevisions, "latest")
     const ack = announcementAcknowledgments
@@ -175,7 +191,7 @@ export class AnnouncementReminderRepository {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
         unchanged,
-        ...input.notifications,
+        ...notifications,
         insert,
       ])
 
@@ -200,13 +216,5 @@ export class AnnouncementReminderRepository {
 
       throw error
     }
-  }
-
-  /** 告知を消すときに、その告知に送った通知の記録を全て消す文。告知の削除と同じバッチに並べる。 */
-  prepareDelete(announcementId: string) {
-    return toD1Statement(
-      this.c.env.DB,
-      sql`DELETE FROM ${table} WHERE ${table.announcementId} = ${announcementId}`,
-    )
   }
 }

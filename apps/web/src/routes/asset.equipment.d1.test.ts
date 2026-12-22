@@ -67,7 +67,7 @@ test("備品の貸与、棚卸し、返却、修理、廃棄と履歴", async ()
   ).toBe(409)
 })
 
-test("施設予約の重複と停止の競合を防ぎ、隣接時間帯を許可する", async () => {
+test("施設予約の重複を防ぎ、予約のある施設の停止と停止した施設の予約を断り、隣接時間帯を許可する", async () => {
   const { call } = await employedApiFixture("/", "equipment,booking", [
     "equipment:read",
     "equipment:write",
@@ -113,18 +113,29 @@ test("施設予約の重複と停止の競合を防ぎ、隣接時間帯を許�
   }
   expect((await call(reservations, next)).status).toBe(200)
   const repair = { ...room, expected_revision: 1, action: "repair" }
-  expect((await call(path, repair)).status).toBe(409)
+  const refused = await call(path, repair)
+  expect(refused.status).toBe(409)
+  expect(await refused.text()).toContain("asset_facility_booked")
   for (const reservation of [booked, next]) {
     expect(
       (await call(reservations, { ...reservation, expected_revision: 1, status: "cancelled" }))
         .status,
     ).toBe(200)
   }
-  const race = await Promise.all([
-    call(path, repair),
-    call(reservations, { ...slot, id: crypto.randomUUID() }),
-  ])
-  expect(race.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
+  const earlier = { ...slot, id: crypto.randomUUID() }
+  const key = crypto.randomUUID()
+  expect((await call(reservations, earlier, key)).status).toBe(200)
+  expect(
+    (await call(reservations, { ...earlier, expected_revision: 1, status: "cancelled" })).status,
+  ).toBe(200)
+  expect((await call(path, repair)).status).toBe(200)
+  const late = await call(reservations, { ...slot, id: crypto.randomUUID() })
+  expect(late.status).toBe(409)
+  expect(await late.text()).toContain("booking_facility_unavailable")
+  // 施設が止まった後も、保存済みの予約の再送は同じ版を返す。
+  const replayed = await call(reservations, earlier, key)
+  expect(replayed.status).toBe(200)
+  expect(await replayed.json()).toEqual({ id: earlier.id, revision: 1 })
 })
 
 const writer = ["equipment:read", "equipment:write", "booking:read", "booking:write"]

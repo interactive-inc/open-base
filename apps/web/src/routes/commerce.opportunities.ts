@@ -7,7 +7,8 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { CommerceReferences } from "@/api/http/commerce/commerce-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -40,14 +41,23 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("opportunity:write", "opportunity:read")
-    const references = new CommerceReferences(c, actor)
+    if (command.customer_id !== null) {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "customer_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const repository = new OpportunityRepository(context)
     const recordOpportunity = new RecordOpportunity(context, {
       opportunityRepository: repository,
-      prepareReference: references.requireCustomer,
+      isPartyActive: new IsPartyActive(context),
     })
-    const result = await recordOpportunity.execute({ ...command, key: key.data })
+    const result = await recordOpportunity.execute({
+      ...command,
+      key: key.data,
+      today: actor.now.toISOString().slice(0, 10),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

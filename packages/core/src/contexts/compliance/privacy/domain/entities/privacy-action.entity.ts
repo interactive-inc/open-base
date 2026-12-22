@@ -64,6 +64,8 @@ type PrivacyRemedy =
 type Props = Readonly<{
   id: string
   requestId: string
+  /** 記録の前に読んだ請求の版。 */
+  requestRevision: number
   action: PrivacyRemedy
 }>
 
@@ -74,18 +76,20 @@ type Props = Readonly<{
 export class PrivacyActionEntity {
   readonly id
   readonly requestId
+  readonly requestRevision
   readonly action
 
   private constructor(props: Props) {
     this.id = props.id
     this.requestId = props.requestId
+    this.requestRevision = props.requestRevision
     this.action = props.action
     Object.freeze(this)
   }
 
   static record(
     input: StoredPrivacyAction,
-    context: PrivacyActionContext,
+    context: PrivacyActionContext & Readonly<{ requestRevision: number }>,
   ): PrivacyActionEntity | ApplicationError {
     const next = Object.freeze(privacyActionRules.storedPrivacyActionSchema.parse(input))
 
@@ -96,7 +100,12 @@ export class PrivacyActionEntity {
 
     return (
       failure ??
-      new PrivacyActionEntity({ id: next.id, requestId: next.request_id, action: next.action })
+      new PrivacyActionEntity({
+        id: next.id,
+        requestId: next.request_id,
+        requestRevision: context.requestRevision,
+        action: next.action,
+      })
     )
   }
 }

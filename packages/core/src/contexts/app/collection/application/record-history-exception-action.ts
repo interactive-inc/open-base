@@ -1,19 +1,27 @@
-import { ForbiddenError } from "@open-base/core/lib/errors"
+import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type {
   HistoryExceptionRepository,
   ExceptionAccess,
 } from "@open-base/core/app/collection/infrastructure/repositories/history-exception.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { AuditNoticeAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-notice.adapter"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { HistoryExceptionEntity } from "@open-base/core/app/collection/domain/entities/history-exception.entity"
 
 type Deps = Readonly<{
-  access: ExceptionAccess
   historyExceptionRepository: HistoryExceptionRepository
-  notify: (message: Record<string, unknown>) => Promise<void>
+  auditNoticeAdapter: AuditNoticeAdapter
 }>
 
 type Props = Readonly<
-  { appId: string; exceptionId: string; reason: string } & (
+  {
+    appId: string
+    exceptionId: string
+    reason: string
+    access: ExceptionAccess
+    /** 監査の通知先。発行は、監視する人に知らせられなければ断る。 */
+    noticeService: { fetch(request: Request): Promise<Response> } | undefined
+  } & (
     | {
         action: "issue"
         recipient: string
@@ -37,9 +45,9 @@ export class RecordHistoryExceptionAction {
 
   async execute(props: Props) {
     const exception = HistoryExceptionEntity.authorize(
-      props,
-      this.deps.access.actor,
-      this.deps.access.now,
+      omitKeys(props, ["access", "noticeService"]),
+      props.access.actor,
+      props.access.now,
     )
 
     if (!exception) {
@@ -54,17 +62,24 @@ export class RecordHistoryExceptionAction {
     }
 
     if (props.action === "read" || props.action === "issue") {
-      await this.deps.access.requireIntent(exception.metadata)
+      await props.access.requireIntent(exception.metadata)
     }
 
     if (props.action === "issue") {
-      await this.deps.notify({
-        ...exception.metadata,
-        issuer: this.deps.access.actor.accountId,
-        organizationId: this.deps.access.actor.organizationId,
+      const failure = await this.deps.auditNoticeAdapter.execute({
+        service: props.noticeService,
+        message: {
+          ...exception.metadata,
+          issuer: props.access.actor.accountId,
+          organizationId: props.access.actor.organizationId,
+        },
       })
+
+      if (failure instanceof ApplicationError) {
+        return failure
+      }
     }
 
-    return this.deps.historyExceptionRepository.save(this.deps.access, exception)
+    return this.deps.historyExceptionRepository.save(props.access, exception)
   }
 }

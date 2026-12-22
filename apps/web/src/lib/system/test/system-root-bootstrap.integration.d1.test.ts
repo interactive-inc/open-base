@@ -1,11 +1,9 @@
+import type { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { unitContext } from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import {
-  BootstrapSystemRoot,
-  type SystemPasswordHasher,
-} from "@open-base/core/system/authorization/application/iam/bootstrap-system-root"
+import { BootstrapSystemRoot } from "@open-base/core/system/authorization/application/iam/bootstrap-system-root"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
 import { describe, expect, test } from "vitest"
@@ -308,12 +306,12 @@ describe("System root bootstrap", () => {
         return passwordHash
       },
     }
-    const repository: Pick<D1SystemRootBootstrapAdapter, "bootstrap"> = {
+    const repository = repositoryFake(D1SystemRootBootstrapAdapter, {
       bootstrap: async () => {
         repositoryCalls += 1
         return new Error("must not be called")
       },
-    }
+    })
     const application = new BootstrapSystemRoot(unitContext, {
       passwordHasher,
       rootBootstrapAdapter: repository,

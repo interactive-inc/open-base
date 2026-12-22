@@ -32,11 +32,10 @@ export const POST = systemFactory.createHandlers(
     }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const acceptSystemWorkItem = new AcceptSystemWorkItem(context, {
-      authorization,
       systemWorkItemRepository,
-      systemWorkAuthorizationAdapter,
     })
     const saved = await acceptSystemWorkItem.execute({
+      authorization,
       ...context.req.valid("json"),
       kind: "accept",
       id: context.req.valid("param").task,

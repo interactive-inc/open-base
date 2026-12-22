@@ -7,7 +7,7 @@ import {
   CompanyResourceValidationError,
   CompanyForbiddenError,
 } from "@open-base/core/company/kernel/domain/errors"
-import type { EmploymentActor } from "@open-base/core/company/employment/interface/ports/employment-actor"
+import type { EmploymentActor } from "@open-base/core/company/employment/domain/values/employment-actor.value"
 
 const resourceTypes: ReadonlyArray<CompanyResourceType> = ["employment"]
 

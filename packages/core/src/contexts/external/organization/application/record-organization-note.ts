@@ -65,6 +65,6 @@ export class RecordOrganizationNote {
       }
     }
 
-    return this.deps.notesRepository.save(note, props.key, [])
+    return this.deps.notesRepository.save(note, props.key)
   }
 }

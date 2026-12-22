@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
@@ -14,7 +15,11 @@ import {
 import type { FixedAssetRunCandidate } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
 import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
 import type { FiscalYear } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/depreciation/check-sme-cap"
+import { SmallAssetCapAdapter } from "@open-base/core/accounting/fixed-asset/infrastructure/adapters/small-asset-cap.adapter"
+import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
+import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
+import type { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -257,15 +262,6 @@ export class FixedAssetRepository {
       .parse(rows[0]?.total ?? 0)
   }
 
-  /** 特例の上限を、保存の時の合計で確かめる文。同時に記録しても上限を超えない。 */
-  smeGuard(year: FiscalYear, adding: number, cap: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`(SELECT coalesce(sum(amount_yen), 0) FROM ${depreciations}
-        WHERE fiscal_starts_on = ${year.starts_on} AND method = 'immediate_sme') + ${adding} <= ${cap}`,
-    )
-  }
-
   /**
    * ある日に持っていた資産のうち、償却資産の申告の種類を持つもの。登録を済ませ、その日までに取得し、その日より前に
    * 除却も売却もしていない資産。少額の資産と一括償却資産は数だけを返す。
@@ -317,11 +313,57 @@ export class FixedAssetRepository {
     }
   }
 
-  save(asset: FixedAssetEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /**
+   * 版を一つ足す。`journal` は同じバッチで作る仕訳の下書き。除却と売却の記録では、仕訳の期間を締めていないことと、
+   * 特例の資産の事業年度の上限を、保存の時の状態で確かめる。
+   */
+  async save(
+    asset: FixedAssetEntity,
+    key: string,
+    journal: ReturnType<FixedAssetJournal["entry"]> | null,
+  ) {
+    const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
+
+    if (prepared instanceof ApplicationError) {
+      return prepared
+    }
+
     return this.c.var.revisions.save(storage, {
       command: asset.toSnapshot(),
       key,
-      references,
+      references: [
+        ...(await this.openPeriod(asset)),
+        ...this.smallAssetCap(asset),
+        ...(prepared?.statements ?? []),
+      ],
     })
+  }
+
+  private async openPeriod(asset: FixedAssetEntity) {
+    if (asset.change.type !== "disposed" || !asset.disposal) {
+      return []
+    }
+
+    const closure = await new ReadJournalDateClosure(this.c).execute({ date: asset.disposal.on })
+
+    return [closure.guard]
+  }
+
+  private smallAssetCap(asset: FixedAssetEntity) {
+    const disposal = asset.change.type === "disposed" ? asset.disposal : null
+    const addingYen = asset.disposalResult?.catch_up?.amount_yen ?? 0
+    const cap = asset.rule.sme_annual_cap_yen
+
+    if (!disposal || asset.method !== "immediate_sme" || addingYen <= 0 || cap === null) {
+      return []
+    }
+
+    return [
+      new SmallAssetCapAdapter(this.c).requireWithin({
+        fiscalYearStartsOn: disposal.fiscal_year.starts_on,
+        addingYen,
+        capYen: SmallAssetCap.smeCapOf(cap, disposal.fiscal_year),
+      }),
+    ]
   }
 }

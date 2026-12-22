@@ -30,7 +30,7 @@ export const invoiceIssuerSchema = z.strictObject({
 })
 export type InvoiceIssuer = z.infer<typeof invoiceIssuerSchema>
 
-/** 下書きと訂正の版で、合成側が消費税の公開操作で求めた発行者と税額。 */
+/** 下書きと訂正の版で、消費税の公開操作で求めた発行者と税額。 */
 const draftingSchema = z.strictObject({
   issuer: invoiceIssuerSchema,
   tax: invoiceTaxRules.resultSchema,
@@ -85,7 +85,7 @@ export type InvoiceContext = Readonly<{
   accountId: string
   /** 交付と取消の版で、直前の版を本文にした申請の承認。 */
   approval: ApprovedSubmission | null
-  /** 下書きと訂正の版で、合成側が消費税の公開操作で求めた発行者と税額。 */
+  /** 下書きと訂正の版で、消費税の公開操作で求めた発行者と税額。 */
   drafting: unknown
   /** 返還の請求書と、修正して交付し直す請求書の元の請求書。 */
   original: InvoiceOriginalTarget | null

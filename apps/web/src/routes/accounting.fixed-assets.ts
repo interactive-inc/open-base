@@ -7,7 +7,12 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { FixedAssetIntegration } from "@/api/http/accounting/fixed-asset-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { parseFixedAssetApprovalThreshold } from "@/api/http/accounting/parse-fixed-asset-approval-threshold"
+import { readFixedAssetJournal } from "@/api/http/accounting/read-fixed-asset-journal"
+import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { fixedAssetInputSchema } from "@/api/http/accounting/fixed-asset-input"
 import { RecordFixedAsset } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset"
@@ -37,7 +42,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と固定資産の変更権限を検査し、除却と売却は除却の権限と仕訳の参照権限を求め、基準以上の登録、償却の計算に依る訂正、除却と売却は申請の版を記録した人以外のSystemの承認を求め、組織の単位と締めた期間を同じバッチで照合する
+// @authorization permission - 在籍と固定資産の変更権限を検査し、除却と売却は除却の権限と仕訳の参照権限を求め、基準以上の登録、償却の計算に依る訂正、除却と売却は申請の版を記録した人以外のSystemの承認を求め、組織の単位を保存の前に、締めた期間を同じバッチで確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", fixedAssetInputSchema),
@@ -53,19 +58,36 @@ export const POST = factory.createHandlers(
       disposal ? "fixed_asset:dispose" : "fixed_asset:write",
       "fixed_asset:read",
     )
-    const integration = new FixedAssetIntegration(c, actor)
+    if (type === "disposed") {
+      requireReadableFeature(c, actor, {
+        key: "journal",
+        message: "journal_reference_forbidden",
+      })
+    }
+    const unit = (type === "correction_requested" ? (command.correction ?? command) : command)
+      .organization_unit_id
     const context = withRevisionAccess(c, actor)
     const fixedAssetRepository = new FixedAssetRepository(context)
     const recordFixedAsset = new RecordFixedAsset(context, {
       fixedAssetRepository,
-      accountId: actor.accountId,
-      thresholdYen: integration.thresholdYen,
-      authorize: integration.authorize,
-      organizationUnit: integration.organizationUnit,
-      openPeriod: integration.openPeriod,
-      journal: type === "disposed" ? integration.journal() : null,
+      approval: new VerifyRequestApproval(c),
+      readJournalDateClosure: new ReadJournalDateClosure(context),
     })
-    const result = await recordFixedAsset.execute({ ...command, key: key.data })
+    const result = await recordFixedAsset.execute({
+      ...command,
+      key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.FIXED_ASSET_APPROVAL_PROCEDURE,
+      at: actor.now,
+      thresholdYen: parseFixedAssetApprovalThreshold(c.env.FIXED_ASSET_APPROVAL_THRESHOLD_YEN),
+      isOrganizationUnitActive:
+        unit !== null &&
+        (await new ReadOrganizationUnits(c).isActiveOn(
+          unit,
+          c.var.businessDateOf(actor.now.toISOString()),
+        )),
+      journal: type === "disposed" ? readFixedAssetJournal(c) : null,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

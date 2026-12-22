@@ -38,7 +38,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と目標の変更権限を検査し、変更は登録した人か今の責任者に限り、担当の組織、責任者、閲覧者の今日の状態と、上位の目標の閲覧を同じバッチで照合する
+// @authorization permission - 在籍と目標の変更権限を検査し、変更は登録した人か今の責任者に限り、担当の組織、責任者、閲覧者の今日の状態と、上位の目標の閲覧を確かめ、上位の目標の版を同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", ObjectiveChangeValue.schema),

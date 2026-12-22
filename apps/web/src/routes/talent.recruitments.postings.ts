@@ -47,10 +47,13 @@ export const POST = factory.createHandlers(
     const postingRepository = new PostingRepository(context)
     const recordPosting = new RecordPosting(context, {
       postingRepository,
-      employeeId: actor.employeeId,
-      active: c.var.employees.active,
     })
-    const result = await recordPosting.execute({ ...command, key: key.data })
+    const result = await recordPosting.execute({
+      ...command,
+      key: key.data,
+      employeeId: actor.employeeId,
+      areSelectorsActive: await c.var.employees.active(command.selectors),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

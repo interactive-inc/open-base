@@ -1,4 +1,5 @@
 import { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
+import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
@@ -43,7 +44,8 @@ export class IncidentJudgmentRepository {
     }
   }
 
-  save(judgment: IncidentJudgmentEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 読んだ事故の版が最新のままであることを、保存と同じバッチで確かめる。 */
+  save(judgment: IncidentJudgmentEntity, key: string) {
     const command = {
       id: judgment.incidentId,
       incident_id: judgment.incidentId,
@@ -56,6 +58,15 @@ export class IncidentJudgmentRepository {
       reason: judgment.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references: [
+        new IncidentRepository(this.c).requireRevision(
+          judgment.incidentId,
+          judgment.incidentRevision,
+        ),
+      ],
+    })
   }
 }

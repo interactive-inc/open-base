@@ -1,7 +1,6 @@
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { OpenPrincipalDirectory } from "@open-base/core/system/identity/interface/operations/open-principal-directory"
 import { OpenAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
-import { RequireActivePrincipal } from "@open-base/core/system/identity/interface/queries/require-active-principal"
 import { OpenRoleDirectory } from "@open-base/core/system/authorization/interface/operations/open-role-directory"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
@@ -26,12 +25,6 @@ export class InquiryDirectoryAdapter {
     const account = await accounts.find(accountId)
 
     return account instanceof Error ? account : (account?.status ?? null)
-  }
-
-  activePrincipalGuard(principalId: string, kinds: ("human" | "agent")[]) {
-    const guard = new RequireActivePrincipal(this.c)
-
-    return guard.prepare(principalId, kinds)
   }
 
   async rolePermissions(roleKey: string): Promise<readonly string[] | Error> {

@@ -2,6 +2,7 @@ import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -20,17 +21,21 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const { report } = c.req.valid("query")
-    const handler = await requireWhistleblowingHandler(c, "exclusions_listed", report)
-    const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(c)
-    const state = await whistleblowingReportRevisionRepository.readState(report, handler)
+    const actor = await requireWhistleblowingHandler(c, "exclusions_listed", report)
+    const context = withRevisionAccess(c, actor)
+    const access = { ...actor.handler, contents: actor.contents }
+    const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(
+      context,
+    )
+    const state = await whistleblowingReportRevisionRepository.readState(report, access)
     if (state instanceof ApplicationError) {
       throw toHttpException(state)
     }
     if (!state) {
       throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
     }
-    const whistleblowingExclusionRepository = new WhistleblowingExclusionRepository(c)
-    const data = await whistleblowingExclusionRepository.list(report, handler)
+    const whistleblowingExclusionRepository = new WhistleblowingExclusionRepository(context)
+    const data = await whistleblowingExclusionRepository.list(report, access)
     if (data instanceof ApplicationError) {
       throw toHttpException(data)
     }
@@ -48,23 +53,27 @@ export const POST = factory.createHandlers(
     if (!key.success) {
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
-    const handler = await requireWhistleblowingHandler(
+    const actor = await requireWhistleblowingHandler(
       c,
       command.status === "excluded" ? "excluded" : "exclusion_lifted",
       command.report_id,
     )
-    const reportsRepository = new WhistleblowingReportRevisionRepository(c)
-    const exclusionsRepository = new WhistleblowingExclusionRepository(c)
-    const designationReadAdapter = new WhistleblowingDesignationReadAdapter(c)
-    const recordWhistleblowingExclusion = new RecordWhistleblowingExclusion(c, {
-      access: handler,
+    const context = withRevisionAccess(c, actor)
+    const reportsRepository = new WhistleblowingReportRevisionRepository(context)
+    const exclusionsRepository = new WhistleblowingExclusionRepository(context)
+    const designationReadAdapter = new WhistleblowingDesignationReadAdapter(context)
+    const recordWhistleblowingExclusion = new RecordWhistleblowingExclusion(context, {
+      contents: actor.contents,
       reportsRepository,
       exclusionsRepository,
-      actorEmployeeId: handler.employeeId,
-      decidedByHuman: handler.decidedByHuman,
       designationReadAdapter,
     })
-    const result = await recordWhistleblowingExclusion.execute({ ...command, key: key.data })
+    const result = await recordWhistleblowingExclusion.execute({
+      ...command,
+      key: key.data,
+      handler: actor.handler,
+      decidedByHuman: actor.decidedByHuman,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

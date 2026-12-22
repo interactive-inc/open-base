@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PlanReferences } from "@/api/http/work/plan-references"
+import { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
@@ -35,7 +35,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と工程の管理権限を検査し、案件が締められていないことを保存と同じバッチで、担当者の今日の在籍をCompanyの名簿で照合し、依存の循環をドメインとtriggerの両方で拒否する
+// @authorization permission - 在籍と工程の管理権限を検査し、案件が締められていないことと、担当者の今日の在籍をCompanyの名簿で照合し、依存の循環をドメインとtriggerの両方で拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", PlanPhaseChangeValue.schema),
@@ -46,14 +46,22 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("plan:write")
-    const references = new PlanReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const phasesRepository = new PlanPhaseRepository(context)
     const recordPlanPhase = new RecordPlanPhase(context, {
       phasesRepository,
-      ...references.plan,
+      isProjectOpen: new IsProjectOpen(context),
     })
-    const result = await recordPlanPhase.execute({ ...command, key: key.data })
+    const result = await recordPlanPhase.execute({
+      ...command,
+      key: key.data,
+      isAssigneeActive:
+        command.assignee_id !== null &&
+        (await c.var.employees.allActiveOn(
+          [command.assignee_id],
+          c.var.businessDateOf(actor.now.toISOString()),
+        )),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

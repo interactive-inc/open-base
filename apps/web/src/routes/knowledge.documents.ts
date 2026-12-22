@@ -56,15 +56,21 @@ export const POST = factory.createHandlers(
 
     const context = withRevisionAccess(c, { ...actor, today })
     const repository = new ArticleRepository(context)
-    const recordArticle = new RecordArticle(context, {
-      articleRepository: repository,
-      active: c.var.employees.active,
-    })
+    const recordArticle = new RecordArticle(context, { articleRepository: repository })
+    const areReadersActive = async () => {
+      const readers =
+        command.content?.readers ?? (await repository.latest(command.id))?.snapshot.content.readers
+      return c.var.employees.active(readers ?? [])
+    }
     const result = await recordArticle.execute({
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
       canVerify: actor.permissionKeys.has("document:verify"),
+      areReadersActive:
+        command.action === "draft" || command.action === "publish"
+          ? await areReadersActive()
+          : false,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

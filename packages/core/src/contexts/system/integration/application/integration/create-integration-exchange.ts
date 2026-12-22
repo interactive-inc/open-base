@@ -1,26 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { OpenAuditedExchanges } from "@open-base/core/system/integration/interface/operations/open-audited-exchanges"
 import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 
-type SystemIntegrationExchangeWriteResult =
-  | Readonly<{
-      kind: "written"
-      exchange: IntegrationExchangeEntity
-      replayed: boolean
-    }>
-  | Readonly<{
-      kind: "conflict"
-    }>
-  | Readonly<{
-      kind: "unavailable"
-      cause: unknown
-    }>
-
-type Deps = Readonly<{
-  write: (
-    exchange: IntegrationExchangeEntity,
-    expectedExchange: IntegrationExchangeEntity | null,
-  ) => Promise<SystemIntegrationExchangeWriteResult>
-}>
+type Deps = Readonly<{ exchanges: OpenAuditedExchanges }>
 
 type Props = Readonly<{
   id: string
@@ -47,7 +29,7 @@ export class CreateIntegrationExchange {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<SystemIntegrationExchangeWriteResult | Error> {
+  async execute(props: Props) {
     const exchange = IntegrationExchangeEntity.create(props)
 
     if (exchange instanceof Error) {
@@ -58,6 +40,6 @@ export class CreateIntegrationExchange {
       return new Error("new integration exchange must be pending")
     }
 
-    return this.deps.write(exchange, null)
+    return this.deps.exchanges.write(exchange, null)
   }
 }

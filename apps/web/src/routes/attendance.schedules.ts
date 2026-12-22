@@ -6,6 +6,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { scheduleInputSchema } from "@/api/http/attendance/schedule-input"
 import { ScheduleRepository } from "@open-base/core/attendance/schedule/infrastructure/repositories/schedule.repository"
@@ -55,20 +56,13 @@ export const POST = factory.createHandlers(
     const repository = new ScheduleRepository(context)
     const recordSchedule = new RecordSchedule(context, {
       scheduleRepository: repository,
-      authorize: (number, submittedAt) =>
-        c.var.verifyApproval({
-          number,
-          author: actor.accountId,
-          submittedAt,
-          procedure: c.env.SCHEDULE_APPROVAL_PROCEDURE,
-          accountId: actor.accountId,
-          at: actor.now,
-          subject: "attendance",
-        }),
+      approval: new VerifyRequestApproval(c),
     })
     const result = await recordSchedule.execute({
       ...command,
       key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.SCHEDULE_APPROVAL_PROCEDURE,
       employeeId: actor.employeeId,
       now: actor.now,
       zone: zone,

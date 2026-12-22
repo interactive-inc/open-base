@@ -1,9 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { type ObjectiveIndicatorCommand } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
@@ -44,35 +40,30 @@ const command: ObjectiveIndicatorCommand = {
   action: "define",
   reason: "Action plan",
 }
-const guard = fakeWriteEffect({ name: "guard" })
 
 function fake(found: ObjectiveSnapshot | null = objective) {
-  const saved: Array<{ indicator: ObjectiveIndicatorEntity; references: readonly unknown[] }> = []
+  const saved: Array<{ indicator: ObjectiveIndicatorEntity; viewer: unknown }> = []
   const context = {
     indicatorsRepository: repositoryFake(ObjectiveIndicatorRepository, {
       load: async () => ({ replay: null, latest: null }),
-      save: async (
-        indicator: ObjectiveIndicatorEntity,
-        _key: string,
-        references: readonly object[],
-      ) => {
-        saved.push({ indicator, references })
+      save: async (indicator: ObjectiveIndicatorEntity, _key: string, viewer: unknown) => {
+        saved.push({ indicator, viewer })
         return { id: indicator.id, revision: 1 }
       },
     }),
     objectivesRepository: repositoryFake(ObjectiveRepository, {
       latest: async () => (found ? { revision: 1, snapshot: found } : null),
-      requireManageable: () => guard,
     }),
   }
   return { context, saved }
 }
 
-test("指標は目標を管理する人だけが足し、管理できることを同じバッチで確かめる", async () => {
+test("指標は目標を管理する人だけが足し、記録する人を保存に渡す", async () => {
   const { context, saved } = fake()
   const as = (employeeId: string) => ({ viewer: { employeeId, organizationUnitId: null } })
   expect(
-    await new RecordObjectiveIndicator(unitContext, { ...context, ...as(owner) }).execute({
+    await new RecordObjectiveIndicator(unitContext, context).execute({
+      ...as(owner),
       ...command,
       key: "key",
     }),
@@ -80,37 +71,32 @@ test("指標は目標を管理する人だけが足し、管理できること�
     id: command.id,
     revision: 1,
   })
-  expect(saved[0]?.references).toEqual([guard])
+  expect(saved[0]?.viewer).toEqual(as(owner).viewer)
   expect(
-    await new RecordObjectiveIndicator(unitContext, {
-      ...context,
+    await new RecordObjectiveIndicator(unitContext, context).execute({
       ...as(viewer),
-    }).execute({
       ...command,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_manager_required" })
   expect(
-    await new RecordObjectiveIndicator(unitContext, {
-      ...context,
+    await new RecordObjectiveIndicator(unitContext, context).execute({
       ...as(crypto.randomUUID()),
-    }).execute({ ...command, key: "key" }),
+      ...command,
+      key: "key",
+    }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_unavailable" })
   const closed = fake({ ...objective, status: "closed" })
   expect(
-    await new RecordObjectiveIndicator(unitContext, {
-      ...closed.context,
+    await new RecordObjectiveIndicator(unitContext, closed.context).execute({
       ...as(owner),
-    }).execute({
       ...command,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_finalized" })
   expect(
-    await new RecordObjectiveIndicator(unitContext, {
-      ...fake(null).context,
+    await new RecordObjectiveIndicator(unitContext, fake(null).context).execute({
       ...as(owner),
-    }).execute({
       ...command,
       key: "key",
     }),

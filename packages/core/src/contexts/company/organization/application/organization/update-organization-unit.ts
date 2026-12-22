@@ -19,7 +19,6 @@ import type { ValidateOrganizationChange } from "@open-base/core/company/organiz
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   organizationWorkforceChangeRepository: OrganizationWorkforceChangeRepository
   validator: ValidateOrganizationChange
 }>
@@ -32,6 +31,7 @@ type Props = Readonly<{
   expectedOrganizationRevision: number
   expectedAsOf: string
   now: Date
+  actor: CompanyActorValue
 }>
 
 /** Companyのappend-only組織台帳へ組織単位の訂正版を追記する。 */
@@ -50,8 +50,8 @@ export class UpdateOrganizationUnit {
     | CompanyOperationError
   > {
     if (
-      !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      !this.deps.actor.hasPermission("org:write")
+      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !props.actor.hasPermission("org:write")
     ) {
       return new CompanyForbiddenError()
     }
@@ -74,7 +74,7 @@ export class UpdateOrganizationUnit {
       kind: "update",
       expectedOrganizationRevision: props.expectedOrganizationRevision,
       expectedAsOf: props.expectedAsOf,
-      actorAccountId: this.deps.actor.accountId,
+      actorAccountId: props.actor.accountId,
       code: props.code,
       officialName: props.officialName,
       parentCode: props.parentCode,
@@ -182,7 +182,7 @@ export class UpdateOrganizationUnit {
       expectedRevision: props.expectedOrganizationRevision,
       asOf,
       recordedAt,
-      actorAccountId: this.deps.actor.accountId,
+      actorAccountId: props.actor.accountId,
       reason: "organization_unit_updated",
       evidenceReferences: [
         {

@@ -56,10 +56,13 @@ export const POST = factory.createHandlers(
     const recordIncident = new RecordIncident(context, {
       incidentsRepository,
       directoryAdapter,
-      today: calendar.today,
-      now: actor.now,
     })
-    const result = await recordIncident.execute({ ...command, key: key.data })
+    const result = await recordIncident.execute({
+      ...command,
+      key: key.data,
+      now: actor.now,
+      today: calendar.today,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

@@ -75,11 +75,11 @@ export const POST = companyFactory.createHandlers(
     const clock = context.var.companyClock
     const workforceConnectionCompletionRepository = new WorkforceConnectionCompletionRepository(c)
     const completeWorkforceConnection = new CompleteWorkforceConnection(c, {
-      actor,
       workforceConnectionCompletionRepository,
-      now: clock === undefined ? new Date() : clock(),
     })
     const result = await completeWorkforceConnection.execute({
+      actor,
+      now: clock === undefined ? new Date() : clock(),
       commandId: context.req.valid("header")["idempotency-key"],
       reason: context.req.valid("json").reason,
     })

@@ -70,7 +70,7 @@ export class ContactRepository {
     }
   }
 
-  save(contact: ContactEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(contact: ContactEntity, key: string) {
     const command = {
       id: contact.id,
       expected_revision: contact.baseRevision,
@@ -87,19 +87,17 @@ export class ContactRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 
   /**
    * 連絡先を全ての版ごと消し、消したことを同じバッチで監査に残す。宣伝のメールの同意か拒否を記録した連絡先は trigger が
-   * 拒否し、請求書と問い合わせからの参照は `references` で確かめる。
+   * 拒否し、請求書と問い合わせからの参照はユースケースが先に確かめる。
    */
-  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+  delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      references,
     })
   }
 }

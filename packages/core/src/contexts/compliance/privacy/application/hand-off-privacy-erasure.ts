@@ -6,6 +6,8 @@ import {
   type PrivacyErasureTarget,
 } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
 import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/interface/ports/privacy-record-owners"
+import type { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
@@ -16,18 +18,10 @@ const isIdentityVerifiedService = new IsIdentityVerifiedService()
 const privacyActionService = new PrivacyActionService()
 
 type Deps = Readonly<{
-  /**
-   * 消去を所有する業務の手続きに渡し、結果を返す。従業員は個人データの消去の申請、問い合わせは問い合わせの消去。
-   * 株主名簿の記載は請求者の人物に今結び付いていることを確かめ、名簿に残す義務による消せない理由を返す。同じ記録の
-   * 識別子で何度呼んでも、所有する業務の側で一度だけ受け付ける。
-   */
-  handOff: (
-    target: Exclude<PrivacyErasureTarget, { type: "other" }>,
-    actionId: string,
-    requester: PrivacyRequester,
-  ) => Promise<PrivacyErasureOutcome | ApplicationError>
   requestsRepository: PrivacyRequestRepository
   actionsRepository: PrivacyActionRepository
+  readShareholdersLinkedTo: ReadShareholdersLinkedTo
+  recordOwners: PrivacyRecordOwners
 }>
 
 type Props = Readonly<{
@@ -45,7 +39,8 @@ type Props = Readonly<{
 /**
  * 消去の請求に応じて、消去を所有する業務の手続きに引き渡し、結果を対応の記録に残す。この業務は記録を直接消さない。
  * 保全や法定の保存の義務で消せないと分かっているときは、引き渡さず理由だけを残す。所有者を文字で持つ記録は引き渡し先が
- * 無いため、消せない理由だけを残せる。従業員の消去は請求者の従業員に、株主名簿の記載は請求者が社外の人物の請求に限る。同じ冪等キーの再送は記録済みの結果を返す。
+ * 無いため、消せない理由だけを残せる。従業員の消去は請求者の従業員に、株主名簿の記載は請求者が社外の人物の請求に限り、
+ * その人物に今結び付いていることを確かめる。同じ冪等キーの再送は記録済みの結果を返す。
  */
 export class HandOffPrivacyErasure {
   constructor(
@@ -81,6 +76,7 @@ export class HandOffPrivacyErasure {
     }
 
     const context = {
+      requestRevision: state.revision,
       kind: state.request.kind,
       status: state.request.status,
       verified: isIdentityVerifiedService.isIdentityVerified(
@@ -110,20 +106,13 @@ export class HandOffPrivacyErasure {
       return new ConflictError("privacy_erasure_target_mismatch")
     }
 
-    let outcome: PrivacyErasureOutcome
+    const outcome: PrivacyErasureOutcome | ApplicationError =
+      blocked !== null
+        ? { type: "blocked", ...blocked }
+        : await this.handOff(target, props.id, requester)
 
-    if (blocked !== null) {
-      outcome = { type: "blocked", ...blocked }
-    } else if (target.type === "other") {
-      return new ConflictError("privacy_erasure_owner_unknown")
-    } else {
-      const result = await this.deps.handOff(target, props.id, requester)
-
-      if (result instanceof ApplicationError) {
-        return result
-      }
-
-      outcome = result
+    if (outcome instanceof ApplicationError) {
+      return outcome
     }
 
     const action = PrivacyActionEntity.record(
@@ -140,14 +129,64 @@ export class HandOffPrivacyErasure {
       return action
     }
 
-    const saved = await this.deps.actionsRepository.save(action, props.key, [
-      this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
-    ])
+    const saved = await this.deps.actionsRepository.save(action, props.key)
 
     if (saved instanceof ApplicationError) {
       return saved
     }
 
     return { ...saved, outcome }
+  }
+
+  /** 消去を所有する業務の手続きに渡し、結果を返す。 */
+  private async handOff(
+    target: PrivacyErasureTarget,
+    actionId: string,
+    requester: PrivacyRequester,
+  ): Promise<PrivacyErasureOutcome | ApplicationError> {
+    switch (target.type) {
+      case "employee":
+        return this.deps.recordOwners.requestEmployeeErasure({
+          employeeId: target.employee_id,
+          templateCode: target.template_code,
+          actionId,
+        })
+      case "inquiry":
+        return this.deps.recordOwners.eraseInquiry({
+          inquiryId: target.inquiry_id,
+          basis: target.basis,
+          actionId,
+        })
+      case "shareholder":
+        return this.keepShareholder(target.shareholder_id, requester)
+      case "other":
+        return new ConflictError("privacy_erasure_owner_unknown")
+    }
+  }
+
+  /**
+   * 会社法121条と125条で、株主名簿は株主の氏名と住所を記載して本店に備え置く。記載は消さず、名簿の側の訂正と
+   * 結び付けを外す版で扱う。
+   */
+  private async keepShareholder(
+    shareholderId: string,
+    requester: PrivacyRequester,
+  ): Promise<PrivacyErasureOutcome | ApplicationError> {
+    const linked =
+      requester.type === "person"
+        ? await this.deps.readShareholdersLinkedTo.execute({
+            subject: { type: "person", person_id: requester.person_id },
+          })
+        : []
+
+    if (!linked.some((link) => link.shareholder_id === shareholderId)) {
+      return new NotFoundError("shareholder_link_not_found")
+    }
+
+    return {
+      type: "blocked",
+      reason_kind: "statutory_retention",
+      detail: "Kept in the shareholder register under the Companies Act articles 121 and 125",
+    }
   }
 }

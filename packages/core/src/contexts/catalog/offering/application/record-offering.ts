@@ -33,6 +33,7 @@ type Props = Readonly<{
   key: string
 }>
 
+/** 商品・サービスの版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。 */
 export class RecordOffering {
   constructor(
     private readonly c: Context,
@@ -42,18 +43,27 @@ export class RecordOffering {
   }
 
   async execute(props: Props) {
-    const previous = await this.deps.offeringRepository.load(props.id, props.expected_revision)
+    const change = omitKeys(props, ["key"])
+    const loaded = await this.deps.offeringRepository.load(props.id, props.key)
 
-    if (!previous && props.expected_revision !== 0) {
+    if (loaded.replay) {
+      return OfferingEntity.isSame(loaded.replay, change)
+        ? { id: loaded.replay.id, revision: loaded.replay.expected_revision + 1 }
+        : new ConflictError("idempotency_key_reused")
+    }
+
+    const latestRevision = loaded.latest ? loaded.latest.expected_revision + 1 : 0
+
+    if (latestRevision !== props.expected_revision) {
       return new ConflictError("offering_revision_conflict")
     }
 
-    const entity = OfferingEntity.change(previous, omitKeys(props, ["key"]))
+    const offering = OfferingEntity.change(loaded.latest, change)
 
-    if (!entity) {
+    if (!offering) {
       return new ConflictError("invalid_offering_transition")
     }
 
-    return this.deps.offeringRepository.save(entity, props.key, [])
+    return this.deps.offeringRepository.save(offering, props.key)
   }
 }

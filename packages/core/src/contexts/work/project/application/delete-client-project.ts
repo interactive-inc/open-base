@@ -2,24 +2,18 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { ClientProjectChange } from "@open-base/core/work/project/domain/values/client-project-change.value"
-
-/** 合成側が他の業務の公開操作から用意する。 */
-export type ClientProjectDeletionReferences<Effect extends object> = Readonly<{
-  /** 他の業務の記録（工程と作業報告）がこの案件を指していないことを、削除と同じバッチで確かめる文。 */
-  unreferenced: (projectId: string) => readonly Effect[]
-}>
 
 type Deps = Readonly<{
   clientProjectRepository: ClientProjectRepository
-}> &
-  ClientProjectDeletionReferences<WriteEffect>
+}>
 
 type Props = Readonly<{
   readonly id: string
   readonly expected_revision: number
   kind: ClientProjectChange["kind"]
+  /** 工程か作業報告が案件を指しているか。どちらも案件を参照する側なので、入口が読んで渡す。 */
+  isReferenced: boolean
 }>
 
 /**
@@ -41,20 +35,17 @@ export class DeleteClientProject {
       expected_revision: props.expected_revision,
     })
 
-    const result = await this.deps.clientProjectRepository.delete(
-      props.kind,
-      command,
-      props.kind === "project" ? this.deps.unreferenced(command.id) : [],
-    )
+    if (props.kind === "project" && props.isReferenced) {
+      return new ConflictError("client_project_referenced")
+    }
+
+    const result = await this.deps.clientProjectRepository.delete(props.kind, command)
 
     if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("client_project_unavailable", undefined, { cause: result })
     }
 
-    if (
-      result instanceof ApplicationError &&
-      (result.code === "catalog_record_referenced" || result.code === "reference_unavailable")
-    ) {
+    if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {
       return new ConflictError("client_project_referenced", undefined, { cause: result })
     }
 

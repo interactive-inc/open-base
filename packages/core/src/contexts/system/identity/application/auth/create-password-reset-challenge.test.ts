@@ -1,5 +1,10 @@
+import { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
+import { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
 import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
-import { createUnitContext } from "@open-base/core/lib/database/context.test-support"
+import {
+  createUnitContext,
+  repositoryFake,
+} from "@open-base/core/lib/database/context.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { CreatePasswordResetChallenge } from "@open-base/core/system/identity/application/auth/create-password-reset-challenge"
 
@@ -40,28 +45,41 @@ function createHarness(
   const deferred: Promise<void>[] = []
   const challenges: ChallengeProps[] = []
   const emails: EmailProps[] = []
-  const application = new CreatePasswordResetChallenge(
+  const createPasswordResetChallenge = new CreatePasswordResetChallenge(
     createUnitContext(() => new Date("2026-01-01T00:00:00.000Z")),
     {
-      auditContext: {
-        requestId: "request-1",
-        clientName: "web",
-        clientIp: "192.0.2.1",
-        externalRequestId: null,
-      },
-      createChallenge: async (props) => {
-        challenges.push(props)
-        return options.createChallenge?.(props)
-      },
-      sendEmail: async (props) => {
-        emails.push(props)
-        return options.sendEmail ? options.sendEmail(props) : "sent"
-      },
-      runAfterResponse: (task) => {
-        deferred.push(task)
-      },
+      challenges: repositoryFake(CreateSystemPasswordResetChallengeAdapter, {
+        createSystemPasswordResetChallenge: async (props) => {
+          challenges.push(props)
+          return options.createChallenge?.(props)
+        },
+      }),
+      emails: repositoryFake(PasswordResetEmailAdapter, {
+        send: async (_mail, props) => {
+          emails.push(props)
+          return options.sendEmail ? options.sendEmail(props) : "sent"
+        },
+      }),
     },
   )
+  const application = {
+    execute: (
+      props: Pick<Parameters<CreatePasswordResetChallenge["execute"]>[0], "origin" | "recipient">,
+    ) =>
+      createPasswordResetChallenge.execute({
+        ...props,
+        auditContext: {
+          requestId: "request-1",
+          clientName: "web",
+          clientIp: "192.0.2.1",
+          externalRequestId: null,
+        },
+        mail: { env: {} },
+        runAfterResponse: (task) => {
+          deferred.push(task)
+        },
+      }),
+  }
   return { application, deferred, challenges, emails }
 }
 

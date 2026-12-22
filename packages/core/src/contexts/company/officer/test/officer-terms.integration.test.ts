@@ -2,7 +2,7 @@ import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { describe, expect, test } from "vitest"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import { OfficerChangeRepository } from "@open-base/core/company/officer/infrastructure/repositories/officer-change.repository"
 import { CreateOfficerTerms } from "@open-base/core/company/officer/application/create-officer-terms"
 import { UpdateOfficerTerms } from "@open-base/core/company/officer/application/update-officer-terms"
@@ -19,12 +19,15 @@ const useCases = {
 }
 
 /** 一つの操作の名前から、その操作の使い方を返す。 */
-function recordWith(context: ConstructorParameters<typeof CreateOfficerTerms>[1]) {
+function recordWith(
+  context: ConstructorParameters<typeof CreateOfficerTerms>[1],
+  actor = officerActor(),
+) {
   return {
     execute: (
       action: keyof typeof useCases,
-      change: Parameters<CreateOfficerTerms["execute"]>[0],
-    ) => new useCases[action](unitContext, context).execute(change),
+      change: Omit<Parameters<CreateOfficerTerms["execute"]>[0], "actor">,
+    ) => new useCases[action](unitContext, context).execute({ ...change, actor }),
   }
 }
 
@@ -65,7 +68,6 @@ describe("officer term use cases", () => {
   test("registers a term and replays the same command without saving twice", async () => {
     const { saved, append } = fakeRevisions()
     const record = recordWith({
-      actor: officerActor(),
       officerChangeRepository: new OfficerChangeRepository(unitContext),
       companyRevisionRepository: { append },
     })
@@ -87,11 +89,13 @@ describe("officer term use cases", () => {
     const { saved, append } = fakeRevisions()
     const actor = officerActor(["org:write", "employee:write"])
     expect(
-      await recordWith({
+      await recordWith(
+        {
+          officerChangeRepository: new OfficerChangeRepository(unitContext),
+          companyRevisionRepository: { append },
+        },
         actor,
-        officerChangeRepository: new OfficerChangeRepository(unitContext),
-        companyRevisionRepository: { append },
-      }).execute("register", change()),
+      ).execute("register", change()),
     ).toEqual({
       kind: "forbidden",
     })
@@ -101,7 +105,6 @@ describe("officer term use cases", () => {
   test("returns a conflict for a stale organization revision", async () => {
     const { append } = fakeRevisions()
     const record = recordWith({
-      actor: officerActor(),
       officerChangeRepository: new OfficerChangeRepository(unitContext),
       companyRevisionRepository: { append },
     })
@@ -114,7 +117,6 @@ describe("officer term use cases", () => {
   test("records an end and a correction that carries evidence", async () => {
     const { saved, append } = fakeRevisions()
     const record = recordWith({
-      actor: officerActor(),
       officerChangeRepository: new OfficerChangeRepository(unitContext),
       companyRevisionRepository: { append },
     })
@@ -175,7 +177,6 @@ describe("officer term use cases", () => {
   ] as const)("rejects %s", async (_, action, resource) => {
     const { saved, append } = fakeRevisions()
     const record = recordWith({
-      actor: officerActor(),
       officerChangeRepository: new OfficerChangeRepository(unitContext),
       companyRevisionRepository: { append },
     })
@@ -187,7 +188,6 @@ describe("officer term use cases", () => {
     const append = () => Promise.reject(new Error("down"))
     expect(
       await recordWith({
-        actor: officerActor(),
         officerChangeRepository: new OfficerChangeRepository(unitContext),
         companyRevisionRepository: { append },
       }).execute("register", change()),

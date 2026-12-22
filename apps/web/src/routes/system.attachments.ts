@@ -25,12 +25,12 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
   const writer = new StoreEncryptedAttachmentAdapter(context)
   const storeAttachment = new StoreAttachment(context, {
     writer,
+  })
+  const stored = await storeAttachment.execute({
     storage: {
       env: context.env,
       var: { attachmentScanner: context.var.attachmentScanner },
     },
-  })
-  const stored = await storeAttachment.execute({
     ownerAccountId: context.var.userId,
     fileName: file.name,
     contentType: file.type,

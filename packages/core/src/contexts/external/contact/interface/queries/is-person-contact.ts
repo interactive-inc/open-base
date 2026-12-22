@@ -11,8 +11,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 連絡先が人物の持つ連絡先かを読む。保存の前に失敗の理由を返すための読み取りで、原子性は `requirePersonContact` が
- * 保存と同じバッチで守る。手段と宛先は返さない。
+ * 連絡先が人物の持つ連絡先かを読む。手段と宛先は返さない。
  */
 export class IsPersonContact {
   constructor(private readonly c: Context) {

@@ -6,7 +6,7 @@ import {
 } from "@open-base/core/system/audit/lib/events/system-audit-disclosed-event"
 import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-page-boundary.value"
 import { SystemAuditDisclosureSqlAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-disclosure-sql.adapter"
-import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
+import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { and, sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

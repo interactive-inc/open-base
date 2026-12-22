@@ -1,7 +1,8 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
-import { ResolutionShareholders } from "@/api/http/governance/resolution-shareholders"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { ReadShareholderRevisionsOn } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder-revisions-on"
 import { WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
 import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -53,7 +54,16 @@ export const POST = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("resolution:write", "resolution:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
 
-    const resolutionShareholders = new ResolutionShareholders(c, actor)
+    if (
+      command.proposer.kind === "shareholder" ||
+      command.targets.some((it) => it.kind === "shareholder")
+    ) {
+      requireReadableFeature(c, actor, {
+        key: "shareholder",
+        message: "shareholder_reference_forbidden",
+      })
+    }
+
     const context = withRevisionAccess(c, actor)
     const officerAdapter = new ResolutionOfficerAdapter(context)
     const proposalsRepository = new WrittenResolutionRepository(context)
@@ -63,11 +73,10 @@ export const POST = factory.createHandlers(
       proposalsRepository,
       consentsRepository,
       articlesRepository,
-      today,
       officerAdapter,
-      freezeShareholders: resolutionShareholders.freeze,
+      readShareholderRevisionsOn: new ReadShareholderRevisionsOn(context),
     })
-    const result = await recordWrittenResolution.execute({ ...command, key: key.data })
+    const result = await recordWrittenResolution.execute({ ...command, key: key.data, today })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

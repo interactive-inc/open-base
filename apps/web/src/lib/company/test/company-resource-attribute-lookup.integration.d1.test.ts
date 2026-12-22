@@ -4,7 +4,7 @@ import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import type { CompanyResourceQuery } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyResourceQuery } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 const ORGANIZATION_ID = "01900000-0000-7000-8000-0000000000aa"

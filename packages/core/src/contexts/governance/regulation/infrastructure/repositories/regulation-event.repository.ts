@@ -1,4 +1,4 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -10,6 +10,7 @@ import type {
   PlannedRegulationEvent,
   RegulationEvent,
 } from "@open-base/core/governance/regulation/lib/regulation-event-rules"
+import { RegulationRenewalAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-renewal.adapter"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -78,14 +79,30 @@ export class RegulationEventRepository {
 
   /**
    * 手続きの記録を足す。読んだ後に規程の版が増えていれば、同じバッチの検査で取り消す。確定の版、更新の担当者、
-   * 取り消す記録はtriggerでも確かめる。`effects` は通知など、記録と同じバッチに並べる文。
+   * 取り消す記録はtriggerでも確かめる。`reminder` は知らせる更新の担当者で、Systemの通知を記録と同じバッチで足す。
    */
   async save(
     event: PlannedRegulationEvent,
     headRevision: number,
     key: string,
-    effects: readonly D1PreparedStatement[],
-  ): Promise<RegulationEvent | ConflictError> {
+    reminder: Readonly<{ title: string; accountId: string }> | null,
+  ): Promise<RegulationEvent | ConflictError | UnavailableError> {
+    const notification = reminder
+      ? new RegulationRenewalAdapter(this.c).notify({
+          now: this.c.var.revisions.access.now,
+          regulationId: event.regulation_id,
+          eventId: event.id,
+          title: reminder.title,
+          accountId: reminder.accountId,
+        })
+      : []
+
+    if (notification instanceof Error) {
+      return new UnavailableError("regulation_notification_unavailable", undefined, {
+        cause: notification,
+      })
+    }
+
     const unchanged = batchGuard(
       this.c.env.DB,
       sql`(SELECT max(${regulations.revision}) FROM ${regulations} WHERE ${regulations.recordId} = ${event.regulation_id}) = ${headRevision}`,
@@ -138,7 +155,7 @@ export class RegulationEventRepository {
         ...this.c.var.revisions.access.guards,
         unchanged,
         insert,
-        ...effects,
+        ...notification,
         ...this.c.var.revisions.access.audit(
           "regulation_event",
           event.regulation_id,

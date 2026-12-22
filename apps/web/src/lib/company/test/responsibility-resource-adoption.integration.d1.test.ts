@@ -1,3 +1,4 @@
+import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
@@ -626,7 +627,10 @@ describe("確認済みの既存責務を公開履歴へ接続する", () => {
     const resolver = new CompanyGovernanceAuthorityResolutionAdapter(createContext(f.database))
     expect(
       await resolver.resolve(
-        { repository: f.repository, readActiveAccountIds: async (ids) => new Set(ids) },
+        {
+          repository: new ReadCompanyResources(createContext(f.database)),
+          readActiveAccountIds: async (ids) => new Set(ids),
+        },
         {
           organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
           asOf: CalendarDateValue.restore("2030-06-01"),

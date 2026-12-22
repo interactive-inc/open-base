@@ -6,6 +6,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import { RecordApplication } from "@open-base/core/talent/recruitment/application/record-application"
@@ -50,21 +51,18 @@ export const POST = factory.createHandlers(
     const recordApplication = new RecordApplication(context, {
       applicationsRepository,
       postingsRepository,
+      approval: new VerifyRequestApproval(c),
+    })
+    const result = await recordApplication.execute({
+      ...command,
+      key: key.data,
       accountId: actor.accountId,
       employeeId: actor.employeeId,
-      authorize: (number, author, submittedAt) =>
-        c.var.verifyApproval({
-          number,
-          author: author,
-          submittedAt,
-          procedure: c.env.RECRUITMENT_OFFER_PROCEDURE,
-          accountId: actor.accountId,
-          at: actor.now,
-          subject: "recruitment",
-        }),
-      employeeExists: c.var.employees.exists,
+      procedure: c.env.RECRUITMENT_OFFER_PROCEDURE,
+      isHandoverEmployeeKnown:
+        command.handover !== null && (await c.var.employees.exists(command.handover.employee_id)),
+      at: actor.now,
     })
-    const result = await recordApplication.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

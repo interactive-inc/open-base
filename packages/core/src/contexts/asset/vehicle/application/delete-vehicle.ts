@@ -1,19 +1,18 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
 type Deps = Readonly<{
   vehicleRepository: VehicleRepository
-
-  /** 合成側が他の業務の公開操作から用意する。 */
-
-  /** 運転の記録など他の業務の記録がこの車両を指していないことを、削除と同じバッチで確かめる文。 */
-  unreferenced: (vehicleId: string) => readonly WriteEffect[]
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  /** 酒気帯びの確認か運転の日誌のどれかの版が車両を指しているか。指す側は上の業務なので、入口が読んで渡す。 */
+  isReferenced: boolean
+}>
 
 /**
  * 車両を全ての版ごと消す。社用車は危険度の低い記録なので、手放した車両も誤って登録した車両も消せる。酒気帯びの確認と
@@ -29,12 +28,26 @@ export class DeleteVehicle {
   }
 
   async execute(props: Props) {
-    const command = new RevisionToDelete(props)
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
 
-    const result = await this.deps.vehicleRepository.delete(
-      command,
-      this.deps.unreferenced(command.id),
-    )
+    const latestRevision = await this.deps.vehicleRepository.latestRevision(command.id)
+
+    if (latestRevision === null) {
+      return new NotFoundError("vehicle_unavailable")
+    }
+
+    if (latestRevision !== command.expected_revision) {
+      return new ConflictError("vehicle_revision_conflict")
+    }
+
+    if (props.isReferenced) {
+      return new ConflictError("vehicle_referenced")
+    }
+
+    const result = await this.deps.vehicleRepository.delete(command)
 
     if (result instanceof NotFoundError) {
       return new NotFoundError("vehicle_unavailable", undefined, { cause: result })

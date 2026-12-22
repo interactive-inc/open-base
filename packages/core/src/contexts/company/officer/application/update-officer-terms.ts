@@ -1,12 +1,13 @@
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import type { OpenCompanyRevisionRepository } from "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
 import type { OfficerChangeRepository } from "@open-base/core/company/officer/infrastructure/repositories/officer-change.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OfficerChangeEntity } from "@open-base/core/company/officer/domain/entities/officer-change.entity"
 import type { CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 
 type Result =
   | CompanyResourceWriteResult
@@ -14,7 +15,6 @@ type Result =
   | Readonly<{ kind: "invalid"; error: CompanyResourceValidationError }>
 
 type Deps = Readonly<{
-  actor: CompanyActorValue
   officerChangeRepository: OfficerChangeRepository
   companyRevisionRepository: OpenCompanyRevisionRepository
 }>
@@ -27,6 +27,7 @@ type Props = Readonly<{
   evidenceReferences?: CompanyChangeInput["evidenceReferences"]
   corrections?: CompanyChangeInput["corrections"]
   resources: CompanyChangeInput["resources"]
+  actor: CompanyActorValue
 }>
 
 /**
@@ -42,7 +43,7 @@ export class UpdateOfficerTerms {
   }
 
   async execute(props: Props): Promise<Result> {
-    const aggregate = OfficerChangeEntity.plan("revise", this.deps.actor, props)
+    const aggregate = OfficerChangeEntity.plan("revise", props.actor, omitKeys(props, ["actor"]))
 
     if (aggregate instanceof CompanyForbiddenError) {
       return { kind: "forbidden" }

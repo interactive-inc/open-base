@@ -1,3 +1,4 @@
+import type { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import type { SystemTotpLoginChallengeRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-login-challenge.repository"
@@ -12,26 +13,10 @@ import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/sy
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
 
-type LoginRateLimitGateResult = {
-  limited: boolean
-}
-
 type Deps = Readonly<{
   systemTotpCredentialRepository: SystemTotpCredentialRepository
   systemTotpLoginChallengeRepository: SystemTotpLoginChallengeRepository
-  rateLimit: Readonly<{
-    recordAndCheckSecondFactor: (
-      props: Readonly<{
-        accountId: string
-        now?: number
-      }>,
-    ) => Promise<LoginRateLimitGateResult>
-    resetSecondFactor: (
-      props: Readonly<{
-        accountId: string
-      }>,
-    ) => Promise<void>
-  }>
+  rateLimit: LoginRateLimitAdapter
   systemAuditEventRepository: OpenAuditWriter
 }>
 

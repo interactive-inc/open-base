@@ -66,7 +66,7 @@ export class InquiryLinkRepository {
     return (result?.results.length ?? 0) > 0
   }
 
-  save(link: InquiryLinkEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(link: InquiryLinkEntity, key: string) {
     const command = {
       id: link.id,
       expected_revision: link.baseRevision,
@@ -78,6 +78,6 @@ export class InquiryLinkRepository {
       reason: link.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, { command, key })
   }
 }

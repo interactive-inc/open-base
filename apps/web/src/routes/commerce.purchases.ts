@@ -7,7 +7,10 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PurchaseReferences } from "@/api/http/commerce/purchase-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { purchaseInputSchema } from "@/api/http/commerce/purchase-input"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
@@ -35,7 +38,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認、取引先と契約は同じバッチで照合する
+// @authorization permission - 在籍と購買台帳の変更権限を検査し、発注はSystemの承認、依頼と発注は取引先と契約の参照権限と今の状態を確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", purchaseInputSchema),
@@ -46,14 +49,27 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("purchase:write", "purchase:read")
-    const references = new PurchaseReferences(c, actor)
+    if (["requested", "revised", "ordered"].includes(command.change.type)) {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "counterparty_reference_forbidden",
+      })
+      if (command.contract !== null) {
+        requireReadableFeature(c, actor, {
+          key: "contract",
+          message: "contract_reference_forbidden",
+        })
+      }
+    }
     const context = withRevisionAccess(c, actor)
     const repository = new PurchaseRepository(context)
     const approval = new VerifyRequestApproval(c)
     const recordPurchase = new RecordPurchase(context, {
       purchaseRepository: repository,
       approval,
-      references: references.requireSupplierAndContract,
+      isPartyActive: new IsPartyActive(context),
+      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
+      isContractActive: new IsContractActive(context),
     })
     const result = await recordPurchase.execute({
       ...command,

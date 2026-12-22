@@ -6,7 +6,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ContractReferences } from "@/api/http/commerce/contract-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { contractInputSchema } from "@/api/http/commerce/contract-input"
 import { RecordContract } from "@open-base/core/commerce/contract/application/record-contract"
@@ -34,7 +36,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と契約台帳の変更権限を検査し、取引先と原本を同じバッチで照合する
+// @authorization permission - 在籍と契約台帳の変更権限を検査し、取引先の参照権限と利用中の版を確かめ、原本の添付を版の追記と同じバッチで紐付ける
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", contractInputSchema),
@@ -45,14 +47,24 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("contract:write", "contract:read")
-    const references = new ContractReferences(c, actor)
+    if (command.change.type !== "terminated" && command.change.type !== "voided") {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "counterparty_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const repository = new ContractRepository(context)
     const recordContract = new RecordContract(context, {
       contractRepository: repository,
-      prepareReferences: references.requireReferences,
+      isPartyActive: new IsPartyActive(context),
+      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
-    const result = await recordContract.execute({ ...command, key: key.data })
+    const result = await recordContract.execute({
+      ...command,
+      key: key.data,
+      today: actor.now.toISOString().slice(0, 10),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

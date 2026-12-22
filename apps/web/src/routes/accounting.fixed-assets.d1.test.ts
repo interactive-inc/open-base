@@ -1,4 +1,10 @@
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
+import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
+import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
+import { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
@@ -382,6 +388,60 @@ test("期間の償却は資産ごとに前の記録の次の月から記録し�
       )
       .run(),
   ).rejects.toThrow(/fixed_asset_depreciation_overlap/)
+})
+
+test("確かめた後に期間を締めるか特例の上限に達したら、保存の時に拒んで何も残さない", async () => {
+  const { send, register, close, db, person } = await setup()
+  await register()
+  const small = (name: string) =>
+    asset({
+      name,
+      method: "immediate_sme",
+      useful_life_years: null,
+      acquisition_cost_yen: 350000,
+      acquired_on: "2027-04-10",
+      service_started_on: "2027-04-15",
+    })
+  // 事業年度の上限300万円のうち280万円を記録しておく。
+  for (const index of Array.from({ length: 8 }, (_, position) => position)) {
+    expect((await send(assets, small(`Desk ${index}`))).status).toBe(200)
+  }
+  expect((await send(runs, run("2027-09"))).status).toBe(200)
+  const late = small("Late desk")
+  const rack = asset()
+  for (const item of [late, rack]) {
+    expect((await send(assets, item)).status).toBe(200)
+  }
+  const context = withRevisionAccess(createContext(db), {
+    guards: [],
+    accountId: person.accountId,
+    requestId: crypto.randomUUID(),
+    now: new Date(),
+    disclose: async () => {},
+    audit: () => [],
+  })
+  const repository = new FixedAssetRunRepository(context)
+  // 前の照会の結果から組み立てた記録を、後から変わった台帳に保存する。
+  const planned = async (id: string) => {
+    const candidates = await new FixedAssetRepository(context).candidates("2027-10", 20)
+    const plan = FixedAssetRunEntity.plan(
+      { ...run("2027-10"), expected_revision: 0 },
+      candidates.filter((candidate) => candidate.snapshot.id === id),
+      { journalEntryId: null, smeUsedYen: 0, remaining: false },
+    )
+    if (plan instanceof ApplicationError) {
+      throw plan
+    }
+    return plan
+  }
+  const saved = async () =>
+    await db.prepare("SELECT count(*) AS n FROM fixed_asset_run_revisions").first<number>("n")
+  const over = await planned(late.id)
+  expect(await repository.save(over, crypto.randomUUID(), null)).toBeInstanceOf(ConflictError)
+  const plan = await planned(rack.id)
+  await close("2027-10")
+  expect(await repository.save(plan, crypto.randomUUID(), null)).toBeInstanceOf(ConflictError)
+  expect(await saved()).toBe(1)
 })
 
 test("除却と売却は承認を受けて記録し、除却の月までの償却、売却の益と仕訳の下書きを固定し、締めた期間には記録しない", async () => {

@@ -29,7 +29,7 @@
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
 - `packages/core/src/lib` と `apps/web/src/lib/http` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
 - `packages/core/src/contexts/talent/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
-- 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は直接依存せず、SystemとCompanyから業務contextへ依存しない。
+- 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、登録した順番で下に並ぶ業務の公開操作だけを直接importする。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
 
 ## 構成と実装規約
@@ -45,7 +45,7 @@
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置く。閲覧の監査だけを記録する処理も照会として扱う。
 - Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` を別名の変数に代入しない。
 - 照会、公開操作、Adapterの `execute` も同じく `props: Props` 一つを受け取る。引数が一つの値だけでも項目名を付ける。
-- `Deps` には依存するモジュール（Repository、Adapter、公開操作、port）だけを並べる。関数の型や値をその場に書かない。ほかの業務に確かめることは `interface/ports` に名前を付けて定義し、合成側が実装する。日時、主体、設定などの値は `Props` で渡す。
+- `Deps` には依存するモジュール（Repository、Adapter、公開操作）だけを並べる。関数の型や値をその場に書かない。下の業務の公開操作はクラスのまま並べ、使う側に `interface` を作らない。上の業務に使われているかは、入口が照会した真偽を `Props` で受け取る。日時、主体、設定などの値は `Props` で渡す。
 - HTTPとMCPの入力のスキーマは `apps/web/src/api/http/<分類>` に置く。Coreの `interface` の直下にファイルを置かない。
 - 型の `export` は、ほかのファイルが使うときだけ付ける。
 - `if` などの本体は一行でも `{}` で囲む。クラスのメソッドの中は、処理のまとまりの間を一行空ける。どちらも lint が検査し、`vp lint --fix` で直る。

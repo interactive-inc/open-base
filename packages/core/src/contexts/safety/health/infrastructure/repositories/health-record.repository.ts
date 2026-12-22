@@ -12,18 +12,15 @@ import type {
   HealthRecordEntity,
   HealthRecordState,
 } from "@open-base/core/safety/health/domain/entities/health-record.entity"
-import type { HealthHandlerContext } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
+import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
+import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type {
-  HealthRecordSealContext,
-  HealthRecordSealer,
-} from "@open-base/core/safety/health/interface/ports/health-record-sealer"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { openRecord } from "@open-base/core/lib/crypto/open-record"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 
-type HealthRecordAccess = Omit<HealthHandlerContext, "db"> & HealthRecordSealContext
+/** 担当者が受け持つ範囲と、暗号化した項目を開く部品。主体と資格を確かめる文は `c.var.revisions` が持つ。 */
+type HealthRecordAccess = Readonly<{ scopes: ReadonlySet<HealthScope>; contents: JsonSealer }>
 
 /**
  * 一覧の絞り込み。種類と従業員だけで、結果、意見、措置の中身では絞らない。種類は必ず決め、閲覧の記録をその種類の範囲に
@@ -63,7 +60,7 @@ const contentUnavailable = (cause?: unknown) =>
 
 /** 保存した版を開いて読む。開けなければ失敗を返し、平文を返さない。 */
 async function openHealthRecord(
-  contents: HealthRecordSealer,
+  contents: JsonSealer,
   row: Readonly<{ revision: number; snapshot_json: string }>,
 ): Promise<HealthRecord | UnavailableError> {
   const stored = JSON.parse(row.snapshot_json) as { id?: unknown }
@@ -94,21 +91,6 @@ type PlainRecord = Readonly<{
   received_on?: string
 }>
 
-/** 担当者の書き込みを、資格と指定を確かめる文と閲覧の記録の一行と同じバッチに並べる。 */
-function revisionAccessOf(
-  access: Omit<HealthHandlerContext, "db">,
-  audit: readonly D1PreparedStatement[],
-): RevisionAccess {
-  return {
-    guards: access.guards,
-    accountId: access.accountId,
-    requestId: access.requestId,
-    now: access.now,
-    disclose: async () => {},
-    audit: () => audit,
-  }
-}
-
 /** 記録の中の従業員。実施の記録は持たない。 */
 function employeeOf(record: HealthRecord) {
   return record.type === "stress_check_round" ? null : record.employee_id
@@ -121,11 +103,15 @@ function employeeOf(record: HealthRecord) {
 export class HealthRecordRepository {
   constructor(private readonly c: Context) {}
 
+  private get accessEvents() {
+    return new HealthAccessEventRepository(this.c)
+  }
+
   /** 受け持つ範囲の種類の名前の一覧を、問い合わせに束縛する一つのJSONの値にする。 */
   private types(access: HealthRecordAccess) {
     return JSON.stringify(
       (Object.keys(healthRecordRules.HEALTH_RECORD_SCOPES) as HealthRecordType[]).filter((type) =>
-        access.scopes.includes(healthRecordRules.HEALTH_RECORD_SCOPES[type]),
+        access.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[type]),
       ),
     )
   }
@@ -159,7 +145,7 @@ export class HealthRecordRepository {
           sql`${this.latest(sql.join(filters, sql` AND `), access)}
           ORDER BY current.recorded_at DESC, current.record_id LIMIT ${query.limit} OFFSET ${query.offset}`,
         ),
-        ...access.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -173,17 +159,17 @@ export class HealthRecordRepository {
     }))
 
     await this.c.env.DB.batch([
-      ...access.guards,
-      access.record(
-        "listed",
-        healthRecordRules.HEALTH_RECORD_SCOPES[query.type],
-        query.employeeId ?? null,
-        rows.map((item) => ({
+      ...this.c.var.revisions.access.guards,
+      this.accessEvents.prepareAccess({
+        action: "listed",
+        scope: healthRecordRules.HEALTH_RECORD_SCOPES[query.type],
+        subjectEmployeeId: query.employeeId ?? null,
+        records: rows.map((item) => ({
           type: item.record.type,
           id: item.row.record_id,
           revision: item.row.revision,
         })),
-      ),
+      }),
     ])
 
     return rows.map((item) => ({
@@ -216,7 +202,7 @@ export class HealthRecordRepository {
         sql`SELECT record_id, revision, actor_account_id, recorded_at, snapshot_json FROM ${records}
           WHERE record_id = ${id} ORDER BY revision DESC`,
       ),
-      ...access.guards,
+      ...this.c.var.revisions.access.guards,
     ])
 
     const latest = batch2[0]
@@ -264,13 +250,13 @@ export class HealthRecordRepository {
     })
 
     await this.c.env.DB.batch([
-      ...access.guards,
-      access.record(
-        "read",
-        healthRecordRules.HEALTH_RECORD_SCOPES[current.type],
-        employeeOf(current),
-        [{ type: current.type, id, revision: head.revision }],
-      ),
+      ...this.c.var.revisions.access.guards,
+      this.accessEvents.prepareAccess({
+        action: "read",
+        scope: healthRecordRules.HEALTH_RECORD_SCOPES[current.type],
+        subjectEmployeeId: employeeOf(current),
+        records: [{ type: current.type, id, revision: head.revision }],
+      }),
     ])
 
     return { id, revision: head.revision, versions }
@@ -291,7 +277,7 @@ export class HealthRecordRepository {
           sql`SELECT record_id, revision, actor_account_id, recorded_at, snapshot_json FROM ${records}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
-        ...access.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -303,7 +289,7 @@ export class HealthRecordRepository {
 
     const plain = JSON.parse(row.snapshot_json) as PlainRecord
 
-    if (!access.scopes.includes(healthRecordRules.HEALTH_RECORD_SCOPES[plain.type])) {
+    if (!access.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[plain.type])) {
       return null
     }
 
@@ -317,20 +303,15 @@ export class HealthRecordRepository {
   }
 
   /** 取り消していない実施の記録があるか。 */
-  async hasOpenRound(id: string, access: HealthRecordAccess) {
+  async hasOpenRound(id: string) {
     const result = (
       await this.c.env.DB.batch<{ id: string }>([
         toD1Statement(this.c.env.DB, this.openRound(id)),
-        ...access.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
     return (result?.results.length ?? 0) > 0
-  }
-
-  /** 実施の記録が取り消されていないことを、保存と同じバッチで確かめる文。 */
-  requireOpenRound(id: string) {
-    return batchGuard(this.c.env.DB, sql`EXISTS (${this.openRound(id)})`)
   }
 
   private openRound(id: string) {
@@ -342,19 +323,10 @@ export class HealthRecordRepository {
           WHERE latest.record_id = current.record_id)`
   }
 
-  /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。記録が無ければ 0 と比べる。 */
-  requireRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.env.DB,
-      sql`coalesce((SELECT max(${records.revision}) FROM ${records}
-        WHERE ${records.recordId} = ${id}), 0) = ${revision}`,
-    )
-  }
-
   /** 同じ冪等キーで記録した版。暗号化した項目を開けなければ失敗を返す。 */
-  async load(id: string, key: string, access: HealthRecordAccess) {
+  async load(id: string, key: string, contents: JsonSealer) {
     const replay = (
-      await this.c.var.revisions.forActor(revisionAccessOf(access, [])).load(records, {
+      await this.c.var.revisions.load(records, {
         id,
         key,
         compare: "latest",
@@ -365,25 +337,20 @@ export class HealthRecordRepository {
       return null
     }
 
-    const snapshot = await openHealthRecord(access.contents, replay)
+    const snapshot = await openHealthRecord(contents, replay)
 
     return snapshot instanceof Error ? snapshot : { snapshot, revision: replay.revision }
   }
 
   /**
-   * 版を足し、同じバッチで閲覧の記録に識別子と版を残す。理由、異常の所見の有無、意見、措置を暗号化できなければ書かずに
-   * `health_record_content_unavailable` を返す。
+   * 版を足し、同じバッチで閲覧の記録に識別子と版を残す。Systemの監査には残さない。
+   * 理由、異常の所見の有無、意見、措置を暗号化できなければ書かずに `health_record_content_unavailable` を返す。
    */
-  async save(
-    record: HealthRecordEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-    access: HealthRecordAccess,
-  ) {
+  async save(record: HealthRecordEntity, key: string, contents: JsonSealer) {
     const snapshot = this.toRecord(record)
     const next = snapshot.expected_revision + 1
     const plain = Object.keys(snapshot).filter((name) => !SEALED.includes(name))
-    const stored = await sealRecord(access.contents, snapshot, plain, bindingOf(snapshot.id, next))
+    const stored = await sealRecord(contents, snapshot, plain, bindingOf(snapshot.id, next))
 
     if (stored instanceof Error) {
       return contentUnavailable(stored)
@@ -392,24 +359,25 @@ export class HealthRecordRepository {
     const expected = JSON.stringify(snapshot)
 
     return this.c.var.revisions
-      .forActor(
-        revisionAccessOf(access, [
-          access.record(
-            "recorded",
-            healthRecordRules.HEALTH_RECORD_SCOPES[snapshot.type],
-            employeeOf(snapshot),
-            [{ type: snapshot.type, id: snapshot.id, revision: next }],
-          ),
-        ]),
-      )
+      .forActor({
+        ...this.c.var.revisions.access,
+        disclose: async () => {},
+        audit: () => [
+          this.accessEvents.prepareAccess({
+            action: "recorded",
+            scope: healthRecordRules.HEALTH_RECORD_SCOPES[snapshot.type],
+            subjectEmployeeId: employeeOf(snapshot),
+            records: [{ type: snapshot.type, id: snapshot.id, revision: next }],
+          }),
+        ],
+      })
       .save(
         { table: records, target: "health_record" },
         {
           command: stored as { id: string; expected_revision: number },
           key,
-          references,
           same: async (prior) => {
-            const opened = await openHealthRecord(access.contents, prior)
+            const opened = await openHealthRecord(contents, prior)
 
             return !(opened instanceof Error) && JSON.stringify(opened) === expected
           },

@@ -9,8 +9,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 組織が記録されているかを読む。保存の前に失敗の理由を返すための読み取りで、原子性は `requireKnownOrganization` が
- * 保存と同じバッチで守る。組織の内容は返さない。
+ * 組織が記録されているかを読む。組織の内容は返さない。
  */
 export class IsKnownOrganization {
   constructor(private readonly c: Context) {

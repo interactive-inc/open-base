@@ -9,7 +9,6 @@ import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastr
 import type { InquiryHarassmentRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-harassment.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { InquiryHarassmentEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-harassment.entity"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
@@ -17,21 +16,8 @@ const isInquiryVisibleService = new IsInquiryVisibleService()
 
 type Deps = Readonly<{
   directory: InquiryDirectoryAdapter
-
   inquiriesRepository: InquiryRepository
   harassmentRepository: InquiryHarassmentRepository
-}> &
-  InquiryHarassmentReferences<WriteEffect>
-
-/** 合成側がCompanyの名簿、Systemのロール、設定から用意する。 */
-export type InquiryHarassmentReferences<Effect extends object> = Readonly<{
-  canReadEscalated: boolean
-  /** 会社の営業日。申し出た日はこの日より後にしない。 */
-  today: string
-  /** 設定で指定した引き上げ先のロールのキー。未設定なら null で、引き上げない。 */
-  escalationRole: string | null
-  /** 申し出た従業員がCompanyの名簿にいることを確かめ、保存と同じバッチに並べる文を返す。 */
-  checkEmployee: (employeeId: string) => Promise<readonly Effect[] | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -44,6 +30,13 @@ type Props = Readonly<{
   escalated_to: string | null
   reason: string
   key: string
+  canReadEscalated: boolean
+  /** 会社の営業日。申し出た日はこの日より後にしない。 */
+  today: string
+  /** 設定で指定した引き上げ先のロールのキー。未設定なら null で、引き上げない。 */
+  escalationRole: string | null
+  /** 申し出た従業員がCompanyの名簿にいるか。入口が確かめて渡す。 */
+  isKnownEmployee: boolean
 }>
 
 /**
@@ -60,19 +53,27 @@ export class RecordInquiryHarassment {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, [
+      "key",
+      "canReadEscalated",
+      "today",
+      "escalationRole",
+      "isKnownEmployee",
+    ])
+
     const loaded = await this.deps.harassmentRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
 
-    if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated)) {
+    if (!state || !isInquiryVisibleService.isInquiryVisible(state, props.canReadEscalated)) {
       return new NotFoundError("inquiry_not_found")
     }
 
@@ -82,29 +83,23 @@ export class RecordInquiryHarassment {
 
     const entity = InquiryHarassmentEntity.change(
       latest,
-      omitKeys(props, ["key"]),
-      this.deps.today,
-      this.deps.escalationRole,
+      command,
+      props.today,
+      props.escalationRole,
     )
 
     if (entity instanceof ApplicationError) {
       return entity
     }
 
-    const references: WriteEffect[] = []
-
     if (!latest) {
       if (await this.deps.harassmentRepository.hasOtherCase(props.inquiry_id, props.id)) {
         return new ConflictError("inquiry_harassment_exists")
       }
 
-      const employee = await this.deps.checkEmployee(props.raised_by_employee_id)
-
-      if (employee instanceof ApplicationError) {
-        return employee
+      if (!props.isKnownEmployee) {
+        return new NotFoundError("employee_not_found")
       }
-
-      references.push(...employee)
     }
 
     if (entity.escalates) {
@@ -119,6 +114,6 @@ export class RecordInquiryHarassment {
       }
     }
 
-    return this.deps.harassmentRepository.save(entity, props.key, references)
+    return this.deps.harassmentRepository.save(entity, props.key)
   }
 }

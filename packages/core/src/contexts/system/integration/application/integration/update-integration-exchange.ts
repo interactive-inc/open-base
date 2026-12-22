@@ -1,30 +1,12 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { OpenAuditedExchanges } from "@open-base/core/system/integration/interface/operations/open-audited-exchanges"
 import type { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 
-type SystemIntegrationExchangeWriteResult =
-  | Readonly<{
-      kind: "written"
-      exchange: IntegrationExchangeEntity
-      replayed: boolean
-    }>
-  | Readonly<{
-      kind: "conflict"
-    }>
-  | Readonly<{
-      kind: "unavailable"
-      cause: unknown
-    }>
-
-type Deps = Readonly<{
-  find: (id: string) => Promise<IntegrationExchangeEntity | null | Error>
-  write: (
-    exchange: IntegrationExchangeEntity,
-    expectedExchange: IntegrationExchangeEntity | null,
-  ) => Promise<SystemIntegrationExchangeWriteResult>
-}>
+type Deps = Readonly<{ exchanges: OpenAuditedExchanges }>
 
 type Props = Readonly<{
-  id: string
+  /** 入口が監査に写した時点の交換。保存はこの状態から変わっていないことを照合する。 */
+  current: IntegrationExchangeEntity
   status: IntegrationExchangeEntity["status"]
   at: Date
   externalReference: string | null
@@ -40,14 +22,8 @@ export class UpdateIntegrationExchange {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<SystemIntegrationExchangeWriteResult | Error | null> {
-    const current = await this.deps.find(props.id)
-
-    if (current === null || current instanceof Error) {
-      return current
-    }
-
-    const updated = current.transition(props.status, props.at, {
+  async execute(props: Props) {
+    const updated = props.current.transition(props.status, props.at, {
       externalReference: props.externalReference,
       errorCode: props.errorCode,
     })
@@ -56,6 +32,6 @@ export class UpdateIntegrationExchange {
       return updated
     }
 
-    return this.deps.write(updated, current)
+    return this.deps.exchanges.write(updated, props.current)
   }
 }

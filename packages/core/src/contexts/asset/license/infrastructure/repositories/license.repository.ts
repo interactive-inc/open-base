@@ -64,11 +64,10 @@ export class LicenseRepository {
     }
   }
 
-  save(license: LicenseEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(license: LicenseEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: LicenseRepository.revisionOf(license),
       key,
-      references,
     })
   }
   /**

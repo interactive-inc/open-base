@@ -5,7 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { BudgetIntegration } from "@/api/http/accounting/budget-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { ReadBudgetVariance } from "@open-base/core/accounting/budget/interface/queries/read-budget-variance"
 
 const params = z.strictObject({ budget: z.uuid().lowercase() })
@@ -20,13 +20,16 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("budget:read")
-    const integration = new BudgetIntegration(c, actor)
+    requireReadableFeature(c, actor, {
+      key: "journal",
+      message: "journal_reference_forbidden",
+    })
     const context = withRevisionAccess(c, actor)
     const { budget: id } = c.req.valid("param")
-    const readBudgetVariance = new ReadBudgetVariance(context, integration.readActuals)
+    const readBudgetVariance = new ReadBudgetVariance(context)
     const result = await readBudgetVariance.execute({
       id,
-      asOf: integration.asOf,
+      asOf: actor.now.toISOString(),
       revision: c.req.valid("query").revision,
     })
     if (result instanceof ApplicationError) {

@@ -105,6 +105,7 @@ async function delegatedFixture() {
   }
   const cycle = await fixture.cycleService.execute({
     ...input,
+    session: fixture.context(0),
     command: await fixture.command("create_cycle", input, input.id),
   })
   if (cycle instanceof ApplicationError) {
@@ -116,10 +117,10 @@ async function delegatedFixture() {
     reviewSheetRepository: new ReviewSheetRepository(context),
     cyclesRepository: new ReviewCycleRepository(context),
     reviewAccessAdapter: new ReviewAccessAdapter(context),
-    session: context,
   }).execute({
     ...sheetInput,
     command: await fixture.command("create_sheet", sheetInput, sheetInput.id),
+    session: context,
   })
   if (sheet instanceof ApplicationError) {
     throw sheet
@@ -129,11 +130,11 @@ async function delegatedFixture() {
     reviewSheetRepository: new ReviewSheetRepository(context),
     reviewAccessAdapter: new ReviewAccessAdapter(context),
     reviewWorkflowAdapter: new ReviewWorkflowAdapter(context),
-    session: context,
   }).execute({
     id: sheet.id,
     ...submit,
     command: await fixture.command(submit.operation, submit, sheet.id),
+    session: context,
   })
   if (submitted instanceof ApplicationError) {
     throw submitted
@@ -451,8 +452,7 @@ test("シートを作った要求の再送も、今もシートを読めると�
       reviewSheetRepository: new ReviewSheetRepository(context),
       cyclesRepository: new ReviewCycleRepository(context),
       reviewAccessAdapter: new ReviewAccessAdapter(context),
-      session: context,
-    }).execute({ ...input, command })
+    }).execute({ ...input, command, session: context })
   const created = await create()
   expect(created).not.toBeInstanceOf(ApplicationError)
   expect(await create()).toEqual(created)

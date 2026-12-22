@@ -36,11 +36,14 @@ export const POST = factory.createHandlers(
     const recordWrittenConsent = new RecordWrittenConsent(context, {
       consentsRepository,
       proposalsRepository,
+    })
+    const result = await recordWrittenConsent.execute({
+      ...command,
+      key: key.data,
       now: actor.now,
-      dateOf: (instant: string) => c.var.businessDateOf(new Date(instant).toISOString()),
+      timeZone: c.env.COMPANY_TIME_ZONE,
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
     })
-    const result = await recordWrittenConsent.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

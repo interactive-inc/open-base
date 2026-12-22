@@ -6,7 +6,7 @@ import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/co
 import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
 import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 
 export class OrganizationRevisionProjectionAdapter {
   constructor(private readonly c: Context) {}

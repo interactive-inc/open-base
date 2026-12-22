@@ -133,6 +133,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
     storePending: async () => {
       const stored = await new StoreAttachment(createContext(db), {
         writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
+      }).execute({
         storage: {
           env: {
             ATTACHMENTS: bucket as unknown as R2Bucket,
@@ -140,7 +141,6 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
             ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
           },
         },
-      }).execute({
         ownerAccountId: "054361de-dcc9-4d31-9703-2a1237a8b6dd",
         fileName: "領収書.pdf",
         contentType: "application/pdf",

@@ -7,19 +7,22 @@ import {
   ReviewSheetEntity,
   type ReviewGoal,
 } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
-import type {
-  ReviewCommand,
-  ReviewSession,
-} from "@open-base/core/talent/review/interface/ports/review-context"
+import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
+import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 
 type Deps = Readonly<{
   reviewSheetRepository: ReviewSheetRepository
   cyclesRepository: ReviewCycleRepository
   reviewAccessAdapter: ReviewAccessAdapter
-  session: ReviewSession
 }>
 
-type Props = Readonly<{ id: string; cycle_id: string; goals: ReviewGoal[]; command: ReviewCommand }>
+type Props = Readonly<{
+  id: string
+  cycle_id: string
+  goals: ReviewGoal[]
+  command: ReviewCommand
+  session: ReviewSession
+}>
 
 export class CreateReviewSheet {
   constructor(
@@ -27,7 +30,7 @@ export class CreateReviewSheet {
     private readonly deps: Deps,
   ) {}
   async execute(props: Props) {
-    const access = await this.deps.reviewAccessAdapter.prepare(this.deps.session, "review:write")
+    const access = await this.deps.reviewAccessAdapter.prepare(props.session, "review:write")
 
     if (access instanceof ApplicationError) {
       return access
@@ -49,10 +52,10 @@ export class CreateReviewSheet {
         cycle_id: props.cycle_id,
         goals: props.goals,
         evaluation_policy: cycle.evaluationPolicy,
-        owner_account_id: this.deps.session.actor.accountId,
-        employee_id: this.deps.session.actor.employeeId,
+        owner_account_id: props.session.actor.accountId,
+        employee_id: props.session.actor.employeeId,
       },
-      this.deps.session.now().toISOString(),
+      props.session.now().toISOString(),
     )
 
     if (sheet instanceof ApplicationError) {
@@ -60,7 +63,7 @@ export class CreateReviewSheet {
     }
 
     return this.deps.reviewSheetRepository.save(
-      this.deps.session.actor.accountId,
+      props.session.actor.accountId,
       sheet,
       0,
       props.command,
@@ -72,7 +75,7 @@ export class CreateReviewSheet {
           return current
         }
 
-        const read = await this.deps.reviewAccessAdapter.revealReplay(this.deps.session, current)
+        const read = await this.deps.reviewAccessAdapter.revealReplay(props.session, current)
 
         if (read instanceof ApplicationError) {
           return read

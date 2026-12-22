@@ -16,6 +16,8 @@ import {
   failureOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
+const execution = { now, today: "2026-01-01" }
+
 function fake(
   state: {
     latest?: IncidentChange
@@ -37,8 +39,6 @@ function fake(
     }),
   }
   const dependencies = {
-    now,
-    today: "2026-01-01",
     directoryAdapter: repositoryFake(IncidentDirectoryAdapter, {
       principalExists: async () => {
         checks.push("discoverer")
@@ -61,6 +61,7 @@ test("最初の版で発見者を、担当者を替える版で担当者を確�
       ...created.context,
       ...created.dependencies,
     }).execute({
+      ...execution,
       ...first,
       key: "key",
     }),
@@ -71,6 +72,7 @@ test("最初の版で発見者を、担当者を替える版で担当者を確�
   expect(created.checks).toEqual(["discoverer", `assignee:${employeeId}`])
   const same = fake({ latest: first })
   await new RecordIncident(unitContext, { ...same.context, ...same.dependencies }).execute({
+    ...execution,
     ...nextOf(first, { status: "closed" }),
     key: "key",
   })
@@ -83,6 +85,7 @@ test("最初の版で発見者を、担当者を替える版で担当者を確�
         ...changed.context,
         ...changed.dependencies,
       }).execute({
+        ...execution,
         ...nextOf(first, { assignee_employee_id: other }),
         key: "key",
       }),
@@ -96,6 +99,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   const { context, dependencies, saved } = fake({ replay: { snapshot: first, revision: 1 } })
   expect(
     await new RecordIncident(unitContext, { ...context, ...dependencies }).execute({
+      ...execution,
       ...first,
       discoverer: { principal_id: principalId, type: "principal" },
       key: "key",
@@ -107,6 +111,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     failureOf(
       await new RecordIncident(unitContext, { ...context, ...dependencies }).execute({
+        ...execution,
         ...first,
         title: "Other",
         key: "key",
@@ -122,6 +127,7 @@ test("発見した日時を変える版は保存しない", async () => {
   expect(
     failureOf(
       await new RecordIncident(unitContext, { ...context, ...dependencies }).execute({
+        ...execution,
         ...nextOf(first, { discovered_at: "2027-04-09T00:00:00.000Z" }),
         key: "key",
       }),

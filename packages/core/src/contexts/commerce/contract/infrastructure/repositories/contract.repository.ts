@@ -1,3 +1,5 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { ContractDocumentAdapter } from "@open-base/core/commerce/contract/infrastructure/adapters/contract-document.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract/contracts"
@@ -78,11 +80,18 @@ export class ContractRepository {
     }
   }
 
-  save(contract: ContractEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 契約の版を足し、足した原本の添付を同時に紐付ける。 */
+  async save(contract: ContractEntity, key: string) {
+    const links = await new ContractDocumentAdapter(this.c).prepareLinks(contract.addedDocuments)
+
+    if (links instanceof ApplicationError) {
+      return links
+    }
+
     return this.c.var.revisions.save(storage, {
       command: ContractRepository.revisionOf(contract),
       key,
-      references,
+      references: links,
     })
   }
 }

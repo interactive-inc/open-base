@@ -49,6 +49,15 @@ export class OpportunityEntity {
     this.checkCustomer = props.checkCustomer
     Object.freeze(this)
   }
+
+  /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
+  static isSame(recorded: OpportunityCommand, change: OpportunityCommand): boolean {
+    return (
+      JSON.stringify(new OpportunityChangeValue(recorded)) ===
+      JSON.stringify(new OpportunityChangeValue(change))
+    )
+  }
+
   static change(previous: OpportunityCommand | null, input: OpportunityCommand) {
     const next = new OpportunityChangeValue(input)
 

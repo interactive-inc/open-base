@@ -5,8 +5,8 @@ import {
   type WhistleblowingKind,
   type WhistleblowingSubmission,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import {
@@ -16,8 +16,8 @@ import {
   whistleblowingRequestKeys as keys,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
-import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
 import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 通報の暗号文を結び付ける行。通報は版を持たないので版は0。 */
@@ -28,7 +28,7 @@ const bindingOf = (id: string) => ({ table: "whistleblowing_reports", id, revisi
  * 連絡先、立場、件名、本文、発令の識別子、同意の有無は暗号化する。
  */
 async function sealSubmission(
-  contents: WhistleblowingContentSealer,
+  contents: JsonSealer,
   id: string,
   submission: WhistleblowingSubmission,
 ) {
@@ -68,7 +68,7 @@ export class WhistleblowingReportRepository {
 
   /** 保存した通報の中身を開く。平文の項目と暗号化した項目が食い違えば、書き換えられたとして失敗を返す。 */
   static async openSubmission(
-    contents: WhistleblowingContentSealer,
+    contents: JsonSealer,
     id: string,
     contentJson: string,
   ): Promise<WhistleblowingSubmission | Error> {
@@ -148,9 +148,8 @@ export class WhistleblowingReportRepository {
       keySha256: string
       digest: string
       expiresOn: string
-      effects: readonly D1PreparedStatement[]
     },
-    sealer: JsonSealerPort,
+    sealer: JsonSealer,
   ) {
     const content = await sealSubmission(sealer, input.id, {
       kind: input.report.kind,
@@ -183,7 +182,13 @@ export class WhistleblowingReportRepository {
             VALUES (${input.keySha256}, ${input.id}, 'submission', NULL, ${input.digest},
             ${input.sealedCode}, ${input.expiresOn})`,
         ),
-        ...input.effects,
+        new WhistleblowingAccessEventRepository(this.c).prepare({
+          actor: "reporter",
+          occurredOn: input.receivedOn,
+          action: "submitted",
+          reportId: input.id,
+          records: [{ type: "report", id: input.id, revision: 0 }],
+        }),
       ])
 
       return null
@@ -205,8 +210,16 @@ export class WhistleblowingReportRepository {
   }
 
   /** 通報者が状態を確かめたことの監査を残す。 */
-  async recordFollowUp(effects: readonly D1PreparedStatement[]) {
-    await this.c.env.DB.batch([...effects])
+  async recordFollowUp(reportId: string, today: string) {
+    await new WhistleblowingAccessEventRepository(this.c)
+      .prepare({
+        actor: "reporter",
+        occurredOn: today,
+        action: "followed_up",
+        reportId,
+        records: [{ type: "report", id: reportId, revision: 0 }],
+      })
+      .run()
   }
 
   /** 確認の番号のハッシュで通報を探す。 */
@@ -225,7 +238,7 @@ export class WhistleblowingReportRepository {
    * 担当者の名前、記録した時刻は返さない。通報の中身と通知の本文を今の鍵で開けることを確かめ、開けなければ失敗を返す。
    * 通報の中身は返さない。
    */
-  async reporterView(reportId: string, sealer: JsonSealerPort) {
+  async reporterView(reportId: string, sealer: JsonSealer) {
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(this.c.env.DB, sql`SELECT content_json FROM ${reports} WHERE id = ${reportId}`),
       toD1Statement(

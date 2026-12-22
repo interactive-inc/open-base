@@ -1,5 +1,6 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -16,9 +17,15 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const { report } = c.req.valid("query")
-    const handler = await requireWhistleblowingHandler(c, "read", report)
-    const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(c)
-    const data = await whistleblowingReportRevisionRepository.read(report, handler)
+    const actor = await requireWhistleblowingHandler(c, "read", report)
+    const context = withRevisionAccess(c, actor)
+    const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(
+      context,
+    )
+    const data = await whistleblowingReportRevisionRepository.read(report, {
+      ...actor.handler,
+      contents: actor.contents,
+    })
     if (!data) {
       throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
     }

@@ -1,9 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
 import { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
@@ -62,23 +58,17 @@ const command: ObjectiveMeasurementCommand = {
   action: "record",
   reason: "Monthly figure",
 }
-const guard = fakeWriteEffect({ name: "guard" })
 
 function fake(state: {
   replay?: { snapshot: ObjectiveMeasurementSnapshot; revision: number }
   objective?: ObjectiveSnapshot
 }) {
-  const saved: Array<{ measurement: ObjectiveMeasurementEntity; references: readonly unknown[] }> =
-    []
+  const saved: Array<{ measurement: ObjectiveMeasurementEntity; viewer: unknown }> = []
   const context = {
     measurementsRepository: repositoryFake(ObjectiveMeasurementRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: null }),
-      save: async (
-        measurement: ObjectiveMeasurementEntity,
-        _key: string,
-        references: readonly object[],
-      ) => {
-        saved.push({ measurement, references })
+      save: async (measurement: ObjectiveMeasurementEntity, _key: string, viewer: unknown) => {
+        saved.push({ measurement, viewer })
         return { id: measurement.id, revision: 1 }
       },
     }),
@@ -87,7 +77,6 @@ function fake(state: {
     }),
     objectivesRepository: repositoryFake(ObjectiveRepository, {
       latest: async () => ({ revision: 1, snapshot: state.objective ?? objective }),
-      requireVisible: () => guard,
     }),
   }
   return { context, saved }
@@ -98,10 +87,11 @@ const member = {
   viewer: { employeeId: crypto.randomUUID(), organizationUnitId: unit },
 }
 
-test("担当の組織を範囲に含めた目標は、その組織の人が実績値を記録でき、閲覧を同じバッチで確かめる", async () => {
+test("担当の組織を範囲に含めた目標は、その組織の人が実績値を記録でき、記録する人を保存に渡す", async () => {
   const { context, saved } = fake({})
   expect(
-    await new RecordObjectiveMeasurement(unitContext, { ...context, ...member }).execute({
+    await new RecordObjectiveMeasurement(unitContext, context).execute({
+      ...member,
       ...command,
       key: "key",
     }),
@@ -109,7 +99,7 @@ test("担当の組織を範囲に含めた目標は、その組織の人が実�
     id: command.id,
     revision: 1,
   })
-  expect(saved[0]?.references).toEqual([guard])
+  expect(saved[0]?.viewer).toEqual(member.viewer)
   expect({
     id: saved[0]?.measurement.id,
     expected_revision: saved[0]?.measurement.baseRevision,
@@ -133,20 +123,16 @@ test("担当の組織を範囲に含めた目標は、その組織の人が実�
     viewer: { ...member.viewer, organizationUnitId: crypto.randomUUID() },
   }
   expect(
-    await new RecordObjectiveMeasurement(unitContext, {
-      ...context,
+    await new RecordObjectiveMeasurement(unitContext, context).execute({
       ...outsider,
-    }).execute({
       ...command,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_unavailable" })
   const closed = fake({ objective: { ...objective, status: "closed" } })
   expect(
-    await new RecordObjectiveMeasurement(unitContext, {
-      ...closed.context,
+    await new RecordObjectiveMeasurement(unitContext, closed.context).execute({
       ...member,
-    }).execute({
       ...command,
       key: "key",
     }),
@@ -160,9 +146,13 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     recorded_by: member.viewer.employeeId,
     status: "recorded" as const,
   }
-  const { context, saved } = fake({ replay: { snapshot: stored, revision: 1 } })
+  const { context, saved } = fake({
+    replay: { snapshot: stored, revision: 1 },
+    objective: { ...objective, status: "closed" },
+  })
   expect(
-    await new RecordObjectiveMeasurement(unitContext, { ...context, ...member }).execute({
+    await new RecordObjectiveMeasurement(unitContext, context).execute({
+      ...member,
       ...command,
       key: "key",
     }),
@@ -171,7 +161,8 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     revision: 1,
   })
   expect(
-    await new RecordObjectiveMeasurement(unitContext, { ...context, ...member }).execute({
+    await new RecordObjectiveMeasurement(unitContext, context).execute({
+      ...member,
       ...command,
       value: "25.0",
       key: "key",

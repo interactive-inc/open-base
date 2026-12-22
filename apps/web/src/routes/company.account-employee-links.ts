@@ -231,7 +231,6 @@ export const POST = companyFactory.createHandlers(
     const accountLinkChangeRepository = new AccountLinkChangeRepository(c)
     const companyRevisionRepository = new OpenCompanyRevisions(c)
     const applicationContext = {
-      actor,
       accountLinkChangeRepository,
       companyRevisionRepository,
     }
@@ -256,7 +255,7 @@ export const POST = companyFactory.createHandlers(
       throw new CompanyInvariantValidationError("invalid_change")
     }
 
-    const result = await operation.execute(change)
+    const result = await operation.execute({ ...change, actor })
 
     if (result.kind === "forbidden") {
       throw new CompanyAccessDeniedError()

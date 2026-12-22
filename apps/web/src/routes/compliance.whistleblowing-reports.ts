@@ -1,5 +1,6 @@
 import { WhistleblowingReportRevisionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
@@ -19,10 +20,16 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
   async (c) => {
-    const handler = await requireWhistleblowingHandler(c, "listed")
+    const actor = await requireWhistleblowingHandler(c, "listed")
+    const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(c)
-    const data = await whistleblowingReportRevisionRepository.list(query, handler)
+    const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(
+      context,
+    )
+    const data = await whistleblowingReportRevisionRepository.list(query, {
+      ...actor.handler,
+      contents: actor.contents,
+    })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

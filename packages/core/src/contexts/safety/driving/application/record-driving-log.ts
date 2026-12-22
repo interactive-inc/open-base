@@ -1,29 +1,13 @@
-import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
 import { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
 
 type Deps = Readonly<{
   logsRepository: DrivingLogRepository
-
-  /** 合成側がCompanyの名簿と社用車の台帳の公開操作から用意する。 */
-
-  today: string
-  now: Date
-  /**
-   * 従業員がCompanyの名簿にいることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。在籍を求めるかは合成側が
-   * 決める。
-   */
-  checkEmployees: (
-    employeeIds: readonly string[],
-  ) => Promise<readonly WriteEffect[] | NotFoundError>
-  /**
-   * 車両が社用車の台帳にあることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。社用車の
-   * `interface/queries/require-registered-vehicle` を使う。
-   */
-  checkVehicle: (vehicleId: string) => Promise<readonly WriteEffect[] | NotFoundError>
+  isVehicleRegistered: IsVehicleRegistered
 }>
 
 type Props = Readonly<{
@@ -39,11 +23,15 @@ type Props = Readonly<{
   status: "voided" | "recorded"
   reason: string | null
   key: string
+  /** 運転者がCompanyの名簿にいるか。在籍を求めるかは入口が決め、読んで渡す。 */
+  isEmployeeRegistered: boolean
+  today: string
+  now: Date
 }>
 
 /**
- * 運転の日誌の一件の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。運転者と車両を保存と同じ
- * バッチで確かめ、読んだ版が保存の時にも最新であることを確かめる。
+ * 運転の日誌の一件の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。運転者が名簿に、車両が
+ * 台帳にあることを確かめる。
  */
 export class RecordDrivingLog {
   constructor(
@@ -54,12 +42,13 @@ export class RecordDrivingLog {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "isEmployeeRegistered", "today", "now"])
     const loaded = await this.deps.logsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -68,33 +57,23 @@ export class RecordDrivingLog {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const log = DrivingLogEntity.change(state?.log ?? null, omitKeys(props, ["key"]), {
-      today: this.deps.today,
-      now: this.deps.now,
+    const log = DrivingLogEntity.change(state?.log ?? null, change, {
+      today: props.today,
+      now: props.now,
     })
 
     if (log instanceof ApplicationError) {
       return log
     }
 
-    const employees = await this.deps.checkEmployees([props.driver_employee_id])
-
-    if (employees instanceof ApplicationError) {
-      return employees
+    if (!props.isEmployeeRegistered) {
+      return new NotFoundError("employee_not_found")
     }
 
-    const vehicle = await this.deps.checkVehicle(props.vehicle_id)
-
-    if (vehicle instanceof ApplicationError) {
-      return vehicle
+    if (!(await this.deps.isVehicleRegistered.execute({ id: props.vehicle_id }))) {
+      return new NotFoundError("vehicle_not_found")
     }
 
-    const references = [...employees, ...vehicle]
-
-    if (state) {
-      references.push(this.deps.logsRepository.requireRevision(props.id, state.revision))
-    }
-
-    return this.deps.logsRepository.save(log, props.key, references)
+    return this.deps.logsRepository.save(log, props.key)
   }
 }

@@ -4,7 +4,7 @@ import { TaxProfileRepository } from "@open-base/core/accounting/tax/infrastruct
 
 /**
  * 自社と取引先の、取り消していない最新の登録情報を読む。読んだ版は監査に残る。結果の `profile` を
- * 計算の記録に固定し、保存するときは `requireTaxProfileVersion` で同じ版のままかを同じバッチで確かめる。
+ * 計算の記録に固定する。後の版で使うときは `IsTaxProfileVersionCurrent` で同じ版のままかを確かめる。
  */
 export class TaxRegistrations {
   private readonly repository: TaxProfileRepository

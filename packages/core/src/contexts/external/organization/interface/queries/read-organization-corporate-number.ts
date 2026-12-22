@@ -8,7 +8,7 @@ type Props = Readonly<{
 
 /**
  * 組織の最新の版の法人番号を読む。組織が記録されていなければ null、法人番号の無い組織は `corporate_number` が null。
- * 法人番号の一致を根拠にする業務が使い、読んだ値は `requireOrganizationCorporateNumber` で保存と同じバッチで確かめる。
+ * 法人番号の一致を根拠にする業務が使う。
  */
 export class ReadOrganizationCorporateNumber {
   constructor(private readonly c: Context) {

@@ -6,6 +6,7 @@ import {
   inspectBorrowedShapes,
   inspectDeps,
   inspectExecuteProps,
+  inspectBusinessPorts,
   inspectInterfaceRoot,
   inspectUnusedTypes,
 } from "./check-code-structure"
@@ -98,6 +99,14 @@ test("使われていない型の公開を拒否する", () => {
 test("Coreのinterfaceの直下に入力の形を置かない", () => {
   expect(inspectInterfaceRoot(["/contexts/a/b/interface/order-input.ts"])).toHaveLength(1)
   expect(inspectInterfaceRoot(["/contexts/a/b/interface/queries/read-order.ts"])).toEqual([])
+})
+
+test("業務の間にportsを挟まず、SystemとCompanyの接続点は許す", () => {
+  const port = (path: string) => inspectBusinessPorts([`/contexts/${path}`])
+  expect(port("commerce/order/interface/ports/order-references.ts")).toHaveLength(1)
+  expect(port("system/attachment/interface/ports/scanner.ts")).toEqual([])
+  expect(port("company/workforce/interface/ports/read.ts")).toEqual([])
+  expect(port("commerce/order/interface/queries/read-order.ts")).toEqual([])
 })
 
 test("未対応の一覧は減る方向にだけ動く", () => {

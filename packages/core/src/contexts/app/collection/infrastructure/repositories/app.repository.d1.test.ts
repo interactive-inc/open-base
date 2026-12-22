@@ -17,7 +17,10 @@ import { test, expect } from "vitest"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
+import {
+  type AppWriteAccess,
+  AppRepository,
+} from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
 import { ChangeApp } from "@open-base/core/app/collection/application/change-app"
 
 function recordDisclosure(database: D1Database) {
@@ -59,20 +62,21 @@ async function setup() {
   const repository = new AppRepository(execution)
   const service = new ChangeApp(execution, {
     appRepository: repository,
-    now: 100,
-    access: {
-      actor,
-      guards: [],
-      audit: (change) => recordDisclosure(database)({ sequence: change.sequence }),
-      auditRead: (_target, _view, metadata) => recordDisclosure(database)(metadata),
-      canReferenceEmployees: async () => false,
-    },
   })
+  const access: AppWriteAccess = {
+    actor,
+    guards: [],
+    audit: (change) => recordDisclosure(database)({ sequence: change.sequence }),
+    auditRead: (_target, _view, metadata) => recordDisclosure(database)(metadata),
+    canReferenceEmployees: async () => false,
+  }
 
   type Command = Parameters<typeof service.execute>[0]
-  type Operation<T> = T extends Command ? Omit<T, "appId" | "commandId" | "reason"> : never
+  type Operation<T> = T extends Command
+    ? Omit<T, "appId" | "commandId" | "reason" | "access" | "now">
+    : never
   const execute = (commandId: string, input: Operation<Command>) =>
-    service.execute({ appId: "library", reason: "test", commandId, ...input })
+    service.execute({ appId: "library", reason: "test", commandId, access, now: 100, ...input })
   const definition: z.input<typeof collectionRules.appDefinition> = {
     id: "library",
     label: "図書",
@@ -587,8 +591,6 @@ test("監査を用意できない照会や書き込みは成功させない", as
   const execution = createContext(database)
   const change = new ChangeApp(execution, {
     appRepository: new AppRepository(execution),
-    access: context,
-    now: 100,
   })
   const command = {
     action: "create" as const,
@@ -600,7 +602,9 @@ test("監査を用意できない照会や書き込みは成功させない", as
     commandId: "create",
     reason: "test",
   }
-  const rejected = await change.execute(command).catch((error: unknown) => error)
+  const rejected = await change
+    .execute({ ...command, access: context, now: 100 })
+    .catch((error: unknown) => error)
   expect(rejected).toBeInstanceOf(Error)
   expect(
     await database.prepare("SELECT count(*) AS n FROM collection_records").first<number>("n"),

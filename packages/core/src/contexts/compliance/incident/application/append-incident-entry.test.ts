@@ -6,10 +6,7 @@ import type { IncidentChange } from "@open-base/core/compliance/incident/domain/
 import type { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
 import { expect, test } from "vitest"
 import { AppendIncidentEntry } from "@open-base/core/compliance/incident/application/append-incident-entry"
-import {
-  guardOf,
-  incidentsOf,
-} from "@open-base/core/compliance/incident/test/application.test-support"
+import { incidentsOf } from "@open-base/core/compliance/incident/test/application.test-support"
 import type { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
 import {
   entryOf,
@@ -28,7 +25,7 @@ function fake(
     corrected?: IncidentEntryChange
   } = {},
 ) {
-  const saved: Array<{ entry: IncidentEntryEntity; references: readonly object[] }> = []
+  const saved: IncidentEntryEntity[] = []
   const context = {
     incidentsRepository: repositoryFake(
       IncidentRepository,
@@ -37,8 +34,8 @@ function fake(
     entriesRepository: repositoryFake(IncidentEntryRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
       readCorrected: async () => ({ corrected: state.corrected, alreadyCorrected: false }),
-      save: async (entry: IncidentEntryEntity, _key: string, references: readonly object[]) => {
-        saved.push({ entry, references })
+      save: async (entry: IncidentEntryEntity) => {
+        saved.push(entry)
         return { id: entry.id, revision: 1 }
       },
     }),
@@ -46,7 +43,7 @@ function fake(
   return { context, saved }
 }
 
-test("経過は読んだ事故の版が最新のままであることを同じバッチで確かめて足す", async () => {
+test("経過は読んだ事故の版を付けて足す", async () => {
   const entry = entryOf(incident.id)
   const { context, saved } = fake()
   expect(
@@ -55,7 +52,7 @@ test("経過は読んだ事故の版が最新のままであることを同じ�
     id: entry.id,
     revision: 1,
   })
-  expect(saved[0]?.references).toEqual([guardOf(`${incident.id}:2`)])
+  expect(saved[0]).toMatchObject({ incidentId: incident.id, incidentRevision: 2 })
 })
 
 test("事故が無ければ、同じ識別子の経過があれば、終了した事故には足さない", async () => {

@@ -5,7 +5,14 @@ import { ReadAccessTokenState } from "@open-base/core/system/identity/interface/
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 import { roleBindingResourceSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
-import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/ports/machine-actor"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+
+export type SystemMachineOperationActor = Readonly<{
+  accountId: AccountId
+  tokenVersion: number
+  credentialId: string
+  issuedAtMs: number
+}>
 
 /** 機械主体と対象scopeの現在の許可を確認し、変更のtransactionで同じ条件を再検査する。 */
 export class AuthorizeMachineOperation {

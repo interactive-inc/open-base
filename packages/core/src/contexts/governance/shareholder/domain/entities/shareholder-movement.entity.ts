@@ -76,6 +76,7 @@ type Props = Readonly<{
   )[]
   decision: { decided_on: string; decided_by: string; reference: string } | null
   note: string | null
+  recordedCount: number
 }>
 
 /**
@@ -92,6 +93,8 @@ export class ShareholderMovementEntity {
   readonly evidence
   readonly decision
   readonly note
+  /** 確かめたときに記録済みだった異動の数。保存の時に増えていれば、確かめた持株が古い。 */
+  readonly recordedCount
 
   private constructor(props: Props) {
     this.id = props.id
@@ -101,6 +104,7 @@ export class ShareholderMovementEntity {
     this.evidence = props.evidence
     this.decision = props.decision
     this.note = props.note
+    this.recordedCount = props.recordedCount
     Object.freeze(this)
   }
 
@@ -223,6 +227,7 @@ export class ShareholderMovementEntity {
       evidence: next.evidence,
       decision: next.decision,
       note: next.note,
+      recordedCount: context.movements.length,
     })
   }
 }

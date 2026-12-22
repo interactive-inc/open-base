@@ -2,11 +2,9 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { MeetingEntity } from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
 
 type Deps = Readonly<{
-  active: (ids: string[]) => Promise<boolean>
   meetingRepository: MeetingRepository
 }>
 
@@ -24,6 +22,8 @@ type Props = Readonly<{
   key: string
   employeeId: string
   now: Date
+  /** 相手が在籍しているか。 */
+  isPartnerActive: boolean
 }>
 
 export class RecordMeeting {
@@ -35,12 +35,13 @@ export class RecordMeeting {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "employeeId", "now", "isPartnerActive"])
     const loaded = await this.deps.meetingRepository.load(props.id, props.key)
     const previous = loaded.previous
     const replay = loaded.replay
 
     if (replay) {
-      return sameJson(replay.snapshot.command, omitKeys(props, ["key", "employeeId", "now"]))
+      return sameJson(replay.snapshot.command, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -49,21 +50,14 @@ export class RecordMeeting {
       return new ConflictError("stale_meeting_revision")
     }
 
-    const references: WriteEffect[] = []
+    const entity = MeetingEntity.change(previous, change, props.employeeId, props.now)
 
-    const entity = MeetingEntity.change(
-      previous,
-      omitKeys(props, ["key", "employeeId", "now"]),
-      props.employeeId,
-      props.now,
-    )
-
-    if (entity && props.action !== "cancel" && !(await this.deps.active([props.partner_id]))) {
+    if (entity && props.action !== "cancel" && !props.isPartnerActive) {
       return new ConflictError("participant_unavailable")
     }
 
     return entity
-      ? this.deps.meetingRepository.save(entity, props.key, references)
+      ? this.deps.meetingRepository.save(entity, props.key)
       : new ConflictError("invalid_meeting_transition")
   }
 }

@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { CommerceReferences } from "@/api/http/commerce/commerce-references"
+import { IsOpportunityOpen } from "@open-base/core/commerce/opportunity/interface/queries/is-opportunity-open"
 import { activityFields } from "@open-base/core/commerce/activity/lib/activity-fields"
 import { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -44,12 +44,11 @@ export const POST = factory.createHandlers(
       "activity:read",
       "opportunity:read",
     )
-    const references = new CommerceReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const repository = new ActivityRepository(context)
     const recordActivity = new RecordActivity(context, {
       activityRepository: repository,
-      prepareReference: references.requireOpportunity,
+      isOpportunityOpen: new IsOpportunityOpen(context),
     })
     const result = await recordActivity.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {

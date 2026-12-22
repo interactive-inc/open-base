@@ -1,4 +1,4 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -8,6 +8,8 @@ import {
   type InvoicePaymentEntity,
   type InvoicePaymentSnapshot,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
+import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
+import type { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -81,14 +83,10 @@ export class InvoicePaymentRepository {
   }
 
   /**
-   * 版の追記と監査を、他のcontextの文と同じバッチに並べられる文にする。triggerが消し込みを写し、
+   * 版の追記と監査の文。triggerが消し込みを写し、
    * 請求書の残りを超える消し込みと、交付していない請求書への消し込みをデータベースでも拒否する。
    */
-  statements(
-    entity: InvoicePaymentEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  private statements(entity: InvoicePaymentEntity, key: string) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
 
@@ -122,24 +120,28 @@ export class InvoicePaymentRepository {
 
     return [
       ...this.c.var.revisions.access.guards,
-      ...references,
       insert,
       ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
     ]
   }
 
-  /** 版を一つ足す。`effects` は同じバッチで後に並べる他のcontextの文（仕訳の下書きなど）。 */
+  /** 版を一つ足す。`journal` は同じバッチで作る仕訳の下書き。作らない版では null。 */
   async save(
     entity: InvoicePaymentEntity,
     key: string,
-    references: readonly D1PreparedStatement[],
-    effects: readonly D1PreparedStatement[] = [],
+    journal: ReturnType<InvoiceJournal["payment"]> | null,
   ) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
 
+    const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
+
+    if (prepared instanceof ApplicationError) {
+      return prepared
+    }
+
     try {
-      await this.c.env.DB.batch([...this.statements(entity, key, references), ...effects])
+      await this.c.env.DB.batch([...this.statements(entity, key), ...(prepared?.statements ?? [])])
 
       return { id: snapshot.id, revision }
     } catch (error) {
@@ -181,13 +183,6 @@ export class InvoicePaymentRepository {
 
       if (failure) {
         return new ConflictError(failure, undefined, { cause: error })
-      }
-
-      if (
-        (references.length || effects.length) &&
-        /malformed JSON|integer overflow/i.test(message)
-      ) {
-        return new ConflictError("reference_unavailable", undefined, { cause: error })
       }
 
       if (/constraint|catalog_revision_conflict/i.test(message)) {

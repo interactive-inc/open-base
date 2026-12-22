@@ -1,16 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { expect, test } from "vitest"
-import {
-  RecordTarget,
-  type TargetChecks,
-} from "@open-base/core/commerce/target/application/record-target"
+import { RecordTarget } from "@open-base/core/commerce/target/application/record-target"
 import type {
   TargetEntity,
   TargetRecord,
@@ -42,114 +35,113 @@ const command: TargetCommand = {
   action: "register",
   reason: "Sales plan",
 }
-const objectiveGuard = fakeWriteEffect({ name: "objectiveGuard" })
 
-function fake(state: {
-  replay?: { record: TargetRecord; revision: number }
-  organization?: boolean
-  employees?: boolean
-}) {
-  const saved: Array<{ target: TargetEntity; references: readonly object[] }> = []
-  const checked: string[][] = []
+const viewers = command.visibility.viewer_ids
+const organizationUnitId = crypto.randomUUID()
+const facts = {
+  employeeId,
+  organizationUnitId,
+  isOrganizationActive: true,
+  activeEmployeeIds: new Set([employeeId, ...viewers]),
+}
+
+function fake(
+  state: { replay?: { record: TargetRecord; revision: number }; isObjectiveVisible?: boolean } = {},
+) {
+  const saved: TargetEntity[] = []
   const objectives: unknown[] = []
-  const context = {
+  const deps = {
     targetRepository: repositoryFake(TargetRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: null }),
-      save: async (target: TargetEntity, _key: string, references: readonly object[]) => {
-        saved.push({ target, references })
+      save: async (target: TargetEntity) => {
+        saved.push(target)
         return { id: target.id, revision: target.expectedRevision + 1 }
       },
     }),
+    isObjectiveVisible: repositoryFake(IsObjectiveVisible, {
+      execute: async (props) => {
+        objectives.push(props)
+        return state.isObjectiveVisible ?? true
+      },
+    }),
   }
-  const preparation: TargetChecks<WriteEffect> = {
-    employeeId,
-    isActiveOrganization: async () => state.organization ?? true,
-    areActiveEmployees: async (ids) => {
-      checked.push([...ids])
-      return state.employees ?? true
-    },
-    requireObjective: async (reference) => {
-      objectives.push(reference)
-      return objectiveGuard
-    },
-  }
-  return { context, preparation, saved, checked, objectives }
+  return { deps, saved, objectives }
 }
 
-test("対象の組織、責任者、閲覧者を確かめ、会社目標の検査を保存と同じバッチに並べる", async () => {
-  const { context, preparation, saved, checked, objectives } = fake({})
+test("対象の組織、責任者、閲覧者と、会社目標を記録する人が閲覧できることを確かめて保存する", async () => {
+  const { deps, saved, objectives } = fake()
   expect(
-    await new RecordTarget(unitContext, { ...context, ...preparation }).execute({
+    await new RecordTarget(unitContext, deps).execute({
       ...command,
+      ...facts,
       key: crypto.randomUUID(),
     }),
-  ).toEqual({
-    id: command.id,
-    revision: 1,
-  })
-  expect(checked).toEqual([[employeeId], command.visibility.viewer_ids])
-  expect(objectives).toEqual([command.objective])
-  expect(saved[0]?.references).toEqual([objectiveGuard])
-  expect(saved[0]?.target.createdBy).toBe(employeeId)
+  ).toEqual({ id: command.id, revision: 1 })
+  expect(objectives).toEqual([
+    { reference: command.objective, viewer: { employeeId, organizationUnitId } },
+  ])
+  expect(saved[0]?.createdBy).toBe(employeeId)
 })
 
-test("今日ない組織と在籍しない人は保存しない", async () => {
-  const inactiveUnit = fake({ organization: false })
+test("今日ない組織、在籍しない人、閲覧できない会社目標は保存しない", async () => {
+  const assignee = crypto.randomUUID()
+  for (const [change, code] of [
+    [{ isOrganizationActive: false }, "target_organization_unavailable"],
+    [{ scope: { kind: "employee", employee_id: assignee } }, "target_employee_unavailable"],
+    [{ activeEmployeeIds: new Set(viewers) }, "target_owner_unavailable"],
+    [{ activeEmployeeIds: new Set([employeeId]) }, "target_viewer_unavailable"],
+  ] as const) {
+    const { deps, saved, objectives } = fake()
+    expectFailure(
+      await new RecordTarget(unitContext, deps).execute({
+        ...command,
+        ...facts,
+        ...change,
+        key: crypto.randomUUID(),
+      }),
+      ConflictError,
+      code,
+    )
+    expect(objectives).toEqual([])
+    expect(saved).toEqual([])
+  }
+  const hidden = fake({ isObjectiveVisible: false })
   expectFailure(
-    await new RecordTarget(unitContext, {
-      ...inactiveUnit.context,
-      ...inactiveUnit.preparation,
-    }).execute({ ...command, key: crypto.randomUUID() }),
-    ConflictError,
-    "target_organization_unavailable",
-  )
-  const inactive = fake({ employees: false })
-  expectFailure(
-    await new RecordTarget(unitContext, {
-      ...inactive.context,
-      ...inactive.preparation,
-    }).execute({
+    await new RecordTarget(unitContext, hidden.deps).execute({
       ...command,
-      scope: { kind: "employee", employee_id: crypto.randomUUID() },
+      ...facts,
       key: crypto.randomUUID(),
     }),
     ConflictError,
-    "target_employee_unavailable",
+    "target_objective_unavailable",
   )
-  expectFailure(
-    await new RecordTarget(unitContext, {
-      ...inactive.context,
-      ...inactive.preparation,
-    }).execute({
-      ...command,
-      key: crypto.randomUUID(),
-    }),
-    ConflictError,
-    "target_owner_unavailable",
-  )
-  expect(inactive.saved).toEqual([])
+  expect(hidden.saved).toEqual([])
 })
 
-test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
+test("同じ冪等キーの再送は、組織や人の状態が変わった後も保存済みの版を返し、内容が違えば拒否する", async () => {
   const record: TargetRecord = { ...command, created_by: employeeId, status: "active" }
-  const { context, preparation, saved } = fake({ replay: { record, revision: 1 } })
+  const { deps, saved, objectives } = fake({
+    replay: { record, revision: 1 },
+    isObjectiveVisible: false,
+  })
+  const closed = { ...facts, isOrganizationActive: false, activeEmployeeIds: new Set<string>() }
   expect(
-    await new RecordTarget(unitContext, { ...context, ...preparation }).execute({
+    await new RecordTarget(unitContext, deps).execute({
       ...command,
+      ...closed,
       key: crypto.randomUUID(),
     }),
-  ).toEqual({
-    id: command.id,
-    revision: 1,
-  })
+  ).toEqual({ id: command.id, revision: 1 })
   expectFailure(
-    await new RecordTarget(unitContext, { ...context, ...preparation }).execute({
+    await new RecordTarget(unitContext, deps).execute({
       ...command,
+      ...closed,
       amount_yen: 1,
       key: crypto.randomUUID(),
     }),
     ConflictError,
     "idempotency_key_reused",
   )
+  expect(objectives).toEqual([])
   expect(saved).toEqual([])
 })

@@ -52,11 +52,10 @@ export class BookingRepository {
       original: current ? parse(current) : null,
     }
   }
-  save(booking: BookingEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(booking: BookingEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: BookingRepository.revisionOf(booking),
       key,
-      references,
     })
   }
   /** 予約を全ての版ごと消す。誰の予約でも消せる。 */

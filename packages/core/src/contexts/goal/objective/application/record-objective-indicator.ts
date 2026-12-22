@@ -14,9 +14,6 @@ const objectiveVisibilityService = new ObjectiveVisibilityService()
 type Deps = Readonly<{
   indicatorsRepository: ObjectiveIndicatorRepository
   objectivesRepository: ObjectiveRepository
-
-  /** 合成側が Company の公開操作から用意する。 */
-  viewer: ObjectiveViewer
 }>
 
 type Props = Readonly<{
@@ -32,6 +29,8 @@ type Props = Readonly<{
   action: "revise" | "define" | "retire"
   reason?: string | undefined
   key: string
+  /** 記録する人と、その人の今日の主務の組織。 */
+  viewer: ObjectiveViewer
 }>
 
 /**
@@ -54,12 +53,12 @@ export class RecordObjectiveIndicator {
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["status"])
 
-      return sameJson(stored, omitKeys(props, ["key"]))
+      return sameJson(stored, omitKeys(props, ["key", "viewer"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const viewer = this.deps.viewer
+    const viewer = props.viewer
     const objective = await this.deps.objectivesRepository.latest(props.objective_id)
 
     if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer)) {
@@ -74,14 +73,12 @@ export class RecordObjectiveIndicator {
       return new ConflictError("objective_finalized")
     }
 
-    const indicator = ObjectiveIndicatorEntity.change(latest, omitKeys(props, ["key"]))
+    const indicator = ObjectiveIndicatorEntity.change(latest, omitKeys(props, ["key", "viewer"]))
 
     if (indicator instanceof ApplicationError) {
       return indicator
     }
 
-    return this.deps.indicatorsRepository.save(indicator, props.key, [
-      this.deps.objectivesRepository.requireManageable(props.objective_id, viewer.employeeId),
-    ])
+    return this.deps.indicatorsRepository.save(indicator, props.key, viewer)
   }
 }

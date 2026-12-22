@@ -1,16 +1,20 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { StoreEncryptedAttachmentPort } from "@open-base/core/system/attachment/interface/operations/open-store-encrypted-attachment"
+import type { OpenStoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/open-store-encrypted-attachment"
 import {
   RECORD_BINARY_CONTENT_TYPE,
   RECORD_CONTENT_MAX_SIZE,
 } from "@open-base/core/system/attachment/lib/attachments/record-payload-format"
+import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { PreservedRecordPayloadValue } from "@open-base/core/system/record/domain/values/records/preserved-record-payload.value"
 
-type Deps = Readonly<{ attachments: StoreEncryptedAttachmentPort }>
+type Deps = Readonly<{ attachments: OpenStoreEncryptedAttachment }>
 
 type Props = Readonly<{
+  /** 配備の保存先、鍵、検査器。 */
+  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
   source: unknown
   content: AttachmentBytes
   ownerAccountId: string
@@ -53,7 +57,7 @@ export class StorePreservedRecordContent {
       return payload
     }
 
-    const attachment = await this.deps.attachments.run({
+    const attachment = await this.deps.attachments.run(props.storage, {
       ownerAccountId: props.ownerAccountId,
       fileName: "preserved-record.bin",
       contentType: RECORD_BINARY_CONTENT_TYPE,

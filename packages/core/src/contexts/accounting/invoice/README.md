@@ -13,17 +13,18 @@
 
 ## 承認
 
-交付と取消は、ドメインが申請の本文（`lib/invoice-approval-rules.ts`）を作り、合成側がSystemの `workflow/interface/operations/verify-approved-submission` で取得した承認を渡す。ドメインは本文と版が一致し、申請した人以外が承認したことを確かめる。交付の申請者は下書きの版を記録した人、取消の申請者は取り消す人。
+交付と取消は、ドメインが申請の本文（`lib/invoice-approval-rules.ts`）を作り、`application/record-invoice` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは本文と版が一致し、申請した人以外が承認したことを確かめる。交付の申請者は下書きの版を記録した人、取消の申請者は取り消す人。
 
 ## 他のcontextとの連携
 
-業務context同士は直接依存しないため、合成側（`apps/web/src/api/http/accounting/invoice-integration.ts`）が各所有者の公開操作を呼び、`application` の `InvoiceReferences` として渡す。
+請求と入金の記録は、取引先、連絡先、契約、受注、消費税、仕訳の公開された照会と操作を直接使う。確かめられなければ、理由ごとの符号で断ってから保存する。
 
-- 発行者と税額は `accounting/tax` の `open-tax-registrations` と `open-tax-calculator` で求め、`domain/services/reconcile-invoice-tax.service.ts` が明細と照合する。読んだ登録情報の版は `require-tax-profile-version` で同じバッチに確かめる。
-- 受注の合意した条件は `commerce/order` の `read-order-agreement` で読み、`domain/services/check-invoice-order.service.ts` が明細と照合する。取引先は `external/counterparty`、契約は `commerce/contract` の照合の文を同じバッチに並べる。
-- 送る相手の連絡先（`contact`）は識別子と版で指す。取引先の主体を `external/counterparty` の `read-counterparty-subject` で読み、`external/contact` の `is-subject-contact` で主体の使える連絡先の最新の版かを読み、同じ条件の文を版の追記と同じバッチに並べる。受け手の名称は取引先の名称の写しのまま持ち、宛先は写さない。交付した版の連絡先は、ドメインの内容の比較と `0056_invoice_contacts.sql` のtriggerの両方で変えさせない。
-- 仕訳の下書きは `apps/web/src/api/http/accounting/invoice-journal-writer.ts` が `accounting/journal` の `journal-drafts` で作り、版の追記と同じバッチに並べる。
+- 発行者と税額は `interface/queries/calculate-invoice-tax` が `accounting/tax` の `open-tax-registrations` と `open-tax-calculator` で求め、`domain/services/reconcile-invoice-tax.service.ts` が明細と照合する。交付の版は、発行者の登録情報の版が最新かを `is-tax-profile-version-current` で確かめる。
+- 受注の合意した条件は `commerce/order` の `read-order-agreement` で読み、`domain/services/check-invoice-order.service.ts` が明細と照合する。契約は `commerce/contract` の `is-contract-active` で、請求する期間の初日と末日に有効かを確かめる。
+- 取引先は `external/counterparty` の `is-party-active` で交付の日に有効な顧客かを、`is-customer-version-current` で名称と版が最新かを確かめる。
+- 送る相手の連絡先（`contact`）は識別子と版で指す。取引先の主体を `external/counterparty` の `read-counterparty-subject` で読み、`external/contact` の `is-subject-contact` で主体の使える連絡先の最新の版かを確かめる。受け手の名称は取引先の名称の写しのまま持ち、宛先は写さない。交付した版の連絡先は、ドメインの内容の比較と `0056_invoice_contacts.sql` のtriggerの両方で変えさせない。
+- 仕訳の下書きは各repositoryが `accounting/journal` の `journal-drafts` で作り、版の追記と同じバッチで保存する。勘定科目はrouteが設定から読んで渡す。
 
 ## 検証
 
-版の遷移と照合は `domain` の隣の単体試験、確認の順序と同じバッチに並べる文は `application` の型付きの偽物で、保存、権限、承認、trigger、同時の消し込み、仕訳の下書きは `apps/web/src/routes/accounting.invoices.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移と照合は `domain` の隣の単体試験、確認の順序は `application` の型付きの偽物で、保存、権限、承認、trigger、同時の消し込み、仕訳の下書きは `apps/web/src/routes/accounting.invoices.d1.test.ts` でローカルD1に対して確かめる。

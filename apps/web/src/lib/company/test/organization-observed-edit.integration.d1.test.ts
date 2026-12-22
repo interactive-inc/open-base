@@ -265,13 +265,13 @@ describe("organization edits preserve the version the caller observed", () => {
       expectedOrganizationRevision: observed.expected_organization_revision,
       expectedAsOf: observed.expected_as_of,
       now: f.clock.now,
+      actor: f.actor,
     }
     expect((await f.mutate("PUT", observed, "intervening")).status).toBe(200)
     const before = await f.state()
     const validator = new ValidateOrganizationChange(company)
     for (const operation of [UpdateOrganizationUnit, DeleteOrganizationUnit]) {
       const application = new operation(company, {
-        actor: f.actor,
         organizationWorkforceChangeRepository,
         validator,
       })
@@ -290,10 +290,9 @@ describe("organization edits preserve the version the caller observed", () => {
       })
       expect(
         await new operation(company, {
-          actor,
           organizationWorkforceChangeRepository,
           validator,
-        }).execute(input),
+        }).execute({ ...input, actor }),
       ).toBeInstanceOf(CompanyForbiddenError)
     }
     expect(await f.state()).toEqual(before)

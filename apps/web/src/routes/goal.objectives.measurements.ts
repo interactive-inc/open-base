@@ -42,7 +42,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と実績値の記録権限を検査し、閲覧の範囲に入る有効な目標に限り、範囲と指標の最新の版を版の追記と同じバッチで確かめる
+// @authorization permission - 在籍と実績値の記録権限を検査し、閲覧の範囲に入る有効な目標に限り、範囲を版の追記と同じバッチで確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", ObjectiveMeasurementValue.schema),
@@ -64,10 +64,13 @@ export const POST = factory.createHandlers(
       measurementsRepository,
       indicatorsRepository,
       objectivesRepository,
-      viewer,
-      today,
     })
-    const result = await recordObjectiveMeasurement.execute({ ...command, key: key.data })
+    const result = await recordObjectiveMeasurement.execute({
+      ...command,
+      key: key.data,
+      today,
+      viewer,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

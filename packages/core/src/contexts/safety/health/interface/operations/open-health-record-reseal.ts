@@ -4,8 +4,7 @@ import {
   type HealthResealActor,
 } from "@open-base/core/safety/health/application/reseal-health-records"
 import { HealthRecordResealAdapter } from "@open-base/core/safety/health/infrastructure/adapters/health-record-reseal.adapter"
-import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
-import type { HealthRecordSealer } from "@open-base/core/safety/health/interface/ports/health-record-sealer"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 
 /**
  * 鍵を替えた後に、古い鍵で暗号化した健康の記録の版を今の鍵で暗号化し直す公開操作。合成側が、配備を運用する人の本人で
@@ -16,13 +15,12 @@ import type { HealthRecordSealer } from "@open-base/core/safety/health/interface
 export class HealthRecordReseal {
   private readonly records: HealthRecordResealAdapter
   private readonly operation: ResealHealthRecords
-  constructor(c: Context, sealer: HealthRecordSealer) {
+  constructor(c: Context, sealer: JsonSealer) {
     this.records = new HealthRecordResealAdapter(c)
 
     this.operation = new ResealHealthRecords(c, {
       sealer,
       healthRecordResealAdapter: this.records,
-      eventsRepository: new HealthAccessEventRepository(c),
     })
 
     Object.freeze(this)

@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { sql, type SQL } from "drizzle-orm"
 import {
   recruitmentApplicationRevisions as applications,
   recruitmentPostingRevisions as postings,
@@ -10,11 +10,22 @@ import {
   ApplicationEntity,
   type ApplicationSnapshot,
 } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: applications, target: "recruitment_application" }
 const parse = (row: { snapshot_json: string }) =>
   applicationSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+/** 求人の最新の版で、その人が選考に関わるか。 */
+const selects = (postingId: SQL, employeeId: string) => sql`EXISTS (
+  SELECT 1 FROM ${postings} posting, json_each(posting.snapshot_json, '$.selectors') selector
+  WHERE posting.record_id = ${postingId}
+    AND posting.revision = (
+      SELECT max(${postings.revision}) FROM ${postings} WHERE ${postings.recordId} = posting.record_id
+    )
+    AND selector.value = ${employeeId}
+)`
 
 /**
  * 候補者と応募の版の保存先。一覧は、応募が属する求人の最新の版で選考に関わる人にだけ返し、
@@ -29,14 +40,10 @@ export class ApplicationRepository {
         ...storage,
         predicate: (search) =>
           sql`json_extract(current.snapshot_json,'$.candidate_id')=${search} OR json_extract(current.snapshot_json,'$.posting_id')=${search} OR json_extract(current.snapshot_json,'$.status')=${search} OR instr(lower(json_extract(current.snapshot_json,'$.candidate.name')),lower(${search}))>0`,
-        scope: sql`EXISTS (
-          SELECT 1 FROM ${postings} posting, json_each(posting.snapshot_json, '$.selectors') selector
-          WHERE posting.record_id = json_extract(current.snapshot_json, '$.posting_id')
-            AND posting.revision = (
-              SELECT max(${postings.revision}) FROM ${postings} WHERE ${postings.recordId} = posting.record_id
-            )
-            AND selector.value = ${this.c.var.revisions.employeeId}
-        )`,
+        scope: selects(
+          sql`json_extract(current.snapshot_json, '$.posting_id')`,
+          this.c.var.revisions.employeeId,
+        ),
       },
       query,
     )
@@ -78,7 +85,8 @@ export class ApplicationRepository {
     }
   }
 
-  save(application: ApplicationEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 版を足す。候補者の情報を書ける人かは、保存と同じバッチで確かめ直す。 */
+  save(application: ApplicationEntity, key: string) {
     const command = {
       id: application.id,
       expected_revision: application.baseRevision,
@@ -105,7 +113,12 @@ export class ApplicationRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
+      references: [
+        batchGuard(
+          this.c.env.DB,
+          selects(sql`${application.postingId}`, this.c.var.revisions.employeeId),
+        ),
+      ],
     })
   }
 }

@@ -1,3 +1,4 @@
+import { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
 import { SystemAttachmentPreservationHttpError } from "@/lib/system/errors"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/create-attachment-preservation"
 import { attachmentPreservationCommandSchema } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
@@ -88,12 +89,8 @@ export const POST = systemFactory.createHandlers(
     if (proof instanceof Error || proof === "forbidden") {
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(proof))
     }
-    const attachmentPreservationRepository = new AttachmentPreservationRepository(context)
     const service = new CreateAttachmentPreservation(context, {
-      attachmentPreservationRepository,
-      authorization: {
-        assertions: proof,
-      },
+      preservations: new OpenAuthorizedPreservations(context, { assertions: proof }),
     })
     const result = await service.execute({
       ...context.req.valid("json"),

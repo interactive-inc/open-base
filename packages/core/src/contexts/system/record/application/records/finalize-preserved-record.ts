@@ -1,7 +1,8 @@
 import { disclosurePolicyFields } from "@open-base/core/system/record/lib/preservation/preserved-record-disclosure-policy-fields"
 import { preservedRecordFields } from "@open-base/core/system/record/lib/preservation/preserved-record-fields"
-import type { PreservedRecordPayloadValue } from "@open-base/core/system/record/domain/values/records/preserved-record-payload.value"
-import type { AttachmentStatus } from "@open-base/core/system/attachment/lib/attachments/attachment-status"
+import { omitKeys } from "@open-base/core/lib/utils"
+import type { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
+import type { OpenAuthorizedFinalization } from "@open-base/core/system/record/interface/operations/open-authorized-finalization"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation-snapshot"
 import { restoreAuditEvent } from "@open-base/core/system/audit/lib/events/restore-audit-event"
@@ -11,82 +12,14 @@ import type { SystemAttachmentStorageContext } from "@open-base/core/system/iden
 import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
 import { type PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
 
-type OperationOptions = SystemAttachmentStorageContext
+type Deps = Readonly<{
+  verifier: VerifyPreservedRecordContentAdapter
+  persistence: OpenAuthorizedFinalization
+}>
 
-type Deps = SystemAttachmentStorageContext &
-  Readonly<{
-    verifier: Readonly<{
-      execute: (
-        props: Readonly<{
-          options: OperationOptions
-          record: PreservedRecordEntity
-          expectedStatus: "pending" | "linked"
-        }>,
-      ) => Promise<
-        | Error
-        | Readonly<{
-            attachment: {
-              id: string
-              status: "pending" | "erased" | "uploading" | "linked"
-              createdAt: Date
-              erasedAt: Date | null
-              ownerAccountId: string
-              objectKey: string
-              contentType: string
-              byteSize: number
-              fileName: string
-              plaintextSha256: string
-              wrappedDek: string | null
-              wrappedDekIv: string | null
-              contentIv: string
-              kekVersion: number
-              linkedAt: Date | null
-            }
-            payload: PreservedRecordPayloadValue
-          }>
-      >
-    }>
-    persistence: Readonly<{
-      find: (
-        command: Readonly<{
-          record: PreservedRecordEntity
-          disclosure: PreservedRecordDisclosurePolicyEntity
-          preservation: AttachmentPreservationSnapshot
-        }>,
-      ) => Promise<Error | PreservedRecordEntity | null>
-      authorize: () => Promise<void | Error>
-      executeAuthorized: (
-        input: Readonly<{
-          command: Readonly<{
-            record: PreservedRecordEntity
-            disclosure: PreservedRecordDisclosurePolicyEntity
-            preservation: AttachmentPreservationSnapshot
-          }>
-          recordAudit: SystemAuditEventProps
-          policyAudit: SystemAuditEventProps
-          holdAudit: SystemAuditEventProps
-          attachment: Readonly<{
-            id: string
-            ownerAccountId: string
-            objectKey: string
-            contentType: string
-            byteSize: number
-            fileName: string
-            plaintextSha256: string
-            wrappedDek: string | null
-            wrappedDekIv: string | null
-            contentIv: string
-            kekVersion: number
-            createdAt: Date
-            linkedAt: Date | null
-            status: AttachmentStatus
-            erasedAt: Date | null
-          }>
-        }>,
-      ) => Promise<true | Error>
-    }>
-  }>
 type Props = Readonly<{
+  /** 配備の保存先と鍵。 */
+  storage: SystemAttachmentStorageContext
   record: PreservedRecordEntity
   disclosure: PreservedRecordDisclosurePolicyEntity
   preservation: AttachmentPreservationSnapshot
@@ -123,20 +56,21 @@ export class FinalizePreservedRecord {
       return authorized
     }
 
-    const existing = await this.deps.persistence.find(props)
+    const command = omitKeys(props, ["storage"])
+    const existing = await this.deps.persistence.find(command)
 
     if (existing !== null) {
       return existing
     }
 
     const verified = await this.deps.verifier.execute({
-      options: this.deps,
+      options: props.storage,
       record: props.record,
       expectedStatus: "pending",
     })
 
     if (verified instanceof Error) {
-      const raced = await this.deps.persistence.find(props)
+      const raced = await this.deps.persistence.find(command)
 
       return raced ?? verified
     }
@@ -170,7 +104,7 @@ export class FinalizePreservedRecord {
     }
 
     const written = await this.deps.persistence.executeAuthorized({
-      command: props,
+      command,
       recordAudit,
       policyAudit,
       holdAudit,
@@ -178,7 +112,7 @@ export class FinalizePreservedRecord {
     })
 
     if (written instanceof Error) {
-      return (await this.deps.persistence.find(props)) ?? written
+      return (await this.deps.persistence.find(command)) ?? written
     }
 
     return props.record

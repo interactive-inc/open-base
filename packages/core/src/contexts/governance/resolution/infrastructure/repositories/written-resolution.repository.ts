@@ -85,7 +85,7 @@ export class WrittenResolutionRepository {
     }
   }
 
-  save(proposal: WrittenResolutionEntity, key: string, references: readonly D1PreparedStatement[]) {
+  save(proposal: WrittenResolutionEntity, key: string) {
     const command = {
       frozen: proposal.frozen,
       articles_revision: proposal.articlesRevision,
@@ -105,7 +105,6 @@ export class WrittenResolutionRepository {
     return this.c.var.revisions.save(storage, {
       command,
       key,
-      references,
     })
   }
 }

@@ -5,7 +5,6 @@ import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 import {
@@ -100,10 +99,12 @@ export class RecordObjective {
       return new ConflictError("objective_viewer_unavailable")
     }
 
-    const references: WriteEffect[] = []
+    const chain =
+      objective.checksParent && command.parent
+        ? await this.deps.objectivesRepository.ancestors(command.parent.id)
+        : []
 
     if (objective.checksParent && command.parent) {
-      const chain = await this.deps.objectivesRepository.ancestors(command.parent.id)
       const parent = chain[0]
 
       if (
@@ -122,15 +123,12 @@ export class RecordObjective {
       if (chain.length >= objectiveFieldsRules.MAX_OBJECTIVE_DEPTH) {
         return new ConflictError("objective_hierarchy_too_deep")
       }
-
-      references.push(
-        this.deps.objectivesRepository.requireVisible(command.parent, viewer),
-        this.deps.objectivesRepository.requireUnchanged(
-          chain.map((step) => ({ id: step.snapshot.id, revision: step.revision })),
-        ),
-      )
     }
 
-    return this.deps.objectivesRepository.save(objective, props.key, references)
+    return this.deps.objectivesRepository.save(
+      objective,
+      props.key,
+      chain.map((step) => ({ id: step.snapshot.id, revision: step.revision })),
+    )
   }
 }

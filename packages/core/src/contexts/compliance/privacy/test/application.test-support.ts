@@ -1,4 +1,4 @@
-import { repositoryFake, fakeWriteEffect } from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake } from "@open-base/core/lib/database/context.test-support"
 import { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { type PrivacyRequestChange } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
@@ -12,9 +12,6 @@ type PrivacyRequestState = Readonly<{
   actorAccountId: string
   verification: PrivacyVerificationState
 }>
-
-/** 保存と同じバッチに並べる文の代わり。中身は見ない。 */
-export const guardOf = (name: string) => fakeWriteEffect({ name })
 
 export const authorId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
 
@@ -33,18 +30,17 @@ export function stateOf(
   }
 }
 
-/** 対応の記録の保存先の型付きの偽物。保存した記録と並べた文を残す。 */
+/** 対応の記録の保存先の型付きの偽物。保存した記録を残す。 */
 export function actionStoreOf(state: PrivacyRequestState | null) {
-  const saved: Array<{ action: PrivacyActionEntity; references: readonly object[] }> = []
+  const saved: PrivacyActionEntity[] = []
   const store = {
     requestsRepository: repositoryFake(PrivacyRequestRepository, {
       readState: async () => state,
-      requireRevision: (_id: string, revision: number) => guardOf(`revision:${revision}`),
     }),
     actionsRepository: repositoryFake(PrivacyActionRepository, {
       load: async () => ({ replay: null, existing: null }),
-      save: async (action: PrivacyActionEntity, _key: string, references: readonly object[]) => {
-        saved.push({ action, references })
+      save: async (action: PrivacyActionEntity) => {
+        saved.push(action)
         return { id: action.id, revision: 1 }
       },
     }),

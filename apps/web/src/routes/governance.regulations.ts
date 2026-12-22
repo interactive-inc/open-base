@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { RegulationAttachmentAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-attachment.adapter"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -37,7 +37,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と規程の参照と変更の権限を検査し、確定は下書きを記録した人以外のSystemの承認を求め、更新の担当者の在籍と原本の添付を同じバッチで照合する
+// @authorization permission - 在籍と規程の参照と変更の権限を検査し、確定は下書きを記録した人以外のSystemの承認を求め、更新の担当者の在籍を確かめ、原本の添付を同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", RegulationChangeValue.schema),
@@ -52,25 +52,19 @@ export const POST = factory.createHandlers(
 
     const context = withRevisionAccess(c, actor)
     const regulationsRepository = new RegulationRepository(context)
-    const attachmentAdapter = new RegulationAttachmentAdapter(context)
     const recordRegulation = new RecordRegulation(context, {
       regulationsRepository,
-      attachmentAdapter,
-      accountId: actor.accountId,
-      now: actor.now,
-      isActiveEmployee: (id) => c.var.employees.allActiveOn([id], today),
-      authorize: (number, author, submittedAt) =>
-        c.var.verifyApproval({
-          number,
-          author,
-          submittedAt,
-          procedure: c.env.REGULATION_APPROVAL_PROCEDURE,
-          accountId: actor.accountId,
-          at: actor.now,
-          subject: "regulation",
-        }),
+      approval: new VerifyRequestApproval(c),
+      employees: c.var.employees,
     })
-    const result = await recordRegulation.execute({ ...command, key: key.data })
+    const result = await recordRegulation.execute({
+      ...command,
+      key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.REGULATION_APPROVAL_PROCEDURE,
+      today,
+      at: actor.now,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

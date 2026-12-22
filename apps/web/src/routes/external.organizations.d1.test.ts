@@ -5,6 +5,7 @@ import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
+import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 
 const root = "organizations"
@@ -262,14 +263,28 @@ test("読んだ部署の木が保存までに変われば、保存のバッチ�
     throw stale
   }
   expect(await status(departments(id), departmentOf(id, [period("2027-04-01", null)]))).toBe(200)
-  await expect(db.batch([repository.requireTreeUnchanged(id, stale.revisions)])).rejects.toThrow()
+  const department = DepartmentEntity.change(null, {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    organization_id: id,
+    periods: [{ starts_on: "2027-04-01", ends_on: null, name: "Support", parent_id: null }],
+    ending: null,
+  })
+  if (department instanceof ApplicationError) {
+    throw department
+  }
+  expect(await repository.save(department, crypto.randomUUID(), stale.revisions)).toMatchObject({
+    code: "reference_unavailable",
+  })
+  expect((await repository.load(department.id, crypto.randomUUID())).latest).toBeNull()
   const fresh = await repository.readTree(id)
   if (fresh instanceof ApplicationError) {
     throw fresh
   }
-  await expect(
-    db.batch([repository.requireTreeUnchanged(id, fresh.revisions)]),
-  ).resolves.toBeDefined()
+  expect(await repository.save(department, crypto.randomUUID(), fresh.revisions)).toEqual({
+    id: department.id,
+    revision: 1,
+  })
 })
 
 test("メモは本文を監査に入れず、読んだ識別子と版を残し、記録できなければ返さない", async () => {

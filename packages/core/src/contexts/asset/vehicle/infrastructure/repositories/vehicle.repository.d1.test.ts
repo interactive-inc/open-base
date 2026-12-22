@@ -11,7 +11,6 @@ import {
   vehicleOf,
 } from "@open-base/core/asset/vehicle/test/vehicle.test-support"
 import { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
-import { RequireRegisteredVehicle } from "@open-base/core/asset/vehicle/interface/queries/require-registered-vehicle"
 import { DeleteVehicle } from "@open-base/core/asset/vehicle/application/delete-vehicle"
 import { RecordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
 import { RecordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"
@@ -19,7 +18,8 @@ import { checkOf, logOf, now } from "@open-base/core/safety/driving/test/driving
 import { AlcoholCheckRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-check.repository"
 import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
 import { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
-import { RequireVehicleUnreferenced } from "@open-base/core/safety/driving/interface/queries/require-vehicle-unreferenced"
+import { IsVehicleReferencedByDriving } from "@open-base/core/safety/driving/interface/queries/is-vehicle-referenced-by-driving"
+import { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
 
 async function setup() {
   const db = await createLocalD1Database()
@@ -118,23 +118,26 @@ test("読んだ版が保存の前に変わっていれば競合にする", async
     key: crypto.randomUUID(),
     context: { today },
   })
-  const stale = {
-    load: vehicles.load.bind(vehicles),
-    save: vehicles.save.bind(vehicles),
-    requireRevision: (id: string) => vehicles.requireRevision(id, 0),
-  }
+  const key = crypto.randomUUID()
+  const read = await vehicles.load(vehicleId, key)
+  await new RecordVehicle(unitContext, { vehicleRepository: vehicles }).execute({
+    ...vehicleOf({ expected_revision: 1, name: "Renamed" }),
+    key: crypto.randomUUID(),
+    context: { today },
+  })
+  const stale = { load: async () => read, save: vehicles.save.bind(vehicles) }
   expect(
     await new RecordVehicle(unitContext, {
       vehicleRepository: repositoryFake(VehicleRepository, stale),
     }).execute({
       ...vehicleOf({ expected_revision: 1, reason: "Renewed." }),
-      key: crypto.randomUUID(),
+      key,
       context: { today },
     }),
-  ).toMatchObject({ constructor: ConflictError, code: "reference_unavailable" })
+  ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })
 
-test("triggerは種類の変更、手放した車両への版、更新を拒否し、台帳に無い車両の参照を取り消す", async () => {
+test("triggerは種類の変更、手放した車両への版、更新を拒否し、公開の照会は車両が台帳にあるかを答える", async () => {
   const { db, vehicles } = await setup()
   await new RecordVehicle(createContext(db), { vehicleRepository: vehicles }).execute({
     ...vehicleOf(),
@@ -159,24 +162,21 @@ test("triggerは種類の変更、手放した車両への版、更新を拒否�
   await expect(db.prepare("UPDATE vehicle_revisions SET request_id = 'x'").run()).rejects.toThrow(
     /catalog_revision_immutable/,
   )
-  const [found] = await db.batch<{ ok: number }>([
-    new RequireRegisteredVehicle(createContext(db)).execute({ id: vehicleId }),
-  ])
-  expect(found?.results[0]?.ok).toBe(1)
-  await expect(
-    db.batch([
-      new RequireRegisteredVehicle(createContext(db)).execute({ id: crypto.randomUUID() }),
-    ]),
-  ).rejects.toThrow()
+  const isRegistered = new IsVehicleRegistered(createContext(db))
+  expect(await isRegistered.execute({ id: vehicleId })).toBe(true)
+  expect(await isRegistered.execute({ id: crypto.randomUUID() })).toBe(false)
 })
 
 test("理由を省いて版を足し、運転の記録が指さない車両だけを読んだ最新の版で全ての版ごと消す", async () => {
   const { db, vehicles, context } = await setup()
-  const preparation = {
-    unreferenced: (id: string) => [
-      new RequireVehicleUnreferenced(createContext(db)).execute({ vehicleId: id }),
-    ],
-  }
+  const remove = async (id: string, expected_revision: number) =>
+    new DeleteVehicle(createContext(db), { vehicleRepository: vehicles }).execute({
+      id,
+      expected_revision,
+      isReferenced: await new IsVehicleReferencedByDriving(createContext(db)).execute({
+        vehicleId: id,
+      }),
+    })
   await new RecordVehicle(createContext(db), { vehicleRepository: vehicles }).execute({
     ...vehicleOf(),
     key: crypto.randomUUID(),
@@ -189,32 +189,19 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
       context: { today },
     }),
   ).toEqual({ id: vehicleId, revision: 2 })
-  const command = { id: vehicleId, expected_revision: 2 }
-  expect(
-    await new DeleteVehicle(createContext(db), {
-      vehicleRepository: vehicles,
-      ...preparation,
-    }).execute({
-      ...command,
-      expected_revision: 1,
-    }),
-  ).toMatchObject({ constructor: ConflictError, code: "vehicle_revision_conflict" })
-  expect(
-    await new DeleteVehicle(createContext(db), {
-      vehicleRepository: vehicles,
-      ...preparation,
-    }).execute(command),
-  ).toEqual({
+  expect(await remove(vehicleId, 1)).toMatchObject({
+    constructor: ConflictError,
+    code: "vehicle_revision_conflict",
+  })
+  expect(await remove(vehicleId, 2)).toEqual({
     id: vehicleId,
     deleted_revisions: 2,
   })
   expect(await vehicles.readState(vehicleId)).toBeNull()
-  expect(
-    await new DeleteVehicle(createContext(db), {
-      vehicleRepository: vehicles,
-      ...preparation,
-    }).execute(command),
-  ).toMatchObject({ constructor: NotFoundError, code: "vehicle_unavailable" })
+  expect(await remove(vehicleId, 2)).toMatchObject({
+    constructor: NotFoundError,
+    code: "vehicle_unavailable",
+  })
 
   const driving = {
     checksRepository: new AlcoholCheckRepository(
@@ -227,12 +214,7 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
       withRevisionAccess(createContext(context.db), context),
     ),
   }
-  const drivingPreparation = {
-    today,
-    now,
-    checkEmployees: async () => [],
-    checkVehicle: async () => [],
-  }
+  const isVehicleRegistered = new IsVehicleRegistered(createContext(db))
   const logged = vehicleOf({ id: crypto.randomUUID(), registration_number: "SAMPLE 000 X 00-02" })
   const checked = vehicleOf({ id: crypto.randomUUID(), registration_number: "SAMPLE 000 X 00-03" })
   for (const vehicle of [logged, checked]) {
@@ -244,28 +226,29 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
   }
   await new RecordDrivingLog(createContext(db), {
     ...driving,
-    ...drivingPreparation,
+    isVehicleRegistered,
   }).execute({
     ...logOf({ vehicle_id: logged.id }),
+    isEmployeeRegistered: true,
     key: crypto.randomUUID(),
+    today,
+    now,
   })
   await new RecordAlcoholCheck(createContext(db), {
     ...driving,
-    ...drivingPreparation,
+    isVehicleRegistered,
   }).execute({
     ...checkOf({ vehicle_id: checked.id, detector: null }),
+    areEmployeesRegistered: true,
     key: crypto.randomUUID(),
+    today,
+    now,
   })
   for (const vehicle of [logged, checked]) {
-    expect(
-      await new DeleteVehicle(createContext(db), {
-        vehicleRepository: vehicles,
-        ...preparation,
-      }).execute({
-        id: vehicle.id,
-        expected_revision: 1,
-      }),
-    ).toMatchObject({ constructor: ConflictError, code: "vehicle_referenced" })
+    expect(await remove(vehicle.id, 1)).toMatchObject({
+      constructor: ConflictError,
+      code: "vehicle_referenced",
+    })
   }
   expect(await vehicles.readState(logged.id)).not.toBeNull()
 })

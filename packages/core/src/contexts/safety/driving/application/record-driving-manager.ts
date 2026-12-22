@@ -1,23 +1,11 @@
-import { ApplicationError, ConflictError, type NotFoundError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { DrivingManagerRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-manager.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"
 
 type Deps = Readonly<{
   managersRepository: DrivingManagerRepository
-
-  /** 合成側がCompanyの名簿と社用車の台帳の公開操作から用意する。 */
-
-  today: string
-  /**
-   * 従業員がCompanyの名簿にいることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。在籍を求めるかは合成側が
-   * 決める。
-   */
-  checkEmployees: (
-    employeeIds: readonly string[],
-  ) => Promise<readonly WriteEffect[] | NotFoundError>
 }>
 
 type Props = Readonly<{
@@ -33,11 +21,14 @@ type Props = Readonly<{
   status: "designated" | "voided"
   reason: string | null
   key: string
+  /** 選任する従業員がCompanyの名簿にいるか。在籍を求めるかは入口が決め、読んで渡す。 */
+  isEmployeeRegistered: boolean
+  today: string
 }>
 
 /**
  * 安全運転管理者か副安全運転管理者の選任の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。
- * 最初の版で従業員を確かめ、読んだ版が保存の時にも最新であることを同じバッチで確かめる。要件と台数は判定しない。
+ * 最初の版で従業員が名簿にいることを確かめる。要件と台数は判定しない。
  */
 export class RecordDrivingManager {
   constructor(
@@ -48,12 +39,13 @@ export class RecordDrivingManager {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "isEmployeeRegistered", "today"])
     const loaded = await this.deps.managersRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, change)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -62,28 +54,18 @@ export class RecordDrivingManager {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const manager = DrivingManagerEntity.change(state?.manager ?? null, omitKeys(props, ["key"]), {
-      today: this.deps.today,
+    const manager = DrivingManagerEntity.change(state?.manager ?? null, change, {
+      today: props.today,
     })
 
     if (manager instanceof ApplicationError) {
       return manager
     }
 
-    const references: WriteEffect[] = []
-
-    if (state) {
-      references.push(this.deps.managersRepository.requireRevision(props.id, state.revision))
-    } else {
-      const employees = await this.deps.checkEmployees([props.employee_id])
-
-      if (employees instanceof ApplicationError) {
-        return employees
-      }
-
-      references.push(...employees)
+    if (!state && !props.isEmployeeRegistered) {
+      return new NotFoundError("employee_not_found")
     }
 
-    return this.deps.managersRepository.save(manager, props.key, references)
+    return this.deps.managersRepository.save(manager, props.key)
   }
 }

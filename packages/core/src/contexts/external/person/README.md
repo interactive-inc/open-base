@@ -21,8 +21,8 @@
 
 社外の人物は社内の人とは別に持つので、社内の人のメールアドレスを社外の人物の外部リンクにしない。保存（`application/record-person`）と登録（`application/register-person`）は、新しく持たせる種類 `email` の外部リンクが社内の人のものなら `person_internal_email` で拒否し、何も書かない。
 
-- 社内の人は、会社営業日に在籍する従業員（休職を含む）と、閉じていないアカウントの取り消していない本人確認の連絡先で決める。従業員はCompanyの `interface/queries/employee-holds-email-sql`、アカウントはSystemの `interface/queries/account-holds-email-sql` が条件を出し、合成側（`apps/web/src/api/http/external/person-references.ts`）が保存前の照会と保存時の条件を組み立てる。大小は区別しない。退職した従業員、閉じたアカウント、取り消した本人確認のメールアドレスは社外の人物に持たせられる。
-- 保存の前に読んで拒否し、保存と同じバッチでも同じ条件を確かめる。読んだ後に社内の人のものになっていれば、バッチごと取り消して `person_internal_email` を返す。
+- 社内の人は、会社営業日に在籍する従業員（休職を含む）と、閉じていないアカウントの取り消していない本人確認の連絡先で決める。従業員はCompanyの `interface/queries/employee-holds-email-sql`、アカウントはSystemの `interface/queries/account-holds-email-sql` が条件を出し、入口の `apps/web/src/api/http/external/read-internal-emails.ts` が、依頼の外部リンクのうち社内の人のメールアドレスを読み、ユースケースに `internalEmails` で渡す。確かめられなければ `person_email_check_unavailable`（503）で断る。大小は区別しない。退職した従業員、閉じたアカウント、取り消した本人確認のメールアドレスは社外の人物に持たせられる。
+- 新しく持たせるメールアドレスが `internalEmails` にあれば、保存の前に `person_internal_email` で断る。前の版が持つメールアドレスは確かめ直さない。
 - 確かめるのは新しく持たせるメールアドレスだけで、前の版が持つものは確かめ直さない。後から社内の人のものになっても、人物の訂正、利用停止、外部リンクを外す版は足せる。登録が版を足さないとき（`unchanged`）も確かめない。
 
 ## 閲覧と監査
@@ -35,11 +35,11 @@
 
 ## 削除
 
-人物とメモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-person`、`application/delete-person-note`、共通の処理は `lib/d1/revision-store`）。`0069_loosen_commerce_external_records.sql`が、メモが指す人物の削除をtriggerで拒否し、消した版の外部リンクの写し（`person_links`）と登録の受付（`person_registration_receipts`）を版と一緒に消すtriggerを足した。受付だけを消すことは、指す版が残る間は拒否する。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、それぞれの所有者の `interface/queries/require-*-unreferenced` の文を合成側（`apps/web/src/api/http/external/person-references.ts`）が削除と同じバッチに並べて確かめる。
+人物とメモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-person`、`application/delete-person-note`、共通の処理は `lib/d1/revision-store`）。`0069_loosen_commerce_external_records.sql`が、メモが指す人物の削除をtriggerで拒否し、消した版の外部リンクの写し（`person_links`）と登録の受付（`person_registration_receipts`）を版と一緒に消すtriggerを足した。受付だけを消すことは、指す版が残る間は拒否する。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、入口のroute（`apps/web/src/routes/external.people.$person.ts`）がそれぞれの所有者の `interface/queries/is-*-referenced-by-*` で読み、真偽をユースケースに渡す（`person_referenced`）。
 
 ## 他の所有者から指すこと
 
-所属は `external/affiliation`、連絡先と宣伝のメールの同意は `external/contact`、個人の取引先の主体は `external/counterparty` が持ち、人物が記録されていることは `interface/queries` の公開操作で渡す。人物のある版が記録されていることは `interface/queries/has-person-revision` と `require-person-revision` が渡し、個人情報の請求（`compliance/privacy`）が人物の操作で訂正した版を参照として残すときに使う。人物どうしの関係は採用していない提案で、持たない。
+所属は `external/affiliation`、連絡先と宣伝のメールの同意は `external/contact`、個人の取引先の主体は `external/counterparty` が持ち、人物が記録されていることは `interface/queries` の公開操作で渡す。人物のある版が記録されていることは `interface/queries/has-person-revision` が渡し、個人情報の請求（`compliance/privacy`）が人物の操作で訂正した版を参照として残すときに使う。人物どうしの関係は採用していない提案で、持たない。
 
 ## 検証
 

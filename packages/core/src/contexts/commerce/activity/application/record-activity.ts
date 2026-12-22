@@ -2,12 +2,12 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
 import type { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { IsOpportunityOpen } from "@open-base/core/commerce/opportunity/interface/queries/is-opportunity-open"
 import { ActivityEntity } from "@open-base/core/commerce/activity/domain/entities/activity.entity"
 
 type Deps = Readonly<{
-  prepareReference: (id: string) => WriteEffect
   activityRepository: ActivityRepository
+  isOpportunityOpen: IsOpportunityOpen
 }>
 
 type Props = Readonly<{
@@ -23,6 +23,10 @@ type Props = Readonly<{
   key: string
 }>
 
+/**
+ * 営業活動の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。商談が進行中かは、新しく
+ * 記録するときだけ確かめる。
+ */
 export class RecordActivity {
   constructor(
     private readonly c: Context,
@@ -44,22 +48,33 @@ export class RecordActivity {
       reason: props.reason,
     })
 
-    const previous = await this.deps.activityRepository.load(change.id, change.expectedRevision)
+    const loaded = await this.deps.activityRepository.load(change.id, props.key)
 
-    if (!previous && change.expectedRevision !== 0) {
+    if (loaded.replay) {
+      return loaded.replay.isResultOf(change)
+        ? { id: loaded.replay.id, revision: loaded.replay.expectedRevision + 1 }
+        : new ConflictError("idempotency_key_reused")
+    }
+
+    const latestRevision = loaded.latest ? loaded.latest.expectedRevision + 1 : 0
+
+    if (latestRevision !== change.expectedRevision) {
       return new ConflictError("activity_revision_conflict")
     }
 
-    const entity = ActivityEntity.change(previous, change)
+    const activity = ActivityEntity.change(loaded.latest, change)
 
-    if (!entity) {
+    if (!activity) {
       return new ConflictError("invalid_activity_transition")
     }
 
-    return this.deps.activityRepository.save(
-      entity,
-      props.key,
-      entity.expectedRevision === 0 ? [this.deps.prepareReference(entity.opportunityId)] : [],
-    )
+    if (
+      activity.expectedRevision === 0 &&
+      !(await this.deps.isOpportunityOpen.execute({ id: activity.opportunityId }))
+    ) {
+      return new ConflictError("activity_opportunity_unavailable")
+    }
+
+    return this.deps.activityRepository.save(activity, props.key)
   }
 }

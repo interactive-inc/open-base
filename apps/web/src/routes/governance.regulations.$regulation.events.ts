@@ -54,13 +54,12 @@ export const POST = factory.createHandlers(
       regulationsRepository,
       eventsRepository,
       renewalAdapter,
-      today,
-      now: actor.now,
     })
     const result = await recordRegulationEvent.execute({
       regulationId: id,
       ...c.req.valid("json"),
       key: key.data,
+      today,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -59,7 +59,7 @@ export class ObjectiveChangeValue {
     Object.freeze(this)
   }
 
-  /** 参照する目標の版。最新の版が有効で、参照する人が閲覧できることを保存と同じバッチで確かめる。 */
+  /** 参照する目標の版。最新の版が有効で、参照する人が閲覧できることを保存の前に確かめる。 */
   static readonly objectiveReferenceSchema = z.strictObject({
     id: objectiveFieldsRules.id,
     revision: objectiveFieldsRules.revision,

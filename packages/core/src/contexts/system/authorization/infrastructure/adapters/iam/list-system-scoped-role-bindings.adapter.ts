@@ -2,7 +2,15 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
-import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/interface/ports/system-iam-read-models"
+
+export type SystemScopedRoleBinding = Readonly<{
+  id: string
+  accountId: string
+  roleId: string
+  resourceId: string
+  createdAt: Date
+  permissionKeys: ReadonlyArray<string>
+}>
 
 type Row = Readonly<{
   id: unknown

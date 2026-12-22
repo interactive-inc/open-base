@@ -1,8 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/utils"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
 import type {
-  AttachmentStorageCommand,
   StoredAttachment,
-} from "@open-base/core/system/attachment/interface/ports/attachment-storage"
+  StoreEncryptedAttachmentAdapter,
+} from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { AttachmentContentService } from "@open-base/core/system/attachment/domain/services/attachment-content.service"
 import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
@@ -10,23 +12,15 @@ import type { SystemAttachmentStorageContext } from "@open-base/core/system/iden
 
 const attachmentContentService = new AttachmentContentService()
 
-type OperationOptions = SystemAttachmentStorageContext & SystemAttachmentScanContext
-
-type Deps = Readonly<{
-  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
-  writer: Readonly<{
-    run: (
-      options: OperationOptions,
-      command: AttachmentStorageCommand,
-    ) => Promise<StoredAttachment | Error>
-  }>
-}>
+type Deps = Readonly<{ writer: StoreEncryptedAttachmentAdapter }>
 
 type Props = Readonly<{
+  /** 配備の保存先、鍵、検査器。 */
+  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
   ownerAccountId: string
   fileName: string
   contentType: string
-  content: AttachmentStorageCommand["content"]
+  content: AttachmentBytes
   now: Date
 }>
 
@@ -69,6 +63,6 @@ export class StoreAttachment {
       return StoreAttachment.toViolationError(violation)
     }
 
-    return this.deps.writer.run(this.deps.storage, props)
+    return this.deps.writer.run(props.storage, omitKeys(props, ["storage"]))
   }
 }

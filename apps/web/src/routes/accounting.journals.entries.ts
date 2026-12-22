@@ -6,7 +6,10 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { JournalIntegration } from "@/api/http/accounting/journal-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { CalculateJournalTax } from "@open-base/core/accounting/journal/interface/queries/calculate-journal-tax"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { journalEntryInputSchema } from "@/lib/journal/journal-entry-input"
 import { RecordJournalEntry } from "@open-base/core/accounting/journal/application/record-journal-entry"
@@ -60,7 +63,19 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("journal:write", "journal:read")
-    const integration = new JournalIntegration(c, actor)
+    const drafting = command.change.type === "drafted" || command.change.type === "revised"
+    if (drafting && command.tax !== null) {
+      requireReadableFeature(c, actor, {
+        key: "tax",
+        message: "tax_reference_forbidden",
+      })
+    }
+    if (drafting && command.counterparty !== null) {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "counterparty_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const journalEntryRepository = new JournalEntryRepository(context)
     const journalAccountRepository = new JournalAccountRepository(context)
@@ -69,14 +84,16 @@ export const POST = factory.createHandlers(
       journalEntryRepository,
       journalAccountRepository,
       journalPeriodRepository,
-      accountId: integration.accountId,
-      authorize: integration.authorize,
-      tax: integration.tax,
-      references: integration.references,
+      approval: new VerifyRequestApproval(c),
+      calculateJournalTax: new CalculateJournalTax(context),
+      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
     const result = await recordJournalEntry.execute({
       ...command,
       key: key.data,
+      accountId: actor.accountId,
+      procedure: c.env.JOURNAL_APPROVAL_PROCEDURE,
+      at: actor.now,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

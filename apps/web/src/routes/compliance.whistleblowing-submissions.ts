@@ -1,6 +1,5 @@
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -19,19 +18,15 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const reporter = anonymousReporter(c)
-    const eventsRepository = new WhistleblowingAccessEventRepository(c)
     const reportsRepository = new WhistleblowingReportRepository(c)
     const submitWhistleblowingReport = new SubmitWhistleblowingReport(c, {
       sealer: reporter.contents,
       reportsRepository,
-      eventsRepository,
-      today: reporter.today,
-      newId: c.var.uuid,
-      random: (length) => crypto.getRandomValues(new Uint8Array(length)),
     })
     const result = await submitWhistleblowingReport.execute({
       ...c.req.valid("json"),
       key: key.data,
+      today: reporter.today,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

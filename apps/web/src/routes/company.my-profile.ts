@@ -133,12 +133,12 @@ export const PUT = companyFactory.createHandlers(
     const employeeProfileRepository = new EmployeeProfileRepository(c)
     const companyRevisionRepository = new OpenCompanyRevisions(c)
     const updateEmployeePhone = new UpdateEmployeePhone(c, {
-      actor,
       employeeProfileRepository,
       companyRevisionRepository,
-      now: context.var.companyClock?.() ?? new Date(),
     })
     const result = await updateEmployeePhone.execute({
+      actor,
+      now: context.var.companyClock?.() ?? new Date(),
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })

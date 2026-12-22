@@ -7,7 +7,7 @@ import {
   reviewSheets,
 } from "@open-base/core/database/schema/talent/review/review"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { ReviewCommand } from "@open-base/core/talent/review/interface/ports/review-context"
+import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
 import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 

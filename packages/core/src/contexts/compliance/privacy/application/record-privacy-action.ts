@@ -1,25 +1,18 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
-import { type PrivacyCorrectionTarget } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { HasPersonRevision } from "@open-base/core/external/person/interface/queries/has-person-revision"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
 import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 
 const isIdentityVerifiedService = new IsIdentityVerifiedService()
 
 type Deps = Readonly<{
-  /**
-   * 訂正した版が所有する業務に記録されていることを確かめ、保存と同じバッチで同じ条件を確かめる文を返す。所有者を
-   * 文字で持つ参照は確かめない。
-   */
-  checkCorrection: (
-    target: PrivacyCorrectionTarget,
-  ) => Promise<readonly WriteEffect[] | ApplicationError>
   requestsRepository: PrivacyRequestRepository
   actionsRepository: PrivacyActionRepository
+  hasPersonRevision: HasPersonRevision
 }>
 
 type Props = Readonly<{
@@ -52,6 +45,10 @@ type Props = Readonly<{
         effective_on: string
       }
   key: string
+  /** 訂正が従業員を指すとき、その版が会社に記録されているか。 */
+  isEmployeeRevisionRecorded: boolean
+  /** 訂正が問い合わせの経過を指すとき、読める問い合わせの訂正の経過か。 */
+  isInquiryCorrectionRecorded: boolean
 }>
 
 /**
@@ -68,12 +65,18 @@ export class RecordPrivacyAction {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, [
+      "key",
+      "isEmployeeRevisionRecorded",
+      "isInquiryCorrectionRecorded",
+    ])
+
     const loaded = await this.deps.actionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -88,7 +91,8 @@ export class RecordPrivacyAction {
       return new NotFoundError("privacy_request_not_found")
     }
 
-    const action = PrivacyActionEntity.record(omitKeys(props, ["key"]), {
+    const action = PrivacyActionEntity.record(command, {
+      requestRevision: state.revision,
       kind: state.request.kind,
       status: state.request.status,
       verified: isIdentityVerifiedService.isIdentityVerified(
@@ -101,20 +105,26 @@ export class RecordPrivacyAction {
       return action
     }
 
-    const references = [
-      this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
-    ]
+    const target = props.action.kind === "correction" ? props.action.target : null
 
-    if (props.action.kind === "correction") {
-      const checked = await this.deps.checkCorrection(props.action.target)
-
-      if (checked instanceof ApplicationError) {
-        return checked
-      }
-
-      references.push(...checked)
+    if (
+      target?.type === "person" &&
+      !(await this.deps.hasPersonRevision.execute({
+        id: target.person_id,
+        revision: target.revision,
+      }))
+    ) {
+      return new NotFoundError("person_revision_not_found")
     }
 
-    return this.deps.actionsRepository.save(action, props.key, references)
+    if (target?.type === "employee" && !props.isEmployeeRevisionRecorded) {
+      return new NotFoundError("employee_revision_not_found")
+    }
+
+    if (target?.type === "inquiry_entry" && !props.isInquiryCorrectionRecorded) {
+      return new NotFoundError("inquiry_correction_not_found")
+    }
+
+    return this.deps.actionsRepository.save(action, props.key)
   }
 }

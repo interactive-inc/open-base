@@ -8,7 +8,13 @@ import {
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 test("本人確認は人が終えていない請求に記録し、代理人の確認は代理人のいる請求に限る", () => {
-  const context = { status: "received" as const, hasAgent: false, now, recordedByHuman: true }
+  const context = {
+    requestRevision: 1,
+    status: "received" as const,
+    hasAgent: false,
+    now,
+    recordedByHuman: true,
+  }
   const verification = verificationOf("dddddddd-dddd-4ddd-8ddd-000000000001")
   expect(PrivacyVerificationEntity.record(verification, context)).toBeInstanceOf(
     PrivacyVerificationEntity,

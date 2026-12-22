@@ -4,7 +4,7 @@
 
 ## 版と記録
 
-- `organization_revisions` に組織の版を追記する。名称、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）を持つ。法人番号は `lib/corporate-number-rules` が検査用数字で確かめ、別の組織の最新の版が持つ番号は読んで確かめてから、保存と同じバッチでも確かめる。
+- `organization_revisions` に組織の版を追記する。名称、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）を持つ。法人番号は `lib/corporate-number-rules` が検査用数字で確かめ、別の組織の最新の版が持つ番号は、保存の前に読んで断る。同時の保存で同じ番号が残れば、どちらかの版を直す。
 - `organization_department_revisions` に部署の版を追記する。組織（`organization_id`）は最初の版から変えない。期間（`periods`）は開始日を含み終了日を含まない半開区間で、隙間なく続き、最後の期間だけが終了日を省ける。期間ごとに名称と親の部署を持ち、改称と親の付け替えは新しい期間で表す。終わり方（`ending`）は廃止（`closed`）か統合（`merged`、`into_id`）で、最後の期間に終了日があるときだけ持つ。
 - `organization_note_revisions` に組織か部署へのメモの版を追記する。対象は最初の版から変えず、取り下げ（`retracted`）たメモには版を足さない。
 - `organization_heads` に組織ごとの最新の版を一行で持つ。`0070_catalog_heads.sql` のtriggerが、版を足すと最新の版の次だけを受け付けて一つ進め、組織を消すと消す。最新の版は戻らない。一覧、版の読み込み、最新の版の確かめ、削除、法人番号の重なりの確かめ、`ReadOrganizationCorporateNumber` は、版の最大を求めずにこの表と結ぶ（`.docs/decisions/014-catalog-heads.md`）。
@@ -16,13 +16,13 @@
 - `organization_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の組織が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `organization_link_taken` を返し、競合はtriggerが止める。`0070_catalog_heads.sql` から、入れ替えは最新の版を進める同じtriggerが進めた後に行い、最新かどうかは `organization_heads` と比べる。
 - 一覧は `link_kind` と `link_id` を渡すと、最新の版がその外部リンクを持つ組織だけを返す。
 - `application/register-organization` は外部リンクで組織を探し、無ければ作る。照合は `findByLinks` の完全一致だけで、名称、別名、法人番号では照合しない。一つの組織が見つかれば `OrganizationEntity.absorb` が足りない外部リンクと、渡した名称を含む別名を足した次の版を作り、足すものが無ければ版を足さない。二つ以上なら識別子を持つ `OrganizationAmbiguousError`（`organization_ambiguous`）を返し、何も書かない。組織を統合しない方針との関係は `.docs/decisions/011-external-links.md`。
-- `organization_registration_receipts` に、依頼の要約（正規化した依頼の SHA-256）と結果を冪等キーごとに残す。版を足す登録は受付を版と同じバッチに並べ、版を足さない登録は照合した版が最新のままであることを `requireLatestRevision` で確かめて受付だけを残す。読んでから書くまでに別の要求が書けば、3回まで読み直す。
+- `organization_registration_receipts` に、依頼の要約（正規化した依頼の SHA-256）と結果を冪等キーごとに残す。版を足す登録は受付を版と同じバッチに並べ、版を足さない登録は、照合した版が最新のままであることを受付のRepositoryが同じバッチで確かめて受付だけを残す。読んでから書くまでに別の要求が書けば、3回まで読み直す。
 
 ## 部署の木
 
 `domain/services/check-department-tree.service` が組織のすべての部署を受け取り、親と統合先が同じ組織にあること、子の期間が親の期間に隙間なく覆われること（`HalfOpenPeriod.isCoveredBy`）、統合先が統合した日に存在すること、どの日にも循環しないこと（`parentMapHasCycle`）を確かめる。親の対応は期間の開始日でだけ変わるので、すべての開始日で循環を確かめる。深さに上限は置かない。
 
-`application/record-organization-department` は、組織の部署を一度に読み（上限は500）、保存する版に差し替えた木を確かめる。読んだ時点の組織の部署の版の数を `requireTreeUnchanged` で保存と同じバッチに並べ、別の要求が先に部署を変えていればバッチ全体を取り消す。
+`application/record-organization-department` は、組織の部署を一度に読み（上限は500）、保存する版に差し替えた木を確かめる。読んだ時点の組織の部署の版の数をRepositoryの `save` に渡し、別の要求が先に部署を変えていれば同じバッチで取り消す。別々の部署の同時の変更は、版の番号だけでは循環を防げない。
 
 ある日の組織図は `departmentChartOn` が、その日に存在する部署をその日の名称と親で返す。
 
@@ -36,11 +36,11 @@
 
 ## 削除
 
-組織、部署、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-organization`、`delete-organization-department`、`delete-organization-note`）。`0069_loosen_commerce_external_records.sql`が、部署かメモが指す組織と、別の部署の親か統合先、メモが指す部署の削除をtriggerで拒否し、消した版の外部リンクの写しと登録の受付を版と一緒に消すtriggerを足した。部署とメモは経路の組織のものだけを消す。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、合成側（`apps/web/src/api/http/external/organization-references.ts`）が各所有者の `interface/queries/require-*-unreferenced` の文を削除と同じバッチに並べて確かめる。
+組織、部署、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-organization`、`delete-organization-department`、`delete-organization-note`）。`0069_loosen_commerce_external_records.sql`が、部署かメモが指す組織と、別の部署の親か統合先、メモが指す部署の削除をtriggerで拒否し、消した版の外部リンクの写しと登録の受付を版と一緒に消すtriggerを足した。部署とメモは経路の組織のものだけを消す。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、入口のroute（`apps/web/src/routes/external.organizations.$organization.ts` と `external.organizations.$organization.departments.$department.ts`）が各所有者の `interface/queries/is-*-referenced-by-*` で読み、真偽をユースケースに渡す（`organization_referenced`、`department_referenced`）。
 
 ## 他の所有者から指すこと
 
-所属は `external/affiliation`、組織と部署の連絡先は `external/contact`、取引先の主体は `external/counterparty` が持ち、部署の期間と版は `interface/queries` の公開操作で渡す。組織の最新の版の法人番号は `interface/queries/read-organization-corporate-number` の `ReadOrganizationCorporateNumber` で読み、読んだ値が保存の時にも同じことを `RequireOrganizationCorporateNumber` の文で確かめる。問い合わせの台帳にいない相手を法人番号の一致で組織に結び付けるときに合成側が使う。法人どうしの関係は採用していない提案で、持たない。
+所属は `external/affiliation`、組織と部署の連絡先は `external/contact`、取引先の主体は `external/counterparty` が持ち、部署の期間は `interface/queries/read-department-periods` で渡す。組織の最新の版の法人番号は `interface/queries/read-organization-corporate-number` の `ReadOrganizationCorporateNumber` で読む。問い合わせの台帳にいない相手を法人番号の一致で組織に結び付けるときに `support/inquiry` が使う。法人どうしの関係は採用していない提案で、持たない。
 
 ## 検証
 

@@ -9,8 +9,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 取引先が記録されているかを読む。保存の前に失敗の理由を返すための読み取りで、原子性は `requireKnownCounterparty` が
- * 保存と同じバッチで守る。名称と役割は返さない。
+ * 取引先が記録されているかを読む。名称と役割は返さない。
  */
 export class IsKnownCounterparty {
   constructor(private readonly c: Context) {

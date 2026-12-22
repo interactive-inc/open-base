@@ -1,22 +1,20 @@
 import { type EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { type PersonnelActionKind } from "@open-base/core/company/employment/lib/personnel-action-kind"
 import { type PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { type AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { type PersonnelActionSummary } from "@open-base/core/company/personnel/lib/personnel-action-summary"
 import { type DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/values/direct-personnel-action-command.value"
-import {
-  type PersonnelActionProjection,
-  ProjectPersonnelActionService,
-} from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
+import { ProjectPersonnelActionService } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
 import {
   type LifecycleSchedule,
   type LifecycleVersionMutation,
 } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { type CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import {
-  type OrganizationUnitReadPort,
-  type WorkforceSnapshotReadPort,
-} from "@open-base/core/company/organization/domain/values/organization-change.value"
+import type { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
+import type { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
+import type { OpenAuthorizedPersonnelActions } from "@open-base/core/company/personnel/interface/operations/open-authorized-personnel-actions"
+import type {
+  PersonnelActionAdapter,
+  PersonnelActionRecord,
+} from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
+import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 import { type ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import {
   CompanyOperationError,
@@ -33,41 +31,6 @@ import { ValidatePersonnelPositionReferenceService } from "@open-base/core/compa
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { ValidatePersonnelOrganizationChange } from "@open-base/core/company/personnel/interface/queries/validate-personnel-organization-change"
-
-type PersonnelActionRecord = {
-  id: string
-  employeeId: EmployeeId
-  kind: PersonnelActionKind
-  eventOn: string
-  recordedAt: number
-  recordedByAccountId: AccountId | null
-  requestedByEmployeeId: EmployeeId | null
-  sourceType: "application" | "direct" | "system"
-  sourceApplicationId: number | null
-  correctsActionId: string | null
-  operationId: string
-  payloadFingerprint: string
-  summary: PersonnelActionSummary
-}
-
-type PersonnelActionPersistenceProps = {
-  command: DirectPersonnelActionCommand
-  action: PersonnelActionRecord
-  projection: PersonnelActionProjection
-  scheduleBefore: LifecycleSchedule
-  businessDate: string
-  employeeCodes: ReadonlyMap<EmployeeId, string>
-  revisions: {
-    employeeRevision: number
-    organizationRevision: number
-  }
-  prospectiveEmployee?: {
-    code: string
-    name: string
-    email?: string | null
-    accountId?: string
-  }
-}
 
 type PositionReference = {
   organizationId: string
@@ -169,22 +132,11 @@ type PersonnelChange =
   | { kind: "retired"; employeeCode: string; retirementOn: CalendarDate }
 
 type Deps = Readonly<{
-  organization: OrganizationUnitReadPort
-  workforce: WorkforceSnapshotReadPort
+  organization: ReadOrganizationUnits
+  workforce: ReadOrganizationWorkforceSnapshot
   lifecycle: ReadEmployeeLifecycle
-  actions: Readonly<{
-    findByOperationId: (
-      operationId: string,
-    ) => Promise<PersonnelActionRecord | null | CompanyOperationError>
-    findById: (id: string) => Promise<PersonnelActionRecord | null | CompanyOperationError>
-    hasCorrection: (actionId: string) => Promise<boolean | CompanyOperationError>
-    loadMutationsForAction: (
-      actionId: string,
-    ) => Promise<ReadonlyArray<LifecycleVersionMutation> | CompanyOperationError>
-  }>
-  write: (
-    props: PersonnelActionPersistenceProps,
-  ) => Promise<PersonnelActionRecord | CompanyOperationError>
+  actions: PersonnelActionAdapter
+  authorizedActions: OpenAuthorizedPersonnelActions
 }>
 
 type Execution = {
@@ -553,7 +505,7 @@ export class ApplyDirectPersonnelAction {
   private async persist(
     props: PersonnelActionPersistenceProps,
   ): Promise<{ action: PersonnelActionRecord; replayed: boolean } | CompanyOperationError> {
-    const writeResult = await this.deps.write(props)
+    const writeResult = await this.deps.authorizedActions.write(props)
 
     if (!(writeResult instanceof CompanyOperationError)) {
       return { action: writeResult, replayed: false }

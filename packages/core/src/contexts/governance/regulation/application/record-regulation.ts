@@ -1,22 +1,15 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { RegulationAttachmentAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-attachment.adapter"
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
 import type { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 
 type Deps = Readonly<{
-  accountId: string
-  now: Date
-  authorize: (
-    number: number,
-    author: string,
-    submittedAt: string,
-  ) => Promise<{ approval: ApprovedSubmission; guard: WriteEffect }>
-  isActiveEmployee: (id: string) => Promise<boolean>
-  attachmentAdapter: RegulationAttachmentAdapter
+  approval: VerifyApprovedSubmission
+  employees: EmployeeDirectory
   regulationsRepository: RegulationRepository
 }>
 
@@ -49,12 +42,16 @@ type Props = Readonly<{
     | { type: "cancelled" }
   reason: string
   key: string
+  accountId: string
+  procedure: string | undefined
+  today: string
+  at: Date
 }>
 
 /**
  * 規程か協定の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。確定は、直前の下書きの版に
- * 結び付いた本人以外の承認を合成側で確かめ、同じバッチで照合する。更新の担当者を決めるか変える下書きでは、その人が
- * 今日在籍していることをCompanyで確かめる。新しく足す原本はSystemの添付の内容と名前で固定し、同じバッチで紐付ける。
+ * 結び付いた本人以外の承認を確かめる。更新の担当者を決めるか変える下書きでは、その人が今日在籍していることをCompanyで
+ * 確かめる。新しく足す原本は、保存の側がSystemの添付の内容と名前で固定し、同じバッチで紐付ける。
  */
 export class RecordRegulation {
   constructor(
@@ -65,13 +62,14 @@ export class RecordRegulation {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "accountId", "procedure", "today", "at"])
     const loaded = await this.deps.regulationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
 
     if (replay) {
-      return sameJson(RegulationEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(RegulationEntity.commandOf(replay.snapshot), command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -84,20 +82,40 @@ export class RecordRegulation {
     const renewal = props.renewal
 
     if (
-      RegulationEntity.requiresRenewalOwner(latest, props) &&
+      RegulationEntity.requiresRenewalOwner(latest, command) &&
       renewal !== null &&
-      !(await this.deps.isActiveEmployee(renewal.owner_employee_id))
+      !(await this.deps.employees.allActiveOn(
+        [renewal.owner_employee_id],
+        CalendarDateValue.restore(props.today),
+      ))
     ) {
       return new ConflictError("regulation_renewal_owner_unavailable")
     }
 
     const authorization =
       change.type === "established" && latest?.status === "draft" && recordedAt
-        ? await this.deps.authorize(change.application_number, latest.drafted_by, recordedAt)
+        ? await this.deps.approval.execute({
+            number: change.application_number,
+            author: latest.drafted_by,
+            submittedAt: recordedAt,
+            accountId: props.accountId,
+            procedure: props.procedure,
+            at: props.at,
+          })
         : null
 
-    const regulation = RegulationEntity.change(latest, omitKeys(props, ["key"]), {
-      accountId: this.deps.accountId,
+    if (authorization instanceof UnavailableError) {
+      return new UnavailableError("regulation_approval_unavailable", undefined, {
+        cause: authorization,
+      })
+    }
+
+    if (authorization instanceof ApplicationError) {
+      return new ConflictError("regulation_approval_invalid", undefined, { cause: authorization })
+    }
+
+    const regulation = RegulationEntity.change(latest, command, {
+      accountId: props.accountId,
       approval: authorization?.approval ?? null,
     })
 
@@ -105,22 +123,6 @@ export class RecordRegulation {
       return regulation
     }
 
-    const references = authorization ? [authorization.guard] : []
-
-    if (regulation.addedDocuments.length > 0) {
-      const documents = await this.deps.attachmentAdapter.documents({
-        added: regulation.addedDocuments,
-        accountId: this.deps.accountId,
-        now: this.deps.now,
-      })
-
-      if (documents instanceof ApplicationError) {
-        return documents
-      }
-
-      references.push(...documents)
-    }
-
-    return this.deps.regulationsRepository.save(regulation, props.key, references)
+    return this.deps.regulationsRepository.save(regulation, props.key)
   }
 }

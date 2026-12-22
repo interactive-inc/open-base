@@ -5,7 +5,12 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PersonReferences } from "@/api/http/external/person-references"
+import { IsPartyReferencedByAffiliations } from "@open-base/core/external/affiliation/interface/queries/is-party-referenced-by-affiliations"
+import { IsOwnerReferencedByContacts } from "@open-base/core/external/contact/interface/queries/is-owner-referenced-by-contacts"
+import { IsSubjectReferencedByCounterparties } from "@open-base/core/external/counterparty/interface/queries/is-subject-referenced-by-counterparties"
+import { IsExternalReferencedByInquiries } from "@open-base/core/support/inquiry/interface/queries/is-external-referenced-by-inquiries"
+import { IsPartyReferencedByPrivacyRecords } from "@open-base/core/compliance/privacy/interface/queries/is-party-referenced-by-privacy-records"
+import { IsPartyReferencedByShareholders } from "@open-base/core/governance/shareholder/interface/queries/is-party-referenced-by-shareholders"
 import { DeletePerson } from "@open-base/core/external/person/application/delete-person"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 
@@ -14,23 +19,40 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、読んだ最新の版で人物を全ての版ごと消す。メモ、所属、連絡先、取引先、問い合わせ、個人情報の請求、株主名簿からの参照が残れば断り、版と参照を削除と同じバッチで照合して、消したことを監査に残す
+// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、読んだ最新の版で人物を全ての版ごと消す。メモ、所属、連絡先、取引先、問い合わせ、個人情報の請求、株主名簿からの参照が残れば断り、版を削除と同じバッチで照合して、消したことを監査に残す
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
     const actor = await c.var.requireEmployedActor("person:write", "person:read")
-    const references = new PersonReferences(c)
     const context = withRevisionAccess(c, actor)
     const peopleRepository = new PersonRepository(context)
-    const deletePerson = new DeletePerson(context, {
-      peopleRepository,
-      ...references.deletion,
-    })
+    const deletePerson = new DeletePerson(context, { peopleRepository })
+    const { person } = c.req.valid("param")
+    const isReferenced =
+      (await new IsPartyReferencedByAffiliations(context).execute({
+        type: "person",
+        id: person,
+      })) ||
+      (await new IsOwnerReferencedByContacts(context).execute({ type: "person", id: person })) ||
+      (await new IsSubjectReferencedByCounterparties(context).execute({
+        type: "person",
+        id: person,
+      })) ||
+      (await new IsExternalReferencedByInquiries(context).execute({
+        type: "person",
+        id: person,
+      })) ||
+      (await new IsPartyReferencedByPrivacyRecords(context).execute({
+        type: "person",
+        id: person,
+      })) ||
+      (await new IsPartyReferencedByShareholders(context).execute({ type: "person", id: person }))
     const result = await deletePerson.execute({
-      id: c.req.valid("param").person,
+      id: person,
       ...c.req.valid("query"),
+      isReferenced,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

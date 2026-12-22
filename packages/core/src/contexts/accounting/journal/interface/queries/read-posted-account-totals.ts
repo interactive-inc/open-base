@@ -28,7 +28,7 @@ export class ReadPostedAccountTotals {
    * 勘定科目と月ごとの、計上した仕訳の明細の借方と貸方の合計を返す。下書きと取り消した下書きは含めず、取消の仕訳は
    * 計上した仕訳として足す。取り消した科目は計上した明細を持たないので合計を返さない。科目の最新の版、指定の月のうち
    * 締めてある月、最後に計上した仕訳の番号も、同じ一度の読み取りで返す。仕訳には組織の軸が無いので、会社全体の合計に
-   * なる。識別子と月の一覧は一つのJSONの値で束縛し、件数によらず束縛の数は増えない。
+   * なる。読んだ科目の版は監査に残す。識別子と月の一覧は一つのJSONの値で束縛し、件数によらず束縛の数は増えない。
    */
   async execute(props: Props) {
     const ids = [...new Set(props.accountIds)]
@@ -89,14 +89,21 @@ export class ReadPostedAccountTotals {
       })
     }
 
-    return {
-      accounts: (heads?.results ?? []).map((row) =>
-        toJournalAccountHead(
-          z
-            .object({ id: z.string(), revision: z.number().int(), snapshot_json: z.string() })
-            .parse(row),
-        ),
+    const found = (heads?.results ?? []).map((row) =>
+      toJournalAccountHead(
+        z
+          .object({ id: z.string(), revision: z.number().int(), snapshot_json: z.string() })
+          .parse(row),
       ),
+    )
+
+    await this.c.var.revisions.access.disclose(
+      "journal_account",
+      found.map((account) => ({ id: account.id, revision: account.revision })),
+    )
+
+    return {
+      accounts: found,
       closed_months: (closed?.results ?? []).map((row) => monthSchema.parse(row.month)),
       totals,
       last_posting_number: z

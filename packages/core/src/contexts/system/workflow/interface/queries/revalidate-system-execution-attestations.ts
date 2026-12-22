@@ -5,7 +5,7 @@ import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrast
 import {
   type SystemAttestationView,
   type SystemDecisionTaskView,
-} from "@open-base/core/system/workflow/interface/ports/task-views"
+} from "@open-base/core/system/workflow/domain/values/workflow/system-task-view.value"
 
 /** 証言と候補は追記専用。可変のAccount・Principal・委任を実行まで固定する。 */
 

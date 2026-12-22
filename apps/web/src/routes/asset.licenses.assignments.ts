@@ -78,11 +78,14 @@ export const POST = factory.createHandlers(
     const licenseAssignmentRepository = new LicenseAssignmentRepository(context)
     const recordLicenseAssignment = new RecordLicenseAssignment(context, {
       licenseAssignmentRepository,
-      today,
-      employeeId: actor.employeeId,
-      isActiveEmployee: async (id) => (await c.var.employees.activeOn([id], today)).has(id),
     })
-    const result = await recordLicenseAssignment.execute({ ...command, key: key.data })
+    const result = await recordLicenseAssignment.execute({
+      ...command,
+      key: key.data,
+      today,
+      actorEmployeeId: actor.employeeId,
+      isAssigneeActive: await c.var.employees.allActiveOn([command.employee_id], today),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

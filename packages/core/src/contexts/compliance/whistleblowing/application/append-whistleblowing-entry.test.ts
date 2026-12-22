@@ -8,13 +8,15 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
 import { type WhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
-import { handlerAccess } from "@open-base/core/compliance/whistleblowing/test/application.test-support"
+import {
+  handlerOf,
+  testSealer,
+} from "@open-base/core/compliance/whistleblowing/test/application.test-support"
 import { expect, test } from "vitest"
 import { AppendWhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/application/append-whistleblowing-entry"
 import type { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
 import {
   entryOf,
-  today,
   failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
@@ -28,7 +30,7 @@ function fake(
 ) {
   const saved: WhistleblowingEntryEntity[] = []
   const context = {
-    access: handlerAccess,
+    contents: testSealer,
     reportsRepository: repositoryFake(WhistleblowingReportRevisionRepository, {
       readState: async () =>
         state.found === false
@@ -47,7 +49,7 @@ function fake(
   return { context, saved }
 }
 
-const human = { today, decidedByHuman: true }
+const human = { handler: handlerOf(), decidedByHuman: true }
 
 test("担当者は受け持つ通報に記録を追記し、訂正は元の記録を読んで同じ種類か確かめる", async () => {
   const entry = entryOf()
@@ -56,7 +58,7 @@ test("担当者は受け持つ通報に記録を追記し、訂正は元の記�
     await new AppendWhistleblowingEntry(unitContext, context).execute({
       ...entry,
       key: "key",
-      context: human,
+      ...human,
     }),
   ).toEqual({
     id: entry.id,
@@ -68,7 +70,7 @@ test("担当者は受け持つ通報に記録を追記し、訂正は元の記�
       await new AppendWhistleblowingEntry(unitContext, fake({ corrected: entry }).context).execute({
         ...entryOf({ corrects_id: entry.id, kind: "reporter_notice" }),
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([ConflictError, "whistleblowing_correction_kind_mismatch"])
@@ -81,7 +83,7 @@ test("無い通報、同じ識別子の記録、人でない要求、内容の�
       await new AppendWhistleblowingEntry(unitContext, fake({ found: false }).context).execute({
         ...entry,
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([NotFoundError, "whistleblowing_report_not_found"])
@@ -90,7 +92,7 @@ test("無い通報、同じ識別子の記録、人でない要求、内容の�
       await new AppendWhistleblowingEntry(unitContext, fake({ existing: entry }).context).execute({
         ...entry,
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([ConflictError, "whistleblowing_entry_exists"])
@@ -99,10 +101,8 @@ test("無い通報、同じ識別子の記録、人でない要求、内容の�
       await new AppendWhistleblowingEntry(unitContext, fake().context).execute({
         ...entry,
         key: "key",
-        context: {
-          today,
-          decidedByHuman: false,
-        },
+        ...human,
+        decidedByHuman: false,
       }),
     ),
   ).toEqual([ForbiddenError, "whistleblowing_human_handler_required"])
@@ -111,7 +111,7 @@ test("無い通報、同じ識別子の記録、人でない要求、内容の�
     await new AppendWhistleblowingEntry(unitContext, replayed.context).execute({
       ...entry,
       key: "key",
-      context: human,
+      ...human,
     }),
   ).toEqual({
     id: entry.id,
@@ -123,7 +123,7 @@ test("無い通報、同じ識別子の記録、人でない要求、内容の�
         ...entry,
         body: "Other",
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([ConflictError, "idempotency_key_reused"])
@@ -149,7 +149,7 @@ test("本文を開けないか暗号化できなければ、書かずに失敗�
       ).execute({
         ...entryOf(),
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
@@ -161,7 +161,7 @@ test("本文を開けないか暗号化できなければ、書かずに失敗�
       ).execute({
         ...entryOf({ id: crypto.randomUUID(), corrects_id: entryOf().id }),
         key: "key",
-        context: human,
+        ...human,
       }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
@@ -172,7 +172,7 @@ test("本文を開けないか暗号化できなければ、書かずに失敗�
         reportsRepository: repositoryFake(WhistleblowingReportRevisionRepository, {
           readState: async () => unavailable,
         }),
-      }).execute({ ...entryOf(), key: "key", context: human }),
+      }).execute({ ...entryOf(), key: "key", ...human }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
   expect(saved).toEqual([])
@@ -181,7 +181,7 @@ test("本文を開けないか暗号化できなければ、書かずに失敗�
       await new AppendWhistleblowingEntry(
         unitContext,
         failing({ save: async () => new UnavailableError("whistleblowing_content_unavailable") }),
-      ).execute({ ...entryOf(), key: "key", context: human }),
+      ).execute({ ...entryOf(), key: "key", ...human }),
     ),
   ).toEqual([UnavailableError, "whistleblowing_content_unavailable"])
 })

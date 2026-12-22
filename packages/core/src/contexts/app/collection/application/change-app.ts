@@ -4,11 +4,10 @@ import type {
   AppWriteAccess,
 } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { AppChangeEntity } from "@open-base/core/app/collection/domain/entities/app-change.entity"
 
 type Deps = Readonly<{
-  access: AppWriteAccess
-  now: number
   appRepository: AppRepository
 }>
 
@@ -20,6 +19,8 @@ type Props = Readonly<
     commandId: string
     reason: string
     effectiveAt?: number
+    access: AppWriteAccess
+    now: number
   }> &
     (
       | {
@@ -56,21 +57,21 @@ export class ChangeApp {
     private readonly deps: Deps,
   ) {}
   async execute(props: Props) {
-    const command = AppChangeEntity.prepare(props, this.deps.access.actor)
+    const command = AppChangeEntity.prepare(omitKeys(props, ["access", "now"]), props.access.actor)
 
     if (command instanceof ApplicationError) {
       return command
     }
 
     const identity = [
-      this.deps.access.actor.organizationId,
-      this.deps.access.actor.channel,
-      this.deps.access.actor.grant?.id ?? null,
-      this.deps.access.actor.accountId,
-      this.deps.access.actor.principalId,
-      this.deps.access.actor.credentialId,
-      this.deps.access.actor.employeeId,
-      this.deps.access.actor.canManage,
+      props.access.actor.organizationId,
+      props.access.actor.channel,
+      props.access.actor.grant?.id ?? null,
+      props.access.actor.accountId,
+      props.access.actor.principalId,
+      props.access.actor.credentialId,
+      props.access.actor.employeeId,
+      props.access.actor.canManage,
     ]
 
     // 既存の冪等キーと照合できるよう、変更前と同じ順序で入力を組み立てる。
@@ -103,9 +104,9 @@ export class ChangeApp {
 
     const change = AppChangeEntity.plan(
       command,
-      this.deps.access.actor,
-      await this.deps.appRepository.load(this.deps.access, command),
-      this.deps.now,
+      props.access.actor,
+      await this.deps.appRepository.load(props.access, command),
+      props.now,
     )
 
     if (change instanceof ForbiddenError) {
@@ -113,7 +114,7 @@ export class ChangeApp {
     }
 
     const replay = await this.deps.appRepository.receipt(
-      this.deps.access,
+      props.access,
       { appId: command.appId, commandId: command.commandId, action: command.operation.action },
       fingerprint,
     )
@@ -126,6 +127,6 @@ export class ChangeApp {
       return change
     }
 
-    return this.deps.appRepository.save(this.deps.access, change, fingerprint)
+    return this.deps.appRepository.save(props.access, change, fingerprint)
   }
 }

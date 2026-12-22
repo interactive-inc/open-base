@@ -6,7 +6,8 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { TaxIntegration } from "@/api/http/accounting/tax-integration"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { taxProfileInputSchema } from "@/api/http/accounting/tax-profile-input"
 import { RecordTaxProfile } from "@open-base/core/accounting/tax/application/record-tax-profile"
@@ -29,7 +30,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と消費税の変更権限を検査し、取引先の版を同じバッチで照合する
+// @authorization permission - 在籍と消費税の変更権限を検査し、取引先の版が最新かを保存の前に確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", taxProfileInputSchema),
@@ -40,12 +41,17 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("tax:write", "tax:read")
-    const integration = new TaxIntegration(c, actor)
+    if (command.subject.type === "counterparty" && command.change.type !== "voided") {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "counterparty_reference_forbidden",
+      })
+    }
     const context = withRevisionAccess(c, actor)
     const repository = new TaxProfileRepository(context)
     const recordTaxProfile = new RecordTaxProfile(context, {
       taxProfileRepository: repository,
-      prepareReferences: integration.references,
+      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
     const result = await recordTaxProfile.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {

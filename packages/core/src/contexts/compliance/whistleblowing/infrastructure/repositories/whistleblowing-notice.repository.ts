@@ -48,11 +48,8 @@ export class WhistleblowingNoticeRepository {
     )
   }
 
-  save(
-    notice: WhistleblowingNoticeEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  /** 読んだ版が最新のままであることを、保存と同じバッチで確かめる。 */
+  save(notice: WhistleblowingNoticeEntity, key: string) {
     const command = {
       id: notice.id,
       expected_revision: notice.baseRevision,
@@ -65,6 +62,10 @@ export class WhistleblowingNoticeRepository {
       reason: notice.reason,
     }
 
-    return this.c.var.revisions.save(storage, { command, key, references })
+    return this.c.var.revisions.save(storage, {
+      command,
+      key,
+      references: [this.requireRevision(notice.id, notice.baseRevision)],
+    })
   }
 }

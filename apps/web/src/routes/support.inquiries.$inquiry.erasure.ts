@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { InquiryReferences } from "@/api/http/support/inquiry-references"
+import { parseInquiryRetentionDays } from "@/api/http/support/inquiry-retention-days"
 import { EraseInquiry } from "@open-base/core/support/inquiry/application/erase-inquiry"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
@@ -29,16 +29,22 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "inquiry_mismatch" })
     }
     const actor = await c.var.requireEmployedActor("inquiry:erase", "inquiry:read")
-    const references = new InquiryReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const inquiriesRepository = new InquiryRepository(context)
     const erasuresRepository = new InquiryErasureRepository(context)
     const eraseInquiry = new EraseInquiry(context, {
       inquiriesRepository,
       erasuresRepository,
-      ...references.erasure(),
     })
-    const result = await eraseInquiry.execute({ ...command, key: key.data })
+    const result = await eraseInquiry.execute({
+      ...command,
+      key: key.data,
+      canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
+      today: c.var.businessDateOf(actor.now.toISOString()),
+      // 未設定なら、先に businessDateOf が 503 で断る。
+      timeZone: c.env.COMPANY_TIME_ZONE!,
+      retentionDays: parseInquiryRetentionDays(c.env.INQUIRY_RETENTION_DAYS),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

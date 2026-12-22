@@ -35,11 +35,10 @@ export const POST = systemFactory.createHandlers(
     }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const cancelSystemWorkItem = new CancelSystemWorkItem(context, {
-      authorization,
       systemWorkItemRepository,
-      systemWorkAuthorizationAdapter,
     })
     const saved = await cancelSystemWorkItem.execute({
+      authorization,
       ...context.req.valid("json"),
       kind: "cancel",
       id: context.req.valid("param").task,

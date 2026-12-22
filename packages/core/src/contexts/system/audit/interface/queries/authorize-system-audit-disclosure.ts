@@ -6,7 +6,11 @@ import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/
 import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-disclosure.value"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
-import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
+
+export type PreparedSystemAuditDisclosure = Readonly<{
+  value: SystemAuditDisclosureValue
+  assertions: ReadonlyArray<D1PreparedStatement>
+}>
 
 type AuthorizationInput = Readonly<{
   accountId: string

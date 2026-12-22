@@ -3,7 +3,6 @@ import type { CommitteeRepository } from "@open-base/core/safety/committee/infra
 import type { CommitteeMeetingRepository } from "@open-base/core/safety/committee/infrastructure/repositories/committee-meeting.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
 
 type Deps = Readonly<{
@@ -30,7 +29,7 @@ type Props = Readonly<{
 
 /**
  * 委員会の開催の記録の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。出席した人は読んだ
- * 委員会の版の委員に限り、読んだ委員会の版と開催の記録の版が保存の時にも最新であることを同じバッチで確かめる。
+ * 委員会の版の委員に限る。解散していない委員会を指すことは、triggerも最初の版で確かめる。
  */
 export class RecordCommitteeMeeting {
   constructor(
@@ -70,18 +69,6 @@ export class RecordCommitteeMeeting {
       return meeting
     }
 
-    const references: WriteEffect[] = []
-
-    if (committee) {
-      references.push(
-        this.deps.committeesRepository.requireRevision(props.committee_id, committee.revision),
-      )
-    }
-
-    if (state) {
-      references.push(this.deps.meetingsRepository.requireRevision(props.id, state.revision))
-    }
-
-    return this.deps.meetingsRepository.save(meeting, props.key, references)
+    return this.deps.meetingsRepository.save(meeting, props.key)
   }
 }

@@ -1,6 +1,6 @@
 # 通報と相談の窓口
 
-公益通報とハラスメントの相談、担当者の状態の版と記録、通報の監査、担当者の指定の版、周知の記録を所有する。担当者を指定するときは `WhistleblowingEmployeeAdapter` がCompanyの公開操作を使って在籍とアカウントを確かめる。承認と要求の主体は合成側が確かめる。通報の中身を他のcontextへ渡す操作は持たない。
+公益通報とハラスメントの相談、担当者の状態の版と記録、通報の監査、担当者の指定の版、周知の記録を所有する。担当者を指定するときは `WhistleblowingEmployeeAdapter` がCompanyの公開操作を使って在籍とアカウントを確かめる。承認はユースケースがSystemの `verify-approved-submission` で保存の前に確かめ、確かめられなければ `whistleblowing_approval_unavailable`、合わなければ `whistleblowing_approval_invalid` で断る。要求の主体は合成側が確かめる。通報の中身を他のcontextへ渡す操作は持たない。
 
 ## 通報者の側
 
@@ -8,12 +8,12 @@
 - `domain/values/follow-up-code.value` が確認の番号を作り、読み、ハッシュにする。番号は冪等キーから作った鍵で暗号化して `whistleblowing_request_keys` に冪等キーの期限まで残し、同じ冪等キーの再送にだけ返す。冪等キーはハッシュだけを持つ。再送を見分ける中身のハッシュには冪等キーを混ぜ、表を読めても中身を推し当てて確かめられないようにする。
 - `whistleblowing_reporter_messages` は通報者が番号で足した情報を、受け付けた日と番号だけで追記する。
 - `infrastructure/adapters/whistleblowing-follow-up-limit.adapter` は誤った番号を時刻だけで数え、配備全体で一つの上限を当てる。
-- 通報者の要求では、リポジトリは実行環境からDBを取得し、暗号化や復号が必要な操作にだけ暗号化の接続点を渡す。
+- 通報者の要求では、リポジトリは実行環境からDBを取得し、暗号化や復号が必要な操作にだけ `JsonSealer` を渡す。監査の一行はリポジトリが同じバッチに並べる。
 
 ## 担当者の側
 
 - `domain/services/resolve-whistleblowing-handler.service` が担当者かを決める。人の本人で、機械用資格情報でなく、在籍し、受諾して解除していない指定を持つことだけを見て、権限の一覧を受け取らない。
-- 担当者の文脈（`WhistleblowingHandlerContext`）は、資格と指定を確かめる文、受け持つ種類、通報の監査の一行を作る関数を持つ。読み取りは監査の一行を残してから返し、書き込みは同じバッチで残す。
+- 担当者の判定（`requireWhistleblowingHandler`）は、資格と指定を確かめる文を持つ主体と、担当者の従業員、受け持つ種類、会社の今日を返す。リポジトリはその主体の実行環境で作り、通報の監査の一行を `WhistleblowingAccessEventRepository` の `prepareAccess` で作る。読み取りは監査の一行を残してから返し、書き込みは同じバッチで残す。
 - `whistleblowing_report_revisions` は状態の版、`whistleblowing_entries` は調査の経過、是正の措置、通報者への通知を追記する。訂正は同じ通報の同じ種類の記録を一度だけ指す。
 - `whistleblowing_exclusion_revisions` は通報ごとに担当者を外す記録の版で、`domain/entities/whistleblowing-exclusion.entity` が根拠（本人の申し出かほかの担当者の記録か）と取り消しを決める。本人の申し出と、外された本人による取り消しは拒否する。`infrastructure/adapters/whistleblowing-exclusion-read.adapter` の `excludedReportIds` が外された通報を選び、担当者の一覧、中身、監査、集計、知らせのどれもこれで除く。通報を指す要求では、合成側が外されていないかを読み、同じバッチの文でも確かめる。
 - `domain/services/suppress-whistleblowing-summary.service` が年度の区切り、件数を伏せる下限の設定、伏せ方を決め、`infrastructure/adapters/whistleblowing-summary.adapter` が受け付けた年度ごとに今の状態で数える。
@@ -22,7 +22,7 @@
 
 ## 中身の暗号化
 
-通報の中身、通報者が足した情報、担当者の版の理由、記録の本文、除外の理由は、`lib/crypto/json-sealer` でAES-GCMの封筒（`sealed`）にして持つ。鍵は配備の `WHISTLEBLOWING_CONTENT_KEYS` で、合成側が `interface/ports/whistleblowing-content-sealer` の接続点として通報者と担当者の文脈（`contents`）に渡す。
+通報の中身、通報者が足した情報、担当者の版の理由、記録の本文、除外の理由は、`lib/crypto/json-sealer` でAES-GCMの封筒（`sealed`）にして持つ。鍵は配備の `WHISTLEBLOWING_CONTENT_KEYS` で、合成側が `JsonSealer` を作って通報者と担当者のユースケースとリポジトリに渡す。
 
 - 封筒は値ごとに乱数のnonceを持ち、関連データに表、行の識別子、版、鍵の識別子を入れる。別の表や行や版へ写した封筒は開けない。通報は版0、通報者が足した情報は情報の番号、記録は版1に結び付ける。
 - 平文で残すのは問い合わせ、制約、triggerが使う項目だけ。通報は種類（受け持つ種類での絞り込み、集計、新しい受付の知らせ）と名乗りの区分（担当者の一覧）。通報の版は状態と終えた事情（状態の変化、集計）。記録は通報、種類、日、訂正する記録（通報者への通知の選び出し、訂正の結び付け、集計）。除外は通報、従業員、根拠、状態（外された通報を除く問い合わせ、取り消しの確かめ）。担当者の指定と周知の記録は通報の中身を含まないので暗号化しない。
@@ -54,7 +54,7 @@
 
 ## 検証
 
-番号、各entity、担当者の判定、件数の伏せ方は `domain` の隣の単体試験、確かめる順序、冪等な再送、同じバッチに並べる文、暗号化できないときと開けないときの拒否は `application` の型付きの偽物で、匿名の受け付けが識別子を残さないこと、番号での確認と上限、指定と受諾と解除の履歴、管理者、権限を持つ人、AI、機械用資格情報の拒否、受け持つ種類と通報の監査は `apps/web/src/routes/compliance.whistleblowing-reports.d1.test.ts`（表に平文が残らないこと、別の行へ写した封筒が開けないこと、鍵が無いか違うときの拒否、鍵を替えた後の読み書きを含む）、除外、件数の集計、新しい受付の知らせは `apps/web/src/routes/compliance.whistleblowing-exclusions.d1.test.ts` でローカルD1に対して確かめる。暗号化し直しの入力と人の本人の確かめと監査の一行は `application` の型付きの偽物で、表の順に進むこと、古い鍵を外しても同じ値で開けること、呼び直しが何も書かないこと、数が0になること、値が一致しないときの拒否、triggerが封筒のほかの列、平文の項目、識別子を下げる更新を拒否することは `infrastructure/adapters/whistleblowing-content-reseal.adapter.d1.test.ts` で確かめる。
+番号、各entity、担当者の判定、件数の伏せ方は `domain` の隣の単体試験、確かめる順序、冪等な再送、暗号化できないときと開けないときの拒否は `application` の型付きの偽物で、匿名の受け付けが識別子を残さないこと、番号での確認と上限、指定と受諾と解除の履歴、管理者、権限を持つ人、AI、機械用資格情報の拒否、受け持つ種類と通報の監査は `apps/web/src/routes/compliance.whistleblowing-reports.d1.test.ts`（表に平文が残らないこと、別の行へ写した封筒が開けないこと、鍵が無いか違うときの拒否、鍵を替えた後の読み書きを含む）、除外、件数の集計、新しい受付の知らせは `apps/web/src/routes/compliance.whistleblowing-exclusions.d1.test.ts` でローカルD1に対して確かめる。暗号化し直しの入力と人の本人の確かめは `application` の型付きの偽物で、表の順に進むこと、古い鍵を外しても同じ値で開けること、呼び直しが何も書かないこと、数が0になること、監査の一行、値が一致しないときの拒否、triggerが封筒のほかの列、平文の項目、識別子を下げる更新を拒否することは `infrastructure/adapters/whistleblowing-content-reseal.adapter.d1.test.ts` で確かめる。
 
 ## 対象外
 

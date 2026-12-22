@@ -1,10 +1,10 @@
-import { toWhistleblowingRevisionAccess } from "@open-base/core/compliance/whistleblowing/lib/to-whistleblowing-revision-access"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingReportRevisionValue,
   type WhistleblowingStatus,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
@@ -15,25 +15,22 @@ import {
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
-import type {
-  WhistleblowingHandlerContext,
-  WhistleblowingRecordReference,
+import {
+  WhistleblowingAccessEventRepository,
+  type WhistleblowingHandler,
+  type WhistleblowingRecordReference,
 } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
-import type {
-  WhistleblowingContentContext,
-  WhistleblowingContentSealer,
-} from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
 import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
 import { WhistleblowingReporterMessageRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-reporter-message.repository"
 import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
 import { openRecord } from "@open-base/core/lib/crypto/open-record"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 
-export type WhistleblowingReportAccess = Omit<WhistleblowingHandlerContext, "db"> &
-  WhistleblowingContentContext
+/** 担当者と、暗号化した項目を読み書きする鍵。 */
+export type WhistleblowingReportAccess = WhistleblowingHandler & Readonly<{ contents: JsonSealer }>
 
 /** 平文で残す項目。状態の変化と集計に使う。理由は暗号化する。 */
 const PLAIN = ["id", "expected_revision", "status", "outcome"]
@@ -47,7 +44,7 @@ const bindingOf = (id: string, revision: number) => ({
 
 /** 保存した版を開いて読む。開けなければ失敗を返し、平文を返さない。 */
 async function openRevision(
-  contents: WhistleblowingContentSealer,
+  contents: JsonSealer,
   id: string,
   row: Readonly<{ revision: number; snapshot_json: string }>,
 ) {
@@ -131,7 +128,7 @@ export class WhistleblowingReportRevisionRepository {
           sql`${this.summarySql(sql.join(filters, sql` AND `), access)}
           ORDER BY received_on DESC, id LIMIT ${query.limit} OFFSET ${query.offset}`,
         ),
-        ...access.guards,
+        ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
@@ -171,7 +168,7 @@ export class WhistleblowingReportRevisionRepository {
         sql`SELECT sequence, received_on, content_json FROM ${messages}
           WHERE report_id = ${id} ORDER BY sequence`,
       ),
-      ...access.guards,
+      ...this.c.var.revisions.access.guards,
     ])
 
     const summary = batch2[0]
@@ -310,7 +307,7 @@ export class WhistleblowingReportRevisionRepository {
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(this.c.env.DB, this.summarySql(sql`id = ${id}`, access)),
       toD1Statement(this.c.env.DB, sql`SELECT content_json FROM ${reports} WHERE id = ${id}`),
-      ...access.guards,
+      ...this.c.var.revisions.access.guards,
     ])
 
     const result = batch2[0]
@@ -349,13 +346,11 @@ export class WhistleblowingReportRevisionRepository {
   /** 同じ冪等キーで記録した版。開けなければ失敗を返す。 */
   async load(id: string, key: string, access: WhistleblowingReportAccess) {
     const replay = (
-      await this.c.var.revisions
-        .forActor(toWhistleblowingRevisionAccess(access, []))
-        .load(revisions, {
-          id,
-          key,
-          compare: "latest",
-        })
+      await this.c.var.revisions.load(revisions, {
+        id,
+        key,
+        compare: "latest",
+      })
     ).replay
 
     if (!replay) {
@@ -378,13 +373,12 @@ export class WhistleblowingReportRevisionRepository {
   }
 
   /**
-   * 版を足し、同じバッチで通報の監査に識別子と版を残す。理由を暗号化できなければ書かずに
+   * 読んだ版が最新のままであることを確かめて版を足し、同じバッチで通報の監査に識別子と版を残す。理由を暗号化できなければ書かずに
    * `whistleblowing_content_unavailable` を返す。
    */
   async save(
     revision: WhistleblowingReportRevisionEntity,
     key: string,
-    references: readonly D1PreparedStatement[],
     access: WhistleblowingReportAccess,
   ) {
     const id = revision.id
@@ -406,17 +400,23 @@ export class WhistleblowingReportRevisionRepository {
     const expected = JSON.stringify(this.toRecord(revision))
 
     return this.c.var.revisions
-      .forActor(
-        toWhistleblowingRevisionAccess(access, [
-          access.record("revised", id, [{ type: "report_revision", id, revision: next }]),
-        ]),
-      )
+      .forActor({
+        ...this.c.var.revisions.access,
+        audit: () => [
+          new WhistleblowingAccessEventRepository(this.c).prepareAccess({
+            action: "revised",
+            occurredOn: access.today,
+            reportId: id,
+            records: [{ type: "report_revision", id, revision: next }],
+          }),
+        ],
+      })
       .save(
         { table: revisions, target: "whistleblowing_report" },
         {
           command: stored as { id: string; expected_revision: number },
           key,
-          references,
+          references: [this.requireRevision(id, revision.baseRevision)],
           same: async (prior) => {
             const opened = await openRevision(access.contents, prior.record_id, prior)
 
@@ -432,7 +432,15 @@ export class WhistleblowingReportRevisionRepository {
     records: ReadonlyArray<WhistleblowingRecordReference>,
     access: WhistleblowingReportAccess,
   ) {
-    await this.c.env.DB.batch([...access.guards, access.record(action, reportId, records)])
+    await this.c.env.DB.batch([
+      ...this.c.var.revisions.access.guards,
+      new WhistleblowingAccessEventRepository(this.c).prepareAccess({
+        action,
+        occurredOn: access.today,
+        reportId,
+        records,
+      }),
+    ])
   }
   private toRecord(entity: WhistleblowingReportRevisionEntity) {
     return {

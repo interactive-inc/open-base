@@ -107,6 +107,22 @@ test("Systemはどの業務の分類にもpackage名で依存できない", () =
   }
 })
 
+test("業務の入口は他の業務の公開した照会を組み立てられるが、内部の実装と会社の入口からは使えない", () => {
+  const reasons = (owner: string, module: string) =>
+    inspectImports("x.ts", `import "@open-base/core/${module}"`, owner)
+  const query = "work/project/interface/queries/is-order-allocated"
+  expect(reasons("commerce/order", query)).toEqual([])
+  expect(reasons("company/workforce", query)).toHaveLength(1)
+  expect(reasons("system", query)).toHaveLength(1)
+  for (const internal of [
+    "work/project/infrastructure/repositories/client-project.repository",
+    "work/project/application/record-client-project",
+    "work/project/domain/entities/client-project.entity",
+  ]) {
+    expect(reasons("commerce/order", internal)).toHaveLength(1)
+  }
+})
+
 test("API compositionはどの業務の分類も未宣言のparticipantとInfrastructure禁止で判定する", async () => {
   const projectRoot = mkdtempSync(resolve(tmpdir(), "api-composition-areas-"))
   try {

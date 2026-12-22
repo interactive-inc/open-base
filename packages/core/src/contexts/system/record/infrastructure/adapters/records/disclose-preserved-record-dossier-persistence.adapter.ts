@@ -4,7 +4,7 @@ import { RequireAttachmentContent } from "@open-base/core/system/attachment/inte
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { BuildPreservedRecordExportPeriodGuardAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/build-preserved-record-export-period-guard.adapter"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
-import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
+import type { AttachmentProof } from "@open-base/core/system/attachment/domain/values/attachments/attachment-proof.value"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
 import { AuthorizePreservedRecordDossierAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/authorize-preserved-record-dossier.adapter"
 import { AssemblePreservedRecordDossierAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/assemble-preserved-record-dossier.adapter"

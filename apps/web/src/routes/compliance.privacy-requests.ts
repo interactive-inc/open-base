@@ -7,7 +7,9 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { PrivacyReferences } from "@/api/http/compliance/privacy-references"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { RecordPrivacyRequest } from "@open-base/core/compliance/privacy/application/record-privacy-request"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 
@@ -57,17 +59,31 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("privacy:write", "privacy:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
-    const references = new PrivacyReferences(c, actor, today)
+    const requester = command.requester
+    const isFirst = command.expected_revision === 0
+    if (isFirst && requester.type === "person") {
+      requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
+    }
+    const isRequesterEmployeeKnown =
+      isFirst &&
+      requester.type === "employee" &&
+      (await c.var.employees.exists(requester.employee_id, today))
     const context = withRevisionAccess(c, actor)
     const requestsRepository = new PrivacyRequestRepository(context)
     const recordPrivacyRequest = new RecordPrivacyRequest(context, {
       requestsRepository,
+      approval: new VerifyRequestApproval(c),
+      isKnownPerson: new IsKnownPerson(context),
+    })
+    const result = await recordPrivacyRequest.execute({
+      ...command,
+      key: key.data,
       now: actor.now,
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
-      checkRequester: references.checkRequester,
-      authorize: references.authorize,
+      accountId: actor.accountId,
+      procedure: c.env.PRIVACY_REQUEST_APPROVAL_PROCEDURE,
+      isRequesterEmployeeKnown,
     })
-    const result = await recordPrivacyRequest.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

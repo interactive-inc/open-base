@@ -4,21 +4,24 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { RecordCustomer } from "@open-base/core/external/counterparty/application/record-customer"
 import { RecordOffering } from "@open-base/core/catalog/offering/application/record-offering"
 import { DeleteOffering } from "@open-base/core/catalog/offering/application/delete-offering"
-import { offeringDeletionGuards } from "@/api/http/catalog/offering-deletion-guards"
+import { IsOfferingReferencedByProjects } from "@open-base/core/work/project/interface/queries/is-offering-referenced-by-projects"
 import { RecordClientProject } from "@open-base/core/work/project/application/record-client-project"
 import type { ClientProjectChange } from "@open-base/core/work/project/domain/values/client-project-change.value"
-import { readOrderAllocation } from "@/api/http/commerce/read-order-allocation"
+import { IsOfferingActive } from "@open-base/core/catalog/offering/interface/queries/is-offering-active"
+import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
+import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
-import { projectReferences } from "@/api/http/work/project-references"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { recordExternalOrganization } from "@tests/external-subject"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { RequireKnownOrganization } from "@open-base/core/external/organization/interface/queries/require-known-organization"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
@@ -39,27 +42,24 @@ test("records project effort, computes forecasts, and retains corrected revision
       requestId: crypto.randomUUID(),
       now: new Date("2026-11-04T00:00:00Z"),
     })
-    const checks = {
-      usesExternalReferences: false,
-      readAllocation: readOrderAllocation(createContext(fixture.database), new Set(), "none"),
-      requireReference: projectReferences(
-        c,
-        new Set(["counterparty:read", "offering:read"]),
-        "all",
-        new Date("2026-11-04T00:00:00Z"),
-      ),
-      requireObjective: async (): Promise<D1PreparedStatement> => {
-        throw new Error("objective is not referenced")
-      },
-    }
     const store = new ClientProjectRepository(c)
     return {
       list: store.list.bind(store),
       save: (command: ClientProjectChange, key: string) =>
         new RecordClientProject(c, {
           clientProjectRepository: store,
-          checks,
-        }).execute({ ...command, key }),
+          isPartyActive: new IsPartyActive(c),
+          isOfferingActive: new IsOfferingActive(c),
+          isObjectiveVisible: new IsObjectiveVisible(c),
+          readOrderAgreement: new ReadOrderAgreement(c),
+        }).execute({
+          ...command,
+          key,
+          at: new Date("2026-11-04T00:00:00Z"),
+          customerSource: { kind: "local" },
+          offeringSource: { kind: "local" },
+          objectiveViewer: { employeeId: person.employeeId, organizationUnitId: null },
+        }),
     }
   }
   const primary = repository(actor)
@@ -98,18 +98,11 @@ test("records project effort, computes forecasts, and retains corrected revision
     },
     audit: () => [],
   }
+  const recorder = withRevisionAccess(createContext(catalogActor.db), catalogActor)
   const customers = {
-    customersRepository: new CustomerRepository(
-      withRevisionAccess(createContext(catalogActor.db), catalogActor),
-    ),
-  }
-  const subjects = {
-    isKnownSubject: (subject: { id: string }) =>
-      new IsKnownOrganization(
-        withRevisionAccess(createContext(catalogActor.db), catalogActor),
-      ).execute({ id: subject.id }),
-    requireKnownSubject: (subject: { id: string }) =>
-      new RequireKnownOrganization(createContext(fixture.database)).execute({ id: subject.id }),
+    customersRepository: new CustomerRepository(recorder),
+    isKnownOrganization: new IsKnownOrganization(recorder),
+    isKnownPerson: new IsKnownPerson(recorder),
   }
   const subject = await recordExternalOrganization(fixture.database, actor.accountId)
   const offerings = new OfferingRepository(
@@ -133,16 +126,16 @@ test("records project effort, computes forecasts, and retains corrected revision
     status: "active",
     reason: "Create",
   } as const
-  const unavailable = "client_project_reference_unavailable"
+  const customerInactive = "project_customer_inactive"
+  const offeringInactive = "project_offering_inactive"
   expect(await primary.save(project, key)).toMatchObject({
     constructor: ConflictError,
-    code: unavailable,
+    code: customerInactive,
   })
   const supplier = { role: "supplier", starts_on: null, ends_on: null }
   const expired = { role: "customer", starts_on: null, ends_on: "2026-11-03" }
   await new RecordCustomer(createContext(catalogActor.db), {
     ...customers,
-    ...subjects,
   }).execute({
     ...CustomerChangeValue.schema.parse({
       ...customer,
@@ -153,7 +146,7 @@ test("records project effort, computes forecasts, and retains corrected revision
   const withoutOffering = { ...project, offering_id: null }
   expect(await primary.save(withoutOffering, key)).toMatchObject({
     constructor: ConflictError,
-    code: unavailable,
+    code: customerInactive,
   })
   const current = { role: "customer", starts_on: "2026-11-04", ends_on: "2026-11-04" }
   expect(
@@ -164,7 +157,6 @@ test("records project effort, computes forecasts, and retains corrected revision
   ).toBe(false)
   await new RecordCustomer(createContext(catalogActor.db), {
     ...customers,
-    ...subjects,
   }).execute({
     ...CustomerChangeValue.schema.parse({
       ...customer,
@@ -175,7 +167,7 @@ test("records project effort, computes forecasts, and retains corrected revision
   })
   expect(await primary.save(project, key)).toMatchObject({
     constructor: ConflictError,
-    code: unavailable,
+    code: offeringInactive,
   })
   await new RecordOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
@@ -186,7 +178,7 @@ test("records project effort, computes forecasts, and retains corrected revision
   })
   expect(await primary.save(project, key)).toMatchObject({
     constructor: ConflictError,
-    code: unavailable,
+    code: offeringInactive,
   })
   await new RecordOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
@@ -212,12 +204,17 @@ test("records project effort, computes forecasts, and retains corrected revision
   })
   expect(
     await primary.save({ ...project, id: crypto.randomUUID() }, crypto.randomUUID()),
-  ).toMatchObject({ constructor: ConflictError, code: unavailable })
+  ).toMatchObject({ constructor: ConflictError, code: offeringInactive })
   // 案件が指す商品・サービスは、提供を止めた後も消さない。
   const referenced = await new DeleteOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
-    unreferenced: offeringDeletionGuards(createContext(fixture.database)),
-  }).execute({ id: offeringId, expected_revision: 3 })
+  }).execute({
+    id: offeringId,
+    expected_revision: 3,
+    isReferenced: await new IsOfferingReferencedByProjects(createContext(fixture.database)).execute(
+      { offeringId },
+    ),
+  })
   expect(referenced).toBeInstanceOf(ConflictError)
   expect(referenced).toMatchObject({ code: "offering_referenced" })
   expect(await primary.save(project, key)).toMatchObject({ revision: 1 })
@@ -226,7 +223,7 @@ test("records project effort, computes forecasts, and retains corrected revision
       { ...project, expected_revision: 1, customer_id: crypto.randomUUID() },
       crypto.randomUUID(),
     ),
-  ).toMatchObject({ constructor: ConflictError, code: unavailable })
+  ).toMatchObject({ constructor: ConflictError, code: customerInactive })
   expect(
     await primary.save({ ...project, expected_revision: 1 }, crypto.randomUUID()),
   ).toMatchObject({ revision: 2 })
@@ -273,24 +270,44 @@ test("records project effort, computes forecasts, and retains corrected revision
 })
 
 test("参照の新規指定には台帳ごとの有効化と参照権限が必要", async () => {
-  const db = await createLocalD1Database()
-  const c = createContext(db)
-  const id = crypto.randomUUID()
-  for (const [kind, context] of [
-    ["customer", "counterparty"],
-    ["offering", "offering"],
-  ] as const) {
-    const permission = new Set([context + ":read"])
-    for (const check of [
-      projectReferences(c, permission, "none", new Date("2026-11-04T00:00:00Z")),
-      projectReferences(c, new Set(), "all", new Date("2026-11-04T00:00:00Z")),
-    ]) {
-      expect(() => check(kind, id)).toThrow("project_reference_forbidden")
-    }
-    expect(() =>
-      projectReferences(c, permission, context, new Date("2026-11-04T00:00:00Z"))(kind, id),
-    ).not.toThrow()
+  const reads = ["counterparty:read", "offering:read"]
+  const send = async (features: string, permissions: string[]) => {
+    const { call, person } = await employedApiFixture(
+      "/",
+      features,
+      ["project:read", "project:write", ...permissions],
+      0,
+    )
+    return call("work/projects", {
+      id: crypto.randomUUID(),
+      kind: "project",
+      expected_revision: 0,
+      name: "Example Project",
+      customer_id: crypto.randomUUID(),
+      offering_id: crypto.randomUUID(),
+      owner_employee_id: person.employeeId,
+      description: "",
+      status: "active",
+      starts_on: null,
+      due_on: null,
+      planned_minutes: null,
+      remaining_minutes: null,
+    })
   }
+  for (const [features, permissions] of [
+    ["project,offering", reads],
+    ["project,counterparty", reads],
+    ["project,counterparty,offering", ["offering:read"]],
+    ["project,counterparty,offering", ["counterparty:read"]],
+  ] as const) {
+    const response = await send(features, [...permissions])
+    expect(response.status).toBe(403)
+    expect(await response.text()).toContain("project_reference_forbidden")
+  }
+  // 権限があれば、無い取引先を理由に断る。
+  const missing = await send("project,counterparty,offering", reads)
+  expect(missing.status).toBe(409)
+  expect(await missing.text()).toContain("project_customer_inactive")
 })
 
 test("価格期間はプランと通貨ごとに重複を拒否する", () => {

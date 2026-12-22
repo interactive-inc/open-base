@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapplicationとrepositoryを組み立てて使う。削除の `application/delete-vehicle` は `Deps` で、運転の記録が車両を指していないことを確かめる文を受け取る。
+HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapplicationとrepositoryを組み立てて使う。削除の `application/delete-vehicle` は、運転の記録が車両を指しているかを入口が読んで渡す `isReferenced` を受け取る。
 
 ## 記録
 
@@ -12,9 +12,9 @@ HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapp
 - 登録番号は書いたまま持ち、形式を判定しない。手放していない車両どうしで最新の版の登録番号が重なれば、triggerが拒否する。
 - 契約の参照は台帳の外の識別子のまま持ち、契約の中身を読まない。リースとその他は参照を持つ。
 - 種類は最初の版から変えず、手放した車両には版を足さない。社用車は危険度の低い記録なので、どの版も理由を省ける（`.docs/decisions/013-low-value-records-are-loose.md`）。
-- 車両は全ての版ごと消せる。読んだ最新の版を前提にする。酒気帯びの確認と運転の日誌のどれかの版が車両を指していれば、合成側が並べる `safety/driving` の `interface/queries/require-vehicle-unreferenced` の文がバッチを取り消す。版の更新はtriggerが拒否する。
+- 車両は全ての版ごと消せる。読んだ最新の版を前提にする。酒気帯びの確認と運転の日誌のどれかの版が車両を指していれば、消さない（`vehicle_referenced`）。入口が `safety/driving` の `interface/queries/is-vehicle-referenced-by-driving` で読む。版の更新はtriggerが拒否する。
 - 満了の日が過ぎているかで使用を止めず、検査や保険が有効かを判定しない。
-- 他のcontextへは `interface/queries/require-registered-vehicle` で、車両が台帳にあることを確かめる文だけを渡す。
+- 他のcontextへは `interface/queries/is-vehicle-registered` で、車両が台帳にあるかの真偽だけを渡す。
 - 保存、閲覧、削除のログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。
 
 ## 検証

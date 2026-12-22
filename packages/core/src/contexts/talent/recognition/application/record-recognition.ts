@@ -5,7 +5,6 @@ import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
 
 type Deps = Readonly<{
-  isActive: (id: string) => Promise<boolean>
   recognitionRepository: RecognitionRepository
 }>
 
@@ -20,6 +19,8 @@ type Props = Readonly<{
   key: string
   sender: string
   now: Date
+  /** 受け取る人が在籍しているか。 */
+  isRecipientActive: boolean
 }>
 
 export class RecordRecognition {
@@ -31,6 +32,7 @@ export class RecordRecognition {
   }
 
   async execute(props: Props) {
+    const change = omitKeys(props, ["key", "sender", "now", "isRecipientActive"])
     const loaded = await this.deps.recognitionRepository.load(props.id, props.key)
     const original = loaded.original
     const replay = loaded.replay
@@ -38,20 +40,19 @@ export class RecordRecognition {
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["sender_id", "month"])
 
-      return sameJson(stored, omitKeys(props, ["key", "sender", "now"]))
+      return sameJson(stored, change)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const entity = RecognitionEntity.change(
-      original,
-      omitKeys(props, ["key", "sender", "now"]),
-      props.sender,
-      props.now,
-    )
+    const entity = RecognitionEntity.change(original, change, props.sender, props.now)
 
-    if (!entity || (!original && !(await this.deps.isActive(props.recipient_id)))) {
-      return new ConflictError("recognition_unavailable")
+    if (!entity) {
+      return new ConflictError("invalid_recognition_transition")
+    }
+
+    if (!original && !props.isRecipientActive) {
+      return new ConflictError("recognition_recipient_inactive")
     }
 
     return this.deps.recognitionRepository.save(entity, props.key)

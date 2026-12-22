@@ -705,10 +705,14 @@ describe("System workflow application", () => {
     const at = new Date(200)
     const proposalId = proposalIdSchema.parse("e42be528-73db-4ad0-86f3-1083e6a413f2")
     const systemCaseId = systemCaseIdSchema.parse("9055d4a0-416c-40c4-814b-0c6df2d0f691")
-    const started = await new StartSystemProcedure(createContext(fixture.database), {
+    const ids: string[] = [proposalId, systemCaseId]
+    const context = createContext(fixture.database)
+    const numbered = {
+      ...context,
+      var: { ...context.var, uuid: () => ids.shift() ?? crypto.randomUUID() },
+    }
+    const started = await new StartSystemProcedure(numbered, {
       writer: fixture.writer,
-      createProposalId: () => proposalId,
-      createSystemCaseId: () => systemCaseId,
     }).execute({
       seriesId: "27ea4b6a-6e22-49b1-8303-ea9e8c5416a9",
       version: 1,

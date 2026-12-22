@@ -55,7 +55,6 @@ async function saveAuditBoard() {
   const saved = await new MeetingRepository(withRevisionAccess(createContext(db), context)).save(
     entity,
     crypto.randomUUID(),
-    [],
   )
   expect(saved).toEqual({ id: command.id, revision: 1 })
   return {

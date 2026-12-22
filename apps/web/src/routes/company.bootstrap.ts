@@ -64,12 +64,12 @@ export const POST = companyFactory.createHandlers(
     const body = context.req.valid("json")
     const companyBootstrapRepository = new CompanyBootstrapRepository(c)
     const initializeCompany = new InitializeCompany(c, {
-      actor,
       companyBootstrapRepository,
-      now: clock(),
-      timeZone: context.env.COMPANY_TIME_ZONE,
     })
     const result = await initializeCompany.execute({
+      actor,
+      now: clock(),
+      businessTimeZone: context.env.COMPANY_TIME_ZONE,
       commandId: context.req.valid("header")["idempotency-key"],
       employeeName: body.name,
       employeeCode: body.code,

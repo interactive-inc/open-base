@@ -1,6 +1,6 @@
-import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import {
   whistleblowingEntries as entries,
   whistleblowingExclusionRevisions as exclusions,
@@ -56,12 +56,24 @@ export class WhistleblowingContentResealAdapter {
     return countSealedRows(this.c.env.DB, TARGETS, keyId)
   }
 
-  /** 元の鍵の識別子を使う行を `limit` 行まで暗号化し直し、同じバッチで監査の一行（`audit`）を足す。 */
+  /**
+   * 元の鍵の識別子を使う行を `limit` 行まで暗号化し直し、同じバッチで通報の監査に、元と今の鍵の識別子と行の数だけを残す。
+   */
   reseal(
     input: Readonly<{ fromKeyId: number; limit: number }>,
-    audit: (summary: ResealSummary) => D1PreparedStatement,
-    sealer: JsonSealerPort,
+    actor: Readonly<{ accountId: string; requestId: string; now: Date; today: string }>,
+    sealer: JsonSealer,
   ) {
-    return resealSealedRows({ db: this.c.env.DB, sealer: sealer }, TARGETS, input, audit)
+    return resealSealedRows({ db: this.c.env.DB, sealer }, TARGETS, input, (reseal) =>
+      new WhistleblowingAccessEventRepository(this.c).prepare({
+        actor: "operator",
+        accountId: actor.accountId,
+        requestId: actor.requestId,
+        occurredAt: actor.now,
+        occurredOn: actor.today,
+        action: "resealed",
+        reseal,
+      }),
+    )
   }
 }

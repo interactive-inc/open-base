@@ -6,7 +6,6 @@ import { expect, test } from "vitest"
 import { z } from "zod"
 import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
@@ -48,7 +47,7 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
   expect(
     Number((await f.write([resource], await f.companyRevision(), "personal:create")).status),
   ).toBe(201)
-  const repository = new RevisionFixture({ database: f.database })
+  const repository = new ReadCompanyResources(createContext(f.database))
   const resolve = async (date: string) => {
     const resolved = await new CompanyGovernanceAuthorityResolutionAdapter(
       createContext(f.database),

@@ -1,9 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { expect, test } from "vitest"
 import { RecordOrganization } from "@open-base/core/external/organization/application/record-organization"
@@ -14,8 +10,6 @@ import {
   otherOrganizationId,
 } from "@open-base/core/external/organization/test/organization.test-support"
 
-const guard = fakeWriteEffect({ name: "corporate-number" })
-
 function fake(
   state: {
     latest?: Readonly<OrganizationChangeValue>
@@ -24,22 +18,14 @@ function fake(
     holders?: OrganizationChangeValue[]
   } = {},
 ) {
-  const saved: Array<{
-    organization: OrganizationEntity
-    references: readonly object[]
-  }> = []
+  const saved: OrganizationEntity[] = []
   const context = {
     organizationsRepository: repositoryFake(OrganizationRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       isCorporateNumberTaken: async () => state.taken ?? false,
-      requireCorporateNumberFree: () => guard,
       findByLinks: async () => state.holders ?? [],
-      save: async (
-        organization: OrganizationEntity,
-        _key: string,
-        references: readonly object[],
-      ) => {
-        saved.push({ organization, references })
+      save: async (organization: OrganizationEntity) => {
+        saved.push(organization)
         return {
           id: organization.id,
           revision: organization.baseRevision + 1,
@@ -50,7 +36,7 @@ function fake(
   return { context, saved }
 }
 
-test("新しい法人番号は読んで確かめ、保存と同じバッチでも確かめる", async () => {
+test("別の組織が使っていない法人番号を持つ版を足す", async () => {
   const { context, saved } = fake()
   expect(
     await new RecordOrganization(unitContext, context).execute({
@@ -61,7 +47,7 @@ test("新しい法人番号は読んで確かめ、保存と同じバッチで�
     id: organizationOf().id,
     revision: 1,
   })
-  expect(saved[0]?.references).toEqual([guard])
+  expect(saved[0]?.corporateNumber).toBe(organizationOf().corporate_number)
 })
 
 test("別の組織が使う法人番号は持てない", async () => {
@@ -86,18 +72,19 @@ test("法人番号を変えない版と法人番号の無い版は確かめ直�
     ...organizationOf({ expected_revision: 1, name: "Renamed" }),
     key: "key",
   })
-  expect(saved[0]?.references).toEqual([])
+  expect(saved).toHaveLength(1)
   const empty = fake({ taken: true })
   await new RecordOrganization(unitContext, empty.context).execute({
     ...organizationOf({ corporate_number: null }),
     key: "key",
   })
-  expect(empty.saved[0]?.references).toEqual([])
+  expect(empty.saved).toHaveLength(1)
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
   const replay = { snapshot: organizationOf(), revision: 1 }
-  const { context, saved } = fake({ replay, latest: organizationOf() })
+  // 保存の後に別の組織が同じ法人番号を持っても、再送は保存済みの版を返す。
+  const { context, saved } = fake({ replay, latest: organizationOf(), taken: true })
   expect(
     await new RecordOrganization(unitContext, context).execute({
       ...organizationOf(),
@@ -142,7 +129,7 @@ test("別の組織の最新の版が持つ外部リンクは持てず、前の�
     ...organizationOf({ expected_revision: 1, name: "Renamed" }),
     key: "key",
   })
-  expect(own.saved[0]?.organization.links).toEqual([link])
+  expect(own.saved[0]?.links).toEqual([link])
 })
 
 test("外部リンクを省いた再送は、保存した版が引き継いだ外部リンクと比べる", async () => {

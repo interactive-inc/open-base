@@ -6,11 +6,9 @@ import type {
   WorkExecutionRepository,
 } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 import type { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import type { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
 type Deps = Readonly<{
-  authority: CompanyAuthoritySnapshotGuard
   employees: CompanyEmployeeDirectory
   workExecutionRepository: WorkExecutionRepository
 }>
@@ -40,10 +38,15 @@ export class RecordRoutineDefinition {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const guard = await this.deps.authority.execute({ accountIds: [], employeeCodes: [] })
+    const definition = omitKeys(props, ["access"])
 
-    if (guard instanceof Error) {
-      return new UnavailableError("routine_directory_unavailable", undefined, { cause: guard })
+    const recorded = await this.deps.workExecutionRepository.findRecordedDefinition(
+      props.access,
+      definition,
+    )
+
+    if (recorded) {
+      return recorded
     }
 
     const owner = await this.deps.employees.findById(
@@ -58,8 +61,6 @@ export class RecordRoutineDefinition {
       return new UnprocessableError("active_owner_required")
     }
 
-    const access = { ...props.access, guards: [...props.access.guards, guard] }
-
-    return this.deps.workExecutionRepository.saveDefinition(access, omitKeys(props, ["access"]))
+    return this.deps.workExecutionRepository.saveDefinition(props.access, definition)
   }
 }

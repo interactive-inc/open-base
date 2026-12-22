@@ -7,7 +7,6 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { InquiryReferences } from "@/api/http/support/inquiry-references"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 import { AppendInquiryEntry } from "@open-base/core/support/inquiry/application/append-inquiry-entry"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
@@ -28,13 +27,17 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("inquiry:read")
-    const references = new InquiryReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const { inquiry } = c.req.valid("param")
     const query = c.req.valid("query")
     const inquiryRepository = new InquiryRepository(context)
     const state = await inquiryRepository.readState(inquiry)
-    if (!isInquiryVisibleService.isInquiryVisible(state, references.canReadEscalated)) {
+    if (
+      !isInquiryVisibleService.isInquiryVisible(
+        state,
+        actor.permissionKeys.has("inquiry:escalated:read"),
+      )
+    ) {
       throw new HTTPException(404, { message: "inquiry_not_found" })
     }
     const inquiryEntryRepository = new InquiryEntryRepository(context)
@@ -61,7 +64,6 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "inquiry_mismatch" })
     }
     const actor = await c.var.requireEmployedActor("inquiry:write", "inquiry:read")
-    const references = new InquiryReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const inquiriesRepository = new InquiryRepository(context)
     const entriesRepository = new InquiryEntryRepository(context)
@@ -72,7 +74,7 @@ export const POST = factory.createHandlers(
     const result = await appendInquiryEntry.execute({
       ...command,
       key: key.data,
-      canReadEscalated: references.canReadEscalated,
+      canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

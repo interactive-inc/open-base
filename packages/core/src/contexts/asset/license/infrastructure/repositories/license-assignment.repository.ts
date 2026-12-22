@@ -148,15 +148,10 @@ export class LicenseAssignmentRepository {
     return new Map((result?.results ?? []).map((row) => [row.license_id, Number(row.assigned)]))
   }
 
-  save(
-    assignment: LicenseAssignmentEntity,
-    key: string,
-    references: readonly D1PreparedStatement[],
-  ) {
+  save(assignment: LicenseAssignmentEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: LicenseAssignmentRepository.revisionOf(assignment),
       key,
-      references,
     })
   }
   /** 割当を回収の版も含めて全ての版ごと消す。消した割当の席は空く。 */

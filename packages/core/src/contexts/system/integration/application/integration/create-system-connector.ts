@@ -1,26 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { OpenAuditedConnectors } from "@open-base/core/system/integration/interface/operations/open-audited-connectors"
 import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 
-type SystemConnectorWriteResult =
-  | Readonly<{
-      kind: "created"
-      connector: SystemConnectorEntity
-    }>
-  | Readonly<{
-      kind: "replayed"
-      connector: SystemConnectorEntity
-    }>
-  | Readonly<{
-      kind: "conflict"
-    }>
-  | Readonly<{
-      kind: "unavailable"
-      cause: unknown
-    }>
-
-type Deps = Readonly<{
-  write: (connector: SystemConnectorEntity) => Promise<SystemConnectorWriteResult>
-}>
+type Deps = Readonly<{ connectors: OpenAuditedConnectors }>
 
 type Props = Readonly<{
   id: string
@@ -43,13 +25,13 @@ export class CreateSystemConnector {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<SystemConnectorWriteResult | Error> {
+  async execute(props: Props) {
     const connector = SystemConnectorEntity.create(props)
 
     if (connector instanceof Error) {
       return connector
     }
 
-    return this.deps.write(connector)
+    return this.deps.connectors.write(connector)
   }
 }

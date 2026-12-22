@@ -3,31 +3,17 @@ import type { FixedAssetRepository } from "@open-base/core/accounting/fixed-asse
 import type { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
+import type { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
 import { summaryOf } from "@open-base/core/accounting/fixed-asset/lib/runs/utils"
 import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
+import { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
 import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
 import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
-import type { FixedAssetJournalDraft } from "@open-base/core/accounting/fixed-asset/lib/depreciation-line-rules"
 
 type Deps = Readonly<{
   fixedAssetRunRepository: FixedAssetRunRepository
   fixedAssetRepository: FixedAssetRepository
-}> &
-  FixedAssetRunReferences<WriteEffect>
-
-/** 合成側が仕訳と帳簿の公開操作から用意する。形は登録と除却の準備と同じ。 */
-export type FixedAssetRunReferences<Effect extends object> = Readonly<{
-  /** 日付を含む仕訳の期間を締めていなければ、保存の時まで締めないことを確かめる文。締めてあれば `closed`。 */
-  openPeriod: (date: string) => Promise<Effect | "closed">
-  /** 仕訳の下書きを作る準備。仕訳の勘定科目を設定していなければ null。 */
-  journal: Readonly<{
-    entryId: string
-    open: (
-      draft: FixedAssetJournalDraft,
-      key: string,
-    ) => Promise<readonly Effect[] | ApplicationError>
-  }> | null
+  readJournalDateClosure: ReadJournalDateClosure
 }>
 
 type Props = Readonly<{
@@ -37,6 +23,18 @@ type Props = Readonly<{
   through_month: string
   reason: string
   key: string
+  /** 作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
+  journal: {
+    entryId: string
+    accounts: {
+      depreciation: string
+      accumulated: string
+      asset: string
+      proceeds: string
+      gain: string
+      loss: string
+    }
+  } | null
 }>
 
 /**
@@ -53,12 +51,13 @@ export class RecordFixedAssetRun {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "journal"])
     const loaded = await this.deps.fixedAssetRunRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(FixedAssetRunEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
+      return sameJson(FixedAssetRunEntity.commandOf(replay.snapshot), command)
         ? summaryOf(replay.snapshot, replay.revision)
         : new ConflictError("idempotency_key_reused")
     }
@@ -67,9 +66,11 @@ export class RecordFixedAssetRun {
       return new ConflictError("fixed_asset_run_revision_conflict")
     }
 
-    const period = await this.deps.openPeriod(fixedAssetMonthRules.lastDayOf(props.through_month))
+    const closure = await this.deps.readJournalDateClosure.execute({
+      date: fixedAssetMonthRules.lastDayOf(props.through_month),
+    })
 
-    if (period === "closed") {
+    if (closure.closed_periods.length) {
       return new ConflictError("fixed_asset_period_closed")
     }
 
@@ -80,8 +81,8 @@ export class RecordFixedAssetRun {
 
     const sme = candidates.some((candidate) => candidate.snapshot.method === "immediate_sme")
 
-    const run = FixedAssetRunEntity.plan(omitKeys(props, ["key"]), candidates, {
-      journalEntryId: this.deps.journal?.entryId ?? null,
+    const run = FixedAssetRunEntity.plan(command, candidates, {
+      journalEntryId: props.journal?.entryId ?? null,
       smeUsedYen: sme ? await this.deps.fixedAssetRepository.smeUsage(props.fiscal_year) : 0,
       remaining: false,
     })
@@ -90,27 +91,12 @@ export class RecordFixedAssetRun {
       return run
     }
 
-    const references: WriteEffect[] = [period]
-
-    if (run.smeCapYen !== null && run.smeAddingYen > 0) {
-      references.push(
-        this.deps.fixedAssetRepository.smeGuard(props.fiscal_year, run.smeAddingYen, run.smeCapYen),
-      )
-    }
-
     const draft = FixedAssetRunEntity.journalDraftOf(run.toSnapshot())
 
-    if (draft && this.deps.journal) {
-      const statements = await this.deps.journal.open(draft, props.key)
+    const entry =
+      draft && props.journal ? new FixedAssetJournal().entry(draft, props.journal.accounts) : null
 
-      if (statements instanceof ApplicationError) {
-        return statements
-      }
-
-      references.push(...statements)
-    }
-
-    const saved = await this.deps.fixedAssetRunRepository.save(run, props.key, references)
+    const saved = await this.deps.fixedAssetRunRepository.save(run, props.key, entry)
 
     return saved instanceof ApplicationError ? saved : summaryOf(run.toSnapshot(), saved.revision)
   }

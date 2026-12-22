@@ -1,5 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { SessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
+import type { CreateSystemBrowserLoginCodeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-browser-login-code.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   type SystemReadAuthentication,
@@ -7,28 +6,7 @@ import {
 } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
 
-type Origin = Readonly<{
-  accountId: AccountId
-  tokenVersion: number
-  sessionFamilyId: SessionFamilyId | null
-  machineCredentialId: string | null
-  identityBindingId: string | null
-}>
-
-type SystemBrowserLoginCodeCreation = "created" | "rejected"
-
-type Deps = Readonly<{
-  loginCodes: Readonly<{
-    createSystemBrowserLoginCode: (
-      input: Readonly<{
-        codeHash: string
-        origin: Origin
-        createdAt: Date
-        expiresAt: Date
-      }>,
-    ) => Promise<SystemBrowserLoginCodeCreation | Error>
-  }>
-}>
+type Deps = Readonly<{ loginCodes: CreateSystemBrowserLoginCodeAdapter }>
 
 type Props = Readonly<{
   /** 発行を求めた認証。codeはこの認証のtoken versionへ束縛し、交換時に現在値と一致しなければ拒否する。 */

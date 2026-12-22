@@ -6,10 +6,7 @@ import type { IncidentChange } from "@open-base/core/compliance/incident/domain/
 import type { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
 import { expect, test } from "vitest"
 import { RecordIncidentJudgment } from "@open-base/core/compliance/incident/application/record-incident-judgment"
-import {
-  guardOf,
-  incidentsOf,
-} from "@open-base/core/compliance/incident/test/application.test-support"
+import { incidentsOf } from "@open-base/core/compliance/incident/test/application.test-support"
 import type { IncidentJudgmentEntity } from "@open-base/core/compliance/incident/domain/entities/incident-judgment.entity"
 import {
   incidentOf,
@@ -27,10 +24,7 @@ function fake(
     replay?: { snapshot: IncidentJudgmentChange; revision: number }
   } = {},
 ) {
-  const saved: Array<{
-    judgment: IncidentJudgmentEntity
-    references: readonly object[]
-  }> = []
+  const saved: IncidentJudgmentEntity[] = []
   const context = {
     incidentsRepository: repositoryFake(
       IncidentRepository,
@@ -38,12 +32,8 @@ function fake(
     ),
     judgmentsRepository: repositoryFake(IncidentJudgmentRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
-      save: async (
-        judgment: IncidentJudgmentEntity,
-        _key: string,
-        references: readonly object[],
-      ) => {
-        saved.push({ judgment, references })
+      save: async (judgment: IncidentJudgmentEntity) => {
+        saved.push(judgment)
         return {
           id: judgment.incidentId,
           revision: judgment.baseRevision + 1,
@@ -56,7 +46,7 @@ function fake(
 
 const human = { now, decidedByHuman: true }
 
-test("判定は使った事故の版が保存の時にも最新であることを同じバッチで確かめる", async () => {
+test("判定は使った事故の版を付けて足す", async () => {
   const { context, saved } = fake()
   expect(
     await new RecordIncidentJudgment(unitContext, context).execute({
@@ -68,7 +58,7 @@ test("判定は使った事故の版が保存の時にも最新であること�
     id: incident.id,
     revision: 1,
   })
-  expect(saved[0]?.references).toEqual([guardOf(`${incident.id}:1`)])
+  expect(saved[0]).toMatchObject({ incidentId: incident.id, incidentRevision: 1 })
 })
 
 test("人の本人でなければ、事故が無ければ、理由の無い変更なら記録しない", async () => {

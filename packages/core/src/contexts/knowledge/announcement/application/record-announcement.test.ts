@@ -1,12 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
-import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import type { AnnouncementAudience } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import { expect, test } from "vitest"
@@ -36,51 +30,44 @@ const draft = {
   content_revision: null,
   recipients: null,
 } satisfies AnnouncementSnapshot
-const notification = fakeWriteEffect({ name: "notification" })
 
 function fake(state: {
   replay?: { snapshot: AnnouncementSnapshot; revision: number }
   latest?: AnnouncementSnapshot
 }) {
-  const saved: Array<{ announcement: AnnouncementEntity; references: readonly unknown[] }> = []
+  const saved: AnnouncementEntity[] = []
   const resolved: unknown[] = []
   const store = {
     load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
-    save: async (announcement: AnnouncementEntity, _key: string, references: readonly object[]) => {
-      saved.push({ announcement, references })
+    save: async (announcement: AnnouncementEntity) => {
+      saved.push(announcement)
       return { id: announcement.id, revision: announcement.baseRevision + 1 }
     },
   }
   const deps = {
-    acknowledgmentsRepository: repositoryFake(AnnouncementAcknowledgmentRepository, {}),
-    today: "2027-04-01",
     audienceAdapter: repositoryFake(AnnouncementAudienceAdapter, {
       resolve: async (audience: AnnouncementAudience) => {
         resolved.push(audience)
         return recipients
       },
     }),
-    at: new Date("2027-04-01"),
-    notificationAdapter: repositoryFake(AnnouncementNotificationAdapter, {
-      notify: () => [notification],
-    }),
   }
   return { store, deps, saved, resolved }
 }
 
-test("掲載するときだけ対象者を解決し、通知を版の追記と同じバッチに渡す", async () => {
+test("掲載するときだけ対象者を解決し、知らせる版として保存する", async () => {
   const drafting = fake({})
   expect(
     await new RecordAnnouncement(unitContext, {
       announcementRepository: repositoryFake(AnnouncementRepository, drafting.store),
       ...drafting.deps,
-    }).execute({ ...command, key: "key" }),
+    }).execute({ ...command, key: "key", today: "2027-04-01" }),
   ).toEqual({
     id: command.id,
     revision: 1,
   })
   expect(drafting.resolved).toEqual([])
-  expect(drafting.saved[0]?.references).toEqual([])
+  expect(drafting.saved[0]?.notification).toBeNull()
 
   const publishing = fake({ latest: draft })
   const publish = { ...command, expected_revision: 1, change: { type: "published" } } as const
@@ -88,14 +75,14 @@ test("掲載するときだけ対象者を解決し、通知を版の追記と�
     await new RecordAnnouncement(unitContext, {
       announcementRepository: repositoryFake(AnnouncementRepository, publishing.store),
       ...publishing.deps,
-    }).execute({ ...publish, key: "key" }),
+    }).execute({ ...publish, key: "key", today: "2027-04-01" }),
   ).toEqual({
     id: command.id,
     revision: 2,
   })
   expect(publishing.resolved).toEqual([command.audience])
-  expect(publishing.saved[0]?.announcement.recipients).toEqual(recipients)
-  expect(publishing.saved[0]?.references).toEqual([notification])
+  expect(publishing.saved[0]?.recipients).toEqual(recipients)
+  expect(publishing.saved[0]?.notification).toBe("published")
 })
 
 test("対象者を解決できなければ保存しない", async () => {
@@ -111,6 +98,7 @@ test("対象者を解決できなければ保存しない", async () => {
     expected_revision: 1,
     change: { type: "published" },
     key: "key",
+    today: "2027-04-01",
   })
   expect(result).toBeInstanceOf(ConflictError)
   expect(result).toMatchObject({ code: "announcement_audience_empty" })
@@ -126,6 +114,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
     }).execute({
       ...command,
       key: "key",
+      today: "2027-04-01",
     }),
   ).toEqual({
     id: command.id,
@@ -138,6 +127,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
     ...command,
     body: "Other",
     key: "key",
+    today: "2027-04-01",
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
@@ -155,6 +145,7 @@ test("古い版を前提にした変更は対象者を解決する前に競合�
     expected_revision: 1,
     change: { type: "published" },
     key: "key",
+    today: "2027-04-01",
   })
   expect(result).toBeInstanceOf(ConflictError)
   expect(result).toMatchObject({ code: "announcement_revision_conflict" })

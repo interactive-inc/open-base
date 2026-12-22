@@ -1,9 +1,10 @@
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
-import type { ReviewContext } from "@open-base/core/talent/review/interface/ports/review-context"
+import type { Context as CoreContext } from "@open-base/core/lib/database/execution-context"
+import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 
-export function reviewContext(c: Context<HonoEnv>): ReviewContext {
+export function reviewContext(c: Context<HonoEnv>): CoreContext & ReviewSession {
   c.header("Cache-Control", "no-store")
   const session = c.var.session,
     authentication = c.var.bearerReadAuthentication

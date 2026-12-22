@@ -50,15 +50,14 @@ export const POST = systemFactory.createHandlers(
     }
 
     const createPasswordResetChallenge = new CreatePasswordResetChallenge(c, {
+      challenges: new CreateSystemPasswordResetChallengeAdapter(c),
+      emails: new PasswordResetEmailAdapter(c),
+    })
+    const requestOutcome = await createPasswordResetChallenge.execute({
+      origin: new URL(c.req.url).origin,
+      recipient,
       auditContext: c.var.auditContext,
-      createChallenge: (props) => {
-        const challengeAdapter = new CreateSystemPasswordResetChallengeAdapter(c)
-        return challengeAdapter.createSystemPasswordResetChallenge(props)
-      },
-      sendEmail: (props) => {
-        const emailAdapter = new PasswordResetEmailAdapter(c)
-        return emailAdapter.send(c, props)
-      },
+      mail: c,
       runAfterResponse: (task) => {
         try {
           c.executionCtx.waitUntil(task)
@@ -67,10 +66,6 @@ export const POST = systemFactory.createHandlers(
           return
         }
       },
-    })
-    const requestOutcome = await createPasswordResetChallenge.execute({
-      origin: new URL(c.req.url).origin,
-      recipient,
     })
 
     return c.json(zAppAuthAcknowledgement.parse({ item: requestOutcome }))
@@ -92,12 +87,12 @@ export const PATCH = systemFactory.createHandlers(
     const challengeReader = new FindSystemPasswordResetChallengeAdapter(c)
     const challengeWriter = new CompleteSystemPasswordResetChallengeAdapter(c)
     const resetPassword = new ResetPassword(c, {
-      pepperSecret: c.env.PEPPER_SECRET,
-      auditContext: c.var.auditContext,
       challengeReader,
       challengeWriter,
     })
     const completionOutcome = await resetPassword.execute({
+      pepperSecret: c.env.PEPPER_SECRET,
+      auditContext: c.var.auditContext,
       rawToken: body.token,
       newPassword: body.new_password,
     })

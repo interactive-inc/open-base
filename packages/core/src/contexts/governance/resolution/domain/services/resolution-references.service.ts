@@ -27,13 +27,6 @@ type ResolutionReferences = Readonly<{
   shareholders: ReadonlyArray<Readonly<{ attendee_id: string; shareholder_id: string }>>
 }>
 
-export type ShareholderFreeze<Effect> = (
-  references: ResolutionReferences["shareholders"],
-  on: string,
-) => Promise<
-  NotFoundError | Readonly<{ shareholders: FrozenShareholder[]; statements: readonly Effect[] }>
->
-
 type Term = Readonly<{
   officer_id: string
   officer_revision: number
@@ -104,6 +97,26 @@ export class ResolutionReferencesService {
     }
 
     return officers
+  }
+
+  /** 株主ごとに、読んだ記載の版を固定する。記載が無い株主がいれば、誰も固定しない。 */
+  freezeShareholders(
+    references: ResolutionReferences["shareholders"],
+    revisions: ReadonlyMap<string, number>,
+  ) {
+    const shareholders: FrozenShareholder[] = []
+
+    for (const holder of references) {
+      const revision = revisions.get(holder.shareholder_id)
+
+      if (revision === undefined) {
+        return new NotFoundError("shareholder_not_found")
+      }
+
+      shareholders.push({ ...holder, shareholder_revision: revision })
+    }
+
+    return shareholders
   }
 
   /** 会議の出席者から、版を固定する相手を取り出す。 */

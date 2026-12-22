@@ -1,4 +1,3 @@
-import { fakeWriteEffect } from "@open-base/core/lib/database/context.test-support"
 import {
   type StoredInquiry,
   type InquiryChangeValue,
@@ -11,9 +10,6 @@ type InquiryState = Readonly<{
   escalated: boolean
   erased: boolean
 }>
-
-/** 保存と同じバッチに並べる文の代わり。中身は見ない。 */
-export const guardOf = (name: string) => fakeWriteEffect({ name })
 
 /** 問い合わせの最新の状態。 */
 export function stateOf(

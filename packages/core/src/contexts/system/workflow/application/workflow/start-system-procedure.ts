@@ -9,25 +9,15 @@ import {
   InvalidSystemWorkflowError,
 } from "@open-base/core/system/workflow/domain/errors"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
-import {
-  type ProposalId,
-  createProposalId,
-} from "@open-base/core/system/workflow/lib/cases/proposal-id"
+import { createProposalId } from "@open-base/core/system/workflow/lib/cases/proposal-id"
 import type { SystemCaseReference } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
-import {
-  type SystemCaseId,
-  createSystemCaseId,
-} from "@open-base/core/system/workflow/lib/cases/system-case"
+import { createSystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
 
 const decisionTaskService = new DecisionTaskService()
 
-type Deps = Readonly<{
-  writer: SystemWorkflowWriter
-  createProposalId?: () => ProposalId
-  createSystemCaseId?: () => SystemCaseId
-}>
+type Deps = Readonly<{ writer: SystemWorkflowWriter }>
 
 type Props = Readonly<{
   seriesId: string
@@ -64,8 +54,8 @@ export class StartSystemProcedure {
   ): Promise<
     StartedSystemProcedure | InvalidSystemProposalError | InvalidSystemWorkflowError | Error
   > {
-    const proposalId = this.deps.createProposalId?.() ?? createProposalId(this.c.var.uuid())
-    const workflowCaseId = this.deps.createSystemCaseId?.() ?? createSystemCaseId(this.c.var.uuid())
+    const proposalId = createProposalId(this.c.var.uuid())
+    const workflowCaseId = createSystemCaseId(this.c.var.uuid())
 
     const proposal = await ProposalEntity.create({
       id: proposalId,
