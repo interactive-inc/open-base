@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 互換性のない変更。Core の受注は、確定、取消、再送の判定を `OrderEntity` に、承認済みの見積との照合を `ApprovedQuotationValue` に、承認の手続きを `ApprovalProcedureValue` にまとめた。`OrderCommand` と `domain/services/approval.service` をなくした。
 - 互換性のない変更。発令の行、従業員の改訂番号、在籍状態の期間の表の定義を、Core の `database/schema/company/personnel` から `database/schema/company/employment` へ移した。表とデータは変わらず、migration は無い。`PersonnelActionKind` は `company/employment/lib/personnel-action-kind` から読み込む。従業員の投影 `OpenCompanyWorkforceResourceProjection` は Account との対応と表示名を書かなくなった。人か Account との対応を含む変更では `OpenCompanyAccountResourceProjection` の文を後ろに並べる。使われていなかった `InitialEmploymentActionAdapter` をなくした。
 - 互換性のない変更。Core のユースケース、ドメイン、Repository と公開操作は、失敗を文字列ではなく `@open-base/core/lib/errors` の派生で返す。識別子は `code` に入る。回数の上限のための `TooManyRequestsError` を加えた。HTTP の状態番号と `error` の文字列は変えず、応答に `code` を加えた。
 - 互換性のない変更。Core の公開経路を一つのファイルに一つの処理へ分けた。`createContext`、`withRevisionAccess`、`WriteEffect` は `lib/database` の同名のファイル、`omitKeys`、`sameJson`、`parentMapHasCycle`、`calendarDate`、`escapeHtml` は `lib/utils`、`RevisionAccess` は `lib/d1/revision-access`、封筒の記録の操作は `lib/crypto` の `seal-record` と `open-record` に移した。半開区間の関数は `lib/half-open-period` の `HalfOpenPeriod` にまとめた。

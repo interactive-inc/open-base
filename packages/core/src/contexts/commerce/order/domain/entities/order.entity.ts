@@ -1,51 +1,23 @@
-import {
-  type ApprovedQuotation,
-  ApprovalService,
-} from "@open-base/core/commerce/order/domain/services/approval.service"
-import {
-  type OrderCommand,
-  OrderChangeValue,
-} from "@open-base/core/commerce/order/domain/values/order-change.value"
-import { type Agreement, agreementRules } from "@open-base/core/commerce/order/lib/agreement-rules"
-
-export const orderSnapshotSchema = OrderChangeValue.schema.extend({
-  agreement: agreementRules.schema,
-})
-export type OrderSnapshot = OrderCommand & { agreement: Agreement }
+import type { ApprovedQuotationValue } from "@open-base/core/commerce/order/domain/values/approved-quotation.value"
+import type { OrderChangeValue } from "@open-base/core/commerce/order/domain/values/order-change.value"
+import type { Agreement } from "@open-base/core/commerce/order/lib/agreement-rules"
 
 type Props = Readonly<{
   id: string
-  expectedRevision: 0 | 1
+  revision: 1 | 2
   quotationId: string
   quotationRevision: number
   applicationNumber: number
   confirmationReference: string
   status: "confirmed" | "cancelled"
   reason: string
-  agreement: {
-    name: string
-    opportunity_id: string
-    customer_id: string
-    customer_revision: number
-    customer_name: string
-    currency: string
-    valid_through: string
-    lines: {
-      offering_id: string
-      offering_revision: number
-      offering_name: string
-      quantity: number
-      unit_minor: number
-      discount_minor: number
-    }[]
-    total_minor: number
-    terms: string
-  }
+  agreement: Agreement
 }>
 
+/** 受注の一つの版。版1で確定し、取り消すと版2になる。合意した条件は取り消しても変えない。 */
 export class OrderEntity {
   readonly id
-  readonly expectedRevision
+  readonly revision
   readonly quotationId
   readonly quotationRevision
   readonly applicationNumber
@@ -54,9 +26,9 @@ export class OrderEntity {
   readonly reason
   readonly agreement
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.id = props.id
-    this.expectedRevision = props.expectedRevision
+    this.revision = props.revision
     this.quotationId = props.quotationId
     this.quotationRevision = props.quotationRevision
     this.applicationNumber = props.applicationNumber
@@ -66,49 +38,64 @@ export class OrderEntity {
     this.agreement = props.agreement
     Object.freeze(this)
   }
-  static change(
-    previous: OrderSnapshot | null,
-    input: OrderCommand,
-    approved: ApprovedQuotation | null,
-  ) {
-    const next = new OrderChangeValue(input)
-    if (previous === null) {
-      if (next.expected_revision !== 0 || next.status !== "confirmed") return null
-    } else if (
-      next.status !== "cancelled" ||
-      next.expected_revision !== 1 ||
-      previous.id !== next.id ||
-      previous.status !== "confirmed" ||
-      previous.quotation_id !== next.quotation_id ||
-      previous.quotation_revision !== next.quotation_revision ||
-      previous.application_number !== next.application_number ||
-      previous.confirmation_reference !== next.confirmation_reference
-    )
-      return null
-    const agreement =
-      previous?.agreement ?? (approved && new ApprovalService().approvedAgreement(next, approved))
-    if (!agreement || (previous && approved)) return null
-    const fields: Readonly<OrderSnapshot> = orderSnapshotSchema.parse({
-      id: next.id,
-      expected_revision: next.expected_revision,
-      quotation_id: next.quotation_id,
-      quotation_revision: next.quotation_revision,
-      application_number: next.application_number,
-      confirmation_reference: next.confirmation_reference,
-      status: next.status,
-      reason: next.reason,
+
+  /** 承認済みの見積から、新しい受注を確定する。 */
+  static confirm(change: OrderChangeValue, approved: ApprovedQuotationValue): OrderEntity | null {
+    if (change.status !== "confirmed" || change.expectedRevision !== 0) return null
+    const agreement = approved.agreementFor(change)
+    if (!agreement) return null
+    return new OrderEntity({
+      id: change.id,
+      revision: 1,
+      quotationId: change.quotationId,
+      quotationRevision: change.quotationRevision,
+      applicationNumber: change.applicationNumber,
+      confirmationReference: change.confirmationReference,
+      status: "confirmed",
+      reason: change.reason,
       agreement,
     })
+  }
+
+  /** 確定した受注を取り消す。見積と発注の根拠は差し替えられない。 */
+  cancel(change: OrderChangeValue): OrderEntity | null {
+    if (
+      this.status !== "confirmed" ||
+      change.status !== "cancelled" ||
+      change.expectedRevision !== this.revision ||
+      !this.hasSameGrounds(change)
+    )
+      return null
     return new OrderEntity({
-      id: fields.id,
-      expectedRevision: fields.expected_revision,
-      quotationId: fields.quotation_id,
-      quotationRevision: fields.quotation_revision,
-      applicationNumber: fields.application_number,
-      confirmationReference: fields.confirmation_reference,
-      status: fields.status,
-      reason: fields.reason,
-      agreement: fields.agreement,
+      id: this.id,
+      revision: 2,
+      quotationId: this.quotationId,
+      quotationRevision: this.quotationRevision,
+      applicationNumber: this.applicationNumber,
+      confirmationReference: this.confirmationReference,
+      status: "cancelled",
+      reason: change.reason,
+      agreement: this.agreement,
     })
+  }
+
+  /** この版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
+  isResultOf(change: OrderChangeValue): boolean {
+    return (
+      this.revision === change.expectedRevision + 1 &&
+      this.status === change.status &&
+      this.reason === change.reason &&
+      this.hasSameGrounds(change)
+    )
+  }
+
+  private hasSameGrounds(change: OrderChangeValue): boolean {
+    return (
+      this.id === change.id &&
+      this.quotationId === change.quotationId &&
+      this.quotationRevision === change.quotationRevision &&
+      this.applicationNumber === change.applicationNumber &&
+      this.confirmationReference === change.confirmationReference
+    )
   }
 }

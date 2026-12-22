@@ -1,15 +1,12 @@
-import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import { expect, test } from "vitest"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
-import {
-  type ApprovedQuotation,
-  ApprovalService,
-} from "@open-base/core/commerce/order/domain/services/approval.service"
+import { ApprovalProcedureValue } from "@open-base/core/commerce/order/domain/values/approval-procedure.value"
+import { ApprovedQuotationValue } from "@open-base/core/commerce/order/domain/values/approved-quotation.value"
+import { OrderChangeValue } from "@open-base/core/commerce/order/domain/values/order-change.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { submissionEvidence } from "@open-base/core/system/workflow/test/approved-submission.test-support"
-import { type OrderCommand } from "@open-base/core/commerce/order/domain/values/order-change.value"
 
-const command: OrderCommand = {
+const confirmation = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   quotation_id: crypto.randomUUID(),
@@ -18,7 +15,13 @@ const command: OrderCommand = {
   confirmation_reference: "confirmation",
   status: "confirmed",
   reason: "confirmed",
-}
+} as const
+const cancellation = {
+  ...confirmation,
+  expected_revision: 1,
+  status: "cancelled",
+  reason: "cancel",
+} as const
 const agreement = {
   name: "Delivery",
   opportunity_id: crypto.randomUUID(),
@@ -41,54 +44,66 @@ const agreement = {
   total_minor: 190,
 }
 const payload = {
-  quotation_id: command.quotation_id,
+  quotation_id: confirmation.quotation_id,
   quotation_revision: 2,
   currency: "JPY",
   total_minor: 190,
   quotation_terms: JSON.stringify(agreement),
 }
-function approvedWith(number: number, body: unknown): ApprovedQuotation {
+function approvedWith(number: number, body: unknown) {
   const approval = ApprovedSubmission.verify(submissionEvidence({ number, body }))
   if (!approval) throw new Error("approval rejected")
-  return { approval, payload }
+  return new ApprovedQuotationValue({ approval, payload })
 }
-const evidence = approvedWith(7, payload)
-test("受注には見積の版と申請番号と金額が一致する承認が必要", () => {
-  expect(OrderEntity.change(null, command, null)).toBeNull()
-  expect(OrderEntity.change(null, command, approvedWith(8, payload))).toBeNull()
-  expect(
-    OrderEntity.change(null, command, approvedWith(7, { ...payload, total_minor: 191 })),
-  ).toBeNull()
-  expect(OrderEntity.change(null, { ...command, quotation_revision: 3 }, evidence)).toBeNull()
-  expect(
-    OrderEntity.change(null, { ...command, quotation_id: crypto.randomUUID() }, evidence),
-  ).toBeNull()
-})
-test("手続きの設定は見積と同じ通貨のときだけ使う", () => {
-  const service = new ApprovalService()
-  expect(service.procedureFor("review@1:JPY", "JPY")).toBe("review@1")
-  expect(service.procedureFor("review@1:USD", "JPY")).toBeNull()
-  expect(service.procedureFor("review@1", "JPY")).toBeNull()
-})
-test("取消でも合意内容を保持し、同じ受注を再確定できない", () => {
-  const order = OrderEntity.change(null, command, evidence)
-  expect(order?.agreement).toEqual(agreement)
+function confirmedOrder() {
+  const order = OrderEntity.confirm(new OrderChangeValue(confirmation), approvedWith(7, payload))
   if (!order) throw new Error("missing order")
-  const cancel = {
-    ...command,
-    expected_revision: 1,
-    status: "cancelled",
-    reason: "cancel",
-  } as const
+  return order
+}
+
+test("受注には見積の版と申請番号と金額が一致する承認が必要", () => {
+  const change = new OrderChangeValue(confirmation)
+  const approved = approvedWith(7, payload)
+  expect(OrderEntity.confirm(change, approvedWith(8, payload))).toBeNull()
+  expect(OrderEntity.confirm(change, approvedWith(7, { ...payload, total_minor: 191 }))).toBeNull()
   expect(
-    OrderEntity.change(
-      OrderRepository.revisionOf(order),
-      { ...cancel, confirmation_reference: "changed" },
-      null,
+    OrderEntity.confirm(new OrderChangeValue({ ...confirmation, quotation_revision: 3 }), approved),
+  ).toBeNull()
+  expect(
+    OrderEntity.confirm(
+      new OrderChangeValue({ ...confirmation, quotation_id: crypto.randomUUID() }),
+      approved,
     ),
   ).toBeNull()
-  const cancelled = OrderEntity.change(OrderRepository.revisionOf(order), cancel, null)
-  expect(cancelled?.agreement).toEqual(agreement)
-  if (!cancelled) throw new Error("missing cancellation")
-  expect(OrderEntity.change(OrderRepository.revisionOf(cancelled), command, evidence)).toBeNull()
+  expect(OrderEntity.confirm(new OrderChangeValue(cancellation), approved)).toBeNull()
+})
+
+test("手続きの設定は見積と同じ通貨のときだけ使う", () => {
+  const procedure = (configured: string) =>
+    new ApprovalProcedureValue({ configured }).forCurrency("JPY")
+  expect(procedure("review@1:JPY")).toBe("review@1")
+  expect(procedure("review@1:USD")).toBeNull()
+  expect(procedure("review@1")).toBeNull()
+})
+
+test("取消でも合意内容を保持し、発注の根拠の差し替えと二度目の取消を拒否する", () => {
+  const order = confirmedOrder()
+  expect(order).toMatchObject({ revision: 1, status: "confirmed", agreement })
+  expect(
+    order.cancel(new OrderChangeValue({ ...cancellation, confirmation_reference: "changed" })),
+  ).toBeNull()
+  expect(order.cancel(new OrderChangeValue(confirmation))).toBeNull()
+  const cancelled = order.cancel(new OrderChangeValue(cancellation))
+  expect(cancelled).toMatchObject({ revision: 2, status: "cancelled", agreement })
+  expect(cancelled?.cancel(new OrderChangeValue(cancellation))).toBeNull()
+})
+
+test("同じ依頼の再送だけを、記録した版の結果とみなす", () => {
+  const order = confirmedOrder()
+  expect(order.isResultOf(new OrderChangeValue(confirmation))).toBe(true)
+  expect(order.isResultOf(new OrderChangeValue({ ...confirmation, reason: "other" }))).toBe(false)
+  expect(order.isResultOf(new OrderChangeValue({ ...confirmation, id: crypto.randomUUID() }))).toBe(
+    false,
+  )
+  expect(order.isResultOf(new OrderChangeValue(cancellation))).toBe(false)
 })

@@ -45,6 +45,7 @@
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置く。閲覧の監査だけを記録する処理も照会として扱う。
 - Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` を別名の変数に代入しない。
 - `packages/core/src/contexts` 配下の本番コードは全層で分割代入を使わない。
+- 他のクラスの引数の型（`Props`）を別名で公開しない。domainの外でEntityや値オブジェクトの `schema` を使わない。保存の形や入力の形は、使う側が自分で定義する。形が同じでも意味が違えば共有しない。未対応のファイルは `scripts/web/borrowed-shapes.ts` にあり、増やさない。
 - 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。`errors.ts` と `utils.ts` は例外。計算や変換が対象のクラスに属するなら、そのクラスのメソッドにする。
 - `packages/core/src/lib` の直下に置けるフォルダとファイルは `scripts/web/check-context-boundaries.ts` に登録したものに限る。どの業務にも属さない小さな関数は `lib/utils.ts` に足し、関数一つのためにフォルダを作らない。利用箇所が一つなら利用元に置く。
 - ユースケースの失敗は文字列で返さず、`@open-base/core/lib/errors` の派生（`new ConflictError("invalid_order_transition")`）か所有者の `errors.ts` のErrorで返す。ドメイン、Repository、公開操作の失敗も同じ型にし、文字列からの対応表を作らない。原因は `cause` に残す。HTTPでは `if (result instanceof ApplicationError) throw toHttpException(result)` に揃える。

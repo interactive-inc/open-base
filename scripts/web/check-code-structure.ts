@@ -3,6 +3,7 @@ import { basename, relative, resolve } from "node:path"
 import process from "node:process"
 import ts from "typescript"
 import { contextsRoot, coreRoot, webRoot } from "./ownership"
+import { borrowedShapes } from "./borrowed-shapes"
 
 const packageRoot = resolve(coreRoot, "..")
 const repositoryRoot = resolve(packageRoot, "../..")
@@ -12,6 +13,7 @@ const repositoryRoot = resolve(packageRoot, "../..")
  *
  * - 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。
  * - ユースケースは失敗を `lib/errors` の `ApplicationError` か所有者の Error で返し、文字列では返さない。
+ * - クラスの引数の型と `schema` をほかのファイルから借りない。入力、引数、クラスの項目は、それぞれが自分で書く。
  */
 export type StructureViolation = Readonly<{ file: string; reason: string }>
 
@@ -74,6 +76,72 @@ export function inspectUseCaseFailures(program: ts.Program, file: string): Struc
   return violations
 }
 
+/**
+ * クラスの引数の型の公開（`export type X = Props`）と、domainの外からのクラスの `schema` の利用を探す。
+ * 形が同じというだけで借りると、一方の都合の変更が意味の違う場所まで伝わる。
+ */
+export function inspectBorrowedShapes(file: string, text: string): StructureViolation[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const violations: StructureViolation[] = []
+  const domainNames = new Set<string>()
+  for (const statement of source.statements) {
+    if (
+      ts.isTypeAliasDeclaration(statement) &&
+      statement.modifiers?.some((it) => it.kind === ts.SyntaxKind.ExportKeyword) &&
+      /^(?:Readonly<)?Props>?$/.test(statement.type.getText(source))
+    )
+      violations.push({
+        file,
+        reason: `引数の型 Props を ${statement.name.text} として公開しています。使う側は必要な項目を自分で書いてください`,
+      })
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      !statement.moduleSpecifier.text.includes("/domain/")
+    )
+      continue
+    const bindings = statement.importClause?.namedBindings
+    if (bindings && ts.isNamedImports(bindings))
+      for (const element of bindings.elements) domainNames.add(element.name.text)
+  }
+  if (/\/domain\//.test(file)) return violations
+  const borrowed = new Set<string>()
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === "schema" &&
+      ts.isIdentifier(node.expression) &&
+      domainNames.has(node.expression.text)
+    )
+      borrowed.add(node.expression.text)
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  for (const name of borrowed)
+    violations.push({
+      file,
+      reason: `${name}.schema をdomainの外で使っています。入力や保存の形は使う側の所有者が自分で書いてください`,
+    })
+  return violations
+}
+
+/** 未対応の一覧に無い違反と、直したのに一覧に残っているファイルを返す。一覧は減る方向にだけ動く。 */
+export function compareWithPending(
+  violations: readonly StructureViolation[],
+  pending: ReadonlySet<string>,
+): StructureViolation[] {
+  const found = new Set(violations.map((violation) => violation.file))
+  return [
+    ...violations.filter((violation) => !pending.has(violation.file)),
+    ...[...pending]
+      .filter((file) => !found.has(file))
+      .map((file) => ({
+        file,
+        reason: "型の借用は解消済みです。borrowed-shapes.ts から消してください",
+      })),
+  ]
+}
+
 /** api/http 直下に置ける、どの業務にも属さない部品。業務の合成は分類のディレクトリに置く。 */
 const HTTP_ROOT_FILES = new Set([
   "catalog-heads-migration.d1.test.ts",
@@ -126,7 +194,12 @@ function main(): void {
   const options = ts.parseJsonConfigFileContent(config.config, ts.sys, packageRoot).options
   const program = ts.createProgram(useCases, { ...options, noEmit: true })
   const httpRoot = resolve(webRoot, "api/http")
+  const shapes = [...files, ...productionFiles("routes/**/*.ts", webRoot).filter(selected)]
   const violations = [
+    ...compareWithPending(
+      shapes.flatMap((file) => inspectBorrowedShapes(file, readFileSync(file, "utf8"))),
+      new Set([...borrowedShapes].map((file) => resolve(repositoryRoot, file)).filter(selected)),
+    ),
     ...inspectHttpRoot(globSync("*.ts", { cwd: httpRoot }).map((file) => resolve(httpRoot, file))),
     ...files.flatMap((file) => inspectSingleRole(file, readFileSync(file, "utf8"))),
     ...useCases.flatMap((file) => inspectUseCaseFailures(program, file)),

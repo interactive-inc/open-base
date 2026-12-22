@@ -1,5 +1,10 @@
 import { expect, test } from "vitest"
-import { inspectHttpRoot, inspectSingleRole } from "./check-code-structure"
+import {
+  inspectHttpRoot,
+  inspectSingleRole,
+  compareWithPending,
+  inspectBorrowedShapes,
+} from "./check-code-structure"
 
 test("処理を二つ公開するファイルを断り、添えた型、定数、スキーマと多重定義は許す", () => {
   const mixed = "export function a() {}\nexport class B {}"
@@ -20,4 +25,27 @@ function hidden() {}`
 test("HTTPの合成の直下には、登録した共通の部品だけを置く", () => {
   expect(inspectHttpRoot(["api/http/factory.ts"])).toEqual([])
   expect(inspectHttpRoot(["api/http/example-references.ts"])).toHaveLength(1)
+})
+
+test("引数の型の公開と、domainの外でのクラスのschemaの利用を拒否する", () => {
+  const value = "/contexts/a/b/domain/values/order.value.ts"
+  const route = "/routes/orders.ts"
+  const imported = 'import { OrderValue } from "@open-base/core/a/b/domain/values/order.value"\n'
+  expect(inspectBorrowedShapes(value, "type Props = {}\nexport type Command = Props")).toHaveLength(
+    1,
+  )
+  expect(
+    inspectBorrowedShapes(value, "type Props = {}\nexport type Command = Readonly<Props>"),
+  ).toHaveLength(1)
+  expect(inspectBorrowedShapes(value, "type Props = {}")).toEqual([])
+  expect(inspectBorrowedShapes(route, `${imported}use(OrderValue.schema)`)).toHaveLength(1)
+  expect(inspectBorrowedShapes(route, `${imported}new OrderValue({})`)).toEqual([])
+})
+
+test("未対応の一覧は減る方向にだけ動く", () => {
+  const known = { file: "known.ts", reason: "" }
+  const added = { file: "added.ts", reason: "" }
+  expect(compareWithPending([known], new Set(["known.ts"]))).toEqual([])
+  expect(compareWithPending([known, added], new Set(["known.ts"]))).toEqual([added])
+  expect(compareWithPending([], new Set(["known.ts"]))).toMatchObject([{ file: "known.ts" }])
 })

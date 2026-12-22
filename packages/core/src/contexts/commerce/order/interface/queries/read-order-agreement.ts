@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { orderCatalogRevisions as orders } from "@open-base/core/database/schema/commerce/order/orders"
-import { orderSnapshotSchema } from "@open-base/core/commerce/order/domain/entities/order.entity"
+import { orderRecordSchema } from "@open-base/core/commerce/order/lib/order-record"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -35,7 +35,7 @@ export class ReadOrderAgreement {
     const latest = batch2[1]
     const row = first?.results[0]?.snapshot_json
     if (!row || latest?.results[0]?.revision !== 1) return null
-    const order = orderSnapshotSchema.parse(JSON.parse(row))
+    const order = orderRecordSchema.parse(JSON.parse(row))
     if (order.status !== "confirmed") return null
     const agreement = order.agreement
     return {

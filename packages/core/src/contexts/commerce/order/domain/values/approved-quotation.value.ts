@@ -1,0 +1,41 @@
+import { type Agreement, agreementRules } from "@open-base/core/commerce/order/lib/agreement-rules"
+import type { OrderChangeValue } from "@open-base/core/commerce/order/domain/values/order-change.value"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+
+type Props = Readonly<{
+  approval: ApprovedSubmission
+  payload: Readonly<{
+    quotation_id: string
+    quotation_revision: number
+    currency: string
+    total_minor: number
+    quotation_terms: string
+  }>
+}>
+
+/** 提出した見積の本文と、Systemが確かめた承認。 */
+export class ApprovedQuotationValue {
+  private readonly approval
+  private readonly payload
+
+  constructor(props: Props) {
+    this.approval = props.approval
+    this.payload = props.payload
+    Object.freeze(this)
+  }
+
+  /** 依頼が指す見積の版と申請番号が承認と一致するときだけ、合意した条件を返す。 */
+  agreementFor(change: OrderChangeValue): Agreement | null {
+    const payload = this.payload
+    if (
+      payload.quotation_id !== change.quotationId ||
+      payload.quotation_revision !== change.quotationRevision ||
+      !this.approval.matches(change.applicationNumber, payload)
+    )
+      return null
+    const agreement = agreementRules.schema.parse(JSON.parse(payload.quotation_terms))
+    return agreement.currency === payload.currency && agreement.total_minor === payload.total_minor
+      ? agreement
+      : null
+  }
+}
