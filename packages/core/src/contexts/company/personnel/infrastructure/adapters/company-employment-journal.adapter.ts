@@ -29,16 +29,14 @@ type PreparedCompanyEmploymentJournal = Readonly<{
   statements: ReadonlyArray<D1PreparedStatement>
   bindings: ReadonlyArray<D1PreparedStatement>
   resources: ReadonlyArray<ResourceRevisionValue>
-  organizationRevision: number | null
+  organizationRevision: number
   /**
    * 新しい従業員の公開 resource と、人と従業員の投影。発令の行は従業員を参照するので、
    * 発令の行より前に置く。
    */
-  identityStatements?: ReadonlyArray<D1PreparedStatement>
+  identityStatements: ReadonlyArray<D1PreparedStatement>
   /** 新しい従業員の雇用の投影。発令の行の後、子の期間の書込みより前に置く。 */
-  openingEmploymentStatements?: ReadonlyArray<D1PreparedStatement>
-  /** 公開履歴からの投影が期間と雇用の表を書く雇用。 */
-  projectedEmploymentIds?: ReadonlyArray<string>
+  openingEmploymentStatements: ReadonlyArray<D1PreparedStatement>
 }>
 
 /** 人事発令で更新する期間を公開履歴へ反映し、同じEmployeeの版を一緒に進める。 */
@@ -156,7 +154,6 @@ export class CompanyEmploymentJournalAdapter {
           return {
             identityStatements: [...published.identityStatements, ...accounts],
             openingEmploymentStatements: published.employmentStatements,
-            projectedEmploymentIds: [period.employmentId],
             statements: published.commitStatements,
             bindings: [],
             resources: [],
@@ -164,34 +161,10 @@ export class CompanyEmploymentJournalAdapter {
           }
         }
 
-        // 接続の完了を記録した会社では、未接続の従業員への発令は旧台帳だけを変える経路になる。
-        // 公開履歴と食い違う記録を作らないよう拒否し、記録の前なら保存時にも同じ条件を再検査する。
-        const completed = await toD1Statement(
-          this.c.env.DB,
-          sql`SELECT 1 FROM company_workforce_connection_completions WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT}`,
-        ).first()
-
-        if (completed !== null) {
-          return new CompanyValidationError(
-            "公開履歴へ接続していない従業員には発令できません",
-            "unconnected_employee",
-          )
-        }
-
-        return {
-          statements: [
-            toD1Statement(
-              this.c.env.DB,
-              sql`SELECT CASE WHEN EXISTS (
-              SELECT 1 FROM company_workforce_connection_completions
-              WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT}
-            ) THEN json_extract('', '$') ELSE 1 END`,
-            ),
-          ],
-          bindings: [],
-          resources: [],
-          organizationRevision: null,
-        }
+        return new CompanyValidationError(
+          "公開履歴へ接続していない従業員には発令できません",
+          "unconnected_employee",
+        )
       }
 
       if (
@@ -342,7 +315,14 @@ export class CompanyEmploymentJournalAdapter {
         ),
       )
 
-      return { statements, bindings, resources, organizationRevision: revision.data.revision }
+      return {
+        identityStatements: [],
+        openingEmploymentStatements: [],
+        statements,
+        bindings,
+        resources,
+        organizationRevision: revision.data.revision,
+      }
     } catch (cause) {
       return new CompanyUnexpectedError("公開雇用の履歴を準備できません", { cause })
     }

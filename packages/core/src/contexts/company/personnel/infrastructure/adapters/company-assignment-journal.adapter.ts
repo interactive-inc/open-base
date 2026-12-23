@@ -10,6 +10,7 @@ import {
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyUnavailableError,
+  CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -55,9 +56,9 @@ export class CompanyAssignmentJournalAdapter {
     props: ConfirmedPersonnelAction,
   ): Promise<PreparedAssignments | CompanyOperationError> {
     try {
-      const mutations = props.projection.mutations
-        .filter((mutation) => mutation.periodType === "assignment")
-        .filter((mutation) => mutation.after.employeeId === props.action.employeeId)
+      const mutations = props.projection.mutations.filter(
+        (mutation) => mutation.periodType === "assignment",
+      )
 
       if (mutations.length === 0) {
         return { resources: [], bindings: [], periodIds: new Set() }
@@ -107,25 +108,6 @@ export class CompanyAssignmentJournalAdapter {
         }),
       )
 
-      if (affected.size === 0 && props.prospectiveEmployee === undefined) {
-        const employee = await toD1Statement(
-          this.c.env.DB,
-          sql`SELECT organization_id FROM company_workforce_resource_bindings
-          WHERE resource_type = 'employee' AND resource_id = ${props.action.employeeId}`,
-        ).first<{ organization_id: string }>()
-
-        if (employee === null) {
-          return { resources: [], bindings: [], periodIds: new Set() }
-        }
-
-        if (employee.organization_id !== CompanyOrganizationIdValue.DEFAULT) {
-          return new CompanyUnavailableError(
-            "従業員の会社が所属台帳と一致しません",
-            "lifecycle_projection_mismatch",
-          )
-        }
-      }
-
       const periodsByResource = new Map<string, Map<string, OrgAssignmentPeriod>>()
       const periodIds = new Set(rows.data.map((row) => row.period_id))
 
@@ -143,11 +125,14 @@ export class CompanyAssignmentJournalAdapter {
       for (const mutation of mutations) {
         const binding = byPeriod.get(mutation.after.periodId)
 
-        if (binding === undefined && mutation.before !== null) {
-          continue
-        }
-
         const period = mutation.after
+
+        if (binding === undefined && mutation.before !== null && !periodIds.has(period.periodId)) {
+          return new CompanyValidationError(
+            "公開履歴へ接続していない所属には発令できません",
+            "unconnected_employee",
+          )
+        }
 
         periodIds.add(period.periodId)
 

@@ -23,7 +23,7 @@ const ALLOWED_WRITERS = [
   "packages/core/src/contexts/company/employment/interface/operations/company-employment-resource-projection.ts",
   // 公開した人、従業員、Account との対応を表へ投影する。
   "packages/core/src/contexts/company/workforce/interface/operations/company-workforce-resource-projection.ts",
-  // 公開履歴へ未接続の雇用への人事発令と、訂正で元の発令を戻す段階の一時的な開き直し。
+  // 訂正で元の発令を戻す段階に、子の期間を開き直せるよう雇用の終わりだけを動かす。
   "packages/core/src/database/statements/company/employment/employment-changes.ts",
   // 会社の初期構築の、Account と従業員の対応の挿入。
   "packages/core/src/database/statements/company/profile.ts",

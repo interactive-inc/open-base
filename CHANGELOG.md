@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 互換性のない変更。公開履歴へ接続していない従業員、所属、責務への人事発令を、422の `unconnected_employee` で断る（`.docs/decisions/021-personnel-actions-require-connected-records.md`）。移行を終えていない導入先は、更新の前に前の版で接続を済ませる。未接続の従業員は `company_employees` のうち `company_workforce_resource_bindings` に `resource_type = 'employee'` の行が無いもので、所属と責務は `company_assignment_period_bindings` と `company_responsibility_period_bindings` で確かめる。人事発令の監査の記録は `managerEmployeeCode` を持たない。
 - 互換性のない変更。ファイルは目的の一つだけを公開する（`.docs/decisions/020-export-only-the-purpose.md`）。APIとMCPの入力、応答、エラーの符号、保存する記録の形は変わらない。
   - 業務の `lib` と `infrastructure/lib` をなくした。`@open-base/core/<分類>/<所有者>/lib/*` をimportしている箇所は、同じ所有者の `domain/values` のクラスのメソッドに替える。例えば `budgetMonthRules.list(year)` は `new BudgetFiscalYearValue(year).months` になる。
   - `*SnapshotSchema`、`*Snapshot`、値オブジェクトの公開の `schema` をなくした。RepositoryはEntityを返し、利用者が送った版は `entity.version`、承認に回す本文は `entity.approvalPayload` で得る。`BudgetEntity.commandOf(snapshot)` のような、保存した形を受け取る静的なメソッドは無い。

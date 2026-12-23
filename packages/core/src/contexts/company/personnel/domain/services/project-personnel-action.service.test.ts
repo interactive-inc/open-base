@@ -1,6 +1,7 @@
 import {
   CompanyConflictError,
   CompanyUnavailableError,
+  CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
@@ -166,104 +167,15 @@ function fixture() {
 }
 
 describe("未接続の所属に記録した上長の退職", () => {
-  test("部下の所属を保ち、退職翌日から上長だけを外す", () => {
+  test("退職後も上長の指定が残る所属があれば断る", () => {
     const context = fixture()
-    expect(
-      new OrganizationLifecycleValue({
-        schedules: context.props.organizationSchedules,
-        departments: context.props.departments,
-      }).error,
-    ).toBeNull()
-    const projected = new ProjectPersonnelActionService().project(context.props)
-    expect(projected).not.toBeInstanceOf(Error)
-    if (projected instanceof Error) {
-      throw projected
-    }
-    const mutations = projected.mutations.filter((mutation) => mutation.periodType === "assignment")
-    expect(mutations.map((mutation) => mutation.after)).toMatchObject([
-      {
-        periodId: "assignment:worker",
-        employeeId: context.workerId,
-        startsOn: "2030-01-01",
-        endsOn: "2030-07-01",
-        managerEmployeeId: context.managerId,
-        positionTitle: "Member",
-      },
-      {
-        employeeId: context.workerId,
-        startsOn: "2030-07-01",
-        endsOn: null,
-        managerEmployeeId: null,
-        positionTitle: "Member",
-      },
-    ])
-    expect(projected.schedule.assignments).toHaveLength(0)
-    expect(projected.affectsOrganization).toBe(true)
-    expect(context.worker.assignments[0]?.endsOn).toBeNull()
-    expect(context.manager.employments[0]?.endsOn).toBeNull()
-  })
-
-  test("元の雇用終端以後に確認済みの再雇用と上長指定を保ち、短縮した空白だけを外す", () => {
-    const context = fixture()
-    const originalEmployment = context.manager.employments[0]!
-    const originalStatus = context.manager.statuses[0]!
-    const futureEmploymentId = WorkforceIdValue.restoreOpaque(
-      "employment",
-      "employment:confirmed-rehire",
-    )
-    const manager: LifecycleSchedule = {
-      ...context.manager,
-      employments: [
-        { ...originalEmployment, endsOn: "2031-01-01" },
-        {
-          ...originalEmployment,
-          periodId: futureEmploymentId,
-          employmentId: futureEmploymentId,
-          startsOn: "2031-01-01",
-        },
-      ],
-      statuses: [
-        { ...originalStatus, endsOn: "2031-01-01" },
-        {
-          ...originalStatus,
-          periodId: "status:confirmed-rehire",
-          employmentPeriodId: futureEmploymentId,
-          startsOn: "2031-01-01",
-        },
-      ],
-    }
-    const schedules = [manager, context.worker]
-    expect(
-      new OrganizationLifecycleValue({
-        schedules,
-        departments: context.props.departments,
-      }).error,
-    ).toBeNull()
-    const projected = new ProjectPersonnelActionService().project({
-      ...context.props,
-      schedule: manager,
-      organizationSchedules: schedules,
+    expect(new ProjectPersonnelActionService().project(context.props)).toMatchObject({
+      constructor: CompanyValidationError,
+      code: "unconnected_employee",
     })
-    if (projected instanceof Error) {
-      throw projected
-    }
-    expect(
-      projected.mutations
-        .filter((mutation) => mutation.periodType === "assignment")
-        .map((mutation) => [
-          mutation.after.startsOn,
-          mutation.after.endsOn,
-          mutation.after.managerEmployeeId,
-        ]),
-    ).toEqual([
-      ["2030-01-01", "2030-07-01", context.managerId],
-      ["2030-07-01", "2031-01-01", null],
-      ["2031-01-01", null, context.managerId],
-    ])
-    expect(projected.schedule.employments[1]).toEqual(manager.employments[1])
   })
 
-  test("退職日までに終了する所属には新しい版を作らない", () => {
+  test("退職日までに終わる所属は妨げず、部下の所属を変えない", () => {
     const context = fixture()
     const worker: LifecycleSchedule = {
       ...context.worker,
@@ -283,97 +195,6 @@ describe("未接続の所属に記録した上長の退職", () => {
       [],
     )
     expect(projected.affectsOrganization).toBe(false)
-  })
-
-  test("退職後に開始する兼務の開始・終了・役職を維持し、上長だけを外す", () => {
-    const context = fixture()
-    const worker: LifecycleSchedule = {
-      ...context.worker,
-      assignments: context.worker.assignments.map((period) => ({
-        ...period,
-        assignmentType: "concurrent",
-        startsOn: "2030-09-01",
-        endsOn: "2031-01-01",
-      })),
-    }
-    const projected = new ProjectPersonnelActionService().project({
-      ...context.props,
-      organizationSchedules: [context.manager, worker],
-    })
-    if (projected instanceof Error) {
-      throw projected
-    }
-    expect(
-      projected.mutations
-        .filter((mutation) => mutation.periodType === "assignment")
-        .map((mutation) => mutation.after),
-    ).toEqual([
-      {
-        ...worker.assignments[0],
-        revision: 2,
-        managerEmployeeId: null,
-        recordedByActionId: context.props.command.actionId,
-        recordedAt: context.props.command.recordedAt,
-      },
-    ])
-  })
-
-  test("別上長への将来の交代を保全する", () => {
-    const context = fixture()
-    const managerId = WorkforceIdValue.restoreOpaque("employee", "employee:future-manager")
-    const employmentId = WorkforceIdValue.restoreOpaque("employment", "employment:future-manager")
-    const manager: LifecycleSchedule = {
-      ...context.manager,
-      employments: context.manager.employments.map((period) => ({
-        ...period,
-        periodId: employmentId,
-        employmentId,
-        employeeId: managerId,
-      })),
-      statuses: context.manager.statuses.map((period) => ({
-        ...period,
-        periodId: "status:future-manager",
-        employmentPeriodId: employmentId,
-        employeeId: managerId,
-      })),
-    }
-    const assignment = context.worker.assignments[0]!
-    const worker: LifecycleSchedule = {
-      ...context.worker,
-      assignments: [
-        { ...assignment, endsOn: "2030-10-01" },
-        {
-          ...assignment,
-          periodId: "assignment:future-manager",
-          startsOn: "2030-10-01",
-          managerEmployeeId: managerId,
-        },
-      ],
-    }
-    const projected = new ProjectPersonnelActionService().project({
-      ...context.props,
-      organizationSchedules: [context.manager, worker, manager],
-      employees: [...context.props.employees, { id: managerId, code: "FUTURE" }],
-    })
-    if (projected instanceof Error) {
-      throw projected
-    }
-    const assignments = projected.mutations.filter(
-      (mutation) => mutation.periodType === "assignment",
-    )
-    expect(
-      assignments.map((mutation) => [
-        mutation.after.startsOn,
-        mutation.after.endsOn,
-        mutation.after.managerEmployeeId,
-      ]),
-    ).toEqual([
-      ["2030-01-01", "2030-07-01", context.managerId],
-      ["2030-07-01", "2030-10-01", null],
-    ])
-    expect(
-      assignments.some((mutation) => mutation.after.periodId === "assignment:future-manager"),
-    ).toBe(false)
   })
 })
 

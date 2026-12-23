@@ -1,4 +1,3 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { type LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import {
@@ -25,8 +24,6 @@ type CurrentLifecycleProjection = {
   departmentCode: string | null
   assignmentType: "primary" | null
   positionTitle: string | null
-  managerEmployeeId: EmployeeId | null
-  managerEmployeeCode: string | null
 }
 
 type Props = ConfirmedPersonnelAction &
@@ -36,8 +33,6 @@ type Props = ConfirmedPersonnelAction &
       statements: ReadonlyArray<D1PreparedStatement>
       identityStatements: ReadonlyArray<D1PreparedStatement>
       openingEmploymentStatements: ReadonlyArray<D1PreparedStatement>
-      assignmentPeriodIds: ReadonlySet<string>
-      projectedEmploymentIds: ReadonlySet<string>
     }>
   }>
 
@@ -68,17 +63,9 @@ export class PersonnelActionStatementsAdapter {
     const nextOrganizationRevision =
       props.revisions.organizationRevision + canonicalMutations.length
 
-    const before = this.currentProjection(
-      props.scheduleBefore,
-      props.businessDate,
-      props.employeeCodes,
-    )
+    const before = this.currentProjection(props.scheduleBefore, props.businessDate)
 
-    const after = this.currentProjection(
-      props.projection.schedule,
-      props.businessDate,
-      props.employeeCodes,
-    )
+    const after = this.currentProjection(props.projection.schedule, props.businessDate)
 
     const sourceAction = new PersonnelActionInputValue({ action: props.command.input }).effective
 
@@ -108,14 +95,8 @@ export class PersonnelActionStatementsAdapter {
         before,
         props.revisions.employeeRevision,
         props.revisions.organizationRevision,
-        props.journal.assignmentPeriodIds.size === 0,
       ),
-      after: this.toSafeAuditState(
-        after,
-        nextEmployeeRevision,
-        nextOrganizationRevision,
-        props.journal.assignmentPeriodIds.size === 0,
-      ),
+      after: this.toSafeAuditState(after, nextEmployeeRevision, nextOrganizationRevision),
       metadata: {
         ...("positionReference" in sourceAction && sourceAction.positionReference !== undefined
           ? { positionReference: sourceAction.positionReference }
@@ -217,11 +198,6 @@ export class PersonnelActionStatementsAdapter {
           : []),
         ...periodStatements.prepare({
           mutation,
-          restoring: index < props.projection.restorationMutationCount,
-          businessDate: props.businessDate,
-          newEmploymentType: props.projection.newEmploymentType,
-          publicAssignmentPeriodIds: props.journal.assignmentPeriodIds,
-          projectedEmploymentIds: props.journal.projectedEmploymentIds,
         }),
       ]),
       ...(persistenceMutations.length <= props.projection.restorationMutationCount
@@ -254,11 +230,7 @@ export class PersonnelActionStatementsAdapter {
     return statements
   }
 
-  private currentProjection(
-    schedule: LifecycleSchedule,
-    date: string,
-    employeeCodes: ReadonlyMap<EmployeeId, string>,
-  ): CurrentLifecycleProjection {
+  private currentProjection(schedule: LifecycleSchedule, date: string): CurrentLifecycleProjection {
     const employment = schedule.employments.find((period) =>
       new HalfOpenPeriod(period).containsDate(date),
     )
@@ -269,8 +241,6 @@ export class PersonnelActionStatementsAdapter {
         departmentCode: null,
         assignmentType: null,
         positionTitle: null,
-        managerEmployeeId: null,
-        managerEmployeeCode: null,
       }
     }
 
@@ -292,11 +262,6 @@ export class PersonnelActionStatementsAdapter {
       departmentCode: primary?.departmentCode ?? null,
       assignmentType: primary === undefined ? null : "primary",
       positionTitle: primary?.positionTitle ?? null,
-      managerEmployeeId: primary?.managerEmployeeId ?? null,
-      managerEmployeeCode:
-        primary?.managerEmployeeId === null || primary?.managerEmployeeId === undefined
-          ? null
-          : (employeeCodes.get(primary.managerEmployeeId) ?? null),
     }
   }
 
@@ -304,14 +269,12 @@ export class PersonnelActionStatementsAdapter {
     state: CurrentLifecycleProjection,
     employeeRevision: number,
     organizationRevision: number,
-    includeEmbeddedManager: boolean,
   ) {
     return {
       status: state.status,
       departmentCode: state.departmentCode,
       assignmentType: state.assignmentType,
       positionTitle: state.positionTitle,
-      ...(includeEmbeddedManager ? { managerEmployeeCode: state.managerEmployeeCode } : {}),
       employeeRevision,
       organizationRevision,
     }

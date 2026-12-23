@@ -12,6 +12,7 @@ import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/w
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { prepareUnpublishedEmployment } from "@tests/company/unpublished-employment.test-support"
+import { prepareUnpublishedLeave } from "@tests/company/unpublished-leave.test-support"
 import * as employments from "@/routes/company.employments"
 import * as myOrganizationUnits from "@/routes/company.my-organization-units"
 import * as myProfile from "@/routes/company.my-profile"
@@ -68,7 +69,7 @@ function mountRoutes(app: Hono<CompanyHttpEnvironment>) {
 export type UnpublishedEmployeeRoutes = ReturnType<typeof mountRoutes>
 
 /**
- * 公開履歴へ結び付いていない従業員を、実際の期間・発令機構で準備する。
+ * 公開履歴へ結び付いていない従業員を、過去の発令が残した行のまま準備する。
  * `publish` は同じ従業員を公開履歴へ結び付け、製品の登録を通った従業員と同じ状態にする。
  */
 export async function createUnpublishedEmployeeFixture() {
@@ -106,7 +107,16 @@ export async function createUnpublishedEmployeeFixture() {
     operationId: "4c785844-a4e4-451c-a3c3-b4ef5d8b5cee",
     reason: "Confirmed historical registration",
   })
-  await database.batch([...initial])
+  await database.batch([
+    ...initial,
+    ...prepareUnpublishedLeave(database, {
+      employeeId: unpublishedEmployeeId,
+      employmentId,
+      startsOn: "2026-08-01",
+      occurredAt: clock.now,
+      actorAccountId: actor.accountId,
+    }),
+  ])
   const personnel = async (input: PersonnelActionInput, key: string) => {
     const employeeRevision = await database
       .prepare("SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ?1")
@@ -134,17 +144,6 @@ export async function createUnpublishedEmployeeFixture() {
       expectedOrganizationRevision: organizationRevision,
       ...input,
     })
-  }
-  const leave = await personnel(
-    {
-      kind: "leave_started",
-      employeeCode: "LEDGER-001",
-      eventOn: CalendarDateValue.restore("2026-08-01"),
-    },
-    "legacy-leave",
-  )
-  if (leave instanceof Error) {
-    throw leave
   }
   const person: CompanyResourceDraft = {
     organizationId: CompanyOrganizationIdValue.DEFAULT,

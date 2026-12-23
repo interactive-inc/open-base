@@ -36,9 +36,6 @@ export class CompanyPersonnelResourceJournalAdapter {
   async prepare(props: ConfirmedPersonnelAction): Promise<
     | Readonly<{
         statements: ReadonlyArray<D1PreparedStatement>
-        assignmentPeriodIds: ReadonlySet<string>
-        /** 雇用と在籍状態の期間を、公開履歴からの投影が書く雇用。 */
-        projectedEmploymentIds: ReadonlySet<string>
         /** 雇用を開く投影。配属と責務は開いた雇用を参照するので、期間の書込みより前に置く。 */
         openingEmploymentStatements: ReadonlyArray<D1PreparedStatement>
         /** 新しい従業員の公開 resource と、人と従業員の投影。発令の行より前に置く。 */
@@ -74,7 +71,6 @@ export class CompanyPersonnelResourceJournalAdapter {
         employeeId: props.action.employeeId,
         recordedAt: props.action.recordedAt * 1000,
         correctsActionId: props.action.correctsActionId,
-        connectNew: employment.organizationRevision !== null,
         newOrganizationUnitIds: new Set(),
         changes: props.projection.mutations
           .filter((mutation) => mutation.periodType === "responsibility")
@@ -120,21 +116,16 @@ export class CompanyPersonnelResourceJournalAdapter {
         ...responsibilities.resources,
       ]
 
-      if (resources.length !== 0 && employment.organizationRevision === null) {
-        return new CompanyUnexpectedError("公開Companyの従業員対応がありません")
-      }
-
       const statements = [...employment.statements]
-      const projectedEmploymentIds = new Set<string>(employment.projectedEmploymentIds ?? [])
 
       const openingEmploymentStatements: D1PreparedStatement[] = [
-        ...(employment.openingEmploymentStatements ?? []),
+        ...employment.openingEmploymentStatements,
       ]
 
       if (resources.length > 0) {
         const change = CompanyChangeValue.createHistoryBatch({
           commandId: `lifecycle:${props.action.id}:0`,
-          expectedRevision: employment.organizationRevision ?? 0,
+          expectedRevision: employment.organizationRevision,
           actorAccountId: props.command.session.accountId,
           reason: `personnel_action:${props.action.kind}:${props.action.id}`,
           recordedAt: props.action.recordedAt * 1000,
@@ -196,8 +187,6 @@ export class CompanyPersonnelResourceJournalAdapter {
             )
           }
 
-          projectedEmploymentIds.add(entry[0])
-
           // 終了していない雇用は子の期間より先に開き、終了する雇用は子を閉じた後に閉じる。
           // 退職は終了日ではなく TERMINATED の状態の版で表されるので、状態でも閉じる変更と判定する。
           if (
@@ -224,10 +213,8 @@ export class CompanyPersonnelResourceJournalAdapter {
           ...assignment.bindings,
           ...reporting.bindings,
         ],
-        assignmentPeriodIds: assignment.periodIds,
-        projectedEmploymentIds,
         openingEmploymentStatements,
-        identityStatements: employment.identityStatements ?? [],
+        identityStatements: employment.identityStatements,
         summary: reporting.summary,
       }
     } catch (cause) {
@@ -237,11 +224,10 @@ export class CompanyPersonnelResourceJournalAdapter {
 
   private async prepareAuthority(
     props: ConfirmedPersonnelAction,
-    organizationRevision: number | null,
+    organizationRevision: number,
     connectedResponsibilities: ReadonlySet<string>,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | CompanyOperationError> {
     if (
-      organizationRevision === null ||
       !props.projection.mutations.some(
         (mutation) => mutation.periodType === "employment" || mutation.periodType === "assignment",
       )

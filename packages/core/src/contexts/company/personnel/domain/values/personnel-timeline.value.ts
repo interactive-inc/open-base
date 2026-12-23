@@ -8,6 +8,7 @@ import type { OrganizationUnitPeriodValue } from "@open-base/core/company/organi
 import {
   CompanyOperationError,
   CompanyConflictError,
+  CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { LatestLifecycleScheduleValue } from "@open-base/core/company/workforce/domain/values/latest-lifecycle-schedule.value"
@@ -34,7 +35,6 @@ type Props = {
 
 type Progress = {
   schedule: LifecycleSchedule
-  organizationSchedules: ReadonlyArray<LifecycleSchedule>
   readonly mutations: LifecycleVersionMutation[]
   readonly counters: Record<LifecycleVersionMutation["periodType"], number>
 }
@@ -44,6 +44,7 @@ export class PersonnelTimelineValue {
   readonly command: PersonnelActionCommand
   private readonly departments: ReadonlyArray<OrganizationUnitPeriodValue>
   private readonly employees: ReadonlyArray<Readonly<{ id: EmployeeId; code: string }>>
+  readonly organizationSchedules: ReadonlyArray<LifecycleSchedule>
   /** 版を足すたびに進む途中経過。渡された履歴は変えず、当てた後の履歴に差し替える。 */
   private readonly progress: Progress
 
@@ -51,10 +52,10 @@ export class PersonnelTimelineValue {
     this.command = props.command
     this.departments = props.departments
     this.employees = props.employees
+    this.organizationSchedules = props.organizationSchedules
 
     this.progress = {
       schedule: new LatestLifecycleScheduleValue(props.schedule),
-      organizationSchedules: props.organizationSchedules,
       mutations: [],
       counters: { employment: 0, status: 0, assignment: 0, responsibility: 0 },
     }
@@ -64,10 +65,6 @@ export class PersonnelTimelineValue {
 
   get schedule(): LifecycleSchedule {
     return this.progress.schedule
-  }
-
-  get organizationSchedules(): ReadonlyArray<LifecycleSchedule> {
-    return this.progress.organizationSchedules
   }
 
   get mutations(): ReadonlyArray<LifecycleVersionMutation> {
@@ -88,18 +85,7 @@ export class PersonnelTimelineValue {
 
   recordMutation(mutation: LifecycleVersionMutation): void {
     this.progress.mutations.push(mutation)
-
-    if (mutation.after.employeeId === this.command.employeeId) {
-      this.progress.schedule = this.apply(this.schedule, mutation)
-
-      return
-    }
-
-    this.progress.organizationSchedules = this.organizationSchedules.map((schedule) =>
-      schedule.employments.some((period) => period.employeeId === mutation.after.employeeId)
-        ? this.apply(schedule, mutation)
-        : schedule,
-    )
+    this.progress.schedule = this.apply(this.schedule, mutation)
   }
 
   revisedPeriod<T extends { revision: number }>(period: T, changes: Partial<T>): T {
@@ -309,6 +295,16 @@ export class PersonnelTimelineValue {
       return new CompanyConflictError(
         "この発令は既に訂正されています",
         "personnel_action_already_corrected",
+      )
+    }
+
+    // 部下の所属まで変えた発令は、未接続の所属に上長を直接持っていた頃の記録だけにある。
+    if (
+      correction.mutations.some((mutation) => mutation.after.employeeId !== this.command.employeeId)
+    ) {
+      return new CompanyValidationError(
+        "公開履歴へ接続していない部下の所属を変えた発令は訂正できません",
+        "unconnected_employee",
       )
     }
 

@@ -110,7 +110,6 @@ export class InitialCompanyResourceJournalAdapter {
       employeeId: WorkforceIdValue.restoreOpaque("employee", workforce.employeeId),
       recordedAt: command.recordedAt,
       correctsActionId: null,
-      connectNew: true,
       newOrganizationUnitIds: new Set([root.organizationUnitId]),
       changes: command.initialResponsibilities.map((code) => ({
         before: null,

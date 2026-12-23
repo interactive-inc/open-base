@@ -408,7 +408,12 @@ export class ProjectPersonnelActionService {
       }
     }
 
-    this.endDependentManagerPeriods(context, employment, endsOn)
+    if (this.hasDependentManagerPeriods(context, employment, endsOn)) {
+      return new CompanyValidationError(
+        "公開履歴へ接続していない部下の所属に、この従業員が上長として残っています",
+        "unconnected_employee",
+      )
+    }
 
     return PersonnelActionSummaryValue.restore({
       kind: input.kind,
@@ -417,78 +422,23 @@ export class ProjectPersonnelActionService {
     }).detail
   }
 
-  private endDependentManagerPeriods(
+  /** 上長を所属の期間に直接持つのは未接続の所属だけ。退職後も残る指定は外せないので断る。 */
+  private hasDependentManagerPeriods(
     context: PersonnelTimelineValue,
     employment: LifecycleSchedule["employments"][number],
     startsOn: string,
-  ): void {
-    for (const schedule of context.organizationSchedules) {
-      for (const assignment of schedule.assignments) {
-        if (
-          assignment.isVoid ||
-          assignment.employeeId === context.command.employeeId ||
-          assignment.managerEmployeeId !== context.command.employeeId
-        ) {
-          continue
-        }
+  ): boolean {
+    const gap = new HalfOpenPeriod({ startsOn, endsOn: employment.endsOn })
 
-        const periods = this.withoutManagerDuring(assignment, {
-          startsOn,
-          endsOn: employment.endsOn,
-        })
-
-        for (const entry of periods.entries()) {
-          const index = entry[0]
-          const period = entry[1]
-          const after = context.revisedPeriod(assignment, period)
-
-          if (index === 0) {
-            context.recordMutation({
-              periodType: "assignment",
-              before: assignment,
-              after,
-            })
-
-            continue
-          }
-
-          context.recordMutation({
-            periodType: "assignment",
-            before: null,
-            after: {
-              ...after,
-              periodId: context.newPeriodId("assignment"),
-              revision: 1,
-            },
-          })
-        }
-      }
-    }
-  }
-
-  /** 所属を維持したまま、指定した雇用の空白に限って上長の指定を外す。 */
-  private withoutManagerDuring(
-    assignment: LifecycleSchedule["assignments"][number],
-    gap: Readonly<{ startsOn: string; endsOn: string | null }>,
-  ): ReadonlyArray<LifecycleSchedule["assignments"][number]> {
-    const startsOn = assignment.startsOn > gap.startsOn ? assignment.startsOn : gap.startsOn
-
-    const endsOn =
-      gap.endsOn === null || (assignment.endsOn !== null && assignment.endsOn < gap.endsOn)
-        ? assignment.endsOn
-        : gap.endsOn
-
-    if (endsOn !== null && startsOn >= endsOn) {
-      return []
-    }
-
-    return [
-      ...(assignment.startsOn < startsOn ? [{ ...assignment, endsOn: startsOn }] : []),
-      { ...assignment, startsOn, endsOn, managerEmployeeId: null },
-      ...(endsOn !== null && (assignment.endsOn === null || endsOn < assignment.endsOn)
-        ? [{ ...assignment, startsOn: endsOn }]
-        : []),
-    ]
+    return context.organizationSchedules.some((schedule) =>
+      schedule.assignments.some(
+        (assignment) =>
+          !assignment.isVoid &&
+          assignment.employeeId !== context.command.employeeId &&
+          assignment.managerEmployeeId === context.command.employeeId &&
+          gap.overlaps(assignment),
+      ),
+    )
   }
 
   private projectInitialState(

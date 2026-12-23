@@ -87,6 +87,51 @@ test("訂正日と訂正後の退職日を区別し、元の発令に訂正し�
   })
 })
 
+test("同じ退職日への訂正でも、雇用の終わりと公開履歴が一致したまま残る", async () => {
+  const f = await createCompanyAssignmentResourceTestContext()
+  await f.assignEmployeeCode()
+  const replacementAction = {
+    kind: "retired" as const,
+    employeeCode: "EMPLOYEE-001",
+    retirementOn: CalendarDateValue.restore("2030-06-30"),
+  }
+  const retired = await f.personnel(replacementAction, "event:same-original")
+  if (retired instanceof Error) {
+    throw retired
+  }
+  const employment = () =>
+    f.database
+      .prepare(
+        `SELECT employment.status, employment.termination_date, period.ends_on, period.is_void
+        FROM company_employments AS employment
+        JOIN company_employment_period_versions AS period ON period.period_id = employment.id
+        WHERE employment.employee_id = ?1
+        ORDER BY period.revision DESC LIMIT 1`,
+      )
+      .bind(f.people[0]!.employeeId)
+      .first()
+  const before = await employment()
+  expect(before).toEqual({
+    status: "TERMINATED",
+    termination_date: "2030-06-30",
+    ends_on: "2030-07-01",
+    is_void: 0,
+  })
+  expect(
+    await f.personnel(
+      {
+        kind: "corrected",
+        eventOn: CalendarDateValue.restore("2030-06-01"),
+        correctsActionId: retired.action.id,
+        reason: "Correct the evidence only",
+        replacementAction,
+      },
+      "event:same-correction",
+    ),
+  ).toMatchObject({ replayed: false })
+  expect(await employment()).toEqual(before)
+})
+
 test("退職後の再入社は、再入社日から雇用開始の効果を解決する", async () => {
   const f = await createCompanyAssignmentResourceTestContext()
   await f.assignEmployeeCode()

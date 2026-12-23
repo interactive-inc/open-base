@@ -46,12 +46,8 @@ export class CompanyPersonnelReportingJournalAdapter {
   async prepare(
     props: ConfirmedPersonnelAction,
     periodIds: ReadonlySet<string>,
-    organizationRevision: number | null,
+    organizationRevision: number,
   ): Promise<Prepared | CompanyOperationError> {
-    if (organizationRevision === null) {
-      return { resources: [], bindings: [], summary: props.action.summary }
-    }
-
     try {
       const history = await new ReadCompanyResources(this.c).findReportingRelationHistory(
         CompanyOrganizationIdValue.DEFAULT,
@@ -288,7 +284,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         }
       }
 
-      const validation = await this.validate(props, periodIds, history, resources)
+      const validation = await this.validate(props, history, resources)
 
       return validation ?? { resources, bindings, summary }
     } catch (cause) {
@@ -360,7 +356,6 @@ export class CompanyPersonnelReportingJournalAdapter {
 
   private async validate(
     props: ConfirmedPersonnelAction,
-    periodIds: ReadonlySet<string>,
     history: ReadonlyArray<ResourceRevisionValue>,
     resources: ReadonlyArray<ResourceRevisionValue>,
   ): Promise<CompanyOperationError | null> {
@@ -407,14 +402,6 @@ export class CompanyPersonnelReportingJournalAdapter {
         startsOn: row.starts_on,
         endsOn: row.ends_on,
       }))
-
-    for (const mutation of mutations) {
-      const period = mutation.after
-
-      if (!period.isVoid && period.managerEmployeeId !== null && !periodIds.has(period.periodId)) {
-        legacy.push({ ...period, managerEmployeeId: period.managerEmployeeId })
-      }
-    }
 
     if (timeline.hasManagementCycle(legacy)) {
       return new CompanyConflictError(

@@ -10,6 +10,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import {
   CompanyConflictError,
   CompanyUnavailableError,
+  CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { sql } from "drizzle-orm"
 import { organizationResponsibilityPeriodVersions } from "@open-base/core/database/schema/company/organization/organization"
@@ -44,7 +45,6 @@ type Props = Readonly<{
   >
   recordedAt: number
   correctsActionId: string | null
-  connectNew: boolean
   newOrganizationUnitIds: ReadonlySet<string>
 }>
 
@@ -107,9 +107,12 @@ export class CompanyResponsibilityJournal {
       if (
         prior === undefined &&
         !pendingPeriods.has(change.after.periodId) &&
-        (change.before !== null || !props.connectNew)
+        change.before !== null
       ) {
-        continue
+        return new CompanyValidationError(
+          "公開履歴へ接続していない責務には発令できません",
+          "unconnected_employee",
+        )
       }
 
       const period = change.after

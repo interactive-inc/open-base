@@ -4,7 +4,6 @@ import {
   createUnpublishedEmployeeFixture,
   unpublishedEmployeeId,
 } from "@tests/company/unpublished-employee.test-support"
-import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { z } from "zod"
 
@@ -115,30 +114,11 @@ test("公開履歴へ接続した従業員の本人連絡先、復職・退職�
   ).toBe(2)
 })
 
-test("完了を記録した会社では、公開履歴へ未接続の従業員への発令を拒否する", async () => {
+test("公開履歴へ未接続の従業員への発令は、何も保存せずに拒否する", async () => {
   const f = await createUnpublishedEmployeeFixture()
-  // 未接続の従業員が残る記録済みの状態は通常の経路では作れないので、DBの検査だけを外して作る。
-  await execSql(
-    f.database,
-    `DROP TRIGGER company_workforce_connection_completions_requires_connection;
-    INSERT INTO company_workforce_connection_completions
-    (organization_id, command_id, actor_account_id, reason, employee_count, employment_count, completed_at)
-    VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 'completion-test', '7a0b75ec-d7b9-4f49-b023-432c8f109a40', 'Test', 1, 1, 0);`,
-  )
-  const rejected = await f.personnel(
-    {
-      kind: "returned",
-      employeeCode: "LEDGER-001",
-      eventOn: CalendarDateValue.restore("2026-08-20"),
-    },
-    "unconnected-return",
-  )
-  expect(rejected).toBeInstanceOf(Error)
-  expect(rejected).toMatchObject({ code: "unconnected_employee" })
-})
-
-test("完了を記録していない会社では、公開履歴へ未接続の従業員へも発令できる", async () => {
-  const f = await createUnpublishedEmployeeFixture()
+  const actions = () =>
+    f.database.prepare("SELECT count(*) AS total FROM company_personnel_actions").first("total")
+  const before = await actions()
   expect(
     await f.personnel(
       {
@@ -148,10 +128,6 @@ test("完了を記録していない会社では、公開履歴へ未接続の�
       },
       "unconnected-return",
     ),
-  ).toMatchObject({ replayed: false })
-  expect(
-    await f.database
-      .prepare("SELECT count(*) AS total FROM company_workforce_resource_bindings")
-      .first<number>("total"),
-  ).toBe(0)
+  ).toMatchObject({ code: "unconnected_employee" })
+  expect(await actions()).toBe(before)
 })
