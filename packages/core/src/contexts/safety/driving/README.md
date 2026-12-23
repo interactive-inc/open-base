@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTPは `/api/safety/driving`、MCPは `driving_` で始まるツールから使う。CLIのコマンドはまだ無い。酒気帯びの確認の一覧は、選任中の管理者（`interface/queries/is-driving-manager`）か `driving:read:all` を持つ人のほかには本人の分だけを返す。入口に求める確認は、各applicationの `Props` の真偽の項目が示す。
+HTTPは `/api/safety/driving`、MCPは `driving_` で始まるツールから使う。酒気帯びの確認の一覧は、選任中の管理者（`interface/queries/is-driving-manager`）か `driving:read:all` を持つ人のほかには本人の分だけを返す。入口に求める確認は、各applicationの `Props` の真偽の項目が示す。
 
 ## 記録
 

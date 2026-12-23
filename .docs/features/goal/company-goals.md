@@ -43,7 +43,7 @@ reviewed: 2026-12-21
 - [[client-project|クライアント案件]]から上位の目標を版で参照する。
 - 要らなくなった目標、指標、実績値を全ての版ごと消す。目標は危険度の低い記録なので、取消や廃止の版を残すだけでなく片付けられる（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
 
-APIは `/api/goal/objectives`、`/api/goal/objectives/:objective`（削除）、`/api/goal/objectives/indicators`、`/api/goal/objectives/indicators/:indicator`（削除）、`/api/goal/objectives/measurements`、`/api/goal/objectives/measurements/:measurement`（削除）、CLIは `base objective`、`base objective indicator`、`base objective measurement`、MCPは `objective_records`、`objective_save`、`objective_delete`、`objective_indicator_records`、`objective_indicator_save`、`objective_indicator_delete`、`objective_measurement_records`、`objective_measurement_save`、`objective_measurement_delete` を使う。期間で絞るときは目標の一覧の `active_on` に、実績の時点で絞るときは実績値の一覧の `from` と `to` に日付を指定する。
+APIは `/api/goal/objectives`、`/api/goal/objectives/:objective`（削除）、`/api/goal/objectives/indicators`、`/api/goal/objectives/indicators/:indicator`（削除）、`/api/goal/objectives/measurements`、`/api/goal/objectives/measurements/:measurement`（削除）、MCPは `objective_records`、`objective_save`、`objective_delete`、`objective_indicator_records`、`objective_indicator_save`、`objective_indicator_delete`、`objective_measurement_records`、`objective_measurement_save`、`objective_measurement_delete` を使う。期間で絞るときは目標の一覧の `active_on` に、実績の時点で絞るときは実績値の一覧の `from` と `to` に日付を指定する。
 
 ## 業務の規則
 

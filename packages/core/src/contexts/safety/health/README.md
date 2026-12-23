@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTPは `/api/safety/health` から使う。どれも人の本人に限り、記録の読み書きには直前の再認証も求める。MCPは担当者の指定を読む `health_designation_records` だけを持ち、健康の記録には触れない。CLIのコマンドはまだ無い。
+HTTPは `/api/safety/health` から使う。どれも人の本人に限り、記録の読み書きには直前の再認証も求める。MCPは担当者の指定を読む `health_designation_records` だけを持ち、健康の記録には触れない。
 
 ## 担当者
 

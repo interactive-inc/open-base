@@ -56,7 +56,7 @@ reviewed: 2026-12-20
 - 入金を記録し、交付した請求書と消し込む。一部の入金、複数の請求書をまとめた入金を扱い、払い過ぎは消し込んでいない額として残す。消し込みは版を足してやり直し、誤った記録は取り消す。
 - `journal` の機能を有効にし `INVOICE_JOURNAL_ACCOUNTS` を設定すると、交付と入金の記録から[[journals|仕訳と帳簿]]の下書きを同じバッチで作る。下書きは計上しない。
 
-APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/accounting/invoices/payments`（入金と消し込み）、`/api/accounting/invoices/receivables`（売掛金と期日を過ぎた請求）、CLIは `base invoice`、MCPは `invoice_records`、`invoice_save`、`invoice_payment_records`、`invoice_payment_save`、`invoice_receivables` を使う。
+APIは `/api/accounting/invoices`（請求書と返還の請求書）、`/api/accounting/invoices/payments`（入金と消し込み）、`/api/accounting/invoices/receivables`（売掛金と期日を過ぎた請求）、MCPは `invoice_records`、`invoice_save`、`invoice_payment_records`、`invoice_payment_save`、`invoice_receivables` を使う。
 
 交付と取消に使う承認の手続きを `INVOICE_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `invoice_action`、`invoice_record_id`、`invoice_terms` と、数の `invoice_record_revision` を必須の項目として置く。`invoice_action` は `issue` か `void`。設定が無ければ交付と取消を受け付けない。下書きと交付した請求書の一覧は、申請に回す本文を `approval_payload` として返す。
 

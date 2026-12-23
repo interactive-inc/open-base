@@ -34,7 +34,7 @@
 
 ## 構成と実装規約
 
-- `apps/web` はHonoでAPI、リモートMCP、サインインと判断ページを提供する。`apps/cli` はHTTPクライアント。業務用GUIは置かない。
+- `apps/web` はHonoでAPI、リモートMCP、サインインと判断ページを提供する。`apps/cli` はサインイン、初期化、アカウントと従業員の管理だけを持つHTTPクライアント。業務のコマンドは足さない。業務用GUIは置かない。
 - `packages/core` は業務処理とDB定義を所有する。migrationの正本は `packages/core/migrations` に置き、npmの配布物にも含める。配布の形は `packages/core/README.md` に従う。HTTPの入口は `apps/web/src/routes`、補助処理は `apps/web/src/lib`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ファイルの役割と失敗の返し方は `scripts/web/check-code-structure.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
 
 - contextの層はdomain / application / infrastructure / interface。編集前にルートから対象ディレクトリまでの各階層にある README.md を読み、該当する規約に従う。
@@ -74,9 +74,9 @@
 - 外部キー、一意制約、transaction、冪等性を持つ。同じ記録の同時編集は版の番号で防ぐ。
 - 参照先の有無や状態、承認は、保存の前に `if` で確かめ、理由ごとのエラーを返す。再送の判定はその前に行う。Repositoryの `save` にはEntityと冪等キーだけを渡す。保存と同時に確かめるのは在庫、消し込み、締めた期間など、ずれが実害になるものに限る。線引きは `.docs/decisions/016-check-with-if-before-save.md` に従う。
 - 重要な変更に監査、actor chain、理由、証拠、再構成可能な履歴を持つ。
-- Web、CLI、MCP、APIで同じapplication ruleを適用する。
-- 書き込み（作成、変更、取消など）はCLIとMCPで行う。業務用の一覧・編集画面は持たない。
-- 人の判断（承認、却下、差し戻し）だけは例外で、Webのサイドバーの無い専用の画面（`/decisions/...`）で行う。CLIとMCPは判断をせず、その画面のURLを示す。判断のAPIは、パスワード・パスキー・OIDCでサインインした画面からの要求だけを受け付け、それ以外の主体には判断を記録せずに画面のURLを返す。
+- 業務の操作はAPIが全て備える。どの入口でも同じapplication ruleを適用する。
+- 書き込み（作成、変更、取消など）はAPIとMCPで行う。CLIの範囲は `.docs/decisions/017-cli-manages-accounts-and-employees.md` に従う。業務用の一覧・編集画面は持たない。
+- 人の判断（承認、却下、差し戻し）だけは例外で、Webのサイドバーの無い専用の画面（`/decisions/...`）で行う。MCPは判断をせず、その画面のURLを示す。判断のAPIは、パスワード・パスキー・OIDCでサインインした画面からの要求だけを受け付け、それ以外の主体には判断を記録せずに画面のURLを返す。
 - 危険度が低い業務の記録は `CatalogStorage` の `target` を `null` にし、監査を残さない。見られる人で書き込みの権限があれば誰でも消せる。例外は `.docs/decisions/015-work-records-leave-no-log.md` に従う。
 - 認可、失敗、競合、再試行をテストする。外部連携のtimeout、重複、順序逆転、部分失敗も安全側に扱う。
 - 人のサインインは配備ごとにパスワード・パスキー・OIDCから一つを選ぶ。パスワード資格情報の正本はSystemとし、認証基盤へ現在の検証用ハッシュを同期する。三つの方式で動くようにする。CLIとMCPはデバイス認証のセッション、他のサービスは機械credentialか外部access tokenを使う。高リスク操作の再認証は直前のサインインに限る。

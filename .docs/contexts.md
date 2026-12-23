@@ -89,7 +89,7 @@
 
 - 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`organization`、`person`、`affiliation`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`budget`、`fixed-asset`、`tax`、`invoice`、`expense`、`regulation`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
 - 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`plan:`、`routine:`、`collection:`、`document:`、`announcement:`、`organization:`、`person:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`、`budget:`、`regulation:`。固定資産は `fixed_asset:` で、権限のキーに `-` を使えないため `_` で区切る。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
-- CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base plan`、`base budget`、`base fixed-asset`、`base regulation`、`base organization`、`base person`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`plan_phase_records`、`budget_records`、`fixed_asset_records`、`regulation_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
+- MCPの道具の名前もcontextの名前。`collection_search`、`project_records`、`plan_phase_records`、`budget_records`、`fixed_asset_records`、`regulation_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 
 次の名前は、保存済みの記録や外部との取り決めと結び付くため旧名のまま残っている。
 

@@ -165,8 +165,6 @@ erDiagram
 
 空き状況は `collection_search` の `query` に `{"appId":"library","collectionId":"books","occupancy":{"collectionId":"loans","field":"book"}}` を渡す。本人の返却済み一覧は `{"appId":"library","collectionId":"loans","state":"closed"}` で取得する。貸出と返却をサーバーが記録した日時は `createdAt` と `endedAt` にミリ秒単位の Unix 時刻で入る。業務上の有効時刻を指定した場合は別に履歴へ記録する。
 
-CLI でも `base collection change --data examples/library.json` で同じ下書きを登録できる。`change`、`inspect`、`search` はそれぞれコマンドまたは照会本体だけを一つの JSON ファイルで渡す。`grants` と `exceptions` は再認証も要求する。CLI の通信経路は API として扱う。
-
 ## 列を増やす場合
 
 出版社という任意の列を追加するには、既存の項目 ID を保ったまま新しい項目を加え、次の版を公開する。定義は `collection_versions` と `collection_fields` に保存する。現場の操作で物理テーブルの列を追加する必要はない。以前の蔵書には出版社が未設定のまま残り、`missing` で検索できる。新しい値を入れると `collection_values` も同じトランザクションで更新する。
@@ -251,7 +249,7 @@ CLI でも `base collection change --data examples/library.json` で同じ下書
 
 - `apps/web/src/worker/collection.d1.test.ts` は図書貸出の定義例を読み、本人・代理・自律の各主体、二人の同時貸出、訂正と返却の競合、権限取消、版変更、退職、例外、監査障害を検証する。直接の API と二つの MCP 入口を通す。ローカルでは入口のネットワーク制限を省略するため、本番のアクセス制限は配備先で別に検証する。
 - `packages/core/src/contexts/app/collection/infrastructure/repositories/app.repository.d1.test.ts` は定義変更、移行失敗時の復旧、データの分離、参照、SQL 文数、監査を用意できないときの拒否を検証する。
-- `apps/web/src/mcp/tests/apps-tools.test.ts` と `apps/cli/app/apps/route.test.ts` は各操作が呼び出すパス、要求本体、再認証ヘッダーを検証する。
+- `apps/web/src/mcp/tests/apps-tools.test.ts` は各操作が呼び出すパス、要求本体、再認証ヘッダーを検証する。
 
 同じ主体が同じコマンドを再送したときは、現在の権限を検証し、元の更新番号を返す。再取得は `apps.replay` として監査する。別の主体や異なる内容で同じコマンド ID を使っても以前の結果を開示しない。
 

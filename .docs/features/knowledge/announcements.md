@@ -37,7 +37,7 @@ reviewed: 2026-12-21
 - 確認が必要な告知では、対象者が自分の画面の版を確認したことを記録し、未確認の告知だけを一覧できる。
 - 告知を管理する人は、対象者ごとの確認の日時と版、知らせた記録を読み、未確認でアカウントのある人に知らせる。理由は省け、書いたときは記録に残す。
 - 告知を管理する人は、要らなくなった告知を、確認と知らせた記録ごと全ての版で消す。下書きも掲載中も取り下げた告知も消せる（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `/api/knowledge/announcements`、`/api/knowledge/announcements/:announcement`（削除）、`/api/knowledge/announcements/:announcement/acknowledgments`、`/api/knowledge/announcements/:announcement/reminders`。CLIは `base announcement`、MCPは `announcement_records`、`announcement_save`、`announcement_delete`、`announcement_acknowledgments`、`announcement_acknowledge`、`announcement_remind`。
+- APIは `/api/knowledge/announcements`、`/api/knowledge/announcements/:announcement`（削除）、`/api/knowledge/announcements/:announcement/acknowledgments`、`/api/knowledge/announcements/:announcement/reminders`。MCPは `announcement_records`、`announcement_save`、`announcement_delete`、`announcement_acknowledgments`、`announcement_acknowledge`、`announcement_remind`。
 
 ## 業務の規則
 

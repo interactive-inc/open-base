@@ -58,7 +58,7 @@ reviewed: 2026-12-19
 - 支払いを記録していない発注のうち、支払期日かその上限が指定した日までのものを一覧する。過ぎたものも含む。
 - 取引先の識別子や件名で探し、一件の版を履歴で見る。
 
-APIは `/api/commerce/purchases`、CLIは `base purchase`、MCPは `purchase_records` と `purchase_save` を使う。支払期日の近い発注は `due_by` に日付を指定する。
+APIは `/api/commerce/purchases`、MCPは `purchase_records` と `purchase_save` を使う。支払期日の近い発注は `due_by` に日付を指定する。
 
 発注に使う承認の手続きを `PURCHASE_REQUEST_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `purchase_id`、`purchase_terms`、`currency` と、数の `purchase_revision`、`total_minor` を必須の項目として置く。設定が無ければ発注を受け付けない。
 

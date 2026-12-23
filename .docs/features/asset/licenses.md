@@ -39,7 +39,7 @@ reviewed: 2026-12-21
 - 席数に対する今の割当の数と、更新日の近い契約を一覧する。指定した日までに更新日が来る、終了していない契約の最新版を返す。割当の数は過去の版には付けない。
 - 契約か従業員で割当を絞り、一件の版を履歴で見る。
 
-APIは `/api/asset/licenses`、`/api/asset/licenses/:license`（削除）、`/api/asset/licenses/assignments`、`/api/asset/licenses/assignments/:assignment`（削除）、CLIは `base license` と `base license assignment`、MCPは `license_records`、`license_save`、`license_delete`、`license_assignment_records`、`license_assignment_save`、`license_assignment_delete` を使う。更新日の近い契約は `renews_by` に、在籍を確かめる日は割当の一覧の `as_of` に日付を指定する。
+APIは `/api/asset/licenses`、`/api/asset/licenses/:license`（削除）、`/api/asset/licenses/assignments`、`/api/asset/licenses/assignments/:assignment`（削除）、MCPは `license_records`、`license_save`、`license_delete`、`license_assignment_records`、`license_assignment_save`、`license_assignment_delete` を使う。更新日の近い契約は `renews_by` に、在籍を確かめる日は割当の一覧の `as_of` に日付を指定する。
 
 ## 業務の規則
 

@@ -54,7 +54,7 @@ reviewed: 2026-12-19
 - 契約書の原本を、本人がSystemの添付に預けたファイルとして版に紐付け、ハッシュと名前と大きさを固定する。
 - 取引先の識別子や契約番号で探し、一件の版を履歴で見る。
 
-APIは `/api/commerce/contracts`、CLIは `base contract`、MCPは `contract_records` と `contract_save` を使う。期限の近い契約は `due_by` に日付を指定する。
+APIは `/api/commerce/contracts`、MCPは `contract_records` と `contract_save` を使う。期限の近い契約は `due_by` に日付を指定する。
 
 ## 業務の規則
 

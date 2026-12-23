@@ -45,7 +45,7 @@ reviewed: 2026-12-21
 - 顧客、仕入先、協力会社の役割を、開始日と終了日の付いた期間で持たせる。異なる役割は同時に有効にできる。
 - 名称や別名で候補を探し、識別子で対象を確定する。過去の版を履歴で見る。
 - 誤って登録した取引先や要らなくなった取引先を、全ての版ごと消す。登録と訂正の理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `DELETE /api/external/counterparties/:counterparty`（`expected_revision` に読んだ最新の版）。CLIは `base counterparty delete`、MCPは `counterparty_delete`。
+- APIは `DELETE /api/external/counterparties/:counterparty`（`expected_revision` に読んだ最新の版）。MCPは `counterparty_delete`。
 
 ## 業務の規則
 

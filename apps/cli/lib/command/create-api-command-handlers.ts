@@ -1,10 +1,8 @@
-import { existsSync } from "node:fs"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { factory } from "@/factory"
-import { InputError, UsageError } from "@/lib/errors"
-import { api, apiBytes } from "@/lib/http/client"
-import { writeNewFile } from "@/lib/io/write-new-file"
+import { UsageError } from "@/lib/errors"
+import { api } from "@/lib/http/client"
 import { resolveApiCommand } from "@/lib/command/resolve-api-command"
 import { toApiCommandHelp } from "@/lib/command/to-api-command-help"
 import { toApiCommandRequest } from "@/lib/command/to-api-command-request"
@@ -12,7 +10,7 @@ import type { ApiCommandGroup } from "@/lib/command/types"
 
 /**
  * 定義したコマンド群を一つのhandlerで受ける。位置引数は `/<group>/` 以降のpathから読み、
- * 応答はJSONを整形し、それ以外（CSVなど）はそのまま返す。
+ * 応答はJSONを整形し、それ以外はそのまま返す。
  */
 export function createApiCommandHandlers(group: ApiCommandGroup) {
   const help = toApiCommandHelp(group)
@@ -45,15 +43,6 @@ export function createApiCommandHandlers(group: ApiCommandGroup) {
       ids: resolved.ids,
       flags,
     })
-
-    if (request.output !== null) {
-      if (existsSync(request.output)) {
-        throw new InputError("保存できません。未使用の出力先を指定してください")
-      }
-      const bytes = await apiBytes(request.path, request.options)
-      await writeNewFile(request.output, bytes)
-      return c.text(JSON.stringify({ path: request.output, bytes: bytes.byteLength }, null, 2))
-    }
 
     const response = await api(request.path, request.options)
 

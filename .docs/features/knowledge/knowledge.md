@@ -42,7 +42,7 @@ reviewed: 2026-12-19
 ## できること
 
 - 資料を下書きし、閲覧者を指定して公開する。訂正は新しい下書きを再公開して行う。撤回した資料は、作成者が新しい下書きを足して戻せる。決定の記録は撤回すると戻せない。
-- 作成者は、決定の記録でない資料を全ての版ごと消せる（`DELETE /api/knowledge/documents/:document`、CLIの `base document delete`、MCPの `document_delete`）。読んだ最新の版を `expected_revision` に渡し、消したことは同じバッチで監査イベント（`article.record.deleted`）に残す。
+- 作成者は、決定の記録でない資料を全ての版ごと消せる（`DELETE /api/knowledge/documents/:document`、MCPの `document_delete`）。読んだ最新の版を `expected_revision` に渡し、消したことは同じバッチで監査イベント（`article.record.deleted`）に残す。
 - 要約、決定の記録、推測に、出典となる原資料の版と該当箇所を付ける。出典の関係は根拠、反証、回答、置き換えのいずれか。
 - 作成者以外の閲覧者が、原文との照合の範囲や異議を記録する。
 - 題名、本文、種類、対象業務、基準日で探す。通常の一覧は、有効期間内の公開資料の最新版を返す。

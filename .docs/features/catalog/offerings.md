@@ -38,7 +38,7 @@ reviewed: 2026-12-21
 - プランごとに、通貨と期間の付いた標準価格を持たせる。
 - 名称やコードで探し、履歴を見る。
 - 変更の理由は省ける。書いたときは版に残す。
-- 誤って登録した商品・サービスや片付けた記録を、全ての版ごと消す。商品・サービスは危険度の低い記録なので訂正すれば済む（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/catalog/offerings` と `/api/catalog/offerings/:offering`（削除）、CLIは `base offering`、MCPは `offering_records`、`offering_save`、`offering_delete`。
+- 誤って登録した商品・サービスや片付けた記録を、全ての版ごと消す。商品・サービスは危険度の低い記録なので訂正すれば済む（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/catalog/offerings` と `/api/catalog/offerings/:offering`（削除）、MCPは `offering_records`、`offering_save`、`offering_delete`。
 
 ## 業務の規則
 

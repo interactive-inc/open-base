@@ -41,7 +41,7 @@ reviewed: 2026-12-21
 - ある日の組織図を、その日に存在する部署の名称と親で読む。既定の日は会社の時間帯の今日。
 - 組織と部署にメモを残し、訂正し、取り下げる。
 - 誤って作った組織、部署、メモや要らなくなったものを、全ての版ごと消す。登録、訂正、メモの理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `DELETE /api/external/organizations/:organization`、`DELETE /api/external/organizations/:organization/departments/:department`、`DELETE /api/external/organizations/:organization/notes/:note`（`expected_revision` に読んだ最新の版）。CLIは `base organization delete`、`delete-department`、`delete-note`、MCPは `external_organization_delete`、`external_organization_department_delete`、`external_organization_note_delete`。
+- APIは `DELETE /api/external/organizations/:organization`、`DELETE /api/external/organizations/:organization/departments/:department`、`DELETE /api/external/organizations/:organization/notes/:note`（`expected_revision` に読んだ最新の版）。MCPは `external_organization_delete`、`external_organization_department_delete`、`external_organization_note_delete`。
 
 ## 業務の規則
 

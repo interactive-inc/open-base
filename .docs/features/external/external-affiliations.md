@@ -42,7 +42,7 @@ reviewed: 2026-12-21
 - 所属に、起案、決裁、影響、利用者の役割を、根拠（名刺、本人の申告、推測、面談、文書、その他）と確かめた日とともに付け、取り下げる。
 - 所属にメモを残し、訂正し、取り下げる。
 - 誤って作った所属、役割、メモや要らなくなったものを、全ての版ごと消す。登録、訂正、役割、メモの理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `DELETE /api/external/affiliations/:affiliation`、`DELETE /api/external/affiliations/:affiliation/roles/:role`、`DELETE /api/external/affiliations/:affiliation/notes/:note`（`expected_revision` に読んだ最新の版）。CLIは `base affiliation delete`、`delete-role`、`delete-note`、MCPは `external_affiliation_delete`、`external_affiliation_role_delete`、`external_affiliation_note_delete`。
+- APIは `DELETE /api/external/affiliations/:affiliation`、`DELETE /api/external/affiliations/:affiliation/roles/:role`、`DELETE /api/external/affiliations/:affiliation/notes/:note`（`expected_revision` に読んだ最新の版）。MCPは `external_affiliation_delete`、`external_affiliation_role_delete`、`external_affiliation_note_delete`。
 
 ## 業務の規則
 

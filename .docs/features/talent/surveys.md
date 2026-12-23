@@ -38,7 +38,7 @@ reviewed: 2026-12-19
 - 作成者が設問、招待者、締切を下書きし、公開する。締切前に受付を終えることもできる。
 - 招待者が一人一件回答し、締切まで訂正する。締切後も回答を撤回できる。
 - 作成者は未撤回の最新の回答と回答者を読める。
-- 作成者はアンケートを全ての版ごと消せ、そのアンケートへの回答も同じバッチで消える（`DELETE /api/talent/surveys/:survey`、CLIの `base survey delete`、MCPの `survey_delete`）。回答者は自分の回答を消せる（`DELETE /api/talent/responses/:response`、`base survey-response delete`、`survey_response_delete`）。どれも読んだ最新の版を `expected_revision` に渡す。ログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
+- 作成者はアンケートを全ての版ごと消せ、そのアンケートへの回答も同じバッチで消える（`DELETE /api/talent/surveys/:survey`、MCPの `survey_delete`）。回答者は自分の回答を消せる（`DELETE /api/talent/responses/:response`、MCPの `survey_response_delete`）。どれも読んだ最新の版を `expected_revision` に渡す。ログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
 
 ## 業務の規則
 

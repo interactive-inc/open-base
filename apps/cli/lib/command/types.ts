@@ -9,10 +9,8 @@ export type ApiCommand = {
   path: string
   /** CLIのフラグ名からクエリ名への対応。 */
   query?: Readonly<Record<string, string>>
-  /** 省略できないクエリのフラグ名。 */
-  requiredQuery?: ReadonlyArray<string>
   /** `--data` のJSON objectを本文として送る。 */
-  data?: "required" | "optional"
+  data?: "required"
   /** 直前の本人確認（`--step-up`）を要求する。 */
   stepUp?: true
   /** `--idempotency-key` を `Idempotency-Key` ヘッダーで送る。 */
@@ -25,8 +23,6 @@ export type ApiCommand = {
   organization?: "flag" | "data"
   /** 標準入力から読む秘密を本文の項目へ入れる。秘密はフラグの値やJSONファイルで受けない。 */
   secret?: { flag: string; field: string; required: boolean }
-  /** 応答の本文を `--output` のファイルへ保存する。 */
-  download?: true
 }
 
 /** 一つのトップレベルコマンド群。コマンド名は空白区切りの語で、位置引数の前に置く。 */

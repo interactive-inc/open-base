@@ -34,7 +34,7 @@ reviewed: 2026-12-21
 - 資格を取得日、証明の参照先、有効期限とともに記録する。
 - 研修を登録し、修了日と根拠を記録する。
 - 記録を訂正・撤回し、版ごとの履歴を見る。理由は省ける。
-- 要らなくなった記録を、撤回したものも含めて全ての版ごと消す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/talent/development` と `/api/talent/development/:development`（削除）、CLIは `base development`、MCPは `development_records`、`development_save`、`development_delete`。
+- 要らなくなった記録を、撤回したものも含めて全ての版ごと消す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/talent/development` と `/api/talent/development/:development`（削除）、MCPは `development_records`、`development_save`、`development_delete`。
 
 ## 業務の規則
 

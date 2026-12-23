@@ -37,7 +37,7 @@ reviewed: 2026-12-19
 - 責任者が成果を承認して完了にするか、差し戻す。
 - 責任者が別の人へ責任の引き継ぎを申し出て、相手が受けるか断る。
 - 責任者が依頼を取り消す。各版の理由と操作者を履歴で見る。
-- 成果を承認していない依頼は、その依頼に関わる人（依頼を読める人）なら誰でも全ての版ごと消せる（`DELETE /api/work/tasks/:task`、`expected_revision` に読んだ最新の版、CLIの `base tasks delete`、MCPの `tasks_delete`）。消したことのログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
+- 成果を承認していない依頼は、その依頼に関わる人（依頼を読める人）なら誰でも全ての版ごと消せる（`DELETE /api/work/tasks/:task`、`expected_revision` に読んだ最新の版、MCPの `tasks_delete`）。消したことのログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
 
 ## 業務の規則
 

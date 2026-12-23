@@ -24,13 +24,6 @@ export async function api<T = unknown>(path: string, options: RequestOptions = {
   return (await response.text()) as T
 }
 
-/** 添付や保全原文のように、本文をそのまま保存する応答を読む。 */
-export async function apiBytes(path: string, options: RequestOptions = {}): Promise<Uint8Array> {
-  const response = await send(path, options)
-
-  return new Uint8Array(await response.arrayBuffer())
-}
-
 async function send(path: string, options: RequestOptions): Promise<Response> {
   const config = await loadConfig()
 

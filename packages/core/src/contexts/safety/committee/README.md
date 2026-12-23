@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTPは `/api/safety/committees`、MCPは `committee_` で始まるツールから使う。CLIのコマンドはまだ無い。
+HTTPは `/api/safety/committees`、MCPは `committee_` で始まるツールから使う。
 
 ## 記録
 

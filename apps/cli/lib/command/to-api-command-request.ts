@@ -32,14 +32,6 @@ export async function toApiCommandRequest(props: Props) {
   if (command.organization === "flag" && !HEADER_VALUE.test(flags["organization-id"] ?? "")) {
     throw new UsageError("--organization-id が必要です")
   }
-  if (command.download && flags.output === undefined) {
-    throw new UsageError("--output に保存先を指定してください")
-  }
-
-  const missing = (command.requiredQuery ?? []).filter((flag) => flags[flag] === undefined)
-  if (missing.length > 0) {
-    throw new UsageError(`--${missing.join(", --")} が必要です`)
-  }
 
   const query: Record<string, string> = {}
   for (const [flag, name] of Object.entries(command.query ?? {})) {
@@ -65,7 +57,7 @@ export async function toApiCommandRequest(props: Props) {
     headers: body.headers,
   }
 
-  return { path: toApiPath(command.path, props.ids), options, output: flags.output ?? null }
+  return { path: toApiPath(command.path, props.ids), options }
 }
 
 function toApiPath(template: string, ids: ReadonlyArray<string>): string {
@@ -91,9 +83,6 @@ function toAllowedFlags(command: ApiCommand): ReadonlySet<string> {
   }
   if (command.secret !== undefined) {
     flags.add(command.secret.flag)
-  }
-  if (command.download) {
-    flags.add("output")
   }
 
   return flags

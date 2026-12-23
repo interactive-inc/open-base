@@ -42,7 +42,7 @@ reviewed: 2026-12-21
 - 失注を理由とともに記録し、後から商談として再開する。取消は終わりの状態。
 - 営業活動を商談ごとに記録し、商談とは別に訂正・取消をする。
 - 誤って記録した商談と営業活動を、全ての版ごと消す。商談と活動の版の理由は省け、書いたときは版に残す。失注の理由（`loss_reason`）は業務の項目として、失注の版に引き続き要る（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/activities/:activity`（`expected_revision` に読んだ最新の版）。CLIは `base opportunity delete` と `base activity delete`、MCPは `opportunity_delete` と `activity_delete`。
+- APIは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/activities/:activity`（`expected_revision` に読んだ最新の版）。MCPは `opportunity_delete` と `activity_delete`。
 
 ## 業務の規則
 

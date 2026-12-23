@@ -37,7 +37,7 @@ reviewed: 2026-12-21
 - 期間の途中で見込みの写しを取り、後の実績と比べる。見通しを読むと、取った写しの見通しを今の実績と比べた結果も返す。
 - 誤って立てた目標、確度、写しを全ての版ごと消す。目標を消すと、その目標の写しも一緒に消える（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
 
-APIは `/api/commerce/targets`、`/api/commerce/targets/probabilities`、`/api/commerce/targets/snapshots`、`/api/commerce/targets/:target/outlook`、消すときは `DELETE /api/commerce/targets/:target`、`DELETE /api/commerce/targets/probabilities/:probability`、`DELETE /api/commerce/targets/snapshots/:snapshot`（`expected_revision` に読んだ最新の版）を使う。CLIは `base target`、`base target probability`、`base target snapshot`、`base target outlook`（どれも `delete` を持つ）、MCPは `target_records`、`target_save`、`target_delete`、`target_probability_records`、`target_probability_save`、`target_probability_delete`、`target_outlook`、`target_snapshot_records`、`target_snapshot_save`、`target_snapshot_delete` を使う。期間で絞るときは目標と確度の一覧の `active_on` に日付を指定する。
+APIは `/api/commerce/targets`、`/api/commerce/targets/probabilities`、`/api/commerce/targets/snapshots`、`/api/commerce/targets/:target/outlook`、消すときは `DELETE /api/commerce/targets/:target`、`DELETE /api/commerce/targets/probabilities/:probability`、`DELETE /api/commerce/targets/snapshots/:snapshot`（`expected_revision` に読んだ最新の版）を使う。MCPは `target_records`、`target_save`、`target_delete`、`target_probability_records`、`target_probability_save`、`target_probability_delete`、`target_outlook`、`target_snapshot_records`、`target_snapshot_save`、`target_snapshot_delete` を使う。期間で絞るときは目標と確度の一覧の `active_on` に日付を指定する。
 
 ## 業務の規則
 

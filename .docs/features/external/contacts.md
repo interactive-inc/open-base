@@ -47,7 +47,7 @@ reviewed: 2026-12-21
 - 持ち主で連絡先を絞り、アドレスと番号で探す。
 - 使わなくなった連絡先を取り消す。
 - 誤って記録した連絡先や要らなくなった連絡先を、全ての版ごと消す。登録と訂正の理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `DELETE /api/external/contacts/:contact`（`expected_revision` に読んだ最新の版）。CLIは `base contact delete`、MCPは `external_contact_delete`。
+- APIは `DELETE /api/external/contacts/:contact`（`expected_revision` に読んだ最新の版）。MCPは `external_contact_delete`。
 
 ## 業務の規則
 

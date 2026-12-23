@@ -39,7 +39,7 @@ reviewed: 2026-12-21
 - 外部リンクで人物を探し、無ければ作る（登録）。見つけた人物には足りない外部リンクと、渡した氏名を含む別名を足す。
 - 人物にメモを残し、訂正し、取り下げる。
 - 誤って作った人物や要らなくなった人物とメモを、全ての版ごと消す。登録、訂正、メモの理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `DELETE /api/external/people/:person` と `DELETE /api/external/people/:person/notes/:note`（`expected_revision` に読んだ最新の版）。CLIは `base person delete` と `base person delete-note`、MCPは `external_person_delete` と `external_person_note_delete`。
+- APIは `DELETE /api/external/people/:person` と `DELETE /api/external/people/:person/notes/:note`（`expected_revision` に読んだ最新の版）。MCPは `external_person_delete` と `external_person_note_delete`。
 
 ## 業務の規則
 

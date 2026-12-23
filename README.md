@@ -9,7 +9,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 - `packages/core` に各contextの業務ルール、操作、Drizzleのスキーマと永続化処理、D1のmigrationをまとめています。npmで配布でき、別のWorkersのアプリからも使えます。使い方は `packages/core/README.md` にあります。
 - `apps/web` はHonoでHTTP API、リモートMCP、認証と人の判断に限ったページを提供します。
 - `system`、`company`、`talent`、`attendance`、`external`、`catalog`、`commerce`、`work`、`support`、`compliance`、`asset`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
-- `apps/cli` はAPIに接続するコマンドです。Webのルート型を利用します。
+- `apps/cli` はサインイン、初期化、アカウントと従業員の管理をするコマンドです。ほかの業務はAPIかMCPを使います。Webのルート型を利用します。
 
 ## 機能を選ぶ
 
@@ -60,7 +60,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 ### HTTPクライアントの移行
 
-分類整理前のURLを直接呼ぶ場合は、以下の接頭辞を変更してください。保存済みのIDと版は変わりません。機能キー、権限キー、MCPツール名、CLIのコマンド名もcontextの名前へ改めました。対応は[変更履歴](CHANGELOG.md)にあります。
+分類整理前のURLを直接呼ぶ場合は、以下の接頭辞を変更してください。保存済みのIDと版は変わりません。機能キー、権限キー、MCPツール名もcontextの名前へ改めました。対応は[変更履歴](CHANGELOG.md)にあります。
 
 | 旧URL                       | 現在のURL                      | 機能キー       |
 | --------------------------- | ------------------------------ | -------------- |
@@ -194,7 +194,7 @@ if (profile.ok && profile.status === 200) console.log(profile.body)
 
 ローカルでは、ルートの `.mcp.json` が `apps/web/local-mcp.ts` をNode.jsとtsxで起動し、標準入出力で通信します。ツールの一覧取得に認証設定は不要です。業務操作には `portless` で起動したローカル API と、初期化後に `pnpm --dir apps/cli start login` で取得した本人のセッションを使います。接続先は `https://base.localhost` に固定し、資格情報を `.mcp.json` に書き込みません。ローカルのHTTPS接続にはOSが信頼する証明書を使います。
 
-CLIは `base` コマンド、`BASE_API` などの環境変数を使用します。API接続先ごとに認証情報を分けて保存します。
+CLIはアカウントと従業員の管理に使います。`base` コマンド、`BASE_API` などの環境変数を使用します。API接続先ごとに認証情報を分けて保存します。
 
 ```sh
 pnpm --dir apps/cli start --help
@@ -217,7 +217,7 @@ Companyの標準機能である `reviews` contextが評価期間・目標・自�
 
 MCPの`review_cycles_create`で評価期間を作り、本人が`review_sheets_create`で目標を作ります。`review_sheets_command`から提出・訂正・自己評価・取消を行います。承認・差戻し・却下は人がブラウザーの判断の画面で行い、MCPの`decision_url`がその画面のURLを返します。評価者は`review_sheets_list`の`scope: "inbox"`で自分が現在判断できる案件を確認します。
 
-CLIの`base reviews`からも同じ操作を行えます。期間ごとに評価尺度と区分配分を指定でき、上期・下期や「目標70％・行動30％」などの制度を固定します。省略時は5段階・目標100％です。
+期間ごとに評価尺度と区分配分を指定でき、上期・下期や「目標70％・行動30％」などの制度を固定します。省略時は5段階・目標100％です。
 
 操作前には`review_sheets_show`で期待版と`decision_target`を取得します。変更には理由とUUIDの`idempotency_key`が必要です。同じ要求を再送するときは同じキーを使い、409では読み直して内容を再確認します。
 

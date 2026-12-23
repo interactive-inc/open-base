@@ -33,15 +33,13 @@ test("識別子の数が経路と合わない・別の経路へ届く値は受�
 
 test("必須の引数やヘッダーが欠けると何も送らずに断る", async () => {
   const cases: ReadonlyArray<ReadonlyArray<string>> = [
-    ["roles", "show", "viewer", "--unknown", "1"],
-    ["roles", "show", "viewer", "--step-up", "a".repeat(64)],
-    ["roles", "delete", "viewer", "--step-up", "not-hex"],
-    ["company", "employees", "list"],
-    ["company", "employees", "save", "--data", withoutEnvelope, "--idempotency-key", "key-1"],
-    ["company", "employees", "save", "--idempotency-key", "key-1"],
-    ["company", "my-profile", "update", "--data", withoutEnvelope],
-    ["company", "resource-history", "employee", "--organization-id", "org-1"],
-    ["connectors", "deliveries", "list"],
+    ["accounts", "show", "account-1", "--unknown", "1"],
+    ["accounts", "show", "account-1", "--step-up", "a".repeat(64)],
+    ["accounts", "identities", "delete", "account-1", "identity-1", "--step-up", "not-hex"],
+    ["accounts", "employee-links", "list"],
+    ["accounts", "employee-links", "save", "--data", withoutEnvelope, "--idempotency-key", "key-1"],
+    ["accounts", "employee-links", "save", "--idempotency-key", "key-1"],
+    ["accounts", "employee-links", "save", "--data", withoutEnvelope],
     ["accounts", "unknown"],
   ]
 
@@ -56,10 +54,10 @@ test("必須の引数やヘッダーが欠けると何も送らずに断る", as
 })
 
 test("APIの失敗はそのままの状態で返す", async () => {
-  const run = await runCliInProcess(["roles", "show", "viewer"], () =>
-    Response.json({ error: "role_not_found" }, { status: 404 }),
+  const run = await runCliInProcess(["accounts", "show", "account-1"], () =>
+    Response.json({ error: "account_not_found" }, { status: 404 }),
   )
 
   expect(run.status).toBe(404)
-  expect(run.text).toContain("role_not_found")
+  expect(run.text).toContain("account_not_found")
 })

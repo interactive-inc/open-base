@@ -33,7 +33,7 @@ reviewed: 2026-12-21
 
 - 在籍中の同僚に、1以上の整数のポイントとメッセージを贈る。
 - 贈った本人が取り消す。取消は元の月の使用量から除かれる。
-- 贈った本人が、取り消したものも含めて全ての版ごと消す。称賛は危険度の低い記録なので片付けられる（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/talent/recognition` と `/api/talent/recognition/:recognition`（削除）、CLIは `base recognition`、MCPは `recognition_records`、`recognition_save`、`recognition_delete`。
+- 贈った本人が、取り消したものも含めて全ての版ごと消す。称賛は危険度の低い記録なので片付けられる（[[decisions/013-low-value-records-are-loose|判断の記録]]）。APIは `/api/talent/recognition` と `/api/talent/recognition/:recognition`（削除）、MCPは `recognition_records`、`recognition_save`、`recognition_delete`。
 - 自分が贈ったものと受け取ったものを検索し、履歴を見る。
 
 ## 業務の規則

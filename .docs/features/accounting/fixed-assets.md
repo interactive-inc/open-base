@@ -46,7 +46,7 @@ reviewed: 2026-12-20
 - 除却と売却を、日付、売却額、理由とともに記録する。除却の月までの償却を記録し、帳簿価額と売却額から益か損を固定し、仕訳の下書きを作る。
 - 1月1日に持っていた資産のうち、申告の種類を持つものを所在の市町村ごとに並べる。一度に損金にした少額の資産と一括償却資産は申告から外せるので数だけを返す。
 
-APIは `/api/accounting/fixed-assets`（資産の一覧と版の保存）、`/api/accounting/fixed-assets/runs`（期間の償却の一覧と記録）、`/api/accounting/fixed-assets/:asset/schedule`（償却の記録と予定）、`/api/accounting/fixed-assets/property-tax`（償却資産の申告の材料）、CLIは `base fixed-asset`、MCPは `fixed_asset_records`、`fixed_asset_save`、`fixed_asset_schedule`、`fixed_asset_runs`、`fixed_asset_run`、`fixed_asset_property_tax` を使う。一覧は状態、方法、組織の単位、市町村、名前と種類で絞れる。
+APIは `/api/accounting/fixed-assets`（資産の一覧と版の保存）、`/api/accounting/fixed-assets/runs`（期間の償却の一覧と記録）、`/api/accounting/fixed-assets/:asset/schedule`（償却の記録と予定）、`/api/accounting/fixed-assets/property-tax`（償却資産の申告の材料）、MCPは `fixed_asset_records`、`fixed_asset_save`、`fixed_asset_schedule`、`fixed_asset_runs`、`fixed_asset_run`、`fixed_asset_property_tax` を使う。一覧は状態、方法、組織の単位、市町村、名前と種類で絞れる。
 
 承認に使う手続きを `FIXED_ASSET_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `fixed_asset_action`、`fixed_asset_record_id`、`fixed_asset_terms` と、数の `fixed_asset_record_revision` を必須の項目として置く。`fixed_asset_action` は `register`、`correct`、`dispose` のどれか。設定が無ければ承認の要る版を記録しない。承認を求める取得価額の基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` に円の整数で指定し、未設定なら0円とみなしてすべての登録に承認を求める。仕訳の下書きに使う勘定科目は `FIXED_ASSET_JOURNAL_ACCOUNTS` に `depreciation=650,accumulated=169,asset=160,proceeds=100,gain=710,loss=750` の形で指定し、未設定なら下書きを作らない。
 

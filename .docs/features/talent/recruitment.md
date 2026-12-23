@@ -50,7 +50,7 @@ reviewed: 2026-12-20
 - 承諾した候補者を、会社の台帳に登録した従業員へ一度だけ引き渡す。
 - 選考を終えた候補者と消去の期限を一覧し、期限を過ぎた候補者か、本人が求めた候補者の情報を消去する。
 
-APIは `/api/talent/recruitments/postings`、`/api/talent/recruitments/applications`、`/api/talent/recruitments/erasures`、CLIは `base recruitment posting`、`base recruitment application`、`base recruitment erasure`、MCPは `recruitment_posting_records`、`recruitment_posting_save`、`recruitment_application_records`、`recruitment_application_save`、`recruitment_erasure_records`、`recruitment_erasure_execute` を使う。
+APIは `/api/talent/recruitments/postings`、`/api/talent/recruitments/applications`、`/api/talent/recruitments/erasures`、MCPは `recruitment_posting_records`、`recruitment_posting_save`、`recruitment_application_records`、`recruitment_application_save`、`recruitment_erasure_records`、`recruitment_erasure_execute` を使う。
 
 内定に使う承認の手続きを `RECRUITMENT_OFFER_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `application_id`、`offer_terms` と、数の `application_revision` を必須の項目として置く。設定が無ければ内定を受け付けない。
 

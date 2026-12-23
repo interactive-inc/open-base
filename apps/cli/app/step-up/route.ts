@@ -13,8 +13,8 @@ usage:
   base step-up --external-identity-token-stdin
       IdPで取り直したIDトークンを標準入力から渡して再認証する
 
-標準出力にはトークンだけを出します。他のコマンドの --step-up に渡してください。
-  token=$(base step-up --password-stdin) && base roles delete <role-id> --step-up "$token"
+標準出力にはトークンだけを出します。--step-up や、MCPのツールの step_up_token に渡してください。
+  token=$(base step-up --password-stdin) && base accounts identities delete <account-id> <identity-id> --step-up "$token"
 デバイス認証のセッション自体は再認証の証拠になりません。`
 
 const grantResponse = z.object({ step_up_token: z.string().regex(/^[0-9a-f]{64}$/) })

@@ -37,7 +37,7 @@ reviewed: 2026-12-20
 - 担当者が日ごとの作業内容、課題、作業した時間を報告し、訂正と取消を版で足す。違う工程に付けた報告は、訂正で同じ案件の別の工程へ移す。
 - 要らなくなった工程と作業報告を、全ての版ごと消す。工程表と報告は仕事を直すための記録なので、取消の版を残すだけでなく片付けられる（[[decisions/012-work-records-are-correctable|判断の記録]]）。
 
-APIは `/api/work/plans/phases`、`/api/work/plans/phases/:phase`（削除）、`/api/work/plans/phases/:phase/impact`、`/api/work/plans/reports`、`/api/work/plans/reports/:report`（削除）、CLIは `base plan phase`、`base plan impact`、`base plan report`、MCPは `plan_phase_records`、`plan_phase_save`、`plan_phase_delete`、`plan_phase_impact`、`plan_report_records`、`plan_report_save`、`plan_report_delete` を使う。機能のキーは `plan` で、前提の `project` が無効なら無効になる。
+APIは `/api/work/plans/phases`、`/api/work/plans/phases/:phase`（削除）、`/api/work/plans/phases/:phase/impact`、`/api/work/plans/reports`、`/api/work/plans/reports/:report`（削除）、MCPは `plan_phase_records`、`plan_phase_save`、`plan_phase_delete`、`plan_phase_impact`、`plan_report_records`、`plan_report_save`、`plan_report_delete` を使う。機能のキーは `plan` で、前提の `project` が無効なら無効になる。
 
 ## 業務の規則
 

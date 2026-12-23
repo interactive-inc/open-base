@@ -32,7 +32,7 @@ reviewed: 2026-12-21
 ## 使い方
 
 - APIは `/api/asset/vehicles`。`DELETE` は読んだ最新の版を `expected_revision` で受け取る。
-- MCPは `vehicle_records`、`vehicle_save`、`vehicle_delete`。CLIのコマンドはまだ無い。
+- MCPは `vehicle_records`、`vehicle_save`、`vehicle_delete`。
 
 ## 分類とcontextの名前
 
@@ -69,7 +69,6 @@ reviewed: 2026-12-21
 
 ## まだ持たないこと
 
-- CLIのコマンド。
 - 満了の日の近い車両の一覧と通知。
 - 使用の本拠ごとの台数の集計。
 

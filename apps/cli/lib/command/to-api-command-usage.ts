@@ -15,15 +15,11 @@ export function toApiCommandUsage(props: { group: string; name: string; command:
   }
 
   for (const flag of Object.keys(command.query ?? {})) {
-    const required = command.requiredQuery?.includes(flag) === true
-    parts.push(required ? `--${flag} <${flag}>` : `[--${flag} <${flag}>]`)
+    parts.push(`[--${flag} <${flag}>]`)
   }
 
   if (command.data === "required") {
     parts.push("--data <file.json>")
-  }
-  if (command.data === "optional") {
-    parts.push("[--data <file.json>]")
   }
   if (command.secret !== undefined) {
     parts.push(command.secret.required ? `--${command.secret.flag}` : `[--${command.secret.flag}]`)
@@ -33,9 +29,6 @@ export function toApiCommandUsage(props: { group: string; name: string; command:
   }
   if (command.stepUp) {
     parts.push("--step-up <token>")
-  }
-  if (command.download) {
-    parts.push("--output <file>")
   }
 
   return parts.join(" ")

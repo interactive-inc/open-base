@@ -1,5 +1,4 @@
 import { createApiCommandHandlers } from "@/lib/command/create-api-command-handlers"
-import { companySnapshotQuery, offsetPageQuery } from "@/lib/command/query-flags"
 import { toApiCommandHelp } from "@/lib/command/to-api-command-help"
 import type { ApiCommandGroup } from "@/lib/command/types"
 
@@ -85,14 +84,19 @@ employee-links save のJSONには organizationId と expectedRevision と本文�
       summary: "Accountと連絡先の対応（iam:read）",
       method: "GET",
       path: "/company/account-directory",
-      query: { status: "status", ...offsetPageQuery },
+      query: { status: "status", limit: "limit", offset: "offset" },
     },
     "employee-links list": {
       summary: "Accountと従業員の対応の公開履歴",
       method: "GET",
       path: "/company/account-employee-links",
       organization: "flag",
-      query: companySnapshotQuery,
+      query: {
+        id: "id",
+        "organization-revision": "organization_revision",
+        "effective-on": "effective_on",
+        "as-of": "as_of",
+      },
     },
     "employee-links save": {
       summary: "Accountと従業員の対応を記録",
