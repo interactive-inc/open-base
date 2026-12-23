@@ -1,3 +1,7 @@
+import {
+  CompanyConflictError,
+  CompanyUnavailableError,
+} from "@open-base/core/company/kernel/domain/errors"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/lib/organization-unit"
@@ -354,5 +358,26 @@ describe("未接続の所属に記録した上長の退職", () => {
     expect(
       assignments.some((mutation) => mutation.after.periodId === "assignment:future-manager"),
     ).toBe(false)
+  })
+})
+
+test("同じ従業員の期間の表が二つある食い違いは利用不可、雇用期間の重複は競合として返す", () => {
+  const context = fixture()
+  const manager = context.manager
+  const employment = manager.employments[0]!
+  const overlapping = {
+    ...employment,
+    periodId: "employment:overlapping",
+    employmentId: restoreOpaqueWorkforceId("employment", "employment:overlapping"),
+  }
+  const validate = (schedules: ReadonlyArray<LifecycleSchedule>) =>
+    validateLifecycleSchedules({ schedules, departments: context.props.departments })
+  expect(validate([manager, manager])).toMatchObject({
+    constructor: CompanyUnavailableError,
+    code: "lifecycle_projection_mismatch",
+  })
+  expect(validate([{ ...manager, employments: [employment, overlapping] }])).toMatchObject({
+    constructor: CompanyConflictError,
+    code: "employment_period_conflict",
   })
 })

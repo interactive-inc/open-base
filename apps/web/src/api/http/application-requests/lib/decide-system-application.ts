@@ -17,6 +17,7 @@ import {
   CompanyForbiddenError,
   CompanyConflictError,
   CompanyNotFoundError,
+  CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
@@ -29,6 +30,7 @@ import {
   NotFoundError,
   UnexpectedError,
   UnprocessableError,
+  UnavailableError,
 } from "@open-base/core/lib/errors"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
@@ -526,6 +528,9 @@ async function completeSystemApplicationIfRequired(
   }
   if (completed instanceof CompanyNotFoundError) {
     return new NotFoundError(completed.message, completed.code, { cause: completed })
+  }
+  if (completed instanceof CompanyUnavailableError) {
+    return new UnavailableError(completed.message, completed.code, { cause: completed })
   }
   if (completed instanceof CompanyOperationError) {
     return new UnexpectedError(completed.message, { cause: completed })

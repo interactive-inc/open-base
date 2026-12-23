@@ -247,11 +247,9 @@ export async function resolvePersonnelActionInput(
     }
     const parsedReplacement = nonCorrectionPersonnelActionInputSchema.safeParse(replacement)
     if (!parsedReplacement.success) {
-      return new CompanyValidationError(
-        "人事発令が不正です",
-        "personnel_action_invalid_transition",
-        { cause: parsedReplacement.error },
-      )
+      return new CompanyValidationError("人事発令が不正です", "personnel_action_invalid", {
+        cause: parsedReplacement.error,
+      })
     }
     const parsed = personnelActionInputSchema.safeParse({
       ...wire,
@@ -259,7 +257,7 @@ export async function resolvePersonnelActionInput(
     })
     return parsed.success
       ? parsed.data
-      : new CompanyValidationError("人事発令が不正です", "personnel_action_invalid_transition", {
+      : new CompanyValidationError("人事発令が不正です", "personnel_action_invalid", {
           cause: parsed.error,
         })
   }
@@ -270,7 +268,7 @@ export async function resolvePersonnelActionInput(
   const parsed = personnelActionInputSchema.safeParse(resolved)
   return parsed.success
     ? parsed.data
-    : new CompanyValidationError("人事発令が不正です", "personnel_action_invalid_transition", {
+    : new CompanyValidationError("人事発令が不正です", "personnel_action_invalid", {
         cause: parsed.error,
       })
 }

@@ -130,7 +130,7 @@ export class PersonnelActionCompletionAdapter {
     } catch (cause) {
       return new CompanyValidationError(
         "組織変更を共通形式へ変換できません",
-        "personnel_action_invalid_transition",
+        "personnel_action_invalid",
         { cause },
       )
     }
@@ -235,7 +235,7 @@ export class PersonnelActionCompletionAdapter {
     }
 
     if (result.kind === "invalid") {
-      return new CompanyValidationError(
+      return new CompanyConflictError(
         "人事発令後の組織状態が不正です",
         "personnel_action_invalid_transition",
         { cause: result.error },
@@ -286,15 +286,12 @@ export class PersonnelActionCompletionAdapter {
     ) {
       return new CompanyValidationError(
         "人事発令の競合制御入力が不正です",
-        "personnel_action_stale",
+        "personnel_action_invalid_revision",
       )
     }
 
     if (command.employeeId === null && command.input.kind !== "hire") {
-      return new CompanyValidationError(
-        "対象従業員が一致しません",
-        "personnel_action_invalid_transition",
-      )
+      return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
     }
 
     const prospectiveKey =
@@ -303,10 +300,7 @@ export class PersonnelActionCompletionAdapter {
     const fingerprintSubject = command.employeeId ?? prospectiveKey
 
     if (fingerprintSubject === null) {
-      return new CompanyValidationError(
-        "対象従業員が一致しません",
-        "personnel_action_invalid_transition",
-      )
+      return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
     }
 
     const referenceError = new ValidatePersonnelPositionReferenceService().validate(command)
@@ -331,7 +325,7 @@ export class PersonnelActionCompletionAdapter {
         : `application:${command.sourceApplicationId}`
 
     if (operationId === undefined) {
-      return new CompanyValidationError("冪等キーが必要です", "idempotency_conflict")
+      return new CompanyValidationError("冪等キーが必要です", "idempotency_key_required")
     }
 
     const actionRepository = new PersonnelActionAdapter(this.c)
@@ -418,10 +412,7 @@ export class PersonnelActionCompletionAdapter {
         : command.input.employeeCode
 
     if (target === undefined || target.code !== commandEmployeeCode) {
-      return new CompanyValidationError(
-        "対象従業員が一致しません",
-        "personnel_action_invalid_transition",
-      )
+      return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
     }
 
     let correction:
@@ -450,9 +441,9 @@ export class PersonnelActionCompletionAdapter {
       }
 
       if (original === null || original.employeeId !== allocatedEmployeeId) {
-        return new CompanyValidationError(
+        return new CompanyConflictError(
           "訂正対象の人事発令が見つかりません",
-          "personnel_action_invalid_transition",
+          "personnel_action_unavailable",
         )
       }
 

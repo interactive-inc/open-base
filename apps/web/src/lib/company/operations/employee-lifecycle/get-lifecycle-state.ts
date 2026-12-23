@@ -67,7 +67,7 @@ export class GetLifecycleState {
 
       asOf = resolved
     } else if (!CalendarDateValue.isValid(props.asOf)) {
-      return new CompanyValidationError("as_of が不正です", "personnel_action_invalid_transition")
+      return new CompanyValidationError("as_of が不正です", "personnel_action_invalid")
     } else {
       asOf = props.asOf
     }

@@ -16,7 +16,7 @@ import {
   CompanyConflictError,
   CompanyOperationError,
   CompanyUnexpectedError,
-  CompanyValidationError,
+  CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 import type { PersonnelActionSummary } from "@open-base/core/company/personnel/lib/personnel-action-summary"
@@ -149,7 +149,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         const candidates = replacements.filter((period) => this.matches(scope, period))
 
         if (candidates.length > 1) {
-          return new CompanyValidationError(
+          return new CompanyUnavailableError(
             "同じ範囲の上長指定が重複しています",
             "lifecycle_projection_mismatch",
           )
@@ -202,7 +202,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         })
 
         if (change instanceof Error) {
-          return new CompanyValidationError(
+          return new CompanyUnavailableError(
             "上長関係の履歴を更新できません",
             "lifecycle_projection_mismatch",
             { cause: change },
@@ -277,7 +277,7 @@ export class CompanyPersonnelReportingJournalAdapter {
           })
 
           if (change instanceof Error) {
-            return new CompanyValidationError(
+            return new CompanyUnavailableError(
               "雇用変更後の上長関係を準備できません",
               "lifecycle_projection_mismatch",
               { cause: change },
@@ -367,7 +367,10 @@ export class CompanyPersonnelReportingJournalAdapter {
     const timeline = CompanyReportingRelationTimelineValue.create([...history, ...resources])
 
     if (timeline instanceof Error) {
-      return new CompanyValidationError("指揮命令の履歴が不正です", "lifecycle_projection_mismatch")
+      return new CompanyUnavailableError(
+        "指揮命令の履歴が不正です",
+        "lifecycle_projection_mismatch",
+      )
     }
 
     const selected = await toD1Statement(
@@ -414,7 +417,7 @@ export class CompanyPersonnelReportingJournalAdapter {
     }
 
     if (timeline.hasManagementCycle(legacy)) {
-      return new CompanyValidationError(
+      return new CompanyConflictError(
         "人事発令後の指揮命令が循環します",
         "personnel_action_invalid_transition",
       )
@@ -433,7 +436,7 @@ export class CompanyPersonnelReportingJournalAdapter {
           ),
         )
     ) {
-      return new CompanyValidationError(
+      return new CompanyUnavailableError(
         "未接続の所属と公開の上長関係が重複しています",
         "lifecycle_projection_mismatch",
       )
@@ -491,7 +494,7 @@ export class CompanyPersonnelReportingJournalAdapter {
     }
 
     if (managers.some((id) => !connected.results.some((row) => row.resource_id === id))) {
-      return new CompanyValidationError(
+      return new CompanyUnavailableError(
         "上長の従業員履歴が未接続です",
         "lifecycle_projection_mismatch",
       )
@@ -515,7 +518,7 @@ export class CompanyPersonnelReportingJournalAdapter {
               .map((period) => this.period(period)),
           )
         ) {
-          return new CompanyValidationError(
+          return new CompanyConflictError(
             "上長関係を雇用期間が覆っていません",
             "personnel_action_invalid_transition",
           )

@@ -393,20 +393,22 @@ const FAILURE_TYPES = new Set([
   "UnavailableError",
 ])
 
-/** `lib/errors` の Error を作る式から、型と符号の組を取り出す。符号を省いた式は、説明をそのまま符号に使う。 */
+/**
+ * Error を作る式から、型と符号の組を取り出す。符号を省いた式は、説明をそのまま符号に使う。
+ * Company の Error は同じ意味の `lib/errors` の型として数える。`CompanyApplication` で始まる型は符号を先に受け取る。
+ */
 function failureCodes(file: string, text: string): FailureCode[] {
   const codes: FailureCode[] = []
   const visit = (node: ts.Node) => {
-    if (
-      ts.isNewExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      FAILURE_TYPES.has(node.expression.text)
-    ) {
-      const message = node.arguments?.[0]
-      const given = node.arguments?.[1]
-      const code = given && ts.isStringLiteral(given) ? given : message
-      if (code && ts.isStringLiteral(code)) {
-        codes.push({ file, type: node.expression.text, code: code.text })
+    if (ts.isNewExpression(node) && ts.isIdentifier(node.expression)) {
+      const name = node.expression.text
+      const type = name.replace(/^Company(?:Application)?/, "")
+      const first = node.arguments?.[0]
+      const second = node.arguments?.[1]
+      const omitted = second === undefined || second.getText() === "undefined"
+      const code = name.startsWith("CompanyApplication") || omitted ? first : second
+      if (FAILURE_TYPES.has(type) && code && ts.isStringLiteral(code)) {
+        codes.push({ file, type, code: code.text })
       }
     }
     ts.forEachChild(node, visit)

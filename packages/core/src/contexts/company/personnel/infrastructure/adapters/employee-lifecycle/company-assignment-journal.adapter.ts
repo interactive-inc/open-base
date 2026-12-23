@@ -11,7 +11,7 @@ import {
   CompanyConflictError,
   CompanyOperationError,
   CompanyUnexpectedError,
-  CompanyValidationError,
+  CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -119,7 +119,7 @@ export class CompanyAssignmentJournalAdapter {
         }
 
         if (employee.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID) {
-          return new CompanyValidationError(
+          return new CompanyUnavailableError(
             "従業員の会社が所属台帳と一致しません",
             "lifecycle_projection_mismatch",
           )
@@ -162,7 +162,7 @@ export class CompanyAssignmentJournalAdapter {
           ).first<{ organization_id: string }>()
 
           if (unit?.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID) {
-            return new CompanyValidationError(
+            return new CompanyUnavailableError(
               "異動先の組織履歴が未接続です",
               "lifecycle_projection_mismatch",
             )
@@ -222,7 +222,7 @@ export class CompanyAssignmentJournalAdapter {
         })
 
         if (change instanceof Error) {
-          return new CompanyValidationError(
+          return new CompanyUnavailableError(
             "発令後の所属履歴を作成できません",
             "lifecycle_projection_mismatch",
             { cause: change },

@@ -177,7 +177,7 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
     if (result.kind === "invalid") {
       return new CompanyConflictError(
         "組織投影が不整合なため判断資格を固定できません",
-        "code" in result.error ? String(result.error.code) : "lifecycle_projection_mismatch",
+        "code" in result.error ? String(result.error.code) : "organization_snapshot_invalid",
         { cause: result.error },
       )
     }

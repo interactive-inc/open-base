@@ -42,10 +42,7 @@ export class EmployeeLifecycleEventListAdapter {
       input.limit < 1 ||
       input.limit > 100
     ) {
-      return new CompanyValidationError(
-        "履歴の期間指定が不正です",
-        "personnel_action_invalid_transition",
-      )
+      return new CompanyValidationError("履歴の期間指定が不正です", "personnel_action_invalid")
     }
 
     const decoded = input.cursor === null ? null : decodeEmployeeLifecycleEventCursor(input.cursor)

@@ -14,6 +14,7 @@ import {
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
+  CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -276,7 +277,7 @@ export class CompanyEmploymentJournalAdapter {
             (previous) => previous.employmentId === employmentId,
           )
         ) {
-          return new CompanyValidationError(
+          return new CompanyUnavailableError(
             "既存雇用と公開履歴の対応がありません",
             "lifecycle_projection_mismatch",
           )
@@ -298,7 +299,7 @@ export class CompanyEmploymentJournalAdapter {
         })
 
         if (changes instanceof Error) {
-          return new CompanyValidationError(
+          return new CompanyUnavailableError(
             "人事発令を公開雇用の履歴へ変換できません",
             "lifecycle_projection_mismatch",
             { cause: changes },

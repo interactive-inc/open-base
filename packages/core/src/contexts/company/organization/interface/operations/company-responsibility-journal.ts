@@ -10,7 +10,7 @@ import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opa
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   CompanyConflictError,
-  CompanyValidationError,
+  CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql } from "drizzle-orm"
@@ -144,7 +144,7 @@ export class CompanyResponsibilityJournal {
         ).first<string>("organization_id")
 
         if (unit !== COMPANY_DEFAULT_ORGANIZATION_ID) {
-          return new CompanyValidationError(
+          return new CompanyUnavailableError(
             "責務を割り当てる組織履歴が未接続です",
             "lifecycle_projection_mismatch",
           )
@@ -295,9 +295,9 @@ export class CompanyResponsibilityJournal {
         row.effective_from > period.startsOn ||
         (row.effective_to !== null && (period.endsOn === null || period.endsOn > row.effective_to))
       ) {
-        return new CompanyValidationError(
+        return new CompanyConflictError(
           "責務定義の有効期間を確認してください",
-          "lifecycle_projection_mismatch",
+          "responsibility_definition_unavailable",
         )
       }
 

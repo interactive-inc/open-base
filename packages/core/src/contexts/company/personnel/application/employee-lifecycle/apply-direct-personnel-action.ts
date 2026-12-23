@@ -210,7 +210,11 @@ export class ApplyDirectPersonnelAction {
     })
 
     if (
-      !(result instanceof CompanyValidationError || result instanceof CompanyConflictError) ||
+      !(
+        result instanceof CompanyValidationError ||
+        result instanceof CompanyConflictError ||
+        result instanceof CompanyUnavailableError
+      ) ||
       ApplyDirectPersonnelAction.finalRejectionCodes.has(result.code)
     ) {
       return result
@@ -235,6 +239,7 @@ export class ApplyDirectPersonnelAction {
   /** 古い版の判定を必要としない失敗。入力、権限、冪等キーの誤りは版の再確認で結果が変わらない。 */
   private static readonly finalRejectionCodes: ReadonlySet<string> = new Set([
     "personnel_action_stale",
+    "personnel_action_invalid_revision",
     "idempotency_conflict",
   ])
 
@@ -269,7 +274,7 @@ export class ApplyDirectPersonnelAction {
     ) {
       return new CompanyValidationError(
         "人事発令の競合制御入力が不正です",
-        "personnel_action_stale",
+        "personnel_action_invalid_revision",
       )
     }
 
@@ -353,10 +358,7 @@ export class ApplyDirectPersonnelAction {
         : command.input.employeeCode
 
     if (target === undefined || target.code !== commandEmployeeCode) {
-      return new CompanyValidationError(
-        "対象従業員が一致しません",
-        "personnel_action_invalid_transition",
-      )
+      return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
     }
 
     let correction:
@@ -388,9 +390,9 @@ export class ApplyDirectPersonnelAction {
       }
 
       if (original === null || original.employeeId !== command.employeeId) {
-        return new CompanyValidationError(
+        return new CompanyConflictError(
           "訂正対象の人事発令が見つかりません",
-          "personnel_action_invalid_transition",
+          "personnel_action_unavailable",
         )
       }
 

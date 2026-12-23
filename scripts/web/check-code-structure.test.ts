@@ -136,6 +136,13 @@ test("一つの符号を違う型で返すことと、型に合わない符号�
   expect(
     inspectFailureCodes([source("c.ts", 'new ConflictError("無い", "asset_not_found")')]),
   ).toHaveLength(1)
+  const conflict = source("d.ts", 'new CompanyConflictError("古い版です", "action_stale")')
+  const invalid = source(
+    "e.ts",
+    'new CompanyApplicationValidationError("action_stale", "不正です")',
+  )
+  expect(inspectFailureCodes([conflict, conflict])).toEqual([])
+  expect(inspectFailureCodes([conflict, invalid])).toHaveLength(2)
 })
 
 test("未対応の一覧は減る方向にだけ動く", () => {

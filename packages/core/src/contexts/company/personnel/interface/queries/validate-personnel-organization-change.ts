@@ -104,7 +104,7 @@ export class ValidatePersonnelOrganizationChange {
     } catch (cause) {
       return new CompanyValidationError(
         "組織変更を共通形式へ変換できません",
-        "personnel_action_invalid_transition",
+        "personnel_action_invalid",
         { cause },
       )
     }
@@ -176,7 +176,7 @@ export class ValidatePersonnelOrganizationChange {
     }
 
     if (result.kind === "invalid") {
-      return new CompanyValidationError(
+      return new CompanyConflictError(
         "人事発令後の組織状態が不正です",
         "personnel_action_invalid_transition",
         { cause: result.error },

@@ -117,7 +117,10 @@ export class CreateOrganizationUnit {
     )
 
     if (currentUnits.some((unit) => !unit.isVoid && unit.code === props.code)) {
-      return new CompanyConflictError("組織コードはすでに使用されています", "invalid_change")
+      return new CompanyConflictError(
+        "組織コードはすでに使用されています",
+        "organization_code_in_use",
+      )
     }
 
     const root = currentUnits.find((unit) => !unit.isVoid && unit.kind === "COMPANY")

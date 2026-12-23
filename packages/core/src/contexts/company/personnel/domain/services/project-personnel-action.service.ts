@@ -373,7 +373,7 @@ export class ProjectPersonnelActionService {
     const endsOn = retirementDate instanceof Error ? retirementDate : retirementDate.next()
 
     if (typeof endsOn !== "string") {
-      return new CompanyValidationError("退職日が不正です", "personnel_action_invalid_transition", {
+      return new CompanyValidationError("退職日が不正です", "personnel_action_invalid", {
         cause: endsOn,
       })
     }
@@ -554,10 +554,7 @@ export class ProjectPersonnelActionService {
     const parsed = personnelActionInputSchema.safeParse(props.command.input)
 
     if (!parsed.success) {
-      return new CompanyValidationError(
-        "人事発令の入力が不正です",
-        "personnel_action_invalid_transition",
-      )
+      return new CompanyValidationError("人事発令の入力が不正です", "personnel_action_invalid")
     }
 
     const context = new PersonnelTimeline({

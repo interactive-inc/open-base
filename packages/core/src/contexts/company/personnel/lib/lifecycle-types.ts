@@ -4,28 +4,6 @@ import { z } from "zod"
 
 export type PersonnelActionInput = z.infer<typeof personnelActionInputSchema>
 
-export const LIFECYCLE_ERROR_CODES = [
-  "lifecycle_action_required",
-  "invalid_lifecycle_cursor",
-  "personnel_action_stale",
-  "employment_period_conflict",
-  "status_period_conflict",
-  "primary_assignment_conflict",
-  "assignment_period_conflict",
-  "manager_cycle",
-  "manager_not_active",
-  "department_not_active",
-  "personnel_action_invalid_transition",
-  "personnel_action_already_corrected",
-  "idempotency_conflict",
-  "company_timezone_unavailable",
-  "employee_archive_required",
-  "employee_not_retired",
-  "lifecycle_projection_mismatch",
-] as const
-
-export const lifecycleErrorCodeSchema = z.enum(LIFECYCLE_ERROR_CODES)
-
 const hireActionSchema = z
   .object({
     kind: z.literal("hire"),

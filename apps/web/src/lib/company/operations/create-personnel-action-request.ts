@@ -234,7 +234,7 @@ export class CreatePersonnelActionRequest {
       props.baseCompanyRevision !== undefined &&
       (!Number.isSafeInteger(props.baseCompanyRevision) || props.baseCompanyRevision < 0)
     ) {
-      return new ValidationError("確認した会社版が不正です", "personnel_action_invalid_transition")
+      return new ValidationError("確認した会社版が不正です", "personnel_action_invalid")
     }
 
     const positionReference = new ValidatePersonnelPositionReferenceService().validate({
@@ -243,18 +243,18 @@ export class CreatePersonnelActionRequest {
     })
 
     if (positionReference !== null) {
-      return new ValidationError(positionReference.message, "personnel_action_invalid_transition")
+      return new ValidationError(positionReference.message, "personnel_action_invalid")
     }
 
     if (action.kind === "initial_state") {
       return new ValidationError(
         "この人事変更は専用の登録経路を使用してください",
-        "personnel_action_invalid_transition",
+        "personnel_action_invalid",
       )
     }
 
     if (!Number.isFinite(props.createdAt.getTime())) {
-      return new ValidationError("申請日時が不正です", "personnel_action_invalid_transition")
+      return new ValidationError("申請日時が不正です", "personnel_action_invalid")
     }
 
     const directory = new CompanyEmployeeDirectory(this.c)
@@ -298,10 +298,7 @@ export class CreatePersonnelActionRequest {
     const prospective = action.kind === "hire"
 
     if (!prospective && target === null) {
-      return new ValidationError(
-        "対象従業員が見つかりません",
-        "personnel_action_invalid_transition",
-      )
+      return new ConflictError("対象従業員が見つかりません", "employee_unavailable")
     }
 
     if (prospective && target !== null) {
@@ -699,7 +696,7 @@ export class CreatePersonnelActionRequest {
     }
 
     if (input.targetId === null) {
-      return new ValidationError("対象従業員が不正です", "personnel_action_invalid_transition")
+      return new ValidationError("対象従業員が不正です", "personnel_action_invalid")
     }
 
     const state = await new GetLifecycleState(this.c).run({ employeeId: input.targetId })

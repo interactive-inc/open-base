@@ -57,11 +57,9 @@ export class CompanyPersonnelEventEntity {
     const parsed = schema.safeParse(input)
 
     if (!parsed.success) {
-      return new CompanyValidationError(
-        "人事発令の形式が不正です",
-        "personnel_action_invalid_transition",
-        { cause: parsed.error },
-      )
+      return new CompanyValidationError("人事発令の形式が不正です", "personnel_action_invalid", {
+        cause: parsed.error,
+      })
     }
 
     const value = parsed.data
@@ -74,7 +72,7 @@ export class CompanyPersonnelEventEntity {
     ) {
       return new CompanyValidationError(
         "人事発令の記録と要約が一致しません",
-        "personnel_action_invalid_transition",
+        "personnel_action_invalid",
       )
     }
 
@@ -96,7 +94,7 @@ export class CompanyPersonnelEventEntity {
     if (eventOn === undefined) {
       return new CompanyValidationError(
         "訂正後の発効日が記録されていません",
-        "personnel_action_invalid_transition",
+        "personnel_action_invalid",
       )
     }
 
@@ -110,7 +108,7 @@ export class CompanyPersonnelEventEntity {
     if (effectiveOn instanceof Error) {
       return new CompanyValidationError(
         "退職日の翌日を解決できません",
-        "personnel_action_invalid_transition",
+        "personnel_action_invalid",
         { cause: effectiveOn },
       )
     }

@@ -9,6 +9,7 @@ import { workforceLifecycle } from "@open-base/core/company/organization/lib/wor
 import {
   CompanyOperationError,
   CompanyConflictError,
+  CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 
 type ValidateLifecycleSchedulesProps = {
@@ -114,6 +115,12 @@ const invariantConflictByInvariant: Readonly<Record<WorkforceInvariantCode, Inva
 
 function toInvariantConflict(violation: WorkforceInvariantViolation): CompanyOperationError {
   const conflict = invariantConflictByInvariant[violation.code]
+
+  // 保存した記録どうしの食い違いは、利用者が入力を直しても解けない。
+  if (conflict.code === "lifecycle_projection_mismatch") {
+    return new CompanyUnavailableError(conflict.message, conflict.code)
+  }
+
   return new CompanyConflictError(conflict.message, conflict.code)
 }
 
@@ -129,7 +136,7 @@ export function validateLifecycleSchedules(
 
     return violation === null ? undefined : toInvariantConflict(violation)
   } catch (cause) {
-    return new CompanyConflictError(
+    return new CompanyUnavailableError(
       "人事ライフサイクルを共通モデルへ投影できません",
       "lifecycle_projection_mismatch",
       { cause },

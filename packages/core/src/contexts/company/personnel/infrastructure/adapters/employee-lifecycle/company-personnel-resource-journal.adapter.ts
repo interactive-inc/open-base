@@ -22,7 +22,7 @@ import {
   CompanyResourceValidationError,
   CompanyOperationError,
   CompanyUnexpectedError,
-  CompanyValidationError,
+  CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { PersonnelActionSummary } from "@open-base/core/company/personnel/lib/personnel-action-summary"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
@@ -89,7 +89,7 @@ export class CompanyPersonnelResourceJournalAdapter {
       }
 
       if (responsibilities instanceof CompanyResourceValidationError) {
-        return new CompanyValidationError(
+        return new CompanyUnavailableError(
           "公開責務の履歴を準備できません",
           "lifecycle_projection_mismatch",
           { cause: responsibilities },
@@ -189,7 +189,7 @@ export class CompanyPersonnelResourceJournalAdapter {
           })
 
           if (projection instanceof Error) {
-            return new CompanyValidationError(
+            return new CompanyUnavailableError(
               "人事発令を雇用の期間へ投影できません",
               "lifecycle_projection_mismatch",
               { cause: projection },
@@ -323,7 +323,7 @@ export class CompanyPersonnelResourceJournalAdapter {
       })
 
       if (change instanceof Error) {
-        return new CompanyValidationError(
+        return new CompanyUnavailableError(
           "雇用変更後の等級割当・任用・決裁資格を準備できません",
           "lifecycle_projection_mismatch",
           { cause: change },
