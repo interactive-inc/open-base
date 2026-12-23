@@ -171,7 +171,16 @@ export class IncidentRepository {
    * 担当者に期限を知らせる通知の文を、読んだ事故の版が最新のままであることを確かめる文と、知らせたことの監査と
    * 同じバッチで実行する。読んだ後に事故の版が増えていれば何もせず競合を返す。
    */
-  async remind(reminder: Parameters<IncidentNotificationAdapter["publication"]>[0]) {
+  async remind(
+    reminder: Readonly<{
+      incidentId: string
+      revision: number
+      deadline: "preliminary" | "final" | "gdpr"
+      dueOn: string
+      accountId: string
+      publicationKey: string
+    }>,
+  ) {
     const notification = new IncidentNotificationAdapter(this.c).publication(
       reminder,
       this.c.var.revisions.access.now,

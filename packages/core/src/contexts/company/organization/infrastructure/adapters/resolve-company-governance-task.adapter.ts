@@ -2,6 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CompanyDecisionParticipantsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-participants.adapter"
 import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-human-accounts.adapter"
+import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/values/company-governance-scope.value"
 import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
@@ -14,10 +15,6 @@ import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domai
 import { z } from "zod"
 
 const zAccountId = z.uuid().brand<"AccountId">()
-
-type GovernanceScope = Parameters<
-  CompanyGovernanceAuthorityResolutionAdapter["resolve"]
->[1]["criteria"][number]["scope"]
 
 type Input = Readonly<{
   approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
@@ -152,7 +149,7 @@ export class ResolveCompanyGovernanceTaskAdapter {
     }
   }
 
-  private scope(input: Input): GovernanceScope | null | Error {
+  private scope(input: Input): CompanyGovernanceScope | null | Error {
     const scope = input.step.governance_authority?.scope
 
     if (scope === undefined) {

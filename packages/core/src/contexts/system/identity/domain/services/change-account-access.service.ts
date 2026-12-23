@@ -12,12 +12,7 @@ export class ChangeAccountAccessService {
       return account
     }
 
-    const changed =
-      status === "active"
-        ? account.activate(now)
-        : status === "suspended"
-          ? account.suspend(now)
-          : account.lock(now)
+    const changed = account.changeStatus(status, now)
 
     return changed instanceof Error
       ? changed

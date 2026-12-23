@@ -26,7 +26,7 @@ type Stored = {
   collection_id: string
   record_id: string
   revision: number
-  state: RecordEntity["state"]
+  state: "active" | "closed" | "void"
   owner_id: string | null
   values_json: string
 }

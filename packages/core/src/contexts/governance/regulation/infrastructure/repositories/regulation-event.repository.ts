@@ -24,6 +24,20 @@ const columns = {
   recorded_at: events.recordedAt,
 }
 
+/** `columns` で読む一行。 */
+type Row = Readonly<{
+  id: string
+  regulation_id: string
+  revision: number
+  kind: "notified" | "filed" | "consulted" | "reminded" | "retracted"
+  occurred_on: string
+  method: "posting" | "delivery" | "electronic" | null
+  note: string | null
+  employee_id: string | null
+  retracts_id: string | null
+  recorded_at: string
+}>
+
 /** 規程の手続きの記録。追記だけで、取消も新しい記録として足す。 */
 export class RegulationEventRepository {
   constructor(private readonly c: Context) {}
@@ -31,7 +45,7 @@ export class RegulationEventRepository {
   /** 規程のすべての手続きの記録を、記録した順に読む。同じ時刻の記録は追記した順に並べる。 */
   async list(regulationId: string): Promise<RegulationEventEntity[]> {
     const result = (
-      await this.c.env.DB.batch<ConstructorParameters<typeof RegulationEventEntity>[0]>([
+      await this.c.env.DB.batch<Row>([
         toD1Statement(
           this.c.env.DB,
           new QueryBuilder()
@@ -54,7 +68,7 @@ export class RegulationEventRepository {
   /** 同じ冪等キーで記録した手続きの記録。 */
   async replay(key: string): Promise<RegulationEventEntity | null> {
     const result = (
-      await this.c.env.DB.batch<ConstructorParameters<typeof RegulationEventEntity>[0]>([
+      await this.c.env.DB.batch<Row>([
         toD1Statement(
           this.c.env.DB,
           new QueryBuilder()

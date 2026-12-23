@@ -1,6 +1,11 @@
 import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
-import type { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
+
+/** 告知の対象の指定。 */
+type Audience =
+  | Readonly<{ type: "all" }>
+  | Readonly<{ type: "organization_units"; organization_unit_ids: readonly string[] }>
+  | Readonly<{ type: "employees"; employee_ids: readonly string[] }>
 
 /** 掲載した日に在籍する従業員と主務の組織。Company の公開操作から合成側が渡す。 */
 type Candidate = Readonly<{
@@ -14,7 +19,7 @@ export class SelectAnnouncementRecipientsService {
    * 誰も当たらないときと上限を超えるときも拒否する。
    */
   selectAnnouncementRecipients(
-    audience: AnnouncementChangeValue["audience"],
+    audience: Audience,
     candidates: ReadonlyArray<Candidate>,
   ): string[] | ApplicationError {
     const selected = (() => {

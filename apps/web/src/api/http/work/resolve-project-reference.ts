@@ -1,4 +1,3 @@
-import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RequireOutboundConnector } from "@open-base/core/system/integration/interface/queries/require-outbound-connector"
 import { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
@@ -6,10 +5,11 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import type { Bindings } from "@/bindings"
 
-type Actor = Pick<
-  Awaited<ReturnType<EmployedActorAuthorization["execute"]>>,
-  "guards" | "accountId" | "requestId"
->
+type Actor = Readonly<{
+  accountId: string
+  requestId: string
+  guards: ReadonlyArray<D1PreparedStatement>
+}>
 
 type Reference = Readonly<{
   /** 外部台帳の接続先。設定が無ければ、このアプリの台帳を使う。 */

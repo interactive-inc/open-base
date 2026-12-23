@@ -123,6 +123,19 @@ test("対象者でない人と古い本文の版の確認は記録しない", as
   expect(store.saved).toEqual([])
 })
 
+test("記録の無い告知の確認は、見つからないとして拒む", async () => {
+  const store = acknowledgmentStore({ latest: null })
+  const announcementNotFound = await new AcknowledgeAnnouncement(unitContext, store).execute({
+    id: announcement.id,
+    revision: 2,
+    key: "key",
+    viewer,
+  })
+  expect(announcementNotFound).toBeInstanceOf(NotFoundError)
+  expect(announcementNotFound).toMatchObject({ code: "announcement_not_found" })
+  expect(store.saved).toEqual([])
+})
+
 test("未確認の人だけに知らせ、同じ冪等キーの再送では二度送らない", async () => {
   const base = acknowledgmentStore({ list: [acknowledged, { ...acknowledged, revision: 1 }] })
   const saved: Array<Omit<AnnouncementReminder, "sent_at">> = []

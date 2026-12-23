@@ -254,7 +254,7 @@ export class ShiftEntity {
 
   private next(
     command: ShiftChangeValue,
-    changed: Partial<Omit<Props, "command" | "employeeId" | "timeZone">>,
+    changed: Partial<Omit<Props, "version" | "employeeId" | "timeZone">>,
   ) {
     return new ShiftEntity({
       employeeId: this.employeeId,

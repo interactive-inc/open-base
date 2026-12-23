@@ -6,7 +6,6 @@ import type { CompanySessionValue } from "@open-base/core/company/workforce/doma
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { schema } from "@open-base/core/database/schema"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
-import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/password-reset-email.adapter"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
@@ -26,7 +25,17 @@ export type Bindings = {
   DB: D1Database
   JWT_SECRET: string
   PEPPER_SECRET?: string
-  EMAIL?: Parameters<PasswordResetEmailAdapter["send"]>[0]["env"]["EMAIL"]
+  EMAIL?: Readonly<{
+    send(
+      message: Readonly<{
+        to: string
+        from: Readonly<{ name: string; email: string }>
+        subject: string
+        text: string
+        html: string
+      }>,
+    ): Promise<unknown>
+  }>
   EMAIL_SENDER_NAME?: string
   INVITE_EMAIL_FROM?: string
   INVITE_EMAIL_SEND_ENABLED?: string

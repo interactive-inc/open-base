@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
 
 /** 開示条件を適用して読んだ監査。伏せた項目は値を null にし、名前を redacted_fields で返す。 */
 export const systemAuditEventResponseSchema = z
@@ -19,7 +18,19 @@ export const systemAuditEventResponseSchema = z
       .number()
       .int()
       .refine((value) => Number.isFinite(new Date(value).getTime())),
-    redactedFields: z.array(z.enum(SystemAuditDisclosureValue.unrestricted().fields)).readonly(),
+    redactedFields: z
+      .array(
+        z.enum([
+          "actor_account_id",
+          "target_id",
+          "reason_code",
+          "authorization_json",
+          "before_json",
+          "after_json",
+          "metadata_json",
+        ]),
+      )
+      .readonly(),
   })
   .transform((event) => ({
     event_id: event.eventId,

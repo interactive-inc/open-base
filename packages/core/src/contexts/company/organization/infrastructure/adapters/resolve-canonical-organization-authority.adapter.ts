@@ -3,7 +3,8 @@ import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/canonical-organization-authority-evidence.adapter"
 import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/organization/domain/services/resolve-organizational-authority.service"
-import type { OrganizationalAuthorityProjectionValue } from "@open-base/core/company/organization/domain/values/organizational-authority-projection.value"
+import { OrganizationalAuthorityProjectionValue } from "@open-base/core/company/organization/domain/values/organizational-authority-projection.value"
+import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
 import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-state"
 import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { WorkforceSnapshotChangedError } from "@open-base/core/company/workforce/domain/errors"
@@ -20,19 +21,6 @@ import { z } from "zod"
 import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
 
 const zAccountId = z.uuid().brand<"AccountId">()
-
-/** 手続きが使う条件。従業員と組織の単位は、画面と同じコードで指す。 */
-type ProcedureCriterion =
-  | Readonly<{ kind: "employee"; employeeCode: string }>
-  | Readonly<{ kind: "direct_manager" }>
-  | Readonly<{ kind: "department_manager" }>
-  | Readonly<{ kind: "target_department_manager" }>
-  | Readonly<{
-      kind: "responsibility"
-      responsibilityType: string
-      organizationUnitCode: string | null
-    }>
-  | Readonly<{ kind: "management_chain" }>
 
 type Resolution = Readonly<{
   snapshot: Readonly<{
@@ -62,7 +50,7 @@ type CanonicalCriteria = Readonly<{
 }>
 
 function toCriteria(props: {
-  criteria: ReadonlyArray<ProcedureCriterion>
+  criteria: ReadonlyArray<ProcedureAuthorityCriterion>
   employeeRows: ReadonlyArray<EmployeeRow>
   targetDepartmentCode: string | null
   organizationUnitIdsByCode: ReadonlyMap<string, OrganizationUnitId>
@@ -135,7 +123,7 @@ function toCriteria(props: {
 
 type ResolutionInput = {
   subjectEmployeeId: EmployeeId | null
-  criteria: ReadonlyArray<ProcedureCriterion>
+  criteria: ReadonlyArray<ProcedureAuthorityCriterion>
   employeeRows: ReadonlyArray<EmployeeRow>
   targetDepartmentCode: string | null
   asOf: string
@@ -200,7 +188,7 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
       return this.invalidProjection(result.error)
     }
 
-    const resolution = new ResolveOrganizationalAuthorityService().resolve({
+    const projection = OrganizationalAuthorityProjectionValue.create({
       snapshot: {
         schemaVersion: 1,
         source: "lifecycle",
@@ -215,9 +203,11 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
       accountLinks: result.accountLinks,
     })
 
-    if (resolution instanceof OrganizationalAuthorityError) {
-      return this.invalidProjection(resolution)
+    if (projection instanceof OrganizationalAuthorityError) {
+      return this.invalidProjection(projection)
     }
+
+    const resolution = new ResolveOrganizationalAuthorityService().resolve(projection)
 
     const candidates: Resolution["candidates"][number][] = []
 

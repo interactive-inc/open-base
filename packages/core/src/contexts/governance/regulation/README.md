@@ -18,7 +18,7 @@
 
 ## 承認
 
-`RegulationEntity` の `approvalPayload` が申請の本文を作り、ユースケースがSystemの `verify-approved-submission` で、下書きの版を記録した人以外の承認を保存の前に確かめる。確かめられなければ `regulation_approval_unavailable`、合わなければ `regulation_approval_invalid` で断る。手続きの値は `REGULATION_APPROVAL_PROCEDURE` をルートが渡す。
+`RegulationEntity` の `approvalPayload` が申請の本文を作り、ユースケースがSystemの `ApprovedSubmission` で、下書きの版を記録した人以外の承認を保存の前に確かめる。確かめられなければ `regulation_approval_unavailable`、合わなければ `regulation_approval_invalid` で断る。手続きの値は `REGULATION_APPROVAL_PROCEDURE` をルートが渡す。
 
 ## 他のcontextとの連携
 

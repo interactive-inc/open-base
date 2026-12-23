@@ -1,10 +1,9 @@
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { SystemAccountId } from "@open-base/core/company/kernel/domain/values/system-account-id.value"
-import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { ManagementRelation } from "@open-base/core/company/organization/domain/values/management-relation.value"
 import type { OrganizationalAuthorityEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority-evidence.value"
-import { OrganizationalAuthorityProjectionValue } from "@open-base/core/company/organization/domain/values/organizational-authority-projection.value"
+import type { OrganizationalAuthorityProjectionValue } from "@open-base/core/company/organization/domain/values/organizational-authority-projection.value"
 import { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
 import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
@@ -31,15 +30,7 @@ type OrganizationalAuthorityResolution = Readonly<{
 
 export class ResolveOrganizationalAuthorityService {
   /** Companyの固定済みWorkforce projectionだけから組織上の判断候補を解決する。 */
-  resolve(
-    props: Parameters<typeof OrganizationalAuthorityProjectionValue.create>[0],
-  ): OrganizationalAuthorityResolution | OrganizationalAuthorityError {
-    const projection = OrganizationalAuthorityProjectionValue.create(props)
-
-    if (projection instanceof OrganizationalAuthorityError) {
-      return projection
-    }
-
+  resolve(projection: OrganizationalAuthorityProjectionValue): OrganizationalAuthorityResolution {
     const statesByEmployee = new Map(projection.states.map((state) => [state.employeeId, state]))
     const linksByEmployee = new Map<EmployeeId, AccountEmployeeLink>()
 

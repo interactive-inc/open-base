@@ -43,7 +43,7 @@ export class PersonRegistrationRepository {
         request_digest: string
         person_id: string
         revision: number
-        outcome: PersonRegistrationEntity["outcome"]
+        outcome: "created" | "updated" | "unchanged"
       }>([statement, ...this.c.var.revisions.access.guards])
     )[0]
 

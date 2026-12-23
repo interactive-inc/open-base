@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
 
 const labelsSchema = z
   .array(z.string().trim().min(1).max(100))
@@ -15,7 +14,17 @@ export const auditDisclosurePolicySchema = z.strictObject({
   commandId: z.uuid(),
   enabled: z.boolean(),
   allowedFields: z
-    .array(z.enum(SystemAuditDisclosureValue.unrestricted().fields))
+    .array(
+      z.enum([
+        "actor_account_id",
+        "target_id",
+        "reason_code",
+        "authorization_json",
+        "before_json",
+        "after_json",
+        "metadata_json",
+      ]),
+    )
     .max(7)
     .refine((values) => new Set(values).size === values.length)
     .transform((values) => values.toSorted())

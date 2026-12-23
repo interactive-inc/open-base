@@ -1,6 +1,6 @@
 # 通報と相談の窓口
 
-公益通報とハラスメントの相談、担当者の状態の版と記録、通報の監査、担当者の指定の版、周知の記録を所有する。担当者を指定するときは `WhistleblowingEmployeeAdapter` がCompanyの公開操作を使って在籍とアカウントを確かめる。承認はユースケースがSystemの `verify-approved-submission` で保存の前に確かめ、確かめられなければ `whistleblowing_approval_unavailable`、合わなければ `whistleblowing_approval_invalid` で断る。要求の主体は合成側が確かめる。通報の中身を他のcontextへ渡す操作は持たない。
+公益通報とハラスメントの相談、担当者の状態の版と記録、通報の監査、担当者の指定の版、周知の記録を所有する。担当者を指定するときは `WhistleblowingEmployeeAdapter` がCompanyの公開操作を使って在籍とアカウントを確かめる。承認はユースケースがSystemの `ApprovedSubmission` で保存の前に確かめ、確かめられなければ `whistleblowing_approval_unavailable`、合わなければ `whistleblowing_approval_invalid` で断る。要求の主体は合成側が確かめる。通報の中身を他のcontextへ渡す操作は持たない。
 
 ## 通報者の側
 

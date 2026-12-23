@@ -25,10 +25,11 @@ export async function verifySystemStepUp(context: StepUpContext) {
     return
   }
   const rawToken = context.req.header("x-system-step-up")
-  if (rawToken === undefined || !/^[0-9a-f]{64}$/.test(rawToken)) {
+  const token = rawToken === undefined ? null : new SystemSecretValue({ value: rawToken })
+  if (token === null || !token.isWellFormed) {
     throw new SystemStepUpRequiredError()
   }
-  const tokenHash = await new SystemSecretValue({ value: rawToken }).hash()
+  const tokenHash = await token.hash()
   if (tokenHash instanceof Error) {
     throw new SystemPrincipalUnavailableError(tokenHash)
   }

@@ -9,6 +9,10 @@ import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/
 import { ProjectPersonnelActionService } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { WorkforceMemberValue } from "@open-base/core/company/organization/domain/values/workforce-member.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
@@ -30,7 +34,17 @@ import { PersonnelActionInputValue } from "@open-base/core/company/personnel/dom
 import type { PersonnelActionProjection } from "@open-base/core/company/personnel/domain/values/personnel-action-projection.value"
 import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
 
-type OrganizationChange = Parameters<ValidateOrganizationChange["execute"]>[0]["change"]
+/** 確定する前の発令を組織の変更として確かめる入力。 */
+type OrganizationChangeSource = Readonly<{
+  actionId: string
+  expectedRevision: number
+  businessDate: string
+  recordedAt: number
+  actorAccountId: string
+  reason: string
+  evidenceReferences: ReadonlyArray<EvidenceReference>
+  projection: PersonnelActionProjection
+}>
 
 type PreparedPersonnelActionCompletion = {
   action: PersonnelActionRecord
@@ -45,21 +59,12 @@ export class PersonnelActionCompletionAdapter {
     return input.kind === "retired" ? input.retirementOn : input.eventOn
   }
 
-  private static canonicalOrganizationChange(props: {
-    actionId: string
-    expectedRevision: number
-    businessDate: string
-    recordedAt: number
-    actorAccountId: string
-    reason: string
-    evidenceReferences: OrganizationChange["evidenceReferences"]
-    projection: PersonnelActionProjection
-  }): OrganizationChange | CompanyOperationError {
+  private static canonicalOrganizationChange(props: OrganizationChangeSource) {
     try {
       const operationId = WorkforceIdValue.restoreOpaque("personnel_action", props.actionId)
       const recordedAt = props.recordedAt * 1_000
-      const assignments: OrganizationChange["assignments"][number][] = []
-      const responsibilities: OrganizationChange["responsibilities"][number][] = []
+      const assignments: OrgAssignmentPeriod[] = []
+      const responsibilities: OrgResponsibilityPeriod[] = []
 
       for (const mutation of props.projection.mutations) {
         if (mutation.periodType === "assignment") {
@@ -130,7 +135,7 @@ export class PersonnelActionCompletionAdapter {
   }
 
   private async validateCanonicalOrganizationChange(
-    props: Parameters<typeof PersonnelActionCompletionAdapter.canonicalOrganizationChange>[0] &
+    props: OrganizationChangeSource &
       Readonly<{
         employeeId: EmployeeId
         prospectiveEmployee?: Readonly<{ id: EmployeeId; code: string; name: string }>
@@ -171,7 +176,7 @@ export class PersonnelActionCompletionAdapter {
       employeeId: EmployeeId
       prospectiveEmployee?: Readonly<{ id: EmployeeId; code: string; name: string }>
       projection: PersonnelActionProjection
-      asOf: OrganizationChange["asOf"]
+      asOf: CalendarDate
     }>,
   ): Promise<ReadonlyArray<WorkforceMemberValue> | Error> {
     const current = await new ReadOrganizationWorkforceSnapshot(this.c).readAllSnapshot(props.asOf)

@@ -43,7 +43,7 @@ export class OrganizationRegistrationRepository {
         request_digest: string
         organization_id: string
         revision: number
-        outcome: OrganizationRegistrationEntity["outcome"]
+        outcome: "created" | "updated" | "unchanged"
       }>([statement, ...this.c.var.revisions.access.guards])
     )[0]
 

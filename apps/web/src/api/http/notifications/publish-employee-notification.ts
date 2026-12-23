@@ -2,12 +2,14 @@ import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/inte
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EmployeeNotificationAdapter } from "@/api/http/notifications/employee-notification.adapter"
+import type { companyNotificationKindSchema } from "@/api/http/notifications/notification-kind.definition"
 import { ForbiddenError, NotFoundError, UnexpectedError } from "@open-base/core/lib/errors"
+import type { z } from "zod"
 
 type Command = {
   session: CompanySessionValue
   recipientEmployeeCode: string
-  kind: Parameters<EmployeeNotificationAdapter["create"]>[0]["kind"]
+  kind: z.infer<typeof companyNotificationKindSchema>
   title: string
   body: string | null
   sourceDomain: string

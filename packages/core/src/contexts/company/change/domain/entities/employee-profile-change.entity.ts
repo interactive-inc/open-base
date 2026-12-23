@@ -10,14 +10,20 @@ import { EmployeeProfileVersionValue } from "@open-base/core/company/change/doma
 
 /** 保存する時点の人物。閲覧した版から変わっていないかを確かめる。 */
 type EmployeeProfileSnapshot = Readonly<{
-  version: Parameters<EmployeeProfileVersionValue["isSameVersion"]>[0]
+  version: Readonly<{ employeeId: string; organizationRevision: number; personRevision: number }>
   employeeCode: string | null
   person: ResourceRevisionValue
 }>
 
 type Draft = Readonly<{
   commandId: string
-  profile: Parameters<typeof EmployeeProfileVersionValue.create>[0]
+  /** 利用者が閲覧した人物の版。 */
+  profile: Readonly<{
+    employeeId: string
+    organizationRevision: number
+    personRevision: number
+    effectiveOn: string
+  }>
   reason: string
   actorAccountId: string
   recordedAt: number

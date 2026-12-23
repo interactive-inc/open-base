@@ -104,7 +104,10 @@ type PrivacyRequestState = Readonly<{
   revision: number
   recordedAt: string
   actorAccountId: string
-  verification: Parameters<PrivacyRequestEntity["isVerifiedBy"]>[0]
+  verification: Readonly<{
+    requester: "verified" | "failed" | null
+    agent: "verified" | "failed" | null
+  }>
 }>
 
 export class PrivacyRequestRepository {

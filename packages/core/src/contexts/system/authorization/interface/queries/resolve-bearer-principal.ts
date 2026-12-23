@@ -29,7 +29,13 @@ type BearerPrincipalResolution =
 
 type Credential =
   | Readonly<{
-      signedInSession: Parameters<ResolveBearerAccount["resolveSignedIn"]>[0]["session"]
+      /** compositionが検証したセッションのうち、Accountの現在状態と照合する項目。 */
+      signedInSession: Readonly<{
+        accountId: string
+        accountTokenVersion: number
+        createdAt: Date
+        expiresAt: Date
+      }>
     }>
   | Readonly<{ token: string }>
   | Readonly<{ serviceBindingAccount: VerifiedExternalAccount }>

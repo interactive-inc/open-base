@@ -12,7 +12,7 @@
 - 請求者は社外の人物、従業員、台帳にいない人のどれか一つ。台帳にいない人は名乗った名前と連絡先を受け取ったまま残し、名前で人物や従業員に結び付けない。代理人は法定代理人か本人が委任した代理人で、代理の権限を示す書類の種類を持つ。書類の真偽は判定しない。
 - 回答の期日は利用者が決める。法定の期限は計算しない。
 - 応じた、一部に応じた、断ったの版は人が本人のセッションで記録する（`decidedByHuman`）。応じたと一部に応じたは、請求者と、代理人がいれば代理人の、最後の本人確認が確認済みのときだけ記録する。
-- 一部に応じると断るは、前の版の案（`proposal`）に同じ終わり方と理由を書き、その版を記録した人がその版の承認の本文（`PrivacyRequestEntity.approvalPayload`）を `PRIVACY_REQUEST_APPROVAL_PROCEDURE` の手続で申請し、本人以外の承認を経たあとに、承認の番号を応答に付けて記録する。ユースケースがSystemの `verify-approved-submission` で申請の本文、申請者、申請の時刻を保存の前に確かめ、確かめられなければ `privacy_approval_unavailable`、合わなければ `privacy_approval_invalid` で断る。
+- 一部に応じると断るは、前の版の案（`proposal`）に同じ終わり方と理由を書き、その版を記録した人がその版の承認の本文（`PrivacyRequestEntity.approvalPayload`）を `PRIVACY_REQUEST_APPROVAL_PROCEDURE` の手続で申請し、本人以外の承認を経たあとに、承認の番号を応答に付けて記録する。ユースケースがSystemの `ApprovedSubmission` で申請の本文、申請者、申請の時刻を保存の前に確かめ、確かめられなければ `privacy_approval_unavailable`、合わなければ `privacy_approval_invalid` で断る。
 
 ## 本人確認
 

@@ -434,7 +434,9 @@ export class WhistleblowingReportRevisionRepository {
   private async disclose(
     action: "listed" | "read",
     reportId: string | null,
-    records: Parameters<WhistleblowingAccessEventRepository["prepareAccess"]>[0]["records"],
+    records: ReadonlyArray<
+      Readonly<{ type: "report" | "entry" | "reporter_message"; id: string; revision: number }>
+    >,
     access: Access,
   ) {
     await this.c.env.DB.batch([

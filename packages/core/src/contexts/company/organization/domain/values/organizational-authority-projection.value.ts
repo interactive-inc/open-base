@@ -92,7 +92,7 @@ export class OrganizationalAuthorityProjectionValue {
 
       if (
         hasEligibleStatus !== (state.employmentId !== null) ||
-        ((state === undefined || !state.isEligible) &&
+        (!state.isEligible &&
           (state.primaryAssignment !== null ||
             state.concurrentAssignments.length > 0 ||
             state.responsibilities.length > 0))
@@ -180,12 +180,7 @@ export class OrganizationalAuthorityProjectionValue {
         )
       }
 
-      if (
-        employee === undefined ||
-        !employee.isEligible ||
-        manager === undefined ||
-        !manager.isEligible
-      ) {
+      if (!employee.isEligible || !manager.isEligible) {
         return new OrganizationalAuthorityError("organizational_authority_state_invalid")
       }
 

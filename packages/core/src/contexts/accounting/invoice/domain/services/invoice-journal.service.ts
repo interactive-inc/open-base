@@ -1,5 +1,4 @@
 import type { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
-import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 import type { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 
 type InvoiceJournalAccounts = Readonly<{
@@ -13,7 +12,12 @@ const line = (
   account: string,
   amount: number,
   role: "amount" | "tax",
-  tax: InvoiceChangeValue["lines"][number]["tax"] | null,
+  tax: Readonly<{
+    category: string
+    taxed_on: string
+    date_basis: string
+    transitional: Readonly<Record<string, string>> | null
+  }> | null,
 ) => ({
   side,
   account_code: account,

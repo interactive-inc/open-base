@@ -18,7 +18,7 @@
 
 ## 承認
 
-ドメインが申請の本文（`domain/entities/fixed-asset.entity.ts` の `approvalPayload`）を作り、`application/record-fixed-asset` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは、申請の版を記録した人以外が承認したことを確かめる。取得価額が基準以上の登録、償却の計算に依る項目を変える訂正で前か後の取得価額が基準以上のもの、すべての除却と売却が対象。手続きは `FIXED_ASSET_APPROVAL_PROCEDURE`、基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` で、`apps/web/src/routes/accounting.fixed-assets.ts` が値として渡す。
+ドメインが申請の本文（`domain/entities/fixed-asset.entity.ts` の `approvalPayload`）を作り、`application/record-fixed-asset` がSystemの `workflow/domain/values/approved-submission.value` で承認を読む。ドメインは、申請の版を記録した人以外が承認したことを確かめる。取得価額が基準以上の登録、償却の計算に依る項目を変える訂正で前か後の取得価額が基準以上のもの、すべての除却と売却が対象。手続きは `FIXED_ASSET_APPROVAL_PROCEDURE`、基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` で、`apps/web/src/routes/accounting.fixed-assets.ts` が値として渡す。
 
 ## 他のcontextとの連携
 

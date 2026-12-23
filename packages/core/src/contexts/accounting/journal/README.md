@@ -12,7 +12,7 @@
 
 ## 承認と再認証
 
-計上、締め、解除は、`JournalEntryEntity` と `JournalPeriodEntity` が申請の本文（`approvalPayload`）を作り、`application` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは、本文を作った人以外が承認したことを確かめる。締めの確定と取消の仕訳の計上に求める再認証は `apps/web/src/routes` が持つ。
+計上、締め、解除は、`JournalEntryEntity` と `JournalPeriodEntity` が申請の本文（`approvalPayload`）を作り、`application` がSystemの `workflow/domain/values/approved-submission.value` で承認を読む。ドメインは、本文を作った人以外が承認したことを確かめる。締めの確定と取消の仕訳の計上に求める再認証は `apps/web/src/routes` が持つ。
 
 ## 他のcontextとの連携
 

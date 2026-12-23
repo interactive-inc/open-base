@@ -46,7 +46,9 @@ export class SystemNotificationRepository {
 
   /** 複数Messageのfan-outを件数に依存しない4文で他の業務statementと同時に確定する。 */
   preparePublishBatch(
-    publications: Parameters<SystemNotificationPublicationAdapter["prepareBatch"]>[0],
+    publications: ReadonlyArray<
+      Readonly<{ message: NotificationMessageEntity; deliveries: NotificationDeliveryBatchValue }>
+    >,
   ): ReadonlyArray<D1PreparedStatement> | Error {
     return new SystemNotificationPublicationAdapter(this.c).prepareBatch(publications)
   }

@@ -7,7 +7,7 @@ import { TargetOutlookValue } from "@open-base/core/commerce/target/domain/value
 type OutlookOpportunity = Readonly<{
   id: string
   revision: number
-  stage: keyof TargetProbabilityEntity["version"]["rates"]
+  stage: "lead" | "qualified" | "negotiating"
   expected_close_on: string
   amount_yen: number | null
 }>

@@ -1,3 +1,4 @@
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import {
   CompanyOperationError,
@@ -11,10 +12,30 @@ import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workfo
 import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 import { PersonnelActionSummaryValue } from "@open-base/core/company/personnel/domain/values/personnel-action-summary.value"
 import { PersonnelTimelineValue } from "@open-base/core/company/personnel/domain/values/personnel-timeline.value"
+import type { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
+import type { LifecycleVersionMutation } from "@open-base/core/company/personnel/domain/values/lifecycle-version-mutation.value"
 import type { PersonnelActionProjection } from "@open-base/core/company/personnel/domain/values/personnel-action-projection.value"
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
 type PersonnelActionSummary = PersonnelActionSummaryValue["detail"]
+
+type Props = Readonly<{
+  schedule: LifecycleSchedule
+  organizationSchedules: ReadonlyArray<LifecycleSchedule>
+  departments: ReadonlyArray<OrganizationUnitPeriodValue>
+  employees: ReadonlyArray<Readonly<{ id: EmployeeId; code: string }>>
+  command: Readonly<{
+    actionId: string
+    employeeId: EmployeeId
+    recordedAt: number
+    input: PersonnelActionInput
+    /** 訂正で戻す発令が足した版。訂正でない発令は持たない。 */
+    correction?: Readonly<{
+      mutations: ReadonlyArray<LifecycleVersionMutation>
+      alreadyCorrected: boolean
+    }>
+  }>
+}>
 
 /** 人事発令を今の履歴に当て、足す版と要約を求める。当てた後の履歴が組織の規則に反すれば発令を断る。 */
 export class ProjectPersonnelActionService {
@@ -553,9 +574,7 @@ export class ProjectPersonnelActionService {
     }
   }
 
-  project(
-    props: ConstructorParameters<typeof PersonnelTimelineValue>[0],
-  ): PersonnelActionProjection | CompanyOperationError {
+  project(props: Props): PersonnelActionProjection | CompanyOperationError {
     const parsed = PersonnelActionInputValue.create(props.command.input)
 
     if (parsed instanceof CompanyValidationError) {

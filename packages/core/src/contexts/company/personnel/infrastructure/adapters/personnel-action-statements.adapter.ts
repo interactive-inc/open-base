@@ -19,7 +19,6 @@ import { LifecycleMutationSequenceValue } from "@open-base/core/company/personne
 import { PersonnelRecordJsonValue } from "@open-base/core/company/personnel/domain/values/personnel-record-json.value"
 import { CreateCompanySystemAuditEventService } from "@open-base/core/company/personnel/domain/services/create-company-system-audit-event.service"
 import { PersonnelPeriodStatementsAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-period-statements.adapter"
-import type { CompanyPersonnelResourceJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-personnel-resource-journal.adapter"
 
 type CurrentLifecycleProjection = {
   status: "active" | "leave" | "retired"
@@ -33,10 +32,13 @@ type CurrentLifecycleProjection = {
 type Props = ConfirmedPersonnelAction &
   Readonly<{
     /** 公開した人、雇用、所属の履歴を進める文と、その履歴が扱う期間。 */
-    journal: Exclude<
-      Awaited<ReturnType<CompanyPersonnelResourceJournalAdapter["prepare"]>>,
-      CompanyOperationError
-    >
+    journal: Readonly<{
+      statements: ReadonlyArray<D1PreparedStatement>
+      identityStatements: ReadonlyArray<D1PreparedStatement>
+      openingEmploymentStatements: ReadonlyArray<D1PreparedStatement>
+      assignmentPeriodIds: ReadonlySet<string>
+      projectedEmploymentIds: ReadonlySet<string>
+    }>
   }>
 
 /** 人事発令を確定する文。版の競合の検査、発令の行、期間の版、公開した履歴、監査を一つのbatchに並べる。 */

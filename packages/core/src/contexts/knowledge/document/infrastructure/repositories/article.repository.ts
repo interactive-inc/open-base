@@ -158,7 +158,7 @@ export class ArticleRepository {
   }
 
   /** 出典がどれも最新の公開の版で、編集する人が今日読めるか。 */
-  areSourcesVisible(sources: ArticleEntity["content"]["sources"]) {
+  areSourcesVisible(sources: ReadonlyArray<Readonly<{ id: string; revision: number }>>) {
     return checkCondition(
       this.c.env.DB,
       sourcesVisible(

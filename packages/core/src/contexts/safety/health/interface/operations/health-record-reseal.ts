@@ -29,7 +29,7 @@ export class HealthRecordReseal {
 
   reseal(
     input: Readonly<{ fromKeyId: number; limit: number }>,
-    actor: Parameters<ResealHealthRecords["execute"]>[0]["actor"],
+    actor: Readonly<{ accountId: string; requestId: string; now: Date; decidedByHuman: boolean }>,
   ) {
     return this.operation.execute({ ...input, actor })
   }

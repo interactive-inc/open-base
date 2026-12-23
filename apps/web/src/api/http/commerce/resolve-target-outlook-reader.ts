@@ -1,12 +1,13 @@
-import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 
-type Actor = Pick<
-  Awaited<ReturnType<EmployedActorAuthorization["execute"]>>,
-  "now" | "employeeId" | "permissionKeys"
->
+type Actor = Readonly<{
+  now: Date
+  employeeId: EmployeeId
+  permissionKeys: ReadonlySet<string>
+}>
 
 /** 見通しを読む人と、読む時刻、会社の日付、商談と受注を読む権限。 */
 export function resolveTargetOutlookReader(c: Context<HonoEnv>, actor: Actor) {

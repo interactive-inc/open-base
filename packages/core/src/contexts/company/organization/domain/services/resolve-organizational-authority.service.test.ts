@@ -2,6 +2,7 @@ import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { ManagementRelation } from "@open-base/core/company/organization/domain/values/management-relation.value"
+import { OrganizationalAuthorityProjectionValue } from "@open-base/core/company/organization/domain/values/organizational-authority-projection.value"
 import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/organization/domain/services/resolve-organizational-authority.service"
 import { ResolveWorkforceManagementRelationsService } from "@open-base/core/company/organization/domain/services/resolve-workforce-management-relations.service"
 import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/values/account-employee-link.value"
@@ -14,7 +15,7 @@ import { describe, expect, test } from "vitest"
 import { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
 
-type Projection = Parameters<ResolveOrganizationalAuthorityService["resolve"]>[0]
+type Projection = Parameters<typeof OrganizationalAuthorityProjectionValue.create>[0]
 type ReportingRelation = Extract<ManagementRelation, Readonly<{ reportingRelationId: unknown }>>
 
 const asOf = CalendarDateValue.restore("2026-06-01")
@@ -200,8 +201,17 @@ function baseProjection(overrides: Partial<Projection> = {}): Projection {
   }
 }
 
+/** 同じ時点の情報として確かめ、確かめられたものだけから候補を選ぶ。 */
+function resolve(props: Projection) {
+  const projection = OrganizationalAuthorityProjectionValue.create(props)
+
+  return projection instanceof OrganizationalAuthorityError
+    ? projection
+    : new ResolveOrganizationalAuthorityService().resolve(projection)
+}
+
 function expectError(projection: Projection, code: OrganizationalAuthorityError["code"]): void {
-  const result = new ResolveOrganizationalAuthorityService().resolve(projection)
+  const result = resolve(projection)
 
   expect(result).toBeInstanceOf(OrganizationalAuthorityError)
   expect(result).toMatchObject({ code })
@@ -255,7 +265,7 @@ describe("resolveOrganizationalAuthority", () => {
     if (combined instanceof Error) {
       throw combined
     }
-    const resolved = new ResolveOrganizationalAuthorityService().resolve({
+    const resolved = resolve({
       ...projection,
       managementRelations: combined,
     })
@@ -309,7 +319,7 @@ describe("resolveOrganizationalAuthority", () => {
         },
       },
     ].sort((left, right) => left.employeeId.localeCompare(right.employeeId))
-    expect(new ResolveOrganizationalAuthorityService().resolve(projection)).toEqual({
+    expect(resolve(projection)).toEqual({
       snapshot: projection.snapshot,
       candidates: expectedCandidates,
     })
@@ -322,7 +332,7 @@ describe("resolveOrganizationalAuthority", () => {
       criteria: [{ kind: "direct_manager" }, { kind: "management_chain" }],
       managementRelations: [],
     })
-    expect(new ResolveOrganizationalAuthorityService().resolve(projection)).toEqual({
+    expect(resolve(projection)).toEqual({
       snapshot: projection.snapshot,
       candidates: [],
     })
@@ -330,7 +340,7 @@ describe("resolveOrganizationalAuthority", () => {
 
   test("preserves assignment provenance exactly for existing callers", () => {
     const projection = baseProjection({ criteria: [{ kind: "direct_manager" }] })
-    expect(new ResolveOrganizationalAuthorityService().resolve(projection)).toEqual({
+    expect(resolve(projection)).toEqual({
       snapshot: projection.snapshot,
       candidates: [
         {
@@ -367,9 +377,9 @@ describe("resolveOrganizationalAuthority", () => {
       criteria: [{ kind: "management_chain" }],
       managementRelations: [fourth, second, third, first],
     })
-    const result = new ResolveOrganizationalAuthorityService().resolve(projection)
+    const result = resolve(projection)
     expect(result).toEqual(
-      new ResolveOrganizationalAuthorityService().resolve({
+      resolve({
         ...projection,
         managementRelations: [...projection.managementRelations].reverse(),
         states: [...projection.states].reverse(),
@@ -475,7 +485,7 @@ describe("resolveOrganizationalAuthority", () => {
       },
       { kind: "employee", employeeId: organizationManagerId },
     ]
-    const result = new ResolveOrganizationalAuthorityService().resolve(baseProjection({ criteria }))
+    const result = resolve(baseProjection({ criteria }))
 
     expect(result).not.toBeInstanceOf(Error)
     expect(result).toMatchObject({
@@ -560,7 +570,7 @@ describe("resolveOrganizationalAuthority", () => {
   })
 
   test("keeps zero candidates distinct from an invalid projection", () => {
-    const result = new ResolveOrganizationalAuthorityService().resolve(
+    const result = resolve(
       baseProjection({
         subjectEmployeeId: null,
         criteria: [
@@ -575,7 +585,7 @@ describe("resolveOrganizationalAuthority", () => {
   })
 
   test("excludes self, inactive employees, and employees without an Account link", () => {
-    const result = new ResolveOrganizationalAuthorityService().resolve(
+    const result = resolve(
       baseProjection({
         criteria: [
           { kind: "employee", employeeId: subjectId },
@@ -616,8 +626,8 @@ describe("resolveOrganizationalAuthority", () => {
       accountLinks: [link(branchManagerId), ...baseProjection().accountLinks].reverse(),
     })
 
-    const first = new ResolveOrganizationalAuthorityService().resolve(projection)
-    const second = new ResolveOrganizationalAuthorityService().resolve({
+    const first = resolve(projection)
+    const second = resolve({
       ...projection,
       states: [...projection.states].reverse(),
       accountLinks: [...projection.accountLinks].reverse(),

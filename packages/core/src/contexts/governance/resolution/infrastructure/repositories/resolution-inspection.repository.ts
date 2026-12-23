@@ -77,7 +77,11 @@ export class ResolutionInspectionRepository {
   }
 
   /** 請求の対象が記録されているか。議事録は版が一つでもあるもの、決議の省略は提案が記録されたもの。 */
-  async isKnownTarget(target: ResolutionInspectionValue["target"]) {
+  async isKnownTarget(
+    target:
+      | Readonly<{ type: "minutes"; meeting_id: string }>
+      | Readonly<{ type: "written_resolution"; written_resolution_id: string }>,
+  ) {
     const query =
       target.type === "minutes"
         ? new QueryBuilder()

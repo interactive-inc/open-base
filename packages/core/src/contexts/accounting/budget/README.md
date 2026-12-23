@@ -13,7 +13,7 @@
 
 ## 承認
 
-ドメインが申請の本文（`lib/budget-approval-rules.ts`）を作り、`application/record-budget` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは、下書きの版を記録した人以外が承認したことを確かめる。手続きは `BUDGET_APPROVAL_PROCEDURE` で、`apps/web/src/routes/accounting.budgets.ts` が値として渡す。
+ドメインが申請の本文（`domain/entities/budget.entity.ts` の `approvalPayload`）を作り、`application/record-budget` がSystemの `workflow/domain/values/approved-submission.value` で承認を読む。ドメインは、下書きの版を記録した人以外が承認したことを確かめる。手続きは `BUDGET_APPROVAL_PROCEDURE` で、`apps/web/src/routes/accounting.budgets.ts` が値として渡す。
 
 ## 予実
 

@@ -10,7 +10,16 @@ type Props = Readonly<{
   price_basis: "exclusive" | "inclusive"
   /** 税率ごとに一回だけ行う端数処理。 */
   rounding: TaxRoundingValue["mode"]
-  lines: ConstructorParameters<typeof TaxLineValue>[0][]
+  lines: {
+    category: TaxLineValue["category"]
+    amount_minor: number
+    taxed_on: string
+    date_basis: "delivery" | "service_completion" | "original_sale"
+    transitional:
+      | { type: "subscription"; concluded_on: string; received_on: string }
+      | { type: "mail_order"; presented_on: string; applied_on: string }
+      | null
+  }[]
 }>
 
 /** 同じ税率（課税でない明細は同じ区分）の明細をまとめる組。 */

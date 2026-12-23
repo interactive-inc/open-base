@@ -18,6 +18,21 @@ type InventoryEntryFilter = Readonly<{
   location_id?: string
 }>
 
+/** `inventory_entries` から読む行。 */
+type InventoryEntryRow = Readonly<{
+  movement_id: string
+  line_index: number
+  kind: "receipt" | "issue" | "transfer" | "adjustment"
+  item_id: string
+  location_id: string
+  effective_on: string
+  quantity: number
+  unit: string
+  unit_cost_yen: number | null
+  stocktake_id: string | null
+  recorded_at: string
+}>
+
 /** 一度に読む行の数。 */
 const PAGE = 1000
 
@@ -57,7 +72,7 @@ export class InventoryEntryAdapter {
 
     for (let offset = 0; ; offset += PAGE) {
       const result = (
-        await this.c.env.DB.batch<ConstructorParameters<typeof InventoryEntryValue>[0]>([
+        await this.c.env.DB.batch<InventoryEntryRow>([
           toD1Statement(
             this.c.env.DB,
             new QueryBuilder()

@@ -1,6 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-canonical-organization-authority.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
 import { ListEmployeeIdentifiers } from "@open-base/core/company/workforce/interface/queries/list-employee-identifiers"
@@ -88,9 +89,7 @@ function revisionConflict(): CompanyConflictError {
 
 type ResolutionInput = {
   subjectEmployeeId: EmployeeId | null
-  criteria: Parameters<
-    ResolveCanonicalOrganizationAuthorityAdapter["resolveCanonicalOrganizationAuthority"]
-  >[0]["criteria"]
+  criteria: ReadonlyArray<ProcedureAuthorityCriterion>
   resolvedAt: string
   targetDepartmentCode?: string | null
 }

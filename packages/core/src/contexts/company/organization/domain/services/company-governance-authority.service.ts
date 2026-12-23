@@ -1,15 +1,8 @@
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
+import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/values/company-governance-scope.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
-
-type CompanyGovernanceScope =
-  | Readonly<{
-      scopeType: "organization-unit" | "legal-entity" | "site" | "workplace"
-      scopeId: string
-    }>
-  | Readonly<{ scopeType: "region"; regionCode: string }>
-  | Readonly<{ scopeType: "amount"; currencyCode: string; amount: number }>
 
 type CompanyGovernanceAuthorityCriterion = Readonly<{
   responsibilityCode: string
@@ -522,9 +515,7 @@ export class CompanyGovernanceAuthorityService {
     return left < right ? -1 : left > right ? 1 : 0
   }
 
-  private error(
-    code: ConstructorParameters<typeof CompanyGovernanceAuthorityError>[0],
-  ): CompanyGovernanceAuthorityError {
+  private error(code: CompanyGovernanceAuthorityError["code"]): CompanyGovernanceAuthorityError {
     return new CompanyGovernanceAuthorityError(code)
   }
 }

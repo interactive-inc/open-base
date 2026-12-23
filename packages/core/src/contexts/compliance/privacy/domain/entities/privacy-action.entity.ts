@@ -96,13 +96,13 @@ export class PrivacyActionEntity {
   }
 
   /** 請求の種類に合う対応かの判断に使う形。 */
-  private get shape(): Parameters<PrivacyRequestEntity["checkAction"]>[0] {
+  private get shape() {
     switch (this.action.kind) {
       case "suspension":
-        return { kind: "suspension", scope: this.action.scope }
+        return { kind: this.action.kind, scope: this.action.scope }
       case "disclosure":
         return {
-          kind: "disclosure",
+          kind: this.action.kind,
           sources: this.action.references.map((reference) => reference.source),
         }
       default:

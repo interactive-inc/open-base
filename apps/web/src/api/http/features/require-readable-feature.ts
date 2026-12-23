@@ -1,10 +1,9 @@
-import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 
-type Actor = Pick<Awaited<ReturnType<EmployedActorAuthorization["execute"]>>, "permissionKeys">
+type Actor = Readonly<{ permissionKeys: ReadonlySet<string> }>
 
 type Feature = Readonly<{
   key:

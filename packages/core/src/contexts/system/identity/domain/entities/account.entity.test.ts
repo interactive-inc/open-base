@@ -74,6 +74,15 @@ describe("AccountEntity", () => {
     const suspended = requireAccount(accountProps({ status: "suspended" }))
 
     expect(suspended.lock(CHANGED_AT)).toBe(suspended)
+    expect(suspended.changeStatus("locked", CHANGED_AT)).toBe(suspended)
+  })
+
+  test("指定した状態へ移し、同じ状態なら変えない", () => {
+    const active = requireAccount(accountProps())
+
+    expect(active.changeStatus("suspended", CHANGED_AT)).toMatchObject({ status: "suspended" })
+    expect(active.changeStatus("locked", CHANGED_AT)).toMatchObject({ status: "locked" })
+    expect(active.changeStatus("active", CHANGED_AT)).toBe(active)
   })
 
   test("閉鎖済みAccountEntityを通常の状態遷移から再開しない", () => {

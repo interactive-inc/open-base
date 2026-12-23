@@ -8,6 +8,7 @@ import {
   CompanyUnavailableError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { sql } from "drizzle-orm"
 import {
@@ -57,7 +58,7 @@ export class OrganizationWorkforceChangeRepository {
     Object.freeze(this)
   }
 
-  async readSnapshot(asOf: Parameters<ReadOrganizationUnits["readSnapshot"]>[0]) {
+  async readSnapshot(asOf: CalendarDate) {
     return new ReadOrganizationUnits(this.c).readSnapshot(asOf)
   }
 

@@ -48,10 +48,9 @@ export class OrganizationProfileChangeEntity {
     this.recordedAt = props.recordedAt
     Object.freeze(this)
   }
-  static create(
-    props: Omit<Props, "version"> &
-      Readonly<{ version: Parameters<typeof OrganizationProfileVersionValue.create>[0] }>,
-  ): OrganizationProfileChangeEntity | CompanyValidationError {
+
+  /** 版は画面から送り返された値をそのまま受け取り、ここで形を確かめる。 */
+  static create(props: Props): OrganizationProfileChangeEntity | CompanyValidationError {
     const parsed = schema.safeParse(props)
 
     if (!parsed.success) {

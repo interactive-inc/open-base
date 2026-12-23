@@ -119,7 +119,13 @@ export class ShareholderHoldingsValue {
   /** 一行を当てた持株。持株が無い状態から増えたときだけ取得した日を改め、無くなれば取得した日を消す。 */
   private applied(
     current: Holding | undefined,
-    line: ShareholderMovementValue["lines"][number],
+    line: Readonly<{
+      shareholder_id: string
+      class_id: string
+      shares: number
+      acquired_on: string | null
+      certificate_numbers: readonly string[]
+    }>,
   ): Holding {
     const before = current?.shares ?? 0
     const shares = before + line.shares

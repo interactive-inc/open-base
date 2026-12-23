@@ -81,6 +81,15 @@ export class AccountEntity {
     return new Date(this.#updatedAtEpochMilliseconds)
   }
 
+  /** 指定した状態へ移す。停止中のAccountは、認証上の保護を指定しても停止のまま残す。 */
+  changeStatus(status: Props["status"], at: Date): AccountEntity | InvalidAccountError {
+    if (status === "active") {
+      return this.activate(at)
+    }
+
+    return status === "suspended" ? this.suspend(at) : this.lock(at)
+  }
+
   activate(at: Date): AccountEntity | InvalidAccountError {
     return this.withStatus("active", at)
   }

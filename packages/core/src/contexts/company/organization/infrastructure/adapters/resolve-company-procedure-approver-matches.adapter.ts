@@ -1,14 +1,13 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WorkflowApproverMatch } from "@open-base/core/company/organization/domain/values/company-procedure-approver.value"
 import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
 import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organizational-authority-candidates.adapter"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
-type Criterion = Parameters<
-  ResolveOrganizationalAuthorityCandidatesAdapter["resolveOrganizationalAuthorityCandidates"]
->[0]["criteria"][number]
-
-function toCompanyCriterion(selector: CompanyProcedureStep["approvers"][number]): Criterion {
+function toCompanyCriterion(
+  selector: CompanyProcedureStep["approvers"][number],
+): ProcedureAuthorityCriterion {
   if (selector.type === "employee") {
     return { kind: "employee", employeeCode: selector.employee_code }
   }

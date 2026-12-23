@@ -1,5 +1,4 @@
 import { EmployeeHoldsEmailSql } from "@open-base/core/company/workforce/interface/queries/employee-holds-email-sql"
-import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { AccountHoldsEmailSql } from "@open-base/core/system/identity/interface/queries/account-holds-email-sql"
 import { sql } from "drizzle-orm"
@@ -7,7 +6,7 @@ import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 
-type Actor = Pick<Awaited<ReturnType<EmployedActorAuthorization["execute"]>>, "guards" | "now">
+type Actor = Readonly<{ now: Date; guards: ReadonlyArray<D1PreparedStatement> }>
 
 /**
  * 外部リンクのメールアドレスのうち、社内の人（在籍する従業員か閉じていないアカウント）が持つものを小文字で返す。

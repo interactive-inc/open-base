@@ -30,7 +30,7 @@ type Command =
       principalId: string
       credentialId: string
       mode: "delegated" | "autonomous"
-      operations: ConstructorParameters<typeof AgentOperationsValue>[0]["names"]
+      operations: ("search" | "create" | "close" | "correct" | "void" | "draft" | "definition")[]
       channel: "api" | "mcp"
       expiresAt: number
     }>

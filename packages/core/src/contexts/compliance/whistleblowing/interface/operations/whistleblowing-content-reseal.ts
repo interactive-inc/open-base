@@ -29,7 +29,13 @@ export class WhistleblowingContentReseal {
 
   reseal(
     input: Readonly<{ fromKeyId: number; limit: number }>,
-    actor: Parameters<ResealWhistleblowingContent["execute"]>[0]["actor"],
+    actor: Readonly<{
+      accountId: string
+      requestId: string
+      now: Date
+      today: string
+      decidedByHuman: boolean
+    }>,
   ) {
     return this.operation.execute({ ...input, actor })
   }

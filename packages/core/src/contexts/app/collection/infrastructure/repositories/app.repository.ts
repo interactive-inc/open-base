@@ -101,7 +101,7 @@ export class AppRepository {
             sql`SELECT revision,state,values_json,owner_id FROM ${collectionRecords} ${predicate} AND collection_id=${command.operation.collectionId} AND record_id=${command.operation.recordId}`,
           ).first<{
             revision: number
-            state: RecordEntity["state"]
+            state: "active" | "closed" | "void"
             values_json: string
             owner_id: string | null
           }>()
