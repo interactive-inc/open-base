@@ -1,12 +1,6 @@
 import { generateOpaqueToken } from "@open-base/core/lib/crypto/generate-opaque-token"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/values/password-reset-token-hash.value"
-import { z } from "zod"
-
-const hashSchema = z
-  .string()
-  .regex(/^[a-f0-9]{64}$/)
-  .brand<"PasswordResetTokenHash">()
+import { PasswordResetTokenHashValue } from "@open-base/core/system/identity/domain/values/password-reset-token-hash.value"
 
 type Props = Readonly<{ value: string }>
 
@@ -24,11 +18,9 @@ export class PasswordResetTokenValue {
   }
 
   /** portable Web Cryptoで一方向hash化する。 */
-  async hash(): Promise<PasswordResetTokenHash | Error> {
+  async hash(): Promise<PasswordResetTokenHashValue["value"] | Error> {
     try {
-      const parsed = hashSchema.safeParse(await toSha256Hex(this.value))
-
-      return parsed.success ? parsed.data : new Error("failed to hash password reset token")
+      return new PasswordResetTokenHashValue({ value: await toSha256Hex(this.value) }).value
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to hash password reset token")
     }

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { captureMethod } from "@tests/capture-method"
@@ -15,9 +16,6 @@ import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-s
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-08-20T09:00:00.000Z")
 
@@ -120,7 +118,7 @@ async function createFixture(
   const sessionOf = async (accountId: string) => {
     // access token の検証は実時計で行われるため、発行も実時刻にそろえる
     const issuance = await applications.issue.execute({
-      accountId: zAccountId.parse(accountId),
+      accountId: new AccountIdValue({ value: accountId }).value,
       tokenVersion: 0,
       now: new Date(),
       auditContext: { authorizationJson: null, metadataJson: null },
@@ -182,7 +180,7 @@ async function createFixture(
       }
       if (machineKind !== null && accountId === "4f810255-55d5-43c8-b43f-2df5e7bf5a3c") {
         const token = await new SystemAccessTokenAdapter(createContext(db)).issue({
-          accountId: zAccountId.parse(accountId),
+          accountId: new AccountIdValue({ value: accountId }).value,
           tokenVersion: 0,
           machineCredentialId: "f8b52809-c05c-4f1e-9219-7113b325d70c",
           secret: jwtSecret,

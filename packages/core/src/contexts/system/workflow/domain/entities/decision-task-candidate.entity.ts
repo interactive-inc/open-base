@@ -1,13 +1,11 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const propsSchema = z
   .object({
-    accountId: zAccountId,
+    accountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     source: z.enum(["primary", "escalation"]),
     evidenceContext: z.string().min(1).max(100),
     evidenceKind: z.string().min(1).max(100),
@@ -25,7 +23,7 @@ type Props = z.output<typeof propsSchema>
 
 /** 資格所有元が解決し、Systemが意味を解釈せず固定する判断候補証拠。 */
 export class DecisionTaskCandidateEntity {
-  readonly accountId: AccountId
+  readonly accountId: AccountIdValue["value"]
   readonly source: "primary" | "escalation"
   readonly evidenceContext: string
   readonly evidenceKind: string

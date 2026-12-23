@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -17,9 +18,6 @@ import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/doma
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const evidenceDigest = new ProposalDigestValue({ value: "b".repeat(64) }).value
 
@@ -79,7 +77,7 @@ function candidate(
   accountId: string,
   at: Date,
 ): {
-  accountId: ReturnType<typeof zAccountId.parse>
+  accountId: AccountIdValue["value"]
   source: "primary"
   evidenceContext: string
   evidenceKind: string
@@ -90,7 +88,7 @@ function candidate(
   resolvedAt: Date
 } {
   return {
-    accountId: zAccountId.parse(accountId),
+    accountId: new AccountIdValue({ value: accountId }).value,
     source: "primary",
     evidenceContext: "authority",
     evidenceKind: "qualification",
@@ -118,7 +116,9 @@ function nextTask(
     key: "final-review",
     round: 1,
     candidateAccountIds: [finalCandidate.accountId],
-    excludedAccountIds: [zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e")],
+    excludedAccountIds: [
+      new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" }).value,
+    ],
     requiredApprovals: 1,
     proposalDigest,
     openedAt: at,
@@ -133,7 +133,7 @@ function nextTask(
     candidates: [finalCandidate],
     exclusions: [
       {
-        accountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+        accountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" }).value,
         reason: "creator",
       },
     ],
@@ -154,7 +154,8 @@ describe("System workflow application", () => {
           procedureKey: "change",
           procedureRevision: 1,
           body: { reason: "Direct persistence boundary" },
-          createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+          createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+            .value,
           supersedesProposalId: null,
           createdAt: at,
           firstTask: {
@@ -259,7 +260,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: { reason: "Execution evidence" },
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: new Date(200),
       firstTask: {
@@ -286,8 +288,9 @@ describe("System workflow application", () => {
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
-      actorAccountId: zAccountId.parse("af28da7a-a120-4992-a8e2-992c936d18f1"),
-      representedAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
+      actorAccountId: new AccountIdValue({ value: "af28da7a-a120-4992-a8e2-992c936d18f1" }).value,
+      representedAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" })
+        .value,
       delegationId: "31d1558e-cfb2-420b-8201-a3ba4e6b1f45",
       proposalDigest: started.proposal.digest,
       comment: null,
@@ -389,7 +392,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: { reason: "Human decision required" },
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: at,
       firstTask: {
@@ -421,8 +425,9 @@ describe("System workflow application", () => {
         caseId: started.workflowCase.id,
         taskKey: "review",
         round: 1,
-        actorAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
-        representedAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
+        actorAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" }).value,
+        representedAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" })
+          .value,
         delegationId: null,
         proposalDigest: started.proposal.digest,
         comment: null,
@@ -450,7 +455,8 @@ describe("System workflow application", () => {
         procedureKey: "change",
         procedureRevision: 1,
         body: { reason: "Two human decisions" },
-        createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+        createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+          .value,
         supersedesProposalId: null,
         createdAt: at,
         firstTask: {
@@ -489,8 +495,9 @@ describe("System workflow application", () => {
         caseId: started.workflowCase.id,
         taskKey: "review",
         round: 1,
-        actorAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
-        representedAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
+        actorAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" }).value,
+        representedAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" })
+          .value,
         delegationId: null,
         proposalDigest: started.proposal.digest,
         comment: null,
@@ -525,7 +532,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: { reason: "Guarded decision" },
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: at,
       firstTask: {
@@ -547,8 +555,9 @@ describe("System workflow application", () => {
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
-      actorAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
-      representedAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
+      actorAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" }).value,
+      representedAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" })
+        .value,
       delegationId: null,
       proposalDigest: started.proposal.digest,
       comment: null,
@@ -594,7 +603,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: { reason: "Excluded delegate" },
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: at,
       firstTask: {
@@ -603,7 +613,9 @@ describe("System workflow application", () => {
         openedAt: at,
         dueAt: null,
         candidates: [candidate("e8bd8dd1-e8a4-4bea-8588-11cca10715ea", at)],
-        excludedAccountIds: [zAccountId.parse("af28da7a-a120-4992-a8e2-992c936d18f1")],
+        excludedAccountIds: [
+          new AccountIdValue({ value: "af28da7a-a120-4992-a8e2-992c936d18f1" }).value,
+        ],
       },
     })
     if (started instanceof Error) {
@@ -622,31 +634,35 @@ describe("System workflow application", () => {
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
-      candidateAccountIds: [zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea")],
+      candidateAccountIds: [
+        new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" }).value,
+      ],
       at: new Date(210),
     }
     expect(
       await proposals.findDelegation({
         ...lookup,
-        actorAccountId: zAccountId.parse("af28da7a-a120-4992-a8e2-992c936d18f1"),
+        actorAccountId: new AccountIdValue({ value: "af28da7a-a120-4992-a8e2-992c936d18f1" }).value,
       }),
     ).toBeNull()
     expect(
       await proposals.findDelegation({
         ...lookup,
-        actorAccountId: zAccountId.parse("97d4c99b-22e3-4895-a7c9-255873cd66da"),
+        actorAccountId: new AccountIdValue({ value: "97d4c99b-22e3-4895-a7c9-255873cd66da" }).value,
       }),
     ).toEqual({
       id: "7a1e4c2d-9b38-4f60-8e5a-2d7c9b0f3a61",
-      representedAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
+      representedAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" })
+        .value,
     })
 
     const command = {
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
-      actorAccountId: zAccountId.parse("af28da7a-a120-4992-a8e2-992c936d18f1"),
-      representedAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
+      actorAccountId: new AccountIdValue({ value: "af28da7a-a120-4992-a8e2-992c936d18f1" }).value,
+      representedAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" })
+        .value,
       delegationId: "5f0d8b9e-2a64-4c1b-9d7e-8a3c6f1e2b40",
       proposalDigest: started.proposal.digest,
       comment: null,
@@ -671,7 +687,7 @@ describe("System workflow application", () => {
         writer: fixture.writer,
       }).execute({
         ...command,
-        actorAccountId: zAccountId.parse("97d4c99b-22e3-4895-a7c9-255873cd66da"),
+        actorAccountId: new AccountIdValue({ value: "97d4c99b-22e3-4895-a7c9-255873cd66da" }).value,
         delegationId: "7a1e4c2d-9b38-4f60-8e5a-2d7c9b0f3a61",
       }),
     ).toEqual({ caseStatus: "approved", taskOutcome: "approved" })
@@ -696,7 +712,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: { reason: "safe", amount: 10 },
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: at,
       firstTask: {
@@ -726,8 +743,9 @@ describe("System workflow application", () => {
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
-      actorAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
-      representedAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
+      actorAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" }).value,
+      representedAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" })
+        .value,
       delegationId: null,
       proposalDigest: started.proposal.digest,
       comment: null,
@@ -750,8 +768,9 @@ describe("System workflow application", () => {
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
-      actorAccountId: zAccountId.parse("af28da7a-a120-4992-a8e2-992c936d18f1"),
-      representedAccountId: zAccountId.parse("af28da7a-a120-4992-a8e2-992c936d18f1"),
+      actorAccountId: new AccountIdValue({ value: "af28da7a-a120-4992-a8e2-992c936d18f1" }).value,
+      representedAccountId: new AccountIdValue({ value: "af28da7a-a120-4992-a8e2-992c936d18f1" })
+        .value,
       delegationId: null,
       proposalDigest: started.proposal.digest,
       comment: "reviewed",
@@ -774,8 +793,9 @@ describe("System workflow application", () => {
       caseId: started.workflowCase.id,
       taskKey: "final-review",
       round: 1,
-      actorAccountId: zAccountId.parse("97d4c99b-22e3-4895-a7c9-255873cd66da"),
-      representedAccountId: zAccountId.parse("97d4c99b-22e3-4895-a7c9-255873cd66da"),
+      actorAccountId: new AccountIdValue({ value: "97d4c99b-22e3-4895-a7c9-255873cd66da" }).value,
+      representedAccountId: new AccountIdValue({ value: "97d4c99b-22e3-4895-a7c9-255873cd66da" })
+        .value,
       delegationId: null,
       proposalDigest: started.proposal.digest,
       comment: null,
@@ -809,7 +829,7 @@ describe("System workflow application", () => {
         "e8bd8dd1-e8a4-4bea-8588-11cca10715ea",
         "af28da7a-a120-4992-a8e2-992c936d18f1",
         "97d4c99b-22e3-4895-a7c9-255873cd66da",
-      ].map((id) => zAccountId.parse(id))
+      ].map((id) => new AccountIdValue({ value: id }).value)
       const started = await new StartSystemProcedure(createContext(fixture.database), {
         writer: fixture.writer,
       }).execute({
@@ -818,7 +838,8 @@ describe("System workflow application", () => {
         procedureKey: "change",
         procedureRevision: 1,
         body: { reason: "Council decision" },
-        createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+        createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+          .value,
         supersedesProposalId: null,
         createdAt: at,
         firstTask: {
@@ -920,7 +941,7 @@ describe("System workflow application", () => {
         "e8bd8dd1-e8a4-4bea-8588-11cca10715ea",
         "af28da7a-a120-4992-a8e2-992c936d18f1",
         "97d4c99b-22e3-4895-a7c9-255873cd66da",
-      ].map((id) => zAccountId.parse(id))
+      ].map((id) => new AccountIdValue({ value: id }).value)
       const started = await new StartSystemProcedure(createContext(fixture.database), {
         writer: fixture.writer,
       }).execute({
@@ -929,7 +950,8 @@ describe("System workflow application", () => {
         procedureKey: "change",
         procedureRevision: 1,
         body: { reason: "Council negative decision" },
-        createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+        createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+          .value,
         supersedesProposalId: null,
         createdAt: at,
         firstTask: {
@@ -993,7 +1015,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: {},
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: at,
       firstTask: {
@@ -1025,7 +1048,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: { amount: 10 },
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: new Date(200),
       firstTask: {
@@ -1047,7 +1071,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: { amount: 20 },
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: first.proposal.id,
       createdAt: new Date(220),
       firstTask: {
@@ -1112,7 +1137,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: {},
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: new Date(200),
       firstTask: {
@@ -1133,7 +1159,8 @@ describe("System workflow application", () => {
         writer: fixture.writer,
       }).execute({
         number: started.number,
-        createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+        createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+          .value,
         cancelledAt: new Date(210),
       }),
     ).toBe(true)
@@ -1142,14 +1169,16 @@ describe("System workflow application", () => {
     })
     const again = await cancel.execute({
       number: started.number,
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       cancelledAt: new Date(220),
     })
     expect(again).toBeInstanceOf(ConflictError)
     expect(again).toMatchObject({ code: "not_pending" })
     const missing = await cancel.execute({
       number: started.number + 1,
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       cancelledAt: new Date(220),
     })
     expect(missing).toBeInstanceOf(NotFoundError)
@@ -1178,7 +1207,8 @@ describe("System workflow application", () => {
       procedureKey: "change",
       procedureRevision: 1,
       body: {},
-      createdByAccountId: zAccountId.parse("3d1063a4-6a8f-4d72-af2a-90c6e9594c0e"),
+      createdByAccountId: new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" })
+        .value,
       supersedesProposalId: null,
       createdAt: at,
       firstTask: {
@@ -1200,8 +1230,9 @@ describe("System workflow application", () => {
       caseId: started.workflowCase.id,
       taskKey: "review",
       round: 1,
-      actorAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
-      representedAccountId: zAccountId.parse("e8bd8dd1-e8a4-4bea-8588-11cca10715ea"),
+      actorAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" }).value,
+      representedAccountId: new AccountIdValue({ value: "e8bd8dd1-e8a4-4bea-8588-11cca10715ea" })
+        .value,
       delegationId: null,
       proposalDigest: started.proposal.digest,
       comment: "unsafe",

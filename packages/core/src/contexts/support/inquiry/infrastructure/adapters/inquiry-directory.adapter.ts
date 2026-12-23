@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
@@ -9,7 +9,7 @@ export class InquiryDirectoryAdapter {
 
   async findPrincipal(
     principalId: string,
-  ): Promise<{ kind: string; accountId: AccountId } | null | Error> {
+  ): Promise<{ kind: string; accountId: AccountIdValue["value"] } | null | Error> {
     const principal = await new ReadSystemPrincipal(this.c).execute({ principalId })
 
     if (principal === null || principal instanceof Error) {
@@ -19,7 +19,7 @@ export class InquiryDirectoryAdapter {
     return { kind: principal.kind, accountId: principal.accountId }
   }
 
-  async accountStatus(accountId: AccountId): Promise<string | null | Error> {
+  async accountStatus(accountId: AccountIdValue["value"]): Promise<string | null | Error> {
     const accounts = new SystemAccountDirectory(this.c)
     const account = await accounts.find(accountId)
 

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
@@ -17,8 +18,6 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { systemPrincipalResponse } from "@/api/http/system/system-principal-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const createBody = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("agent"), name: z.string().trim().min(1).max(200) }).strict(),
@@ -56,14 +55,11 @@ export const POST = systemFactory.createHandlers(
     if (!authorizeSystemOperation(context.var.permissions, "iam:write", now)) {
       throw new SystemForbiddenError()
     }
-    const accountId = zAccountId.safeParse(crypto.randomUUID())
-    if (!accountId.success) {
-      throw new SystemPrincipalUnavailableError(accountId.error)
-    }
+    const accountId = new AccountIdValue({ value: crypto.randomUUID() }).value
     const body = context.req.valid("json")
     const principal = SystemPrincipalEntity.create({
       id: crypto.randomUUID(),
-      accountId: accountId.data,
+      accountId,
       kind: body.kind,
       name: body.name,
       connectorId: body.kind === "connector" ? body.connector_id : null,

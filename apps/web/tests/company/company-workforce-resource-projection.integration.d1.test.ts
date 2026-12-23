@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -32,12 +33,9 @@ import {
 import { GET as GET_EMPLOYMENTS, POST as POST_EMPLOYMENTS } from "@/routes/company.employments"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { z } from "zod"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const employeeId = WorkforceIdValue.restoreOpaque(
   "employee",
@@ -301,7 +299,7 @@ async function fixture(companyActor = actor) {
       }).execute({
         authorizationAssertions: [],
         session: {
-          accountId: zAccountId.parse(actor.accountId),
+          accountId: new AccountIdValue({ value: actor.accountId }).value,
           employeeId: WorkforceIdValue.restoreOpaque(
             "employee",
             "956ba876-937f-459d-b143-0e2f29d25f74",

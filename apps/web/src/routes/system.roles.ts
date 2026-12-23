@@ -4,7 +4,6 @@ import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/valu
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
-  SystemInvalidSessionError,
   SystemRoleConflictError,
   SystemRoleInvalidError,
 } from "@/api/http/system/errors"
@@ -17,8 +16,6 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:read - namespaced permissionを持つSystem Roleだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
@@ -82,11 +79,7 @@ export const POST = systemFactory.createHandlers(
     if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:write")) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
     const now = context.var.now()
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
     if (!Number.isSafeInteger(now.getTime())) {
       throw new SystemIAMUnavailableError()
     }
@@ -117,7 +110,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemIAMUnavailableError()
     }
     const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemIamRoleCreated" }).value,
       targetType: "system:iam-role",
       targetId: role.id,
@@ -136,7 +129,7 @@ export const POST = systemFactory.createHandlers(
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const systemRoleCatalogRepository = new SystemRoleCatalogRepository(context)
     const creation = await systemRoleCatalogRepository.create(
-      actorAccountId.data,
+      context.var.userId,
       role,
       auditStatements,
     )

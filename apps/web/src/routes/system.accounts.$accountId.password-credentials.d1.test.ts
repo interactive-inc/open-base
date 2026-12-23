@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { SystemHTTPException } from "@/api/http/system/errors"
 import { PATCH } from "@/routes/system.accounts.$accountId.password-credentials"
@@ -10,12 +11,9 @@ import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.t
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { expect, test } from "vitest"
-import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const actorAccountId = zAccountId.parse(testAccountId("password-reset-actor"))
-const targetAccountId = zAccountId.parse(testAccountId("password-reset-target"))
+const actorAccountId = new AccountIdValue({ value: testAccountId("password-reset-actor") }).value
+const targetAccountId = new AccountIdValue({ value: testAccountId("password-reset-target") }).value
 const pepper = "password-reset-test-pepper"
 const jwtSecret = "password-reset-test-jwt-secret"
 const oldPassword = "old correct horse battery staple"

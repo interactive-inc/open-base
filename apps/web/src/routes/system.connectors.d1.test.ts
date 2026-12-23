@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
@@ -9,11 +10,8 @@ import { SystemSessionTestContext } from "@tests/system/system-session-test-cont
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
-import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const accountId = zAccountId.parse("0f6cc3a9-017b-4583-bd3c-b5d9c9957a67")
+const accountId = new AccountIdValue({ value: "0f6cc3a9-017b-4583-bd3c-b5d9c9957a67" }).value
 const connectorId = "6f1c2a0e-5b7d-4c3a-9e21-8a4d0b6c7e15"
 
 /** 保存先の主キーが受け入れない値。文字列のID、大文字のUUID、nil UUID、max UUID。 */

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { sql } from "drizzle-orm"
 import { captureMethod } from "@tests/capture-method"
@@ -20,9 +21,6 @@ import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operat
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture(requiredParticipants = 2) {
   const c = await createGovernanceTaskTestContext()
@@ -292,7 +290,7 @@ test.each(["pending", "rejected", "approved"] as const)(
             ...next.task,
             candidates: Array.from({ length: 101 }, () => ({
               ...candidate,
-              accountId: zAccountId.parse(crypto.randomUUID()),
+              accountId: new AccountIdValue({ value: crypto.randomUUID() }).value,
             })),
           },
         }

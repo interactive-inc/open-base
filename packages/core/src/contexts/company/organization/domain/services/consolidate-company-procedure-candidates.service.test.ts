@@ -1,14 +1,12 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { expect, test } from "vitest"
 import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/organization/domain/services/consolidate-company-procedure-candidates.service"
 import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/values/workflow-step-candidate-snapshot.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const primary: WorkflowStepCandidateSnapshot = {
   employeeId: WorkforceIdValue.restoreOpaque("employee", "employee:reviewer"),
-  accountId: zAccountId.parse("3c9d7e5f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"),
+  accountId: new AccountIdValue({ value: "3c9d7e5f-1a2b-4c3d-8e4f-5a6b7c8d9e0f" }).value,
   source: "primary",
   selectorsJson: JSON.stringify([
     {
@@ -65,7 +63,7 @@ test("primary eligibility wins even when escalation is encountered first", () =>
 test("distinct Accounts retain ordering and unchanged evidence", () => {
   const other = {
     ...escalation,
-    accountId: zAccountId.parse("4c9d7e5f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"),
+    accountId: new AccountIdValue({ value: "4c9d7e5f-1a2b-4c3d-8e4f-5a6b7c8d9e0f" }).value,
   }
   expect(new ConsolidateCompanyProcedureCandidatesService().consolidate([primary, other])).toEqual([
     primary,

@@ -13,6 +13,7 @@ import {
   inspectRelays,
   inspectPointlessAliases,
   inspectUnusedTypes,
+  inspectBrands,
   inspectUuidCase,
 } from "./check-code-structure"
 
@@ -83,6 +84,20 @@ test("入口のUUIDは小文字に限り、新しい識別子を作る呼び出�
   for (const text of ["z.uuid().lowercase()", "z\n  .uuid()\n  .lowercase()", "c.var.uuid()"]) {
     expect(inspectUuidCase("a.ts", text)).toEqual([])
   }
+})
+
+test("確かめた文字列の目印は、domain/values の一つのファイルだけが付けられる", () => {
+  const text = 'z.uuid().brand<"OrderId">()'
+  const other = "/packages/core/src/contexts/a/b/domain/values/order-id.value.ts"
+  expect(inspectBrands([{ file: owned, text: `${text}\n${text}` }])).toEqual([])
+  expect(inspectBrands([{ file: owned, text: 'type Id = string & $brand<"OrderId">' }])).toEqual([])
+  expect(inspectBrands([{ file: "/apps/web/src/routes/orders.ts", text }])).toHaveLength(1)
+  expect(
+    inspectBrands([
+      { file: owned, text },
+      { file: other, text },
+    ]),
+  ).toHaveLength(1)
 })
 
 test("引数の型の公開と、domainの外でのクラスのschemaの利用を拒否する", () => {

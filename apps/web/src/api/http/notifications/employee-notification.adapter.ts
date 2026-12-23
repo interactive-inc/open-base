@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { companyNotificationKindSchema } from "@/api/http/notifications/notification-kind.definition"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -6,11 +7,8 @@ import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interfa
 import { ResolveAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/resolve-account-employee-link"
 import { SystemAccountEligibilityAdapter } from "@/api/http/accounts/system-account-eligibility.adapter"
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { z } from "zod"
+import type { z } from "zod"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 type EmployeeNotification = Readonly<{
   recipientEmployeeId: EmployeeId
@@ -24,7 +22,7 @@ type EmployeeNotification = Readonly<{
 
 type PublishedEmployeeNotification = Readonly<{
   id: string
-  recipientAccountId: AccountId
+  recipientAccountId: AccountIdValue["value"]
   sourceDomain: string
   sourceId: string | number | null
   kind: z.infer<typeof companyNotificationKindSchema>
@@ -66,13 +64,7 @@ export class EmployeeNotificationAdapter {
       })
     }
 
-    const recipientAccountId = zAccountId.safeParse(resolved.link.accountId)
-
-    if (!recipientAccountId.success) {
-      return new Error("notification recipient account ID is invalid", {
-        cause: recipientAccountId.error,
-      })
-    }
+    const recipientAccountId = new AccountIdValue({ value: resolved.link.accountId }).value
 
     const createdAt = new Date(props.createdAt)
 
@@ -105,7 +97,7 @@ export class EmployeeNotificationAdapter {
           deliveries: [
             {
               id: notificationId,
-              recipientAccountId: recipientAccountId.data,
+              recipientAccountId: recipientAccountId,
               deliveredAt: createdAt,
             },
           ],
@@ -131,7 +123,7 @@ export class EmployeeNotificationAdapter {
 
     return Object.freeze({
       id: notificationId,
-      recipientAccountId: recipientAccountId.data,
+      recipientAccountId: recipientAccountId,
       sourceDomain: props.sourceDomain,
       sourceId: props.sourceId,
       kind: props.kind,

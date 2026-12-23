@@ -1,8 +1,7 @@
-import type { $brand } from "zod"
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
 import type { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemCases } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { sql } from "drizzle-orm"
@@ -17,10 +16,6 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
-
-/** 提案の版と、版をまたいで同じ提案を指す連番のID。ほかのIDと取り違えないよう区別する。 */
-type ProposalId = string & $brand<"ProposalId">
-type ProposalSeriesId = string & $brand<"ProposalSeriesId">
 
 /** 手続の安定した識別子と現在版だけを持つSystem正本。 */
 export const systemProcedureDefinitions = sqliteTable(
@@ -86,7 +81,7 @@ export const systemProcedureDefinitionRevisions = sqliteTable(
     completionOperationKey: text("completion_operation_key"),
     createdByAccountId: text("created_by_account_id")
       .notNull()
-      .$type<AccountId>()
+      .$type<AccountIdValue["value"]>()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
@@ -131,14 +126,14 @@ export const systemProcedureDefinitionRevisions = sqliteTable(
 export const systemProposalSeries = sqliteTable(
   "system_proposal_series",
   {
-    id: text("id").primaryKey().$type<ProposalSeriesId>(),
+    id: text("id").primaryKey(),
     procedureKey: text("procedure_key")
       .notNull()
       .$type<ProcedureKeyValue["value"]>()
       .references(() => systemProcedureDefinitions.key, { onDelete: "restrict" }),
     createdByAccountId: text("created_by_account_id")
       .notNull()
-      .$type<AccountId>()
+      .$type<AccountIdValue["value"]>()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
@@ -153,10 +148,9 @@ export const systemProposalSeries = sqliteTable(
 export const systemProposals = sqliteTable(
   "system_proposals",
   {
-    id: text("id").primaryKey().$type<ProposalId>(),
+    id: text("id").primaryKey(),
     seriesId: text("series_id")
       .notNull()
-      .$type<ProposalSeriesId>()
       .references(() => systemProposalSeries.id, { onDelete: "restrict" }),
     version: integer("version").notNull(),
     procedureKey: text("procedure_key").notNull().$type<ProcedureKeyValue["value"]>(),
@@ -165,13 +159,14 @@ export const systemProposals = sqliteTable(
     digest: text("digest").notNull().$type<ProposalDigestValue["value"]>(),
     createdByAccountId: text("created_by_account_id")
       .notNull()
-      .$type<AccountId>()
+      .$type<AccountIdValue["value"]>()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
-    supersedesProposalId: text("supersedes_proposal_id")
-      .$type<ProposalId>()
-      .references((): AnySQLiteColumn => systemProposals.id, {
+    supersedesProposalId: text("supersedes_proposal_id").references(
+      (): AnySQLiteColumn => systemProposals.id,
+      {
         onDelete: "restrict",
-      }),
+      },
+    ),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [
@@ -211,7 +206,6 @@ export const systemProposalNumbers = sqliteTable(
     number: integer("number").primaryKey({ autoIncrement: true }),
     seriesId: text("series_id")
       .notNull()
-      .$type<ProposalSeriesId>()
       .references(() => systemProposalSeries.id, { onDelete: "restrict" }),
   },
   (table) => [uniqueIndex("system_proposal_numbers_series_uniq").on(table.seriesId)],
@@ -223,11 +217,10 @@ export const systemProposalCases = sqliteTable(
   {
     proposalId: text("proposal_id")
       .primaryKey()
-      .$type<ProposalId>()
       .references(() => systemProposals.id, { onDelete: "restrict" }),
     caseId: text("case_id")
       .notNull()
-      .$type<SystemCaseId>()
+      .$type<SystemCaseIdValue["value"]>()
       .references(() => systemCases.id, { onDelete: "restrict" }),
     linkedAt: integer("linked_at", { mode: "timestamp_ms" }).notNull(),
   },

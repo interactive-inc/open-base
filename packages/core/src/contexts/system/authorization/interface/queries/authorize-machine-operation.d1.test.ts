@@ -1,11 +1,9 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 test("sidを持たない機械操作はSessionのlogout後も保存でき、機械資格の失効後は保存しない", async () => {
   const database = await createLocalD1Database()
@@ -31,7 +29,7 @@ test("sidを持たない機械操作はSessionのlogout後も保存でき、機�
   const adapter = new AuthorizeMachineOperation(createContext(database))
   const input = {
     actor: {
-      accountId: zAccountId.parse("55823b7f-711d-4dbd-af39-039ee6e1b4ff"),
+      accountId: new AccountIdValue({ value: "55823b7f-711d-4dbd-af39-039ee6e1b4ff" }).value,
       tokenVersion: 0,
       credentialId: "610d1d94-a52a-4cb0-a0fb-78a6a301ef27",
       issuedAtMs: 1000,

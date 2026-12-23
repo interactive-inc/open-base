@@ -1,3 +1,5 @@
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -5,17 +7,8 @@ import { accountChanges } from "@open-base/core/database/statements/system/ident
 import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import type { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import type { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
-import { z } from "zod"
-
-const zIdentityId = z.uuid().brand<"IdentityId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const roleBindingIdSchema = z.uuid().brand<"RoleBindingId">()
 
 type RootRoleRow = Readonly<{ id: string }>
 
@@ -29,30 +22,30 @@ type CompletedBootstrapRow = Readonly<{
 const SYSTEM_ROOT_PERMISSION_KEYS = ["iam:read", "iam:write", "system:admin"] as const
 
 type SystemRootBootstrapWrite = Readonly<{
-  accountId: AccountId
-  identityId: IdentityId
+  accountId: AccountIdValue["value"]
+  identityId: IdentityIdValue["value"]
   identitySubject: IdentitySubjectValue["value"]
   email: string
   passwordHash: string | null
   identityProvider: "password" | "passkey" | "oidc"
   rootBindingId: RoleBindingEntity["id"]
   occurredAt: Date
-  auditEvent: SystemAuditEventValue<AccountId>
+  auditEvent: SystemAuditEventValue<AccountIdValue["value"]>
 }>
 
 type SystemRootBootstrapAdapterResult =
   | Readonly<{
       kind: "created"
       enrollment: Readonly<{ token: string; expiresAt: Date }> | null
-      accountId: AccountId
-      identityId: IdentityId
+      accountId: AccountIdValue["value"]
+      identityId: IdentityIdValue["value"]
       rootBindingId: RoleBindingEntity["id"]
       email: string
     }>
   | Readonly<{
       kind: "already_initialized"
-      accountId: AccountId | null
-      identityId: IdentityId | null
+      accountId: AccountIdValue["value"] | null
+      identityId: IdentityIdValue["value"] | null
       rootBindingId: RoleBindingEntity["id"] | null
       email: string | null
       state: "complete" | "account_exists_without_bootstrap_state"
@@ -283,19 +276,11 @@ export class D1SystemRootBootstrapAdapter {
         return batch[1]?.results.length === 0 ? null : this.accountExistsWithoutBootstrapState()
       }
 
-      const accountId = zAccountId.safeParse(row.account_id)
-      const identityId = zIdentityId.safeParse(row.identity_id)
-      const rootBindingId = roleBindingIdSchema.safeParse(row.root_binding_id)
-
-      if (!accountId.success || !identityId.success || !rootBindingId.success) {
-        return new Error("System bootstrap state contains invalid identifiers")
-      }
-
       return Object.freeze({
         kind: "already_initialized" as const,
-        accountId: accountId.data,
-        identityId: identityId.data,
-        rootBindingId: rootBindingId.data,
+        accountId: new AccountIdValue({ value: row.account_id }).value,
+        identityId: new IdentityIdValue({ value: row.identity_id }).value,
+        rootBindingId: row.root_binding_id,
         email: row.email,
         state: "complete" as const,
       })

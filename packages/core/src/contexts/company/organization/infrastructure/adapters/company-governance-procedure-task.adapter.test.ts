@@ -1,3 +1,5 @@
+import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
@@ -7,12 +9,9 @@ import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organiz
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
 
 type Qualification =
   CompanyGovernanceAuthorityResolution["candidates"][number]["qualifications"][number]
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const decisionTaskService = new DecisionTaskService()
 
@@ -50,8 +49,8 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
 
     const persistence = decisionTaskService.create({
       task,
-      caseId: z.uuid().brand<"SystemCaseId">().parse(testDerivedId("case", "governance")),
-      createdByAccountId: zAccountId.parse(testDerivedId("account", "creator")),
+      caseId: new SystemCaseIdValue({ value: testDerivedId("case", "governance") }).value,
+      createdByAccountId: new AccountIdValue({ value: testDerivedId("account", "creator") }).value,
       proposalDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
     })
     expect(persistence).not.toBeInstanceOf(Error)

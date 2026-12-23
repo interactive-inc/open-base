@@ -1,7 +1,7 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 /**
  * 実行者が対象Accountにログイン方法を足してよい条件。足したログイン方法で対象の権限を
@@ -17,7 +17,10 @@ export class CheckActorAccountCoverage {
   }
 
   /** 変更と同じbatchで条件を確かめ直す文。満たさなければinteger overflowでbatchごと止める。 */
-  prepare(actorAccountId: AccountId, targetAccountId: AccountId): D1PreparedStatement {
+  prepare(
+    actorAccountId: AccountIdValue["value"],
+    targetAccountId: AccountIdValue["value"],
+  ): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,
       sql`${CheckActorAccountCoverage.actorCoversAccount(actorAccountId, targetAccountId)}
@@ -26,7 +29,10 @@ export class CheckActorAccountCoverage {
   }
 
   /** 書き込みの前に条件を読み、満たさない要求を拒否として返せるようにする。 */
-  async check(actorAccountId: AccountId, targetAccountId: AccountId): Promise<boolean | Error> {
+  async check(
+    actorAccountId: AccountIdValue["value"],
+    targetAccountId: AccountIdValue["value"],
+  ): Promise<boolean | Error> {
     try {
       const covered = await toD1Statement(
         this.c.env.DB,
@@ -40,7 +46,10 @@ export class CheckActorAccountCoverage {
     }
   }
 
-  private static actorCoversAccount(actorAccountId: AccountId, targetAccountId: AccountId): SQL {
+  private static actorCoversAccount(
+    actorAccountId: AccountIdValue["value"],
+    targetAccountId: AccountIdValue["value"],
+  ): SQL {
     return sql`WITH actor_permissions AS (
    SELECT DISTINCT permission.permission_key AS key
    FROM system_accounts account

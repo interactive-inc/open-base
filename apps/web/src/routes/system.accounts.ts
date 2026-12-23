@@ -1,4 +1,5 @@
 /** /system/accounts */
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
@@ -12,9 +13,6 @@ import { SystemAccountCatalogRepository } from "@open-base/core/system/authoriza
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
-import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:read - Company profileを含まないSystem Accountだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
@@ -54,8 +52,8 @@ export const POST = systemFactory.createHandlers(
     }
 
     const now = context.var.now()
-    const accountId = zAccountId.safeParse(crypto.randomUUID())
-    if (!Number.isSafeInteger(now.getTime()) || !accountId.success) {
+    const accountId = new AccountIdValue({ value: crypto.randomUUID() }).value
+    if (!Number.isSafeInteger(now.getTime())) {
       throw new SystemAccountUnavailableError()
     }
     const afterJson = StableSystemAuditJsonValue.create({ status: "active", token_version: 0 })
@@ -66,7 +64,7 @@ export const POST = systemFactory.createHandlers(
       actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemAccountCreated" }).value,
       targetType: "system:account",
-      targetId: accountId.data,
+      targetId: accountId,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: null,
@@ -81,7 +79,7 @@ export const POST = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const repository = new SystemAccountCatalogRepository(context)
-    const creation = await repository.create(accountId.data, now, auditStatements)
+    const creation = await repository.create(accountId, now, auditStatements)
     if (creation instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
@@ -89,7 +87,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemAccountConflictError()
     }
 
-    const account = await repository.find(accountId.data)
+    const account = await repository.find(accountId)
     if (account === null || account instanceof Error) {
       throw new SystemAccountUnavailableError()
     }

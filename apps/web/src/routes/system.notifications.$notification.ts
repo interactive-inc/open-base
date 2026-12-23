@@ -1,6 +1,5 @@
 /** /system/notifications/:notification */
 import {
-  SystemInvalidSessionError,
   SystemNotificationNotFoundError,
   SystemNotificationTransitionInvalidError,
   SystemNotificationUnavailableError,
@@ -13,25 +12,16 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 // @authorization owner - 自分のAccount Deliveryだけを読む
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator(
-    "param",
-    z.object({ notification: z.string().min(1).max(255).brand<"NotificationDeliveryId">() }),
-  ),
+  zValidator("param", z.object({ notification: z.string().min(1).max(255) })),
   async (context) => {
-    const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) {
-      throw new SystemInvalidSessionError()
-    }
     const deliveryId = context.req.valid("param").notification
     const systemNotificationRepository = new SystemNotificationRepository(context)
     const notification = await systemNotificationRepository.findByDeliveryIdForAccount(
       deliveryId,
-      accountId.data,
+      context.var.userId,
     )
     if (notification instanceof Error) {
       throw new SystemNotificationUnavailableError()
@@ -68,16 +58,9 @@ export const GET = systemFactory.createHandlers(
 // @authorization owner - 自分のAccount Deliveryだけを単調に既読化する
 export const PATCH = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator(
-    "param",
-    z.object({ notification: z.string().min(1).max(255).brand<"NotificationDeliveryId">() }),
-  ),
+  zValidator("param", z.object({ notification: z.string().min(1).max(255) })),
   zValidator("json", z.object({ read: z.literal(true) })),
   async (context) => {
-    const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) {
-      throw new SystemInvalidSessionError()
-    }
     const readAt = context.var.now()
     if (!Number.isSafeInteger(readAt.getTime())) {
       throw new SystemNotificationUnavailableError()
@@ -88,7 +71,7 @@ export const PATCH = systemFactory.createHandlers(
     })
     const transition = await markSystemNotificationRead.execute({
       deliveryId: context.req.valid("param").notification,
-      recipientAccountId: accountId.data,
+      recipientAccountId: context.var.userId,
       readAt,
     })
     if (transition instanceof Error) {
@@ -114,15 +97,8 @@ export const PATCH = systemFactory.createHandlers(
 // @authorization owner - 自分のAccount Deliveryだけを非表示にする
 export const DELETE = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator(
-    "param",
-    z.object({ notification: z.string().min(1).max(255).brand<"NotificationDeliveryId">() }),
-  ),
+  zValidator("param", z.object({ notification: z.string().min(1).max(255) })),
   async (context) => {
-    const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) {
-      throw new SystemInvalidSessionError()
-    }
     const dismissedAt = context.var.now()
     if (!Number.isSafeInteger(dismissedAt.getTime())) {
       throw new SystemNotificationUnavailableError()
@@ -133,7 +109,7 @@ export const DELETE = systemFactory.createHandlers(
     })
     const transition = await dismissSystemNotification.execute({
       deliveryId: context.req.valid("param").notification,
-      recipientAccountId: accountId.data,
+      recipientAccountId: context.var.userId,
       dismissedAt,
     })
     if (transition instanceof Error) {

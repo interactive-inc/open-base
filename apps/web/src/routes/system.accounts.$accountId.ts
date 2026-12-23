@@ -1,4 +1,5 @@
 /** /system/accounts/:accountId */
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
@@ -6,7 +7,6 @@ import {
   SystemAccountNotFoundError,
   SystemAccountUnavailableError,
   SystemForbiddenError,
-  SystemInvalidSessionError,
   SystemLastRootAccountError,
 } from "@/api/http/system/errors"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
@@ -18,19 +18,17 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 // @authorization permission iam:read - 一つのSystem AccountをCompany情報なしで読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
   if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:read")) {
     throw new SystemForbiddenError()
   }
-  const accountId = zAccountId.safeParse(context.req.param("accountId"))
-  if (!accountId.success) {
+  const accountId = context.req.param("accountId")
+  if (!AccountIdValue.isValid(accountId)) {
     throw new SystemAccountNotFoundError()
   }
   const systemAccountCatalogRepository = new SystemAccountCatalogRepository(context)
-  const account = await systemAccountCatalogRepository.find(accountId.data)
+  const account = await systemAccountCatalogRepository.find(accountId)
   if (account instanceof Error) {
     throw new SystemAccountUnavailableError()
   }
@@ -60,17 +58,13 @@ export const PATCH = systemFactory.createHandlers(
     if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:write")) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    const targetAccountId = zAccountId.safeParse(context.req.param("accountId"))
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
-    if (!targetAccountId.success) {
+    const targetAccountId = context.req.param("accountId")
+    if (!AccountIdValue.isValid(targetAccountId)) {
       throw new SystemAccountNotFoundError()
     }
 
     const repository = new SystemAccountCatalogRepository(context)
-    const before = await repository.find(targetAccountId.data)
+    const before = await repository.find(targetAccountId)
     if (before instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
@@ -107,10 +101,10 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemAccountUnavailableError()
     }
     const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemAccountStatusUpdated" }).value,
       targetType: "system:account",
-      targetId: targetAccountId.data,
+      targetId: targetAccountId,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: null,
@@ -125,7 +119,7 @@ export const PATCH = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const update = await repository.setStatus({
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       expected: before,
       status: body.status,
       now,
@@ -144,7 +138,7 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemLastRootAccountError()
     }
 
-    const account = await repository.find(targetAccountId.data)
+    const account = await repository.find(targetAccountId)
     if (account === null || account instanceof Error) {
       throw new SystemAccountUnavailableError()
     }

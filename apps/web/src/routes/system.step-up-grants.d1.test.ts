@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
@@ -11,18 +12,15 @@ import { SystemSessionTestContext } from "@tests/system/system-session-test-cont
 import { afterAll, afterEach, describe, expect, vi, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
-import { z } from "zod"
 
 type SystemSignedInSession = NonNullable<ReturnType<SystemSignedInSessionChannel<object>["read"]>>
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
 const nowEpoch = Math.floor(now.getTime() / 1_000)
 const identityKey = await createSystemIdentityTestKey("step-up-key")
 const identityIssuer = "https://identity-provider.example/"
 const identityAudience = "urn:system:identity-login"
-const accountId = zAccountId.parse("6c047840-0ba9-4c7a-8491-8dda0db0dc15")
+const accountId = new AccountIdValue({ value: "6c047840-0ba9-4c7a-8491-8dda0db0dc15" }).value
 const subject = "external-step-up-subject"
 const jwtSecret = "external-step-up-jwt-secret"
 const password = "correct-step-up-password"
@@ -36,7 +34,7 @@ const secondPassword = "second-step-up-password"
 const pendingPassword = "pending-step-up-password"
 const revokedPassword = "revoked-step-up-password"
 const otherAccountPassword = "other-account-step-up-password"
-const otherAccountId = zAccountId.parse("8b1a7f4d-9e6c-4d2b-a0f1-4c3b5a6f7e8d")
+const otherAccountId = new AccountIdValue({ value: "8b1a7f4d-9e6c-4d2b-a0f1-4c3b5a6f7e8d" }).value
 const secondPasswordHash = (await PasswordHashValue.derive(secondPassword, pepper)).value
 const pendingPasswordHash = (await PasswordHashValue.derive(pendingPassword, pepper)).value
 const revokedPasswordHash = (await PasswordHashValue.derive(revokedPassword, pepper)).value

@@ -1,7 +1,7 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 /**
  * 機械Principalを操作するactorが、対象PrincipalのAccountより強い権限を得られないことを
@@ -13,7 +13,7 @@ export class SystemActorPrincipalGuardAdapter {
     Object.freeze(this)
   }
 
-  prepare(actorAccountId: AccountId, principalId: string): D1PreparedStatement {
+  prepare(actorAccountId: AccountIdValue["value"], principalId: string): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,
       sql`WITH actor_permissions AS (

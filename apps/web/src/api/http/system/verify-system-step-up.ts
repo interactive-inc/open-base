@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { SystemStepUpGrantRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-step-up-grant.repository"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
@@ -6,13 +7,10 @@ import {
   SystemStepUpRequiredError,
 } from "@/api/http/system/errors"
 import { requestControls } from "@/lib/request-controls"
-import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 type StepUpContext = Readonly<{
   req: { header(name: string): string | undefined }
-  var: { userId?: unknown; now(): Date }
+  var: { userId?: AccountIdValue["value"]; now(): Date }
   env: { DB: D1Database }
 }>
 
@@ -33,12 +31,11 @@ export async function verifySystemStepUp(context: StepUpContext) {
   if (tokenHash instanceof Error) {
     throw new SystemPrincipalUnavailableError(tokenHash)
   }
-  const accountId = zAccountId.safeParse(context.var.userId)
-  if (!accountId.success) {
+  if (context.var.userId === undefined) {
     throw new SystemStepUpRequiredError()
   }
   const accepted = await new SystemStepUpGrantRepository(createContext(context)).use(
-    accountId.data,
+    context.var.userId,
     tokenHash,
     context.var.now(),
   )

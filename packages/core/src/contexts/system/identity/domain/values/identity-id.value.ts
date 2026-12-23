@@ -1,7 +1,19 @@
-import type { z } from "zod"
+import { z } from "zod"
 
-/**
- * Adapterが十分なentropyで生成する、正規化しないopaque Identity ID。
- * 外から届いた文字列は、受け取るファイルが UUID であることを確かめてからこの型にする。
- */
-export type IdentityId = string & z.core.$brand<"IdentityId">
+type Props = Readonly<{ value: string }>
+
+/** Identityの識別子。小文字のUUIDで、正規化しない。 */
+export class IdentityIdValue {
+  private static readonly schema = z.uuid().lowercase().brand<"IdentityId">()
+
+  readonly value: string & z.core.$brand<"IdentityId">
+
+  constructor(props: Props) {
+    this.value = IdentityIdValue.schema.parse(props.value)
+    Object.freeze(this)
+  }
+
+  static isValid(value: unknown): value is IdentityIdValue["value"] {
+    return IdentityIdValue.schema.safeParse(value).success
+  }
+}

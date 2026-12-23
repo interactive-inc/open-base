@@ -1,7 +1,5 @@
 import { z } from "zod"
 
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 /** 改行の表し方をそろえてから残す本文。同じ内容のハッシュを端末の違いで変えない。 */
 const content = z
   .string()
@@ -19,7 +17,7 @@ export const taskCreateInputSchema = z.strictObject({
   title: z.string().trim().min(1).max(300),
   instructions: content,
   acceptanceCriteria: content,
-  assigneeAccountId: zAccountId,
+  assigneeAccountId: z.uuid().lowercase(),
   dueAt: z.iso
     .datetime()
     .transform((value) => new Date(value).toISOString())

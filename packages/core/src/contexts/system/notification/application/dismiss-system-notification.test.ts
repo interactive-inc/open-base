@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
@@ -6,10 +7,8 @@ import { NotificationDeliveryEntity } from "@open-base/core/system/notification/
 import { describe, expect, test } from "vitest"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const deliveryId = z.uuid().brand<"NotificationDeliveryId">().parse(testLiteralId("delivery-1"))
-const recipientAccountId = zAccountId.parse(testAccountId("account-1"))
+const deliveryId = z.uuid().parse(testLiteralId("delivery-1"))
+const recipientAccountId = new AccountIdValue({ value: testAccountId("account-1") }).value
 
 function createDelivery(dismissedAt: Date | null = null): NotificationDeliveryEntity {
   const delivery = NotificationDeliveryEntity.create({

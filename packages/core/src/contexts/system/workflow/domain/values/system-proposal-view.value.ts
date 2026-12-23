@@ -1,5 +1,6 @@
+import type { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 /** Systemの判断正本から読んだ提案の版と、その案件・判断Taskの現在状態。 */
 export type SystemProposalView = Readonly<{
@@ -19,9 +20,9 @@ export type SystemProposalView = Readonly<{
   completionOperationKey: string | null
   bodyJson: string
   digest: ProposalDigestValue["value"]
-  createdByAccountId: AccountId
+  createdByAccountId: AccountIdValue["value"]
   createdAt: Date
-  caseId: string
+  caseId: SystemCaseIdValue["value"]
   status: "pending" | "approved" | "rejected" | "returned" | "cancelled" | "executed"
   updatedAt: Date
   currentTaskKey: string | null

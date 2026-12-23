@@ -1,9 +1,9 @@
 /** /system/accounts/:accountId/password-credentials */
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
-  SystemInvalidSessionError,
   SystemPasswordCredentialNotFoundError,
   SystemPasswordInvalidError,
   SystemPasswordUnavailableError,
@@ -19,8 +19,6 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 // @authorization permission iam:write - credential変更・token失効・監査を同じtransactionで確定する
 export const PATCH = systemFactory.createHandlers(
   authenticateSystemAccessToken,
@@ -30,12 +28,8 @@ export const PATCH = systemFactory.createHandlers(
     if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:write")) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    const targetAccountId = zAccountId.safeParse(context.req.param("accountId"))
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
-    if (!targetAccountId.success) {
+    const targetAccountId = context.req.param("accountId")
+    if (!AccountIdValue.isValid(targetAccountId)) {
       throw new SystemPasswordCredentialNotFoundError()
     }
     const body = context.req.valid("json")
@@ -47,7 +41,7 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemPasswordUnavailableError()
     }
     const repository = new SystemPasswordResetAdapter(context)
-    const identityIds = await repository.findIdentityIds(targetAccountId.data)
+    const identityIds = await repository.findIdentityIds(targetAccountId)
     if (identityIds instanceof Error) {
       throw new SystemPasswordUnavailableError()
     }
@@ -73,10 +67,10 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemPasswordUnavailableError()
     }
     const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemPasswordCredentialReset" }).value,
       targetType: "system:account",
-      targetId: targetAccountId.data,
+      targetId: targetAccountId,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: null,
@@ -91,13 +85,12 @@ export const PATCH = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const reset = await repository.reset({
-      actorAccountId: actorAccountId.data,
-      targetAccountId: targetAccountId.data,
+      actorAccountId: context.var.userId,
+      targetAccountId: targetAccountId,
       passwordHash: passwordHash.value,
       now,
       auditStatements,
-      additionalStatements:
-        context.var.preparePasswordCredentialReset?.(targetAccountId.data) ?? [],
+      additionalStatements: context.var.preparePasswordCredentialReset?.(targetAccountId) ?? [],
     })
     if (reset instanceof Error) {
       throw new SystemPasswordUnavailableError()

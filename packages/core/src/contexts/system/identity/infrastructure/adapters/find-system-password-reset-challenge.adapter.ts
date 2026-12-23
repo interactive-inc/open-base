@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/values/password-reset-token-hash.value"
+import type { PasswordResetTokenHashValue } from "@open-base/core/system/identity/domain/values/password-reset-token-hash.value"
 
 type SystemPasswordResetChallenge = Readonly<{
   id: string
@@ -17,7 +17,7 @@ export class FindSystemPasswordResetChallengeAdapter {
   }
 
   async findSystemPasswordResetChallenge(
-    tokenHash: PasswordResetTokenHash,
+    tokenHash: PasswordResetTokenHashValue["value"],
     now: Date,
   ): Promise<SystemPasswordResetChallenge | null | Error> {
     try {

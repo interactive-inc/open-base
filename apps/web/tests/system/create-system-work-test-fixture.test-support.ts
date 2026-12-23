@@ -1,12 +1,10 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 他のcontextと製品migrationを使わず、作業の権限・監査・証拠を検証する。 */
 export async function createSystemWorkTestFixture() {
@@ -87,7 +85,7 @@ export async function createSystemWorkTestFixture() {
     .run()
   function claims(account: string) {
     return {
-      accountId: zAccountId.parse(testAccountId(account)),
+      accountId: new AccountIdValue({ value: testAccountId(account) }).value,
       tokenVersion: 0,
       issuedAtMs: issuedAt,
       expiresAtMs: (Math.floor(issuedAt / 1000) + 3600) * 1000,

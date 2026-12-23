@@ -42,13 +42,12 @@ describe("AccountEntity", () => {
     expect("displayName" in account).toBe(false)
   })
 
-  test("idの大文字小文字を正規化しない", () => {
-    for (const id of [
-      "0190006A-0000-7000-8000-00000000000A",
-      "0190006a-0000-7000-8000-00000000000a",
-    ]) {
-      expect(String(requireAccount(accountProps({ id })).id)).toBe(id)
-    }
+  test("大文字のidは、小文字に直さず断る", () => {
+    const id = "0190006a-0000-7000-8000-00000000000a"
+    expect(String(requireAccount(accountProps({ id })).id)).toBe(id)
+    expect(AccountEntity.create(accountProps({ id: id.toUpperCase() }))).toBeInstanceOf(
+      InvalidAccountError,
+    )
   })
 
   test("状態変更とSession失効を単一のimmutable transitionにする", () => {

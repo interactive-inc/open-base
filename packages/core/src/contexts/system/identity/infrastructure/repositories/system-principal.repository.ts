@@ -1,8 +1,8 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemActorPrincipalGuardAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-actor-principal-guard.adapter"
 
 type PrincipalRow = Readonly<{
@@ -139,7 +139,7 @@ export class SystemPrincipalRepository {
   }
 
   async update(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     principal: SystemPrincipalEntity,
     expectedRevision: number,
     auditStatements: ReadonlyArray<D1PreparedStatement>,

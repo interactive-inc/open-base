@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
@@ -8,7 +9,6 @@ import type { schema } from "@open-base/core/database/schema"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 /** Workers のバインディング（wrangler の vars / secrets / D1）。 */
 export type Bindings = {
@@ -188,7 +188,7 @@ export type Variables = {
   bearerReadAuthentication?: SystemReadAuthentication
   /** このリポジトリが発行したaccess tokenで来たときだけ持つ、署名を検証済みのclaim。 */
   systemAccessToken?: Readonly<{
-    sub: AccountId
+    sub: AccountIdValue["value"]
     ver: number
     issuedAtMs: number
     machineCredentialId?: string
@@ -203,7 +203,7 @@ export type Variables = {
   auditContext: RequestAuditContext
   now: () => Date
   // 認証middlewareが検証済みAccountIdだけを設定する。利用側で再検証しない。
-  userId: AccountId
+  userId: AccountIdValue["value"]
   accountTokenVersion: number
   permissions: ReadonlySet<string>
   scopedPermissions?: ReadonlyMap<string, ReadonlySet<string>>

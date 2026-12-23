@@ -1,12 +1,10 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
-import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
+const accountId = new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value
 
 describe("ProposalEntity", () => {
   test("同じJSON意味を同じcanonical bodyとSHA-256 digestへ固定する", async () => {

@@ -1,16 +1,14 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { InvalidateSystemPasswordResetChallengesAdapter } from "@open-base/core/system/identity/infrastructure/adapters/invalidate-system-password-reset-challenges.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { z } from "zod"
 
-const zIdentityId = z.uuid().brand<"IdentityId">()
-
 type ResetProps = Readonly<{
-  actorAccountId: AccountId
-  targetAccountId: AccountId
+  actorAccountId: AccountIdValue["value"]
+  targetAccountId: AccountIdValue["value"]
   passwordHash: string
   now: Date
   auditStatements: ReadonlyArray<D1PreparedStatement>
@@ -25,7 +23,9 @@ export class SystemPasswordResetAdapter {
     Object.freeze(this)
   }
 
-  async findIdentityIds(accountId: AccountId): Promise<ReadonlyArray<IdentityId> | Error> {
+  async findIdentityIds(
+    accountId: AccountIdValue["value"],
+  ): Promise<ReadonlyArray<IdentityIdValue["value"]> | Error> {
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -42,7 +42,10 @@ export class SystemPasswordResetAdapter {
         return new Error("failed to read System password Identity")
       }
 
-      const identityIds = zIdentityId.array().safeParse(rows.results.map((row) => row.id))
+      const identityIds = z
+        .custom<IdentityIdValue["value"]>((value) => IdentityIdValue.isValid(value))
+        .array()
+        .safeParse(rows.results.map((row) => row.id))
 
       return identityIds.success ? identityIds.data : identityIds.error
     } catch (caught) {
@@ -137,8 +140,8 @@ export class SystemPasswordResetAdapter {
   }
 
   private prepareActorAccountGuard(
-    actorAccountId: AccountId,
-    targetAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
+    targetAccountId: AccountIdValue["value"],
   ): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,

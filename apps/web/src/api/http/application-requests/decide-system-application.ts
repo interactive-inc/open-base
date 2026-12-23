@@ -1,4 +1,3 @@
-import { z } from "zod"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
@@ -327,13 +326,9 @@ export async function decideSystemApplication(
     }
     if (next !== null) {
       nextTaskGuards = next.guards
-      const caseId = z.uuid().lowercase().brand<"SystemCaseId">().safeParse(proposal.caseId)
-      if (!caseId.success) {
-        return new UnexpectedError("invalid System Case ID")
-      }
       const persistence = decisionTaskService.create({
         task: next.task,
-        caseId: caseId.data,
+        caseId: proposal.caseId,
         createdByAccountId: proposal.createdByAccountId,
         proposalDigest: proposal.digest,
       })
@@ -342,10 +337,6 @@ export async function decideSystemApplication(
       }
       nextTask = persistence
     }
-  }
-  const caseId = z.uuid().lowercase().brand<"SystemCaseId">().safeParse(proposal.caseId)
-  if (!caseId.success) {
-    return new UnexpectedError("invalid System Case ID")
   }
   let decisionEffects: ReadonlyArray<D1PreparedStatement> = []
   if (
@@ -372,7 +363,7 @@ export async function decideSystemApplication(
     decisionEffects,
   })
   const command = {
-    caseId: caseId.data,
+    caseId: proposal.caseId,
     taskKey: proposal.currentTaskKey,
     round: proposal.currentTaskRound,
     actorAccountId,

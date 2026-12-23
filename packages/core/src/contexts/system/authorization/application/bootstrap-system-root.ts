@@ -1,18 +1,12 @@
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/d1-system-root-bootstrap.adapter"
 import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
 import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
-import { z } from "zod"
-
-const roleBindingIdSchema = z.uuid().brand<"RoleBindingId">()
-
-const zIdentityId = z.uuid().brand<"IdentityId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type Deps = Readonly<{
   rootBootstrapAdapter: D1SystemRootBootstrapAdapter
@@ -58,17 +52,12 @@ export class BootstrapSystemRoot {
       return Object.freeze({ kind: "invalid_input" as const, reason: "invalid_subject" as const })
     }
 
-    const accountId = zAccountId.safeParse(this.c.var.uuid())
-    const identityId = zIdentityId.safeParse(this.c.var.uuid())
-    const rootBindingId = roleBindingIdSchema.safeParse(this.c.var.uuid())
-
-    if (!accountId.success || !identityId.success || !rootBindingId.success) {
-      return new Error("failed to generate System bootstrap identifiers")
-    }
+    const accountId = new AccountIdValue({ value: this.c.var.uuid() }).value
+    const identityId = new IdentityIdValue({ value: this.c.var.uuid() }).value
 
     // パスキーは登録するまで外部の識別子を持たないため、Accountの識別子を主体の識別子にする。
     const identitySubject =
-      subject ?? (method === "passkey" ? IdentitySubjectValue.create(accountId.data) : email)
+      subject ?? (method === "passkey" ? IdentitySubjectValue.create(accountId) : email)
 
     if (identitySubject instanceof Error) {
       return identitySubject
@@ -88,11 +77,11 @@ export class BootstrapSystemRoot {
       return passwordHash
     }
 
-    const auditEvent = SystemAuditEventValue.create<AccountId>(this.c.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create<AccountIdValue["value"]>(this.c.var.uuid(), {
       actorAccountId: null,
       action: new SystemAuditActionValue({ name: "systemBootstrapCompleted" }).value,
       targetType: "system_account",
-      targetId: accountId.data,
+      targetId: accountId,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: null,
@@ -107,13 +96,13 @@ export class BootstrapSystemRoot {
     }
 
     const result = await this.deps.rootBootstrapAdapter.bootstrap({
-      accountId: accountId.data,
-      identityId: identityId.data,
+      accountId,
+      identityId,
       identitySubject: identitySubject.value,
       identityProvider: method,
       email: email.value,
       passwordHash: passwordHash?.value ?? null,
-      rootBindingId: rootBindingId.data,
+      rootBindingId: this.c.var.uuid(),
       occurredAt: props.now,
       auditEvent,
     })

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { CompletePasskeyEnrollment } from "@open-base/core/system/identity/application/complete-passkey-enrollment"
@@ -10,11 +11,8 @@ import { POST as RECOVER } from "@/routes/system.passkey-recoveries"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const accountId = zAccountId.parse("3f1c2b8e-7a4d-4e5f-9a6b-1c2d3e4f5a6b")
+const accountId = new AccountIdValue({ value: "3f1c2b8e-7a4d-4e5f-9a6b-1c2d3e4f5a6b" }).value
 const identityId = "8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d"
 const now = new Date("2026-01-01T00:00:00.000Z")
 const later = (minutes: number) => new Date(now.getTime() + minutes * 60_000)

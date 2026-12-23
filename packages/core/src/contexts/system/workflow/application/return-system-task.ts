@@ -1,18 +1,18 @@
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import type { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 
 type Props = Readonly<{
-  caseId: SystemCaseId
+  caseId: SystemCaseIdValue["value"]
   taskKey: string
   round: number
-  actorAccountId: AccountId
-  representedAccountId: AccountId
+  actorAccountId: AccountIdValue["value"]
+  representedAccountId: AccountIdValue["value"]
   delegationId: string | null
   proposalDigest: ProposalDigestValue["value"]
   comment: string | null

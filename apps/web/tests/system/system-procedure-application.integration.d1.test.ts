@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -5,9 +6,6 @@ import { describe, expect, test } from "vitest"
 import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/publish-system-procedure"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 async function createFixture(): Promise<{
   database: D1Database
@@ -43,7 +41,8 @@ describe("System procedure application", () => {
       inputSchema: { type: "object" },
       decisionPolicy: { steps: [] },
       completionOperationKey: null,
-      createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
+      createdByAccountId: new AccountIdValue({ value: "3ba00d8d-82f5-498d-b03a-bf4f72a88a4d" })
+        .value,
       createdAt: new Date(100),
     })
     const second = await publish.execute({
@@ -55,7 +54,8 @@ describe("System procedure application", () => {
       inputSchema: { required: ["reason"], type: "object" },
       decisionPolicy: { steps: [{ key: "review" }] },
       completionOperationKey: "apply-change",
-      createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
+      createdByAccountId: new AccountIdValue({ value: "3ba00d8d-82f5-498d-b03a-bf4f72a88a4d" })
+        .value,
       createdAt: new Date(110),
     })
 
@@ -87,7 +87,8 @@ describe("System procedure application", () => {
       inputSchema: {},
       decisionPolicy: {},
       completionOperationKey: null,
-      createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
+      createdByAccountId: new AccountIdValue({ value: "3ba00d8d-82f5-498d-b03a-bf4f72a88a4d" })
+        .value,
       createdAt: new Date(100),
     })
     if (initial instanceof Error) {
@@ -104,7 +105,8 @@ describe("System procedure application", () => {
         inputSchema: {},
         decisionPolicy: {},
         completionOperationKey: null,
-        createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
+        createdByAccountId: new AccountIdValue({ value: "3ba00d8d-82f5-498d-b03a-bf4f72a88a4d" })
+          .value,
         createdAt: new Date(110),
       }),
       publish.execute({
@@ -116,7 +118,8 @@ describe("System procedure application", () => {
         inputSchema: {},
         decisionPolicy: {},
         completionOperationKey: null,
-        createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
+        createdByAccountId: new AccountIdValue({ value: "3ba00d8d-82f5-498d-b03a-bf4f72a88a4d" })
+          .value,
         createdAt: new Date(111),
       }),
     ])
@@ -147,7 +150,8 @@ describe("System procedure application", () => {
       inputSchema: {},
       decisionPolicy: {},
       completionOperationKey: null,
-      createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
+      createdByAccountId: new AccountIdValue({ value: "3ba00d8d-82f5-498d-b03a-bf4f72a88a4d" })
+        .value,
       createdAt: new Date(100),
     })
     if (definition instanceof Error) {

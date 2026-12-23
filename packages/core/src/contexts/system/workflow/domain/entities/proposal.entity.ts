@@ -1,23 +1,21 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const propsSchema = z
   .object({
-    id: z.uuid().brand<"ProposalId">(),
-    seriesId: z.uuid().brand<"ProposalSeriesId">(),
+    id: z.uuid(),
+    seriesId: z.uuid(),
     version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     procedureKey: z.custom<ProcedureKeyValue["value"]>((value) => ProcedureKeyValue.isValid(value)),
     procedureRevision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     bodyJson: z.string().min(1).max(1_000_000),
     digest: z.custom<ProposalDigestValue["value"]>((value) => ProposalDigestValue.isValid(value)),
-    createdByAccountId: zAccountId,
-    supersedesProposalId: z.uuid().brand<"ProposalId">().nullable(),
+    createdByAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
+    supersedesProposalId: z.uuid().nullable(),
     createdAt: z.date(),
   })
   .strict()
@@ -33,7 +31,7 @@ export class ProposalEntity {
   readonly procedureRevision: number
   readonly bodyJson: string
   readonly digest: ProposalDigestValue["value"]
-  readonly createdByAccountId: AccountId
+  readonly createdByAccountId: AccountIdValue["value"]
   readonly supersedesProposalId: Props["supersedesProposalId"]
   readonly #createdAtEpochMilliseconds: number
 
@@ -58,7 +56,7 @@ export class ProposalEntity {
     procedureKey: string
     procedureRevision: number
     body: unknown
-    createdByAccountId: AccountId
+    createdByAccountId: AccountIdValue["value"]
     supersedesProposalId: string | null
     createdAt: Date
   }): Promise<ProposalEntity | InvalidSystemProposalError> {

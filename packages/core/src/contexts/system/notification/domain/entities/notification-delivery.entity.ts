@@ -1,14 +1,12 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidNotificationDeliveryError } from "@open-base/core/system/notification/domain/errors"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const propsSchema = z
   .object({
-    id: z.uuid().brand<"NotificationDeliveryId">(),
-    messageId: z.uuid().brand<"NotificationMessageId">(),
-    recipientAccountId: zAccountId,
+    id: z.uuid(),
+    messageId: z.uuid(),
+    recipientAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     deliveredAt: z.date(),
     readAt: z.date().nullable(),
     dismissedAt: z.date().nullable(),
@@ -21,7 +19,7 @@ type Props = z.output<typeof propsSchema>
 export class NotificationDeliveryEntity {
   readonly id: Props["id"]
   readonly messageId: Props["messageId"]
-  readonly recipientAccountId: AccountId
+  readonly recipientAccountId: AccountIdValue["value"]
   readonly #deliveredAtEpochMilliseconds: number
   readonly #readAtEpochMilliseconds: number | null
   readonly #dismissedAtEpochMilliseconds: number | null

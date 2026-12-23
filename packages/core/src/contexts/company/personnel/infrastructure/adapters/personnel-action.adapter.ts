@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
@@ -11,12 +12,9 @@ import {
   CompanyOperationError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { z } from "zod"
 import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
 import { PersonnelActionSummaryValue } from "@open-base/core/company/personnel/domain/values/personnel-action-summary.value"
 import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type ListedAction = PersonnelActionRecord & {
   rowId: number
@@ -88,7 +86,9 @@ function toAction(row: PersonnelActionRow): PersonnelActionRecord | CompanyOpera
       eventOn: row.event_on,
       recordedAt: row.recorded_at,
       recordedByAccountId:
-        row.recorded_by_account_id === null ? null : zAccountId.parse(row.recorded_by_account_id),
+        row.recorded_by_account_id === null
+          ? null
+          : new AccountIdValue({ value: row.recorded_by_account_id }).value,
       requestedByEmployeeId: row.requested_by_employee_id,
       sourceType: row.source_type,
       sourceApplicationId: row.source_application_id,

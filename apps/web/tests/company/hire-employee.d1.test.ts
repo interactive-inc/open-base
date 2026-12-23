@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -12,14 +13,11 @@ import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/w
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { z } from "zod"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import { employedApiFixture } from "@tests/employed-api"
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const ACTOR_ACCOUNT_ID = "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f"
 const EMPLOYEE_ACCOUNT_ID = "d5858208-e680-4db8-a05d-8bf4f900c24e"
@@ -84,7 +82,7 @@ async function createRegisteredContext() {
     .bind(fingerprint, ACTOR_ACCOUNT_ID, IDEMPOTENCY_KEY)
     .run()
   const session = new CompanySessionValue({
-    accountId: zAccountId.parse(ACTOR_ACCOUNT_ID),
+    accountId: new AccountIdValue({ value: ACTOR_ACCOUNT_ID }).value,
     employeeId: WorkforceIdValue.restoreOpaque("employee", "employee-actor"),
     employmentStatus: "ACTIVE",
     permissions: new Set([

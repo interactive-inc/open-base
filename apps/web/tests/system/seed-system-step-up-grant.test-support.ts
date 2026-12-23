@@ -1,11 +1,11 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import type { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 
 /** HTTP testで明示的なstep-up境界を通すための短命grantをseedする。 */
 export async function seedSystemStepUpGrant(
   fixture: Pick<SystemSessionTestContext, "database">,
-  accountId: AccountId,
+  accountId: AccountIdValue["value"],
   now: Date,
 ): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(accountId))

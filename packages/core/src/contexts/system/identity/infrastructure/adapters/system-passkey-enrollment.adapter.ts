@@ -1,20 +1,15 @@
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import type { PasskeyEnrollmentEntity } from "@open-base/core/system/identity/domain/entities/passkey-enrollment.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
-import { z } from "zod"
-
-const zIdentityId = z.uuid().brand<"IdentityId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type SystemPasskeyEnrollmentTarget = Readonly<{
-  accountId: AccountId
-  identityId: IdentityId
+  accountId: AccountIdValue["value"]
+  identityId: IdentityIdValue["value"]
   email: string
 }>
 
@@ -76,7 +71,9 @@ export class SystemPasskeyEnrollmentAdapter {
   }
 
   /** 招待の対象にできる、有効なAccountのパスキーIdentityを返す。 */
-  async findTarget(accountId: AccountId): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
+  async findTarget(
+    accountId: AccountIdValue["value"],
+  ): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
     try {
       const row = await toD1Statement(
         this.c.env.DB,
@@ -196,16 +193,17 @@ export class SystemPasskeyEnrollmentAdapter {
   }
 
   private toTarget(row: TargetRow): SystemPasskeyEnrollmentTarget | Error {
-    const accountId = zAccountId.safeParse(row.account_id)
-    const identityId = zIdentityId.safeParse(row.identity_id)
-
-    if (!accountId.success || !identityId.success || row.email === null) {
+    if (
+      !AccountIdValue.isValid(row.account_id) ||
+      !IdentityIdValue.isValid(row.identity_id) ||
+      row.email === null
+    ) {
       return new Error("passkey enrollment row is invalid")
     }
 
     return Object.freeze({
-      accountId: accountId.data,
-      identityId: identityId.data,
+      accountId: row.account_id,
+      identityId: row.identity_id,
       email: row.email,
     })
   }

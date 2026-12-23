@@ -1,11 +1,7 @@
-import type { $brand } from "zod"
 import type { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { systemDelegations } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { systemProcedureDefinitions } from "@open-base/core/database/schema/system/workflow/system-procedure"
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
-
-/** 委任のID。ほかのIDと取り違えないよう区別する。 */
-type DelegationId = string & $brand<"DelegationId">
 
 /** System DelegationEntityを特定のProcedureへ限定する任意scope。 */
 export const systemDelegationProcedureScopes = sqliteTable(
@@ -13,7 +9,6 @@ export const systemDelegationProcedureScopes = sqliteTable(
   {
     delegationId: text("delegation_id")
       .primaryKey()
-      .$type<DelegationId>()
       .references(() => systemDelegations.id, { onDelete: "restrict" }),
     procedureKey: text("procedure_key")
       .notNull()
@@ -35,7 +30,6 @@ export const systemDelegationNumbers = sqliteTable(
     number: integer("number").primaryKey({ autoIncrement: true }),
     delegationId: text("delegation_id")
       .notNull()
-      .$type<DelegationId>()
       .references(() => systemDelegations.id, { onDelete: "restrict" }),
   },
   (table) => [uniqueIndex("system_delegation_numbers_delegation_uniq").on(table.delegationId)],

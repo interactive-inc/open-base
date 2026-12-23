@@ -1,8 +1,8 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import type { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import {
@@ -27,8 +27,8 @@ type SystemPasswordCredential = Readonly<{
 type SystemPasswordAuthentication =
   | Readonly<{
       kind: "authenticated"
-      accountId: AccountId
-      identityId: IdentityId
+      accountId: AccountIdValue["value"]
+      identityId: IdentityIdValue["value"]
       requiresPasswordRehash: boolean
       tokenVersion: number
     }>
@@ -97,7 +97,7 @@ export class SystemPasswordCredentialAdapter {
    * pending・失効済みのIdentityは候補に含めない。
    */
   async findActiveByAccountId(
-    accountId: AccountId,
+    accountId: AccountIdValue["value"],
     now: Date,
   ): Promise<ReadonlyArray<SystemPasswordCredential> | Error> {
     try {
@@ -163,7 +163,12 @@ export class SystemPasswordCredentialAdapter {
    * 1回の試行で行うpassword照合の回数を抑えるため、照合するのはpasswordを最近変えた上限件数まで。
    */
   async authenticateAccount(
-    command: Readonly<{ accountId: AccountId; password: string; pepper: string; now: Date }>,
+    command: Readonly<{
+      accountId: AccountIdValue["value"]
+      password: string
+      pepper: string
+      now: Date
+    }>,
   ): Promise<SystemPasswordAuthentication | Error> {
     if (!Number.isSafeInteger(command.now.getTime())) {
       return new Error("System password authentication time is invalid")

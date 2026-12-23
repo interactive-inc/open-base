@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
@@ -13,12 +14,9 @@ import { createSystemSessionApplications } from "@tests/system/create-system-ses
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
-const rootAccountId = zAccountId.parse("06b683a4-a91c-4b76-af75-d34d402f0ac6")
+const rootAccountId = new AccountIdValue({ value: "06b683a4-a91c-4b76-af75-d34d402f0ac6" }).value
 const jwtSecret = "system-session-test-jwt-secret"
 
 describe("System Principal HTTP", () => {
@@ -230,10 +228,11 @@ describe("System Principal HTTP", () => {
   })
 })
 
-const operatorAccountId = zAccountId.parse("c1a1b6a2-1111-4111-8111-111111111111")
-const serviceAccountId = zAccountId.parse("d1a1b6a2-1111-4111-8111-111111111111")
+const operatorAccountId = new AccountIdValue({ value: "c1a1b6a2-1111-4111-8111-111111111111" })
+  .value
+const serviceAccountId = new AccountIdValue({ value: "d1a1b6a2-1111-4111-8111-111111111111" }).value
 const servicePrincipalId = "d2a1b6a2-2222-4222-8222-222222222222"
-const agentAccountId = zAccountId.parse("e1a1b6a2-1111-4111-8111-111111111111")
+const agentAccountId = new AccountIdValue({ value: "e1a1b6a2-1111-4111-8111-111111111111" }).value
 const agentPrincipalId = "e2a1b6a2-2222-4222-8222-222222222222"
 
 function createCredentialApp() {

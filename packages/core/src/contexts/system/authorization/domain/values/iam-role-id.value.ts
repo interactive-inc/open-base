@@ -1,7 +1,19 @@
-import type { z } from "zod"
+import { z } from "zod"
 
-/**
- * System IAM Roleの同一性を表す識別子。
- * 外から届いた文字列は、受け取るファイルが UUID であることを確かめてからこの型にする。
- */
-export type IamRoleId = string & z.core.$brand<"IamRoleId">
+type Props = Readonly<{ value: string }>
+
+/** Roleの識別子。小文字のUUIDで、正規化しない。 */
+export class IamRoleIdValue {
+  private static readonly schema = z.uuid().lowercase().brand<"IamRoleId">()
+
+  readonly value: string & z.core.$brand<"IamRoleId">
+
+  constructor(props: Props) {
+    this.value = IamRoleIdValue.schema.parse(props.value)
+    Object.freeze(this)
+  }
+
+  static isValid(value: unknown): value is IamRoleIdValue["value"] {
+    return IamRoleIdValue.schema.safeParse(value).success
+  }
+}

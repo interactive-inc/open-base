@@ -1,12 +1,12 @@
+import type { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-actor-role-guard.adapter"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
-import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 
 type RoleRow = Readonly<{
   id: unknown
@@ -62,7 +62,7 @@ export class SystemRoleCatalogRepository {
     }
   }
 
-  async find(roleId: IamRoleId): Promise<IamRoleEntity | null | Error> {
+  async find(roleId: IamRoleIdValue["value"]): Promise<IamRoleEntity | null | Error> {
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -95,7 +95,7 @@ export class SystemRoleCatalogRepository {
   }
 
   async create(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     role: IamRoleEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemRoleMutation | Error> {
@@ -142,7 +142,7 @@ export class SystemRoleCatalogRepository {
   }
 
   async update(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     previous: IamRoleEntity,
     next: IamRoleEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
@@ -214,7 +214,7 @@ export class SystemRoleCatalogRepository {
   }
 
   async delete(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     role: IamRoleEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemRoleMutation | Error> {
@@ -271,7 +271,7 @@ export class SystemRoleCatalogRepository {
     }
   }
 
-  private prepareAssignedAccountTokenGuard(roleId: IamRoleId): D1PreparedStatement {
+  private prepareAssignedAccountTokenGuard(roleId: IamRoleIdValue["value"]): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN NOT EXISTS (

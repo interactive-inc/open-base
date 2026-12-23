@@ -1,4 +1,5 @@
 /** /system/accounts/:accountId/identities */
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
@@ -8,7 +9,6 @@ import {
   SystemIdentityConflictError,
   SystemIdentityInvalidError,
   SystemIdentityUnavailableError,
-  SystemInvalidSessionError,
   SystemPasswordInvalidError,
 } from "@/api/http/system/errors"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
@@ -24,19 +24,17 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 // @authorization permission iam:read - AccountのIdentity bindingと公開profileだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
   if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:read")) {
     throw new SystemForbiddenError()
   }
-  const accountId = zAccountId.safeParse(context.req.param("accountId"))
-  if (!accountId.success) {
+  const accountId = context.req.param("accountId")
+  if (!AccountIdValue.isValid(accountId)) {
     throw new SystemAccountNotFoundError()
   }
   const systemAccountCatalogRepository = new SystemAccountCatalogRepository(context)
-  const account = await systemAccountCatalogRepository.find(accountId.data)
+  const account = await systemAccountCatalogRepository.find(accountId)
   if (account instanceof Error) {
     throw new SystemIdentityUnavailableError()
   }
@@ -44,7 +42,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemAccountNotFoundError()
   }
   const systemIdentityCatalogRepository = new SystemIdentityCatalogRepository(context)
-  const identities = await systemIdentityCatalogRepository.findMany(accountId.data)
+  const identities = await systemIdentityCatalogRepository.findMany(accountId)
   if (identities instanceof Error) {
     throw new SystemIdentityUnavailableError()
   }
@@ -122,12 +120,8 @@ export const POST = systemFactory.createHandlers(
     if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:write")) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    const targetAccountId = zAccountId.safeParse(context.req.param("accountId"))
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
-    if (!targetAccountId.success) {
+    const targetAccountId = context.req.param("accountId")
+    if (!AccountIdValue.isValid(targetAccountId)) {
       throw new SystemAccountNotFoundError()
     }
     const now = context.var.now()
@@ -143,7 +137,7 @@ export const POST = systemFactory.createHandlers(
     }
     const subject =
       body.provider === "passkey"
-        ? targetAccountId.data
+        ? targetAccountId
         : body.provider === "password"
           ? body.email
           : body.subject
@@ -151,7 +145,7 @@ export const POST = systemFactory.createHandlers(
       body.provider === "password" || body.provider === "passkey" ? true : body.email_verified
     const binding = IdentityBindingEntity.create({
       id: crypto.randomUUID(),
-      accountId: targetAccountId.data,
+      accountId: targetAccountId,
       provider: body.provider,
       subject,
       createdAt: now,
@@ -188,7 +182,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemIdentityUnavailableError()
     }
     const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemIdentityCreated" }).value,
       targetType: "system:identity",
       targetId: binding.id,
@@ -207,10 +201,10 @@ export const POST = systemFactory.createHandlers(
     if (body.provider === "passkey") {
       const enrollmentAdapter = new SystemPasskeyEnrollment(context)
       enrollment = await enrollmentAdapter.prepare({
-        accountId: targetAccountId.data,
+        accountId: targetAccountId,
         identityId: binding.id,
         reason: "provisioning",
-        issuedByAccountId: actorAccountId.data,
+        issuedByAccountId: context.var.userId,
         now,
       })
     }
@@ -221,7 +215,7 @@ export const POST = systemFactory.createHandlers(
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const systemIdentityCatalogRepository = new SystemIdentityCatalogRepository(context)
     const creation = await systemIdentityCatalogRepository.create({
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       binding,
       email: body.email,
       isEmailVerified,

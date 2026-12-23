@@ -1,16 +1,13 @@
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { z } from "zod"
 
-const zIdentityId = z.uuid().brand<"IdentityId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const identity = z.object({
-  identityId: zIdentityId,
-  accountId: zAccountId,
+  identityId: z.custom<IdentityIdValue["value"]>((value) => IdentityIdValue.isValid(value)),
+  accountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
   email: z.string().nullable(),
   updatedAt: z.number().int().nonnegative(),
   activatedAt: z.number().int().nullable(),
@@ -85,7 +82,10 @@ export class SystemProvisionedIdentities {
     ]
   }
 
-  prepareTargetGuard(accountId: AccountId, tokenVersion: number): D1PreparedStatement {
+  prepareTargetGuard(
+    accountId: AccountIdValue["value"],
+    tokenVersion: number,
+  ): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (

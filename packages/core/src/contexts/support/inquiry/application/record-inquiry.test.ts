@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
@@ -15,9 +16,6 @@ import {
   principalId,
   savedInquiryOf,
 } from "@open-base/core/support/inquiry/test/inquiry.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 function fake(
   state: {
@@ -35,7 +33,7 @@ function fake(
     directory: repositoryFake(InquiryDirectoryAdapter, {
       findPrincipal: async (id) => {
         asked.push(`assignee:${id}`)
-        return { kind: "human", accountId: zAccountId.parse(id) }
+        return { kind: "human", accountId: new AccountIdValue({ value: id }).value }
       },
       accountStatus: async () => (state.assignee ? "inactive" : "active"),
     }),

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { captureMethod } from "@tests/capture-method"
@@ -24,8 +25,6 @@ const auditDisclosurePolicyResponseSchema = z.strictObject({
 const auditDisclosureCurrentPolicyResponseSchema = z.strictObject({
   policy: auditDisclosurePolicySchema.nullable(),
 })
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const at = new Date("2026-08-21T09:00:00.000Z")
 const eventId = "00000000-0000-4000-8000-000000000010"
@@ -104,7 +103,7 @@ async function fixture() {
   const rawTokens = new Map<string, string>()
   async function headers(id: string) {
     const session = await applications.issue.execute({
-      accountId: zAccountId.parse(id),
+      accountId: new AccountIdValue({ value: id }).value,
       tokenVersion: 0,
       now: new Date(),
       auditContext: { authorizationJson: null, metadataJson: null },

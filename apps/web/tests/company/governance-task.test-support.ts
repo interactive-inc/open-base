@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { createExternalIdentityImportTestContext } from "@tests/company/external-identity-import.test-support"
@@ -9,9 +10,6 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 公開Companyへの入社登録と責務規程を、両製品の実migrationへ作成する。 */
 export async function createGovernanceTaskTestContext(databaseOverride?: D1Database) {
@@ -40,7 +38,7 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
       .all<{ id: string; account_id: string }>()
   ).results.map((row) => ({
     employeeId: WorkforceIdValue.restoreOpaque("employee", row.id),
-    accountId: zAccountId.parse(row.account_id),
+    accountId: new AccountIdValue({ value: row.account_id }).value,
   }))
   const creator = people[0]
   if (creator === undefined) {

@@ -1,12 +1,10 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
-
-const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const schema = z
   .object({
@@ -30,8 +28,12 @@ const schema = z
             sourceRevision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
             email: z.email().max(254),
             name: z.string().trim().min(1).max(200),
-            accountId: zAccountId.nullable(),
-            initialRoleId: iamRoleIdSchema.nullable(),
+            accountId: z
+              .custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value))
+              .nullable(),
+            initialRoleId: z
+              .custom<IamRoleIdValue["value"]>((value) => IamRoleIdValue.isValid(value))
+              .nullable(),
             newEmployee: z
               .object({
                 hireDate: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),

@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { PersonnelActionKind } from "@open-base/core/company/employment/domain/values/personnel-action-kind.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { PersonnelActionSummaryValue } from "@open-base/core/company/personnel/domain/values/personnel-action-summary.value"
@@ -10,7 +10,7 @@ export type PersonnelActionRecord = {
   kind: PersonnelActionKind
   eventOn: string
   recordedAt: number
-  recordedByAccountId: AccountId | null
+  recordedByAccountId: AccountIdValue["value"] | null
   requestedByEmployeeId: EmployeeId | null
   sourceType: "application" | "direct" | "system"
   sourceApplicationId: number | null

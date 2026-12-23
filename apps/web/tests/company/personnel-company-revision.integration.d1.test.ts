@@ -1,11 +1,9 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@tests/company/company-grade-assignment.test-support"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture() {
   const f = await createCompanyGradeAssignmentTestContext()
@@ -21,7 +19,7 @@ async function fixture() {
   }
   const command = {
     session: {
-      accountId: zAccountId.parse(f.creator.accountId),
+      accountId: new AccountIdValue({ value: f.creator.accountId }).value,
       employeeId,
       hasPermission: (permission: string) => permission === "employee:lifecycle:apply",
     },

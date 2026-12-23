@@ -1,9 +1,9 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { EmploymentStatus } from "@open-base/core/company/employment/domain/values/employment-status.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type Props = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   employeeId: EmployeeId
   employmentStatus: EmploymentStatus
   permissions: ReadonlySet<string>

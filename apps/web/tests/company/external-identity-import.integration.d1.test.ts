@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
@@ -9,9 +10,6 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
 import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/interface/queries/authorize-identity-attachment"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type ExternalIdentityImportInput = Omit<
   Parameters<ApplyExternalIdentities["execute"]>[0],
@@ -150,13 +148,15 @@ describe("外部identityとCompany正本の同期", () => {
   test("メール一致でAccountへ自動接続せず、明示したAccountだけへidentityを追加する", async () => {
     const c = await createExternalIdentityImportTestContext()
     expect((await c.application.execute(c.input)).kind).toBe("applied")
-    const accountId = zAccountId.parse(
-      await c.database
-        .prepare(
-          "SELECT account_id FROM system_identity_bindings WHERE subject = 'external-person-1'",
-        )
-        .first<string>("account_id"),
-    )
+    const accountId = new AccountIdValue({
+      value: String(
+        await c.database
+          .prepare(
+            "SELECT account_id FROM system_identity_bindings WHERE subject = 'external-person-1'",
+          )
+          .first<string>("account_id"),
+      ),
+    }).value
     const next = {
       ...c.input,
       commandId: "import:attach",
@@ -212,13 +212,15 @@ describe("外部identityとCompany正本の同期", () => {
     async (permission, targetGrant, actorGrant, expected) => {
       const c = await createExternalIdentityImportTestContext()
       expect((await c.application.execute(c.input)).kind).toBe("applied")
-      const accountId = zAccountId.parse(
-        await c.database
-          .prepare(
-            "SELECT account_id FROM system_identity_bindings WHERE subject = 'external-person-1'",
-          )
-          .first<string>("account_id"),
-      )
+      const accountId = new AccountIdValue({
+        value: String(
+          await c.database
+            .prepare(
+              "SELECT account_id FROM system_identity_bindings WHERE subject = 'external-person-1'",
+            )
+            .first<string>("account_id"),
+        ),
+      }).value
       await grantPermission(c.database, accountId, targetGrant, permission)
       await grantPermission(c.database, c.actor.accountId, actorGrant, permission)
       const tables = [
@@ -290,13 +292,15 @@ describe("外部identityとCompany正本の同期", () => {
   test("rootを持たない実行者も既存のroot Accountのidentityは更新できる", async () => {
     const c = await createExternalIdentityImportTestContext()
     expect((await c.application.execute(c.input)).kind).toBe("applied")
-    const accountId = zAccountId.parse(
-      await c.database
-        .prepare(
-          "SELECT account_id FROM system_identity_bindings WHERE subject = 'external-person-1'",
-        )
-        .first<string>("account_id"),
-    )
+    const accountId = new AccountIdValue({
+      value: String(
+        await c.database
+          .prepare(
+            "SELECT account_id FROM system_identity_bindings WHERE subject = 'external-person-1'",
+          )
+          .first<string>("account_id"),
+      ),
+    }).value
     await grantPermission(c.database, accountId, "global", "system:admin")
     expect(await c.application.execute(update(c.input))).toMatchObject({
       kind: "applied",
@@ -431,13 +435,15 @@ describe("外部identityとCompany正本の同期", () => {
   test("操作主体が持たない権限のAccountへidentityを追加しない", async () => {
     const c = await createExternalIdentityImportTestContext()
     expect((await c.application.execute(c.input)).kind).toBe("applied")
-    const accountId = zAccountId.parse(
-      await c.database
-        .prepare(
-          "SELECT account_id FROM system_identity_bindings WHERE subject = 'external-person-1'",
-        )
-        .first<string>("account_id"),
-    )
+    const accountId = new AccountIdValue({
+      value: String(
+        await c.database
+          .prepare(
+            "SELECT account_id FROM system_identity_bindings WHERE subject = 'external-person-1'",
+          )
+          .first<string>("account_id"),
+      ),
+    }).value
     await execSql(
       c.database,
       `INSERT INTO system_iam_roles (id, key, kind, resource_type, name, created_at, updated_at)

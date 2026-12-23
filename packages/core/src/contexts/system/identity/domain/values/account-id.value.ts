@@ -1,10 +1,19 @@
-import type { z } from "zod"
+import { z } from "zod"
 
-/**
- * AccountEntity の同一性を表す識別子。
- *
- * adapter や JWT との境界で余計な変換を生まないよう、不変な branded string として
- * 表現する。値は UUID で、正規化せず、等価性は文字列値だけで決まる。
- * 外から届いた文字列は、受け取るファイルが UUID であることを確かめてからこの型にする。
- */
-export type AccountId = string & z.core.$brand<"AccountId">
+type Props = Readonly<{ value: string }>
+
+/** Accountの識別子。小文字のUUIDで、正規化しない。等しいかどうかは文字列の値だけで決まる。 */
+export class AccountIdValue {
+  private static readonly schema = z.uuid().lowercase().brand<"AccountId">()
+
+  readonly value: string & z.core.$brand<"AccountId">
+
+  constructor(props: Props) {
+    this.value = AccountIdValue.schema.parse(props.value)
+    Object.freeze(this)
+  }
+
+  static isValid(value: unknown): value is AccountIdValue["value"] {
+    return AccountIdValue.schema.safeParse(value).success
+  }
+}

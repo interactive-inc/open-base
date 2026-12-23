@@ -1,5 +1,4 @@
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
-import { z } from "zod"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
@@ -158,10 +157,6 @@ export async function reassignSystemApplicationTask(
       resolvedAt: input.reassignedAt,
     })
   }
-  const caseId = z.uuid().lowercase().brand<"SystemCaseId">().safeParse(proposal.caseId)
-  if (!caseId.success) {
-    return new UnexpectedError("invalid System Case ID")
-  }
   const round = proposal.currentTaskRound + 1
   const replacement = decisionTaskService.create({
     task: {
@@ -176,7 +171,7 @@ export async function reassignSystemApplicationTask(
       candidates,
       excludedAccountIds: [actorAccountId],
     },
-    caseId: caseId.data,
+    caseId: proposal.caseId,
     createdByAccountId: proposal.createdByAccountId,
     proposalDigest: proposal.digest,
     round,

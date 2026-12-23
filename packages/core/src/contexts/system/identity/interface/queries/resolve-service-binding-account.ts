@@ -1,13 +1,13 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResolveExternalAccessTokenAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/resolve-external-access-token-account.adapter"
 import { ResolveBearerAccount } from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
 import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type ServiceBindingAccountResolution =
   | Readonly<{
       kind: "accepted"
-      accountId: AccountId
+      accountId: AccountIdValue["value"]
       /** HTTP appへ渡す検証済みの主体。呼び出し元のWorkerへは返さない。 */
       account: VerifiedExternalAccount
     }>

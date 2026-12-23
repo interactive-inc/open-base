@@ -1,12 +1,9 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-type Row = Readonly<{ account_id: unknown }>
+type Row = Readonly<{ account_id: string }>
 
 /** 有効なrole割当でpermissionを保持するactive Accountを、global割当と指定resource割当から読む。 */
 export class ListSystemPermissionHolderAccounts {
@@ -19,7 +16,7 @@ export class ListSystemPermissionHolderAccounts {
       permissionKey: string
       resource: Readonly<{ type: string; id: string }> | null
     }>,
-  ): Promise<ReadonlyArray<AccountId> | Error> {
+  ): Promise<ReadonlyArray<AccountIdValue["value"]> | Error> {
     try {
       const result = await toD1Statement(
         this.c.env.DB,
@@ -41,19 +38,9 @@ export class ListSystemPermissionHolderAccounts {
         return new Error("failed to list System permission holders")
       }
 
-      const accountIds: AccountId[] = []
-
-      for (const row of result.results) {
-        const accountId = zAccountId.safeParse(row.account_id)
-
-        if (!accountId.success) {
-          return new Error("invalid System Account ID")
-        }
-
-        accountIds.push(accountId.data)
-      }
-
-      return Object.freeze(accountIds)
+      return Object.freeze(
+        result.results.map((row) => new AccountIdValue({ value: row.account_id }).value),
+      )
     } catch (caught) {
       return caught instanceof Error
         ? caught

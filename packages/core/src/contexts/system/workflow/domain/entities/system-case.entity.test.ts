@@ -1,10 +1,8 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const CREATED_AT = new Date("2026-08-16T00:00:00.000Z")
 const DIGEST = new ProposalDigestValue({ value: "a".repeat(64) }).value
@@ -15,7 +13,7 @@ function caseInput(overrides: Partial<SystemCaseInput> = {}): SystemCaseInput {
     id: testLiteralId("case-1"),
     subject: { context: "expense", kind: "expense", id: "expense-1", version: "4" },
     proposalDigest: DIGEST,
-    createdByAccountId: zAccountId.parse(testAccountId("account-1")),
+    createdByAccountId: new AccountIdValue({ value: testAccountId("account-1") }).value,
     status: "pending",
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,

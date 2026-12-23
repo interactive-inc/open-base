@@ -1,8 +1,6 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 改行の表し方をそろえてから残す本文。同じ内容の要約値を端末の違いで変えない。 */
 const content = z
@@ -27,7 +25,7 @@ type Props = Readonly<
         title: string
         instructions: string
         acceptanceCriteria: string
-        assigneeAccountId: AccountId
+        assigneeAccountId: AccountIdValue["value"]
         dueAt: string | null
         previousRevisionId: string | null
       }
@@ -40,7 +38,7 @@ type Props = Readonly<
         }
       }
     | { kind: "approve" | "return"; resultId: string; resultDigest: string }
-    | { kind: "request_handover"; toAccountId: AccountId }
+    | { kind: "request_handover"; toAccountId: AccountIdValue["value"] }
     | { kind: "accept_handover" | "decline_handover"; handoverId: string }
   )
 >
@@ -58,7 +56,7 @@ const createSystemWorkItemSchema = command.extend({
   title: z.string().trim().min(1).max(300),
   instructions: content,
   acceptanceCriteria: content,
-  assigneeAccountId: zAccountId,
+  assigneeAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
   dueAt: z.iso
     .datetime()
     .transform((value) => new Date(value).toISOString())
@@ -110,7 +108,7 @@ const returnSystemWorkResultSchema = approveSystemWorkResultSchema.extend({
 
 const requestSystemWorkHandoverSchema = command.extend({
   kind: z.literal("request_handover"),
-  toAccountId: zAccountId,
+  toAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
 })
 
 const acceptSystemWorkHandoverSchema = command.extend({

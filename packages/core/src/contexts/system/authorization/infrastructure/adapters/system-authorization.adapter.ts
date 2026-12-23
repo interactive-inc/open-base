@@ -1,7 +1,7 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 
@@ -18,7 +18,7 @@ type ResolvedSystemAuthorization = Readonly<{
 
 // JOIN の中で本人へ絞り、他 Account の付与と permission を materialize しない。
 // Account の状態と付与を 1 文で読む。Account が無ければ行は無く、付与が無ければ付与の列が NULL の 1 行を返す。
-function accountGrantsSql(accountId: AccountId): SQL {
+function accountGrantsSql(accountId: AccountIdValue["value"]): SQL {
   return sql`SELECT
   account.status AS account_status,
   grant_row.role_id,
@@ -70,11 +70,13 @@ export class SystemD1AuthorizationAdapter {
    * Account の状態と付与を読む 1 文。呼び出し側は自分の読取と同じ batch に入れて往復を減らし、
    * 結果を restoreForAccount で復元できる。
    */
-  statementForAccount(accountId: AccountId): D1PreparedStatement {
+  statementForAccount(accountId: AccountIdValue["value"]): D1PreparedStatement {
     return toD1Statement(this.c.env.DB, accountGrantsSql(accountId))
   }
 
-  async loadForAccount(accountId: AccountId): Promise<SystemAuthorizationGraph | null | Error> {
+  async loadForAccount(
+    accountId: AccountIdValue["value"],
+  ): Promise<SystemAuthorizationGraph | null | Error> {
     try {
       const rows = await this.statementForAccount(accountId).all<Record<string, unknown>>()
 
@@ -176,7 +178,7 @@ export class SystemD1AuthorizationAdapter {
   }
 
   async resolveForAccount(command: {
-    accountId: AccountId
+    accountId: AccountIdValue["value"]
     resource: Readonly<{ type: string; id: string }> | null
     at: Date
   }): Promise<ResolvedSystemAuthorization | null | Error> {

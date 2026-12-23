@@ -1,18 +1,18 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 
 type Props = Readonly<{
   id: string
-  accountId: AccountId
-  identityId: IdentityId
+  accountId: AccountIdValue["value"]
+  identityId: IdentityIdValue["value"]
   /** 本人へ渡したtokenのhash。tokenそのものは保存しない。 */
   tokenHash: string
   reason: "bootstrap" | "provisioning" | "reissue" | "recovery"
-  issuedByAccountId: AccountId | null
+  issuedByAccountId: AccountIdValue["value"] | null
   createdAt: Date
   expiresAt: Date
 }>

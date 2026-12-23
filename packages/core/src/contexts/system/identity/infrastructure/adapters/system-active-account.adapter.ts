@@ -1,7 +1,7 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 /** 指定された一意Account ID集合がすべてactiveかを一回のbounded queryで検証する。 */
 export class SystemActiveAccountAdapter {
@@ -9,7 +9,7 @@ export class SystemActiveAccountAdapter {
     Object.freeze(this)
   }
 
-  async containsAll(accountIds: ReadonlyArray<AccountId>): Promise<boolean | Error> {
+  async containsAll(accountIds: ReadonlyArray<AccountIdValue["value"]>): Promise<boolean | Error> {
     const uniqueAccountIds = [...new Set(accountIds)]
 
     if (uniqueAccountIds.length === 0 || uniqueAccountIds.length > 100) {

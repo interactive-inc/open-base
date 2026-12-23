@@ -1,13 +1,10 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type DelegationRow = Readonly<{
   number: number
@@ -24,8 +21,8 @@ type DelegationRow = Readonly<{
 type SystemProcedureDelegationView = Readonly<{
   number: number
   id: string
-  delegatorAccountId: AccountId
-  delegateAccountId: AccountId
+  delegatorAccountId: AccountIdValue["value"]
+  delegateAccountId: AccountIdValue["value"]
   procedureKey: ProcedureKeyValue["value"] | null
   startsAt: Date
   endsAt: Date
@@ -34,8 +31,8 @@ type SystemProcedureDelegationView = Readonly<{
 }>
 
 type CreateSystemProcedureDelegationInput = Readonly<{
-  delegatorAccountId: AccountId
-  delegateAccountId: AccountId
+  delegatorAccountId: AccountIdValue["value"]
+  delegateAccountId: AccountIdValue["value"]
   procedureKey: ProcedureKeyValue["value"] | null
   startsAt: Date
   endsAt: Date
@@ -44,7 +41,7 @@ type CreateSystemProcedureDelegationInput = Readonly<{
 
 type RevokeSystemProcedureDelegationInput = Readonly<{
   number: number
-  delegatorAccountId: AccountId
+  delegatorAccountId: AccountIdValue["value"]
   revokedAt: Date
 }>
 
@@ -165,7 +162,9 @@ export class SystemD1ProcedureDelegationAdapter {
     }
   }
 
-  async list(accountId: AccountId): Promise<ReadonlyArray<SystemProcedureDelegationView> | Error> {
+  async list(
+    accountId: AccountIdValue["value"],
+  ): Promise<ReadonlyArray<SystemProcedureDelegationView> | Error> {
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -226,12 +225,9 @@ export class SystemD1ProcedureDelegationAdapter {
   }
 
   private restore(row: DelegationRow): SystemProcedureDelegationView | Error {
-    const delegatorAccountId = zAccountId.safeParse(row.delegator_account_id)
-    const delegateAccountId = zAccountId.safeParse(row.delegate_account_id)
-
     if (
-      !delegatorAccountId.success ||
-      !delegateAccountId.success ||
+      !AccountIdValue.isValid(row.delegator_account_id) ||
+      !AccountIdValue.isValid(row.delegate_account_id) ||
       (row.procedure_key !== null && !ProcedureKeyValue.isValid(row.procedure_key))
     ) {
       return new Error("System delegation contains invalid identity data")
@@ -240,8 +236,8 @@ export class SystemD1ProcedureDelegationAdapter {
     return {
       number: row.number,
       id: row.id,
-      delegatorAccountId: delegatorAccountId.data,
-      delegateAccountId: delegateAccountId.data,
+      delegatorAccountId: row.delegator_account_id,
+      delegateAccountId: row.delegate_account_id,
       procedureKey: row.procedure_key,
       startsAt: new Date(row.starts_at),
       endsAt: new Date(row.ends_at),

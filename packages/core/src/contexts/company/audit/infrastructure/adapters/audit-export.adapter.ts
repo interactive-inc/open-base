@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { AuditExportTooLargeError } from "@open-base/core/company/audit/domain/errors"
 import { AuditCsvValue } from "@open-base/core/company/audit/domain/values/audit-csv.value"
 import type { AuditEventDetailValue } from "@open-base/core/company/audit/domain/values/audit-event-detail.value"
@@ -10,7 +11,6 @@ import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/em
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { type SQL, sql } from "drizzle-orm"
 import { z } from "zod"
 
@@ -30,7 +30,7 @@ const headSchema = z.tuple([
     .int()
     .safe()
     .refine((value) => Number.isFinite(new Date(value * 1_000).getTime())),
-  z.uuid().brand<"AccountId">().nullable(),
+  z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)).nullable(),
   z
     .uuid()
     .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))
@@ -46,7 +46,7 @@ const hexValuesSchema = z.array(z.string().nullable()).length(TEXT_COLUMNS.lengt
 type ExportRow = Readonly<{
   id: number
   createdAt: number
-  actorAccountId: AccountId | null
+  actorAccountId: AccountIdValue["value"] | null
   actorEmployeeId: EmployeeId | null
   byteLengths: ReadonlyArray<number | null>
   texts: ReadonlyArray<string | null> | null
@@ -59,7 +59,7 @@ type Chunk = Readonly<{
   rowOrdinal: number
   id: number
   createdAt: number
-  actorAccountId: AccountId | null
+  actorAccountId: AccountIdValue["value"] | null
   actorEmployeeId: EmployeeId | null
   columnIndex: number
   offset: number

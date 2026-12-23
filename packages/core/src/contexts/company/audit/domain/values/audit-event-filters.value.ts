@@ -1,10 +1,12 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidAuditQueryError } from "@open-base/core/company/audit/domain/errors"
 import { bytesToBase64Url } from "@open-base/core/lib/utils"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { z } from "zod"
 
 const filtersSchema = z.strictObject({
-  actorAccountId: z.uuid().brand<"AccountId">().optional(),
+  actorAccountId: z
+    .custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value))
+    .optional(),
   action: z.string().optional(),
   targetType: z.string().optional(),
   targetId: z.string().optional(),
@@ -14,7 +16,7 @@ const filtersSchema = z.strictObject({
 })
 
 type Props = Readonly<{
-  actorAccountId?: AccountId
+  actorAccountId?: AccountIdValue["value"]
   action?: string
   targetType?: string
   targetId?: string

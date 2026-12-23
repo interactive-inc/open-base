@@ -1,7 +1,7 @@
 /** /system/notifications */
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
   SystemForbiddenError,
-  SystemInvalidSessionError,
   SystemNotificationInvalidError,
   SystemNotificationRecipientNotFoundError,
   SystemNotificationUnavailableError,
@@ -20,8 +20,6 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 // @authorization authenticated - 自分のAccount Deliveryだけを読む
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
@@ -34,14 +32,10 @@ export const GET = systemFactory.createHandlers(
     }),
   ),
   async (context) => {
-    const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) {
-      throw new SystemInvalidSessionError()
-    }
     const query = context.req.valid("query")
     const systemNotificationRepository = new SystemNotificationRepository(context)
     const page = await systemNotificationRepository.findMany({
-      recipientAccountId: accountId.data,
+      recipientAccountId: context.var.userId,
       read: query.read === undefined ? null : query.read === "true",
       limit: query.limit,
       offset: query.offset,
@@ -81,10 +75,7 @@ export const POST = systemFactory.createHandlers(
   zValidator(
     "json",
     z.object({
-      recipient_account_ids: z
-        .array(z.string().min(1).max(255).brand<"AccountId">())
-        .min(1)
-        .max(100),
+      recipient_account_ids: z.array(z.string().min(1).max(255)).min(1).max(100),
       kind: notificationKindInputSchema,
       title: z.string().min(1).max(200),
       body: z.string().min(1).max(10_000).nullable().default(null),
@@ -106,10 +97,12 @@ export const POST = systemFactory.createHandlers(
       throw new SystemNotificationUnavailableError()
     }
     const body = context.req.valid("json")
+    const recipientAccountIds = body.recipient_account_ids
+    if (!recipientAccountIds.every((accountId) => AccountIdValue.isValid(accountId))) {
+      throw new SystemNotificationRecipientNotFoundError()
+    }
     const systemActiveAccountAdapter = new SystemActiveAccountAdapter(context)
-    const recipientsAreActive = await systemActiveAccountAdapter.containsAll(
-      body.recipient_account_ids,
-    )
+    const recipientsAreActive = await systemActiveAccountAdapter.containsAll(recipientAccountIds)
     if (recipientsAreActive instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }
@@ -130,7 +123,7 @@ export const POST = systemFactory.createHandlers(
     if (message instanceof Error) {
       throw new SystemNotificationInvalidError()
     }
-    const deliveries = body.recipient_account_ids.map((recipientAccountId) =>
+    const deliveries = recipientAccountIds.map((recipientAccountId) =>
       NotificationDeliveryEntity.create({
         id: crypto.randomUUID(),
         messageId: message.id,
@@ -179,17 +172,13 @@ export const PATCH = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("json", z.object({ read: z.literal(true) })),
   async (context) => {
-    const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) {
-      throw new SystemInvalidSessionError()
-    }
     const readAt = context.var.now()
     if (!Number.isSafeInteger(readAt.getTime())) {
       throw new SystemNotificationUnavailableError()
     }
     const systemNotificationRepository = new SystemNotificationRepository(context)
     const markedCount = await systemNotificationRepository.markAllDeliveriesRead(
-      accountId.data,
+      context.var.userId,
       readAt,
     )
     if (markedCount instanceof Error) {

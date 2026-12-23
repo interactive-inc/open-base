@@ -6,7 +6,6 @@ import { SystemMachineCredentialRepository } from "@open-base/core/system/identi
 import { authorizeSystemOperation } from "@/api/http/system/authorize-system-operation"
 import {
   SystemForbiddenError,
-  SystemInvalidSessionError,
   SystemPrincipalNotFoundError,
   SystemPrincipalUnavailableError,
 } from "@/api/http/system/errors"
@@ -15,8 +14,6 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const params = z
   .object({
@@ -35,10 +32,6 @@ export const DELETE = systemFactory.createHandlers(
     const now = context.var.now()
     if (!authorizeSystemOperation(context.var.permissions, "iam:write", now)) {
       throw new SystemForbiddenError()
-    }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
     }
     const identifiers = context.req.valid("param")
     const metadata = StableSystemAuditJsonValue.create({ status: "revoked" })
@@ -65,7 +58,7 @@ export const DELETE = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const result = await systemMachineCredentialRepository.revoke(
-      actorAccountId.data,
+      context.var.userId,
       identifiers.principalId,
       identifiers.credentialId,
       now,

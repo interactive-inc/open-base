@@ -1,6 +1,6 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 
@@ -13,7 +13,7 @@ type Props = Readonly<{
   inputSchema: unknown
   decisionPolicy: unknown
   completionOperationKey: string | null
-  createdByAccountId: AccountId
+  createdByAccountId: AccountIdValue["value"]
   createdAt: Date
 }>
 

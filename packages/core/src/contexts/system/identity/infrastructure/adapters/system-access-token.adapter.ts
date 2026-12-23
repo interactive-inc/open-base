@@ -1,6 +1,6 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAccessTokenSecretValue } from "@open-base/core/system/identity/domain/values/system-access-token-secret.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { jwtVerify, SignJWT } from "jose"
 import { z } from "zod"
 
@@ -11,7 +11,7 @@ const MAX_AGE_SECONDS = 60 * 60
 
 const claimsSchema = z
   .object({
-    sub: z.uuid().brand<"AccountId">(),
+    sub: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     ver: z.number().int().nonnegative(),
     purpose: z.literal("api-session"),
     iss: z.literal(ISSUER),
@@ -36,7 +36,7 @@ const claimsSchema = z
   )
 
 type IssueProps = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   tokenVersion: number
   sessionFamilyId?: string
   machineCredentialId?: string

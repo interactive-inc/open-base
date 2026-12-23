@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/canonical-organization-authority-evidence.adapter"
@@ -6,7 +7,6 @@ import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/o
 import { OrganizationalAuthorityProjectionValue } from "@open-base/core/company/organization/domain/values/organizational-authority-projection.value"
 import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
 import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-state"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { WorkforceSnapshotChangedError } from "@open-base/core/company/workforce/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
@@ -17,10 +17,7 @@ import {
   CompanyConflictError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { z } from "zod"
 import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type Resolution = Readonly<{
   snapshot: Readonly<{
@@ -33,7 +30,7 @@ type Resolution = Readonly<{
   candidates: ReadonlyArray<
     Readonly<{
       employeeId: EmployeeId
-      accountId: AccountId
+      accountId: AccountIdValue["value"]
       qualification: Readonly<{
         criterionIndex: number
         evidence: Readonly<Record<string, unknown>>
@@ -220,7 +217,7 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
 
       candidates.push({
         employeeId: candidate.employeeId,
-        accountId: zAccountId.parse(String(candidate.accountId)),
+        accountId: new AccountIdValue({ value: String(candidate.accountId) }).value,
         qualification: {
           criterionIndex,
           evidence: {

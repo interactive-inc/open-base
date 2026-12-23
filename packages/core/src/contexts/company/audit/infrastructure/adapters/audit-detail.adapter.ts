@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { AuditEventDetailValue } from "@open-base/core/company/audit/domain/values/audit-event-detail.value"
 import { AuditEventSourceAdapter } from "@open-base/core/company/audit/infrastructure/adapters/audit-event-source.adapter"
 import { AuditTextAdapter } from "@open-base/core/company/audit/infrastructure/adapters/audit-text.adapter"
@@ -24,7 +25,9 @@ const rowSchema = z.strictObject({
   id: z.number().int().safe(),
   event_id: z.string(),
   request_id: z.string(),
-  actor_account_id: z.uuid().brand<"AccountId">().nullable(),
+  actor_account_id: z
+    .custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value))
+    .nullable(),
   actor_employee_id: z
     .uuid()
     .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))

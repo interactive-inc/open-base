@@ -13,10 +13,8 @@ const content = z
   .max(10000)
   .transform((value) => value.replaceAll("\r\n", "\n"))
 
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 const actor = z.strictObject({
-  accountId: zAccountId,
+  accountId: z.uuid().lowercase(),
   principalId: z.string().min(1).max(255),
   kind: z.enum(["human", "agent"]),
 })

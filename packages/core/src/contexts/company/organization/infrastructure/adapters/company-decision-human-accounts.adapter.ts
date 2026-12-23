@@ -1,9 +1,8 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadSystemPrincipals } from "@open-base/core/system/identity/interface/queries/read-system-principals"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 判定時点に存在する有効な人間のAccountだけを会社の判断候補へ渡す。 */
 export class CompanyDecisionHumanAccountsAdapter {
@@ -19,7 +18,10 @@ export class CompanyDecisionHumanAccountsAdapter {
       return new Error("Company decision clock is invalid")
     }
 
-    const parsedAccountIds = zAccountId.array().safeParse(accountIds)
+    const parsedAccountIds = z
+      .custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value))
+      .array()
+      .safeParse(accountIds)
 
     if (!parsedAccountIds.success) {
       return parsedAccountIds.error

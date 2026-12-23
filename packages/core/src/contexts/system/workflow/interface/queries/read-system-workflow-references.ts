@@ -1,8 +1,8 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { z } from "zod"
 
 const caseStatusSchema = z.enum([
@@ -32,7 +32,7 @@ export class ReadSystemWorkflowReferences {
   async readSystemWorkflowReferences(
     input: Readonly<{
       numbers: ReadonlyArray<number>
-      actorAccountId: AccountId
+      actorAccountId: AccountIdValue["value"]
       includeAll: boolean
       at: Date
     }>,

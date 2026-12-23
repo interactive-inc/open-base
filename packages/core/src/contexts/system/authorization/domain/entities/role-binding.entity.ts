@@ -1,16 +1,14 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { InvalidRoleBindingError } from "@open-base/core/system/authorization/domain/errors"
 import { RoleBindingResourceValue } from "@open-base/core/system/authorization/domain/values/role-binding-resource.value"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const propsSchema = z
   .object({
-    id: z.uuid().brand<"RoleBindingId">(),
-    accountId: zAccountId,
-    roleId: z.uuid().brand<"IamRoleId">(),
+    id: z.uuid(),
+    accountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
+    roleId: z.custom<IamRoleIdValue["value"]>((value) => IamRoleIdValue.isValid(value)),
     resource: z.record(z.string(), z.unknown()).nullable(),
     createdAt: z.date(),
     revokedAt: z.date().nullable(),
@@ -23,8 +21,8 @@ type Props = Omit<z.output<typeof propsSchema>, "resource"> &
 /** AccountへRoleをglobalまたはopaque resource単位で関連付けるSystem binding。 */
 export class RoleBindingEntity {
   readonly id: Props["id"]
-  readonly accountId: AccountId
-  readonly roleId: IamRoleId
+  readonly accountId: AccountIdValue["value"]
+  readonly roleId: IamRoleIdValue["value"]
   readonly resource: RoleBindingResourceValue | null
   readonly #createdAtEpochMilliseconds: number
   readonly #revokedAtEpochMilliseconds: number | null

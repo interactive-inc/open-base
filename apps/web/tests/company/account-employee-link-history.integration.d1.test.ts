@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -17,9 +18,6 @@ import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import * as links from "@/routes/company.account-employee-links"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture() {
   const f = await createGovernanceTaskTestContext()
@@ -342,7 +340,7 @@ describe("Account対応の公開履歴と会社の参照", () => {
     expect(await f.persisted()).toBe(saved)
     expect(
       await new CompanyEmployeeDirectory(createContext(f.database)).findForAccountIds(
-        [zAccountId.parse("58dc1933-304b-4601-992a-beed89f1b842")],
+        [new AccountIdValue({ value: "58dc1933-304b-4601-992a-beed89f1b842" }).value],
         CalendarDateValue.restore("2030-01-01"),
       ),
     ).toMatchObject([{ employee: { id: "7e872dde-51a8-4551-a45f-35639886d177" } }])

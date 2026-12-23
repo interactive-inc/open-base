@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -11,9 +12,6 @@ import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-s
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 class PurgeTestBucket extends SystemAttachmentTestBucket {
   beforeDelete: (() => Promise<void>) | undefined
@@ -117,7 +115,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
       }),
     tokenOf: async (accountId) => {
       const issuance = await applications.issue.execute({
-        accountId: zAccountId.parse(accountId),
+        accountId: new AccountIdValue({ value: accountId }).value,
         tokenVersion: 0,
         now: new Date(),
         auditContext: { authorizationJson: null, metadataJson: null },

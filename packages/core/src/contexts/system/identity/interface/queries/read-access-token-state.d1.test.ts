@@ -1,15 +1,13 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { ReadAccessTokenState } from "@open-base/core/system/identity/interface/queries/read-access-token-state"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const input = {
-  accountId: zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+  accountId: new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
   tokenVersion: 0,
   issuedAtMs: 1_000,
   sessionFamilyId: null,
@@ -117,7 +115,7 @@ describe("ReadAccessTokenState", () => {
     )
     for (const accountId of [
       input.accountId,
-      zAccountId.parse("964d96c2-4c23-4fc2-ac6d-296e5d5870b9"),
+      new AccountIdValue({ value: "964d96c2-4c23-4fc2-ac6d-296e5d5870b9" }).value,
     ]) {
       expect(
         await new ReadAccessTokenState(createContext(fixture.database)).resolve({

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
@@ -12,9 +13,6 @@ import {
   today,
 } from "@open-base/core/safety/health/test/health.test-support"
 import { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 async function setup() {
   const db = await createLocalD1Database()
@@ -59,7 +57,7 @@ async function setup() {
         ...submission,
         proposal: {
           ...submission.proposal,
-          createdByAccountId: zAccountId.parse(accountId),
+          createdByAccountId: new AccountIdValue({ value: accountId }).value,
           createdAt: new Date("2027-04-10T02:00:00Z"),
         },
       },

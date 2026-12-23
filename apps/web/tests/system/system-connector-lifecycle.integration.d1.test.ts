@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
@@ -12,12 +13,9 @@ import { SystemSessionTestContext } from "@tests/system/system-session-test-cont
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
-import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const accountId = zAccountId.parse("0f6cc3a9-017b-4583-bd3c-b5d9c9957a67")
-const scopedAccountId = zAccountId.parse("ddb2961e-afa3-4c3b-b707-060e04ee69c5")
+const accountId = new AccountIdValue({ value: "0f6cc3a9-017b-4583-bd3c-b5d9c9957a67" }).value
+const scopedAccountId = new AccountIdValue({ value: "ddb2961e-afa3-4c3b-b707-060e04ee69c5" }).value
 
 describe("System connector HTTP", () => {
   test("Connectorの作成・再送・停止を監査し、停止したConnectorの機械Principalを拒否する", async () => {

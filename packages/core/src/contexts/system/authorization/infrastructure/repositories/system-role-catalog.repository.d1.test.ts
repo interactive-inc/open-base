@@ -1,3 +1,5 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
@@ -5,14 +7,10 @@ import { SystemRoleCatalogRepository } from "@open-base/core/system/authorizatio
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
-
-const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
-const operatorAccountId = zAccountId.parse("1a2b3c4d-5e6f-4a70-8b81-9c0d1e2f3a41")
+const operatorAccountId = new AccountIdValue({ value: "1a2b3c4d-5e6f-4a70-8b81-9c0d1e2f3a41" })
+  .value
 const readerRoleId = "2b3c4d5e-6f70-4a81-9c92-0d1e2f3a4b52"
 
 describe("SystemRoleCatalogRepository.delete", () => {
@@ -75,11 +73,11 @@ describe("SystemRoleCatalogRepository.delete", () => {
     expect(await countRoles()).toEqual({ roles: 0, permissions: 0 })
   })
 })
-const adminActor = zAccountId.parse(testAccountId("role-update-admin"))
-const writerActor = zAccountId.parse(testAccountId("role-update-writer"))
+const adminActor = new AccountIdValue({ value: testAccountId("role-update-admin") }).value
+const writerActor = new AccountIdValue({ value: testAccountId("role-update-writer") }).value
 const adminRoleId = testLiteralId("role-update-admin-role")
 const writerRoleId = testLiteralId("role-update-writer-role")
-const targetRoleId = iamRoleIdSchema.parse(testLiteralId("role-update-target-role"))
+const targetRoleId = new IamRoleIdValue({ value: testLiteralId("role-update-target-role") }).value
 
 async function createFixture(): Promise<SystemSessionTestContext> {
   const fixture = await SystemSessionTestContext.create()

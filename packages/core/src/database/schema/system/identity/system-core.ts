@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
@@ -6,7 +6,7 @@ import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-o
 export const systemAccounts = sqliteTable(
   "system_accounts",
   {
-    id: text("id").primaryKey().$type<AccountId>(),
+    id: text("id").primaryKey().$type<AccountIdValue["value"]>(),
     /** 主キーを UUID へ移す前の値。移行前の記録を現在の行へ辿るために残す。 */
     legacyId: text("legacy_id").unique(),
     status: text("status").notNull().$type<"active" | "suspended" | "locked">(),
@@ -321,7 +321,7 @@ export const systemTotpCredentials = sqliteTable(
   "system_totp_credentials",
   {
     accountId: text("account_id")
-      .$type<AccountId>()
+      .$type<AccountIdValue["value"]>()
       .primaryKey()
       .references(() => systemAccounts.id, { onDelete: "cascade" }),
     secretCiphertext: text("secret_ciphertext").notNull(),
@@ -350,7 +350,7 @@ export const systemTotpLoginChallenges = sqliteTable(
   {
     challengeHash: text("challenge_hash").primaryKey(),
     accountId: text("account_id")
-      .$type<AccountId>()
+      .$type<AccountIdValue["value"]>()
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "cascade" }),
     tokenVersion: integer("token_version").notNull(),
@@ -375,7 +375,7 @@ export const systemOidcAuthorizationCodes = sqliteTable(
     redirectUri: text("redirect_uri").notNull(),
     accountId: text("account_id")
       .notNull()
-      .$type<AccountId>()
+      .$type<AccountIdValue["value"]>()
       .references(() => systemAccounts.id, { onDelete: "cascade" }),
     codeChallenge: text("code_challenge").notNull(),
     nonce: text("nonce").notNull(),
@@ -405,7 +405,7 @@ export const systemOidcAccessTokens = sqliteTable(
     clientId: text("client_id").notNull(),
     accountId: text("account_id")
       .notNull()
-      .$type<AccountId>()
+      .$type<AccountIdValue["value"]>()
       .references(() => systemAccounts.id, { onDelete: "cascade" }),
     scope: text("scope").notNull(),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),

@@ -1,13 +1,11 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ReadAccountTokenVersion } from "@open-base/core/system/identity/interface/queries/read-account-token-version"
 import { ReadOidcSignInAccount } from "@open-base/core/system/identity/interface/queries/read-oidc-sign-in-account"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const accountId = zAccountId.parse("3f1c2b8e-7a4d-4e5f-9a6b-1c2d3e4f5a6b")
+const accountId = new AccountIdValue({ value: "3f1c2b8e-7a4d-4e5f-9a6b-1c2d3e4f5a6b" }).value
 const identityId = "8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d"
 const now = new Date("2026-01-01T00:00:00.000Z").getTime()
 

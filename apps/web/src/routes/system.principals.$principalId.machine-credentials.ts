@@ -9,7 +9,6 @@ import { SystemSecretValue } from "@open-base/core/system/identity/domain/values
 import { authorizeSystemOperation } from "@/api/http/system/authorize-system-operation"
 import {
   SystemForbiddenError,
-  SystemInvalidSessionError,
   SystemPrincipalConflictError,
   SystemPrincipalInvalidError,
   SystemPrincipalNotFoundError,
@@ -20,8 +19,6 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const params = z.object({ principalId: z.string().regex(/^\S{1,255}$/) }).strict()
 
@@ -73,10 +70,6 @@ export const POST = systemFactory.createHandlers(
     const now = context.var.now()
     if (!authorizeSystemOperation(context.var.permissions, "iam:write", now)) {
       throw new SystemForbiddenError()
-    }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
     }
     const principalId = context.req.valid("param").principalId
     const systemPrincipalRepository = new SystemPrincipalRepository(context)
@@ -142,7 +135,7 @@ export const POST = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const creation = await systemMachineCredentialRepository.create(
-      actorAccountId.data,
+      context.var.userId,
       credential,
       auditStatements,
     )

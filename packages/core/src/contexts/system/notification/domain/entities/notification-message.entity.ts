@@ -51,7 +51,7 @@ const bodySchema = z
 
 const propsSchema = z
   .object({
-    id: z.uuid().brand<"NotificationMessageId">(),
+    id: z.uuid(),
     kind: vocabularySchema,
     title: titleSchema,
     body: bodySchema.nullable(),

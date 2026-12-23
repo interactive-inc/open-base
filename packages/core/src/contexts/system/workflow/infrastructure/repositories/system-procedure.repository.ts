@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -7,9 +8,6 @@ import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/dat
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type ProcedureRow = Readonly<{
   procedure_key: string
@@ -308,9 +306,7 @@ export class SystemProcedureRepository {
 
   private restore(row: ProcedureRow): ProcedureDefinitionEntity | Error {
     try {
-      const accountId = zAccountId.safeParse(row.created_by_account_id)
-
-      if (!accountId.success) {
+      if (!AccountIdValue.isValid(row.created_by_account_id)) {
         return new InvalidSystemProposalError("invalid_shape")
       }
 
@@ -323,7 +319,7 @@ export class SystemProcedureRepository {
         inputSchema: JSON.parse(row.input_schema_json),
         decisionPolicy: JSON.parse(row.decision_policy_json),
         completionOperationKey: row.completion_operation_key,
-        createdByAccountId: accountId.data,
+        createdByAccountId: row.created_by_account_id,
         createdAt: new Date(row.created_at),
       })
     } catch (cause) {

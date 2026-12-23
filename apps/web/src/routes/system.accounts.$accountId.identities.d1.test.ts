@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
@@ -10,13 +11,12 @@ import { GET as GET_MANY, POST } from "@/routes/system.accounts.$accountId.ident
 import { PATCH as RESET_PASSWORD } from "@/routes/system.accounts.$accountId.password-credentials"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
-const rootAccountId = zAccountId.parse(testAccountId("system-identity-root"))
-const targetAccountId = zAccountId.parse(testAccountId("f8d6fd4f-d8aa-47c6-9c19-d77346485329"))
+const rootAccountId = new AccountIdValue({ value: testAccountId("system-identity-root") }).value
+const targetAccountId = new AccountIdValue({
+  value: testAccountId("f8d6fd4f-d8aa-47c6-9c19-d77346485329"),
+}).value
 
 describe("System Identity HTTP", () => {
   test("外部・password Identityの作成・参照・失効とlast-activeをSystemだけで完結する", async () => {

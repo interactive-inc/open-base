@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
   CompanyPayloadTooLargeError,
   CompanyValidationError,
@@ -6,13 +7,10 @@ import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/em
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import type { SystemJsonValue } from "@open-base/core/system/audit/domain/values/system-json-value.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { z } from "zod"
 
 const MAX_JSON_BYTES = 65_536
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const actionSchema = z.enum([
   "auth.session.login_succeeded",
@@ -93,7 +91,9 @@ const requestContextSchema = z.strictObject({
 
 // 語彙と日時は、項目ごとの理由で断るため後から一つずつ確かめる。
 const eventSchema = z.strictObject({
-  actorAccountId: zAccountId.nullable(),
+  actorAccountId: z
+    .custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value))
+    .nullable(),
   actorEmployeeId: z
     .uuid()
     .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))
@@ -117,7 +117,7 @@ const targetSchema = z.strictObject({
 type Props = Readonly<{
   eventId: string
   requestId: string
-  actorAccountId: AccountId | null
+  actorAccountId: AccountIdValue["value"] | null
   actorEmployeeId: EmployeeId | null
   action: z.infer<typeof actionSchema>
   targetType: z.infer<typeof targetTypeSchema>
@@ -135,7 +135,7 @@ type Props = Readonly<{
 
 /** 記録する側が渡す事実。発生日時はDate、付帯する情報は値のまま受け取る。 */
 type Input = Readonly<{
-  actorAccountId: AccountId | null
+  actorAccountId: AccountIdValue["value"] | null
   actorEmployeeId: EmployeeId | null
   action: Props["action"]
   target: Readonly<{ type: Props["targetType"]; id: string | null }>

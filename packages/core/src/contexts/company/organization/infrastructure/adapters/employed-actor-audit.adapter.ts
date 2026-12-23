@@ -1,14 +1,14 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 export class EmployedActorAuditAdapter {
   constructor(private readonly c: Context) {}
   forRequest(
     props: Readonly<{
-      accountId: AccountId
+      accountId: AccountIdValue["value"]
       now: Date
       requestId: string
       permission: string

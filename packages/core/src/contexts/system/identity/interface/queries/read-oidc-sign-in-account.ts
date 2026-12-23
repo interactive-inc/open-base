@@ -1,13 +1,10 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type OidcSignInAccount = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   /** Identityに登録されたメールアドレス。無ければ null。 */
   email: string | null
 }>
@@ -44,13 +41,10 @@ export class ReadOidcSignInAccount {
         return null
       }
 
-      const accountId = zAccountId.safeParse(row.account_id)
-
-      if (!accountId.success) {
-        return new Error("OIDC Account id is invalid")
-      }
-
-      return Object.freeze({ accountId: accountId.data, email: row.email })
+      return Object.freeze({
+        accountId: new AccountIdValue({ value: row.account_id }).value,
+        email: row.email,
+      })
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to find OIDC sign-in Account")
     }

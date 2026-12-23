@@ -1,11 +1,9 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-identity-catalog.repository"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { expect, test } from "vitest"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 // 認証方式の名前と並ぶ行は ID を変数で渡す。
 const secondIdentity = "874fda28-9acd-46ea-b25a-a8d278d4c5b6"
@@ -13,8 +11,9 @@ const fourthIdentity = "e3f97e43-bf6d-4aa9-932f-8ab67c9187af"
 
 test("Accountごとに優先する有効なIdentity emailを1件返す", async () => {
   const fixture = await SystemSessionTestContext.create()
-  const firstAccountId = zAccountId.parse("ea233ed4-e265-46f4-b6e2-ec8b664fd423")
-  const secondAccountId = zAccountId.parse("8576d066-61d5-4d76-a494-901491c6fe34")
+  const firstAccountId = new AccountIdValue({ value: "ea233ed4-e265-46f4-b6e2-ec8b664fd423" }).value
+  const secondAccountId = new AccountIdValue({ value: "8576d066-61d5-4d76-a494-901491c6fe34" })
+    .value
 
   await execSql(
     fixture.database,

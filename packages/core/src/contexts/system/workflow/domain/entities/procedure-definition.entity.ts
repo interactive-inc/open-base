@@ -1,10 +1,8 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
@@ -16,7 +14,7 @@ const propsSchema = z
     inputSchemaJson: z.string().min(1).max(1_000_000),
     decisionPolicyJson: z.string().min(1).max(1_000_000),
     completionOperationKey: z.string().min(1).max(100).nullable(),
-    createdByAccountId: zAccountId,
+    createdByAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     createdAt: z.date(),
   })
   .strict()
@@ -33,7 +31,7 @@ export class ProcedureDefinitionEntity {
   readonly inputSchemaJson: string
   readonly decisionPolicyJson: string
   readonly completionOperationKey: string | null
-  readonly createdByAccountId: AccountId
+  readonly createdByAccountId: AccountIdValue["value"]
   readonly #createdAtEpochMilliseconds: number
 
   private constructor(props: Props) {
@@ -59,7 +57,7 @@ export class ProcedureDefinitionEntity {
     inputSchema: unknown
     decisionPolicy: unknown
     completionOperationKey: string | null
-    createdByAccountId: AccountId
+    createdByAccountId: AccountIdValue["value"]
     createdAt: Date
   }): ProcedureDefinitionEntity | InvalidSystemProposalError {
     const inputSchema = CanonicalSystemJsonValue.create(input.inputSchema)

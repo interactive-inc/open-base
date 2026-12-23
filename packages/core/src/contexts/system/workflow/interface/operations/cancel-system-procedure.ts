@@ -1,13 +1,13 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 
 type Deps = Readonly<{ writer: SystemWorkflowWriter }>
 
 type Props = Readonly<{
   number: number
-  createdByAccountId: AccountId
+  createdByAccountId: AccountIdValue["value"]
   cancelledAt: Date
 }>
 

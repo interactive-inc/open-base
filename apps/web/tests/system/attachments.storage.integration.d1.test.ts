@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -15,9 +16,6 @@ import * as coreTables from "@open-base/core/database/schema/system/identity/sys
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const ownerAccountId = testAccountId("acc_owner")
 
@@ -234,7 +232,7 @@ test("保全提案が参照した添付は掃除しない", async () => {
       recordId,
       attachmentId: attachment.id,
     },
-    createdByAccountId: zAccountId.parse(ownerAccountId),
+    createdByAccountId: new AccountIdValue({ value: ownerAccountId }).value,
     supersedesProposalId: null,
     createdAt: now,
     subject: {
@@ -248,10 +246,10 @@ test("保全提案が参照した添付は掃除しない", async () => {
       requiredApprovals: 1,
       openedAt: now,
       dueAt: null,
-      excludedAccountIds: [zAccountId.parse(ownerAccountId)],
+      excludedAccountIds: [new AccountIdValue({ value: ownerAccountId }).value],
       candidates: [
         {
-          accountId: zAccountId.parse("95968d87-d176-408a-95b6-f974400b253b"),
+          accountId: new AccountIdValue({ value: "95968d87-d176-408a-95b6-f974400b253b" }).value,
           source: "primary",
           evidenceContext: "sample-source",
           evidenceKind: "qualification",

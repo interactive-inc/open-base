@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -11,9 +12,6 @@ import { employees } from "@open-base/core/database/schema/company/workforce/emp
 import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
 import { EmployeeSearchKeyValue } from "@open-base/core/company/workforce/domain/values/employee-search-key.value"
 import { z } from "zod"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const employeeDirectoryRow = z.object({
   id: z.string(),
@@ -39,7 +37,7 @@ type CompanyEmployeeDirectoryPage = Readonly<{
   total: number
 }>
 type CompanyAccountEmployeeDirectoryEntry = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   employee: CompanyEmployeeDirectoryEntry
 }>
 
@@ -199,7 +197,7 @@ export class CompanyEmployeeDirectory {
   }
 
   async findForAccountIds(
-    accountIds: ReadonlyArray<AccountId>,
+    accountIds: ReadonlyArray<AccountIdValue["value"]>,
     asOf?: CalendarDate,
   ): Promise<ReadonlyArray<CompanyAccountEmployeeDirectoryEntry> | Error> {
     const unique = [...new Set(accountIds)]
@@ -265,11 +263,17 @@ export class CompanyEmployeeDirectory {
       }
 
       const entries: CompanyAccountEmployeeDirectoryEntry[] = []
-      const seen = new Set<AccountId>()
+      const seen = new Set<AccountIdValue["value"]>()
 
       for (const snapshot of snapshots) {
         for (const row of snapshot.results) {
-          const link = z.object({ account_id: zAccountId }).safeParse(row)
+          const link = z
+            .object({
+              account_id: z.custom<AccountIdValue["value"]>((value) =>
+                AccountIdValue.isValid(value),
+              ),
+            })
+            .safeParse(row)
 
           if (!link.success) {
             return link.error

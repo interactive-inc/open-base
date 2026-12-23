@@ -1,18 +1,18 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
 import { z } from "zod"
 
 const propsSchema = z
   .object({
-    id: z.uuid().brand<"ExecutionAuthorizationId">(),
-    caseId: z.uuid().brand<"SystemCaseId">(),
+    id: z.uuid(),
+    caseId: z.custom<SystemCaseIdValue["value"]>((value) => SystemCaseIdValue.isValid(value)),
     operationKey: z.string().min(1).max(100),
     proposalDigest: z.custom<ProposalDigestValue["value"]>((value) =>
       ProposalDigestValue.isValid(value),
     ),
-    grantedToAccountId: z.uuid().brand<"AccountId">(),
+    grantedToAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     grantedAt: z.date(),
     expiresAt: z.date(),
   })
@@ -23,10 +23,10 @@ type Props = z.output<typeof propsSchema>
 /** 承認済みの提案の実行を任せる許可。別の業務へ渡す値なので、使った記録はここに持たない。 */
 export class ExecutionGrantValue {
   readonly id: Props["id"]
-  readonly caseId: SystemCaseId
+  readonly caseId: SystemCaseIdValue["value"]
   readonly operationKey: string
   readonly proposalDigest: ProposalDigestValue["value"]
-  readonly grantedToAccountId: AccountId
+  readonly grantedToAccountId: AccountIdValue["value"]
   readonly #grantedAtEpochMilliseconds: number
   readonly #expiresAtEpochMilliseconds: number
 

@@ -1,10 +1,10 @@
 /** /system/roles/:roleId */
+import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
-  SystemInvalidSessionError,
   SystemManagedRoleImmutableError,
   SystemRoleConflictError,
   SystemRoleInUseError,
@@ -20,21 +20,17 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const iamRoleIdSchema = z.uuid().lowercase().brand<"IamRoleId">()
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 // @authorization permission iam:read - 一つのSystem Roleをpermission集合付きで読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
   if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:read")) {
     throw new SystemForbiddenError()
   }
-  const roleId = iamRoleIdSchema.safeParse(context.req.param("roleId"))
-  if (!roleId.success) {
+  const roleId = context.req.param("roleId")
+  if (!IamRoleIdValue.isValid(roleId)) {
     throw new SystemRoleNotFoundError()
   }
   const systemRoleCatalogRepository = new SystemRoleCatalogRepository(context)
-  const role = await systemRoleCatalogRepository.find(roleId.data)
+  const role = await systemRoleCatalogRepository.find(roleId)
   if (role instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
@@ -84,16 +80,12 @@ export const PATCH = systemFactory.createHandlers(
     if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:write")) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    const roleId = iamRoleIdSchema.safeParse(context.req.param("roleId"))
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
-    if (!roleId.success) {
+    const roleId = context.req.param("roleId")
+    if (!IamRoleIdValue.isValid(roleId)) {
       throw new SystemRoleNotFoundError()
     }
     const repository = new SystemRoleCatalogRepository(context)
-    const current = await repository.find(roleId.data)
+    const current = await repository.find(roleId)
     if (current instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
@@ -147,7 +139,7 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemIAMUnavailableError()
     }
     const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemIamRoleUpdated" }).value,
       targetType: "system:iam-role",
       targetId: current.id,
@@ -164,7 +156,7 @@ export const PATCH = systemFactory.createHandlers(
     }
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
-    const update = await repository.update(actorAccountId.data, current, revised, auditStatements)
+    const update = await repository.update(context.var.userId, current, revised, auditStatements)
     if (update instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
@@ -203,16 +195,12 @@ export const DELETE = systemFactory.createHandlers(
     if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:write")) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    const roleId = iamRoleIdSchema.safeParse(context.req.param("roleId"))
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
-    if (!roleId.success) {
+    const roleId = context.req.param("roleId")
+    if (!IamRoleIdValue.isValid(roleId)) {
       throw new SystemRoleNotFoundError()
     }
     const repository = new SystemRoleCatalogRepository(context)
-    const role = await repository.find(roleId.data)
+    const role = await repository.find(roleId)
     if (role instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
@@ -238,7 +226,7 @@ export const DELETE = systemFactory.createHandlers(
       throw new SystemIAMUnavailableError()
     }
     const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemIamRoleDeleted" }).value,
       targetType: "system:iam-role",
       targetId: role.id,
@@ -255,7 +243,7 @@ export const DELETE = systemFactory.createHandlers(
     }
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
-    const deletion = await repository.delete(actorAccountId.data, role, auditStatements)
+    const deletion = await repository.delete(context.var.userId, role, auditStatements)
     if (deletion instanceof Error) {
       throw new SystemIAMUnavailableError()
     }

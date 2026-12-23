@@ -1,3 +1,5 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -5,8 +7,6 @@ import { accountChanges } from "@open-base/core/database/statements/system/ident
 import { RestoreIdentityBindingSnapshotService } from "@open-base/core/system/identity/domain/services/restore-identity-binding-snapshot.service"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
 import { CheckActorAccountCoverage } from "@open-base/core/system/authorization/interface/queries/check-actor-account-coverage"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 
 const restoreIdentityBindingSnapshotService = new RestoreIdentityBindingSnapshotService()
 
@@ -29,7 +29,7 @@ type IdentityRow = Readonly<{
 }>
 
 type AccountEmailRow = Readonly<{
-  account_id: AccountId
+  account_id: AccountIdValue["value"]
   email: string
 }>
 
@@ -52,7 +52,7 @@ type SystemIdentityMutation =
   | "last_root"
 
 type CreateProps = Readonly<{
-  actorAccountId: AccountId
+  actorAccountId: AccountIdValue["value"]
   binding: IdentityBindingSnapshot
   email: string | null
   isEmailVerified: boolean
@@ -61,7 +61,7 @@ type CreateProps = Readonly<{
 }>
 
 type RevokeProps = Readonly<{
-  actorAccountId: AccountId
+  actorAccountId: AccountIdValue["value"]
   identity: SystemIdentityCatalogView
   now: Date
   auditStatements: ReadonlyArray<D1PreparedStatement>
@@ -73,7 +73,9 @@ export class SystemIdentityCatalogRepository {
     Object.freeze(this)
   }
 
-  async findMany(accountId: AccountId): Promise<ReadonlyArray<SystemIdentityCatalogView> | Error> {
+  async findMany(
+    accountId: AccountIdValue["value"],
+  ): Promise<ReadonlyArray<SystemIdentityCatalogView> | Error> {
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -110,9 +112,9 @@ export class SystemIdentityCatalogRepository {
 
   /** Accountごとに有効なIdentityから優先度が最も高いemailを1件返す。 */
   async primaryEmailsForAccounts(
-    accountIds: ReadonlyArray<AccountId>,
-  ): Promise<ReadonlyMap<AccountId, string> | Error> {
-    const emails = new Map<AccountId, string>()
+    accountIds: ReadonlyArray<AccountIdValue["value"]>,
+  ): Promise<ReadonlyMap<AccountIdValue["value"], string> | Error> {
+    const emails = new Map<AccountIdValue["value"], string>()
 
     try {
       for (let index = 0; index < accountIds.length; index += ACCOUNT_EMAIL_QUERY_CHUNK_SIZE) {
@@ -151,7 +153,9 @@ export class SystemIdentityCatalogRepository {
     }
   }
 
-  async find(identityId: IdentityId): Promise<SystemIdentityCatalogView | null | Error> {
+  async find(
+    identityId: IdentityIdValue["value"],
+  ): Promise<SystemIdentityCatalogView | null | Error> {
     try {
       const row = await toD1Statement(
         this.c.env.DB,
@@ -334,8 +338,8 @@ export class SystemIdentityCatalogRepository {
   }
 
   private prepareActorAccountGuard(
-    actorAccountId: AccountId,
-    targetAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
+    targetAccountId: AccountIdValue["value"],
   ): D1PreparedStatement {
     return new CheckActorAccountCoverage(this.c).prepare(actorAccountId, targetAccountId)
   }
@@ -355,7 +359,7 @@ export class SystemIdentityCatalogRepository {
     )
   }
 
-  private prepareLastRootGuard(targetAccountId: AccountId): D1PreparedStatement {
+  private prepareLastRootGuard(targetAccountId: AccountIdValue["value"]): D1PreparedStatement {
     return new SystemLastRootGuardAdapter(this.c).prepare({
       targetAccountId,
     })

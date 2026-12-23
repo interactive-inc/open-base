@@ -1,12 +1,10 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { RoleBindingResourceValue } from "@open-base/core/system/authorization/domain/values/role-binding-resource.value"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const schema = `
 CREATE TABLE system_accounts (
@@ -46,7 +44,7 @@ describe("canonical System authorization", () => {
     const repository = new SystemD1AuthorizationAdapter(createContext(database))
 
     const graph = await repository.loadForAccount(
-      zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+      new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
     )
     expect(graph).not.toBeInstanceOf(Error)
     if (graph === null || graph instanceof Error) {
@@ -60,7 +58,7 @@ describe("canonical System authorization", () => {
     ).toBe("example:organization")
 
     const global = await repository.resolveForAccount({
-      accountId: zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+      accountId: new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
       resource: null,
       at: new Date(2000),
     })
@@ -77,7 +75,7 @@ describe("canonical System authorization", () => {
     ]).toEqual(["example:write"])
 
     const scoped = await repository.resolveForAccount({
-      accountId: zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+      accountId: new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
       resource: { type: "example:organization", id: "org-1" },
       at: new Date(2000),
     })
@@ -96,7 +94,9 @@ describe("canonical System authorization", () => {
     `,
     )
     expect(
-      await repository.loadForAccount(zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")),
+      await repository.loadForAccount(
+        new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
+      ),
     ).toBeInstanceOf(Error)
   })
 
@@ -104,7 +104,7 @@ describe("canonical System authorization", () => {
     "区切り%sの日時文字列を復元し、付与の作成・失効時点を守る",
     async (separator) => {
       const database = await createLocalD1Database({ schema })
-      const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
+      const accountId = new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value
       const createdAt = `2026-01-01${separator}00:00:00Z`
       const updatedAt = `2026-01-02${separator}00:00:00Z`
       const revokedAt = `2026-01-03${separator}00:00:00Z`
@@ -198,7 +198,9 @@ describe("canonical System authorization", () => {
     await database.prepare(updateSql).bind(value).run()
     const adapter = new SystemD1AuthorizationAdapter(createContext(database))
     expect(
-      await adapter.loadForAccount(zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")),
+      await adapter.loadForAccount(
+        new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
+      ),
     ).toBeInstanceOf(Error)
   })
 
@@ -212,7 +214,7 @@ describe("canonical System authorization", () => {
 
     expect(
       await repository.resolveForAccount({
-        accountId: zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+        accountId: new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
         resource: null,
         at: new Date(2000),
       }),
@@ -220,7 +222,7 @@ describe("canonical System authorization", () => {
     await execSql(database, "DROP TABLE system_accounts")
     expect(
       await repository.resolveForAccount({
-        accountId: zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+        accountId: new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
         resource: null,
         at: new Date(2000),
       }),

@@ -1,6 +1,6 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notification-delivery-batch.value"
 import { SystemNotificationPublicationAdapter } from "@open-base/core/system/notification/infrastructure/adapters/system-notification-publication.adapter"
@@ -18,7 +18,7 @@ type SystemNotificationPage = Readonly<{
 }>
 
 type ListSystemNotificationsProps = Readonly<{
-  recipientAccountId: AccountId
+  recipientAccountId: AccountIdValue["value"]
   read: boolean | null
   limit: number
   offset: number
@@ -26,7 +26,7 @@ type ListSystemNotificationsProps = Readonly<{
 
 type MarkNotificationDeliveryReadProps = Readonly<{
   deliveryId: NotificationDeliveryEntity["id"]
-  recipientAccountId: AccountId
+  recipientAccountId: AccountIdValue["value"]
   readAt: Date
 }>
 
@@ -76,7 +76,7 @@ export class SystemNotificationRepository {
 
   async findDeliveryByIdForAccount(
     deliveryId: NotificationDeliveryEntity["id"],
-    recipientAccountId: AccountId,
+    recipientAccountId: AccountIdValue["value"],
   ): Promise<NotificationDeliveryEntity | null | Error> {
     try {
       const row = await this.prepareDeliverySelect(deliveryId, recipientAccountId).first<
@@ -93,7 +93,7 @@ export class SystemNotificationRepository {
 
   async findByDeliveryIdForAccount(
     deliveryId: NotificationDeliveryEntity["id"],
-    recipientAccountId: AccountId,
+    recipientAccountId: AccountIdValue["value"],
   ): Promise<SystemNotification | null | Error> {
     try {
       const row = await toD1Statement(
@@ -207,7 +207,9 @@ export class SystemNotificationRepository {
     }
   }
 
-  async countUnreadForAccount(recipientAccountId: AccountId): Promise<number | Error> {
+  async countUnreadForAccount(
+    recipientAccountId: AccountIdValue["value"],
+  ): Promise<number | Error> {
     try {
       const total = await toD1Statement(
         this.c.env.DB,
@@ -285,7 +287,7 @@ export class SystemNotificationRepository {
   }
 
   async markAllDeliveriesRead(
-    recipientAccountId: AccountId,
+    recipientAccountId: AccountIdValue["value"],
     readAt: Date,
   ): Promise<number | Error> {
     try {
@@ -313,7 +315,7 @@ export class SystemNotificationRepository {
 
   async dismissDelivery(
     deliveryId: NotificationDeliveryEntity["id"],
-    recipientAccountId: AccountId,
+    recipientAccountId: AccountIdValue["value"],
     dismissedAt: Date,
   ): Promise<boolean | Error> {
     try {
@@ -333,7 +335,7 @@ export class SystemNotificationRepository {
 
   private prepareDeliverySelect(
     deliveryId: NotificationDeliveryEntity["id"],
-    recipientAccountId: AccountId,
+    recipientAccountId: AccountIdValue["value"],
   ): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,

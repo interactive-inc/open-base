@@ -1,3 +1,5 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   type ApplicationError,
@@ -11,24 +13,22 @@ import { InitialAccountProfile } from "@open-base/core/company/profile/interface
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
 import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
-import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { PersonnelWriteFailureAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-write-failure.adapter"
 
 type AccountProps = Readonly<{
-  issuedByAccountId: AccountId
+  issuedByAccountId: AccountIdValue["value"]
   credential:
     | Readonly<{ provider: "passkey" }>
     | Readonly<{ provider: "password" | "oidc"; subject: string; passwordHash: string | null }>
   email: string
   displayName: string
-  roleId: IamRoleId
+  roleId: IamRoleIdValue["value"]
   now: Date
 }>
 
 type PreparedAccount = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   /** 発令が作る従業員との対応付けより前に置く。 */
   accountStatement: D1PreparedStatement
   /** プロフィール、Identity、Role、招待。従業員より後に置く。 */

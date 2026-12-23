@@ -1,3 +1,5 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
@@ -8,10 +10,6 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { POST } from "@/routes/system.machine-sessions"
 import { z } from "zod"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-
-const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type ExternalIdentityImportInput = Omit<
   Parameters<ApplyExternalIdentities["execute"]>[0],
@@ -27,7 +25,7 @@ export async function createExternalIdentityImportTestContext(
 ) {
   const database = given ?? (await createLocalD1Database())
   const now = new Date()
-  const accountId = zAccountId.parse("26c690b3-a723-4977-b299-36862160bfce")
+  const accountId = new AccountIdValue({ value: "26c690b3-a723-4977-b299-36862160bfce" }).value
   const credentialId = "a5a88835-2a43-4022-bc5c-370a679ccb3c"
   const rawSecret = "1".repeat(64)
   const hash = await new SystemSecretValue({ value: rawSecret }).hash()
@@ -113,7 +111,7 @@ export async function createExternalIdentityImportTestContext(
         email: "you@example.com",
         name: "Example Person",
         accountId: null,
-        initialRoleId: iamRoleIdSchema.parse("1f178fc9-9b4d-4247-8dc8-8f1344bf445d"),
+        initialRoleId: new IamRoleIdValue({ value: "1f178fc9-9b4d-4247-8dc8-8f1344bf445d" }).value,
         newEmployee: { hireDate: "2026-01-01", employmentType: "PART_TIME" },
       },
     ],

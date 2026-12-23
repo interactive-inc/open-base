@@ -1,15 +1,14 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { expect, test } from "vitest"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const caseId = "4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
 const delegationId = "5a2b3c4d-6e7f-4a8b-9c0d-1e2f3a4b5c6d"
-const delegateAccountId = zAccountId.parse("f43d89f4-ac52-411f-828b-78838556ce92")
+const delegateAccountId = new AccountIdValue({ value: "f43d89f4-ac52-411f-828b-78838556ce92" })
+  .value
 const taskKey = "review"
 const round = 1
 const at = new Date("2035-01-01T00:00:00Z")
@@ -17,9 +16,12 @@ const at = new Date("2035-01-01T00:00:00Z")
 /** 候補 count 人のうち最後の 1 人が、判断する人へ委任している案件を作る。 */
 async function fixture(count: number) {
   const db = await createLocalD1Database()
-  const delegator = zAccountId.parse(crypto.randomUUID())
+  const delegator = new AccountIdValue({ value: crypto.randomUUID() }).value
   const candidates = [
-    ...Array.from({ length: count - 1 }, () => zAccountId.parse(crypto.randomUUID())),
+    ...Array.from(
+      { length: count - 1 },
+      () => new AccountIdValue({ value: crypto.randomUUID() }).value,
+    ),
     delegator,
   ]
   const accounts = [delegateAccountId, ...candidates]

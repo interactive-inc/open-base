@@ -1,7 +1,7 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemStepUpGrantEntity } from "@open-base/core/system/identity/domain/entities/system-step-up-grant.entity"
 
 /** 短命な再認証grantをhashだけで保存し、Accountと期限へfail closedに束縛する。 */
@@ -46,7 +46,11 @@ export class SystemStepUpGrantRepository {
     }
   }
 
-  async use(accountId: AccountId, tokenHash: string, now: Date): Promise<boolean | Error> {
+  async use(
+    accountId: AccountIdValue["value"],
+    tokenHash: string,
+    now: Date,
+  ): Promise<boolean | Error> {
     const usedAt = now.getTime()
 
     try {

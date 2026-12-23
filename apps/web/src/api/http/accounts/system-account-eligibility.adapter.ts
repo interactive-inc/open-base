@@ -1,9 +1,7 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemAccountId } from "@open-base/core/company/kernel/domain/values/system-account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IsAccountActive } from "@open-base/core/system/identity/interface/queries/is-account-active"
-import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 type EligibilityResult =
   | Readonly<{ ok: true; eligible: boolean }>
@@ -16,13 +14,11 @@ export class SystemAccountEligibilityAdapter {
   }
 
   async evaluate(accountId: SystemAccountId): Promise<EligibilityResult> {
-    const parsed = zAccountId.safeParse(accountId)
-
-    if (!parsed.success) {
+    if (!AccountIdValue.isValid(accountId)) {
       return { ok: true, eligible: false }
     }
 
-    const active = await new IsAccountActive(this.c).execute({ accountId: parsed.data })
+    const active = await new IsAccountActive(this.c).execute({ accountId })
 
     if (active instanceof Error) {
       return { ok: false, cause: active }

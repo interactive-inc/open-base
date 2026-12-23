@@ -1,19 +1,17 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-principal.repository"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
-const adminActor = zAccountId.parse(testAccountId("guard-admin-actor"))
-const writerActor = zAccountId.parse(testAccountId("guard-writer-actor"))
-const readerWriterActor = zAccountId.parse(testAccountId("guard-reader-writer-actor"))
+const adminActor = new AccountIdValue({ value: testAccountId("guard-admin-actor") }).value
+const writerActor = new AccountIdValue({ value: testAccountId("guard-writer-actor") }).value
+const readerWriterActor = new AccountIdValue({ value: testAccountId("guard-reader-writer-actor") })
+  .value
 const adminAgentAccount = testAccountId("guard-admin-agent")
 const readerAgentAccount = testAccountId("guard-reader-agent")
 const adminAgent = testLiteralId("guard-admin-agent-principal")
@@ -163,7 +161,7 @@ describe("System actor principal guard", () => {
   test("権限の足りないactorはPrincipal名を変更できない", async () => {
     const fixture = await createFixture()
     const repository = new SystemPrincipalRepository(createContext(fixture.context.env.DB))
-    const rename = async (actor: AccountId, principalId: string) => {
+    const rename = async (actor: AccountIdValue["value"], principalId: string) => {
       const current = await repository.find({ principalId })
       if (current === null || current instanceof Error) {
         throw new Error("principal missing")

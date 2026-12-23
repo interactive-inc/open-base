@@ -1,9 +1,9 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/domain/entities/decision-task-candidate.entity"
 import type { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type SystemDecisionTaskExclusion = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   reason: "creator" | "subject" | "policy"
 }>
 

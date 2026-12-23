@@ -6,7 +6,6 @@ import { SystemPrincipalRepository } from "@open-base/core/system/identity/infra
 import { authorizeSystemOperation } from "@/api/http/system/authorize-system-operation"
 import {
   SystemForbiddenError,
-  SystemInvalidSessionError,
   SystemPrincipalConflictError,
   SystemPrincipalInvalidError,
   SystemPrincipalNotFoundError,
@@ -18,8 +17,6 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { systemPrincipalResponse } from "@/api/http/system/system-principal-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const params = z.object({ principalId: z.string().regex(/^\S{1,255}$/) }).strict()
 
@@ -66,10 +63,6 @@ export const PATCH = systemFactory.createHandlers(
     if (!authorizeSystemOperation(context.var.permissions, "iam:write", now)) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
     const body = context.req.valid("json")
     const repository = new SystemPrincipalRepository(context)
     const current = await repository.find({ principalId: context.req.valid("param").principalId })
@@ -113,7 +106,7 @@ export const PATCH = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const update = await systemPrincipalRepository.update(
-      actorAccountId.data,
+      context.var.userId,
       changed,
       body.expected_revision,
       auditStatements,

@@ -1,10 +1,10 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type Props = Readonly<{
   eventId: string
   requestId: string
-  actorAccountId: AccountId | null
+  actorAccountId: AccountIdValue["value"] | null
   actorEmployeeId: EmployeeId | null
   action: string
   targetType: string | null

@@ -1,3 +1,5 @@
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -6,16 +8,11 @@ import { AuthorizeCredentialIssuance } from "@open-base/core/system/identity/int
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
-import { z } from "zod"
-
-const zIdentityId = z.uuid().brand<"IdentityId">()
 
 type IdentityAttachmentBatch = Readonly<{
-  identityId: IdentityId
+  identityId: IdentityIdValue["value"]
   statements: ReadonlyArray<D1PreparedStatement>
 }>
 
@@ -26,21 +23,17 @@ export class BuildIdentityAttachment {
   }
 
   statements(input: {
-    accountId: AccountId
-    actorAccountId: AccountId
+    accountId: AccountIdValue["value"]
+    actorAccountId: AccountIdValue["value"]
     provider: "password" | "passkey" | "google" | "github" | "oidc"
     subject: string
     email: string
     now: Date
   }): IdentityAttachmentBatch | Error {
-    const identityId = zIdentityId.safeParse(this.c.var.uuid())
+    const identityId = new IdentityIdValue({ value: this.c.var.uuid() }).value
     const subject = IdentitySubjectValue.create(input.subject)
 
-    if (
-      !identityId.success ||
-      subject instanceof Error ||
-      !Number.isSafeInteger(input.now.getTime())
-    ) {
+    if (subject instanceof Error || !Number.isSafeInteger(input.now.getTime())) {
       return new Error("invalid System Identity attachment")
     }
 
@@ -57,7 +50,7 @@ export class BuildIdentityAttachment {
       actorAccountId: input.actorAccountId,
       action: new SystemAuditActionValue({ name: "systemIdentityAttached" }).value,
       targetType: "system:identity",
-      targetId: identityId.data,
+      targetId: identityId,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: null,
@@ -84,7 +77,7 @@ export class BuildIdentityAttachment {
       toD1Statement(
         database,
         accountChanges.attachIdentity({
-          id: identityId.data,
+          id: identityId,
           accountId: input.accountId,
           provider: input.provider,
           subject: subject.value,
@@ -98,7 +91,7 @@ export class BuildIdentityAttachment {
       toD1Statement(
         database,
         accountChanges.attachIdentityProfile({
-          identityId: identityId.data,
+          identityId: identityId,
           email: input.email,
           updatedAt: input.now.getTime(),
         }),
@@ -117,6 +110,6 @@ export class BuildIdentityAttachment {
       ...new SystemAuditWriter(this.c).prepareAppend(auditEvent),
     ]
 
-    return Object.freeze({ identityId: identityId.data, statements: Object.freeze(statements) })
+    return Object.freeze({ identityId: identityId, statements: Object.freeze(statements) })
   }
 }

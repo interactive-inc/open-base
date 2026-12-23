@@ -1,10 +1,9 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { AuditCursorValue } from "@open-base/core/company/audit/domain/values/audit-cursor.value"
 import { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"
 import { parseExactSecond } from "@/api/http/audit/parse-exact-second"
 import { ValidationError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const outcomeSchema = z.enum(["succeeded", "denied", "failed"])
 
@@ -87,7 +86,10 @@ export class AuditListQuery {
       const to = values.get("to")
 
       const filters = AuditEventFiltersValue.create({
-        actorAccountId: actorAccountId === undefined ? undefined : zAccountId.parse(actorAccountId),
+        actorAccountId:
+          actorAccountId === undefined
+            ? undefined
+            : new AccountIdValue({ value: actorAccountId }).value,
         action: optionalBoundedString(values, "action", 200, false),
         targetType: optionalBoundedString(values, "target_type", 200, false),
         targetId: optionalBoundedString(values, "target_id", 512, true),

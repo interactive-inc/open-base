@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { expect, test } from "vitest"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
@@ -11,8 +12,6 @@ import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/applicat
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { SoftwareWebauthnAuthenticator } from "./software-webauthn-authenticator.test-support"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const origin = "https://auth.example.test"
 const optionsSchema = z.object({
   challenge: z.string(),
@@ -20,7 +19,7 @@ const optionsSchema = z.object({
 })
 async function fixture() {
   const database = await createLocalD1Database()
-  const accountId = zAccountId.parse(crypto.randomUUID())
+  const accountId = new AccountIdValue({ value: crypto.randomUUID() }).value
   const identityId = crypto.randomUUID()
   const now = Date.now()
   await database.batch([

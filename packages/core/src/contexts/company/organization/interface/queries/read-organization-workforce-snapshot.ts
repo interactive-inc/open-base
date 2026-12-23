@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { ReadWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
@@ -17,12 +18,9 @@ import {
   organizationResponsibilityPeriodVersions,
 } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { z } from "zod"
 import { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
 import { LatestLifecycleScheduleValue } from "@open-base/core/company/workforce/domain/values/latest-lifecycle-schedule.value"
 import { EmployeeSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type EmployeeRow = Readonly<{
   id: EmployeeId
@@ -125,11 +123,7 @@ export class ReadOrganizationWorkforceSnapshot {
       )
 
       const accountRows = await new SystemAccountDirectory(this.c).findMany(
-        links.flatMap((link) => {
-          const accountId = zAccountId.safeParse(link.accountId)
-
-          return accountId.success ? [accountId.data] : []
-        }),
+        links.flatMap((link) => (AccountIdValue.isValid(link.accountId) ? [link.accountId] : [])),
       )
 
       if (accountRows instanceof Error) {

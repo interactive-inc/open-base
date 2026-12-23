@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 /**
  * 検証済みBearerの発行元と期限。値の取得元で署名・issuer・audienceを検証する。
@@ -7,7 +7,7 @@ import type { AccountId } from "@open-base/core/system/identity/domain/values/ac
  * ものとして、最も制限の強いAIエージェントに倒す。
  */
 export type SystemReadAuthentication = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   tokenVersion: number
   issuedAtMs: number
   expiresAtMs: number

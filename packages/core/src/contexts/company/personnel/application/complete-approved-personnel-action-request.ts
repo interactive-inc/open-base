@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { ExecutionGrantValue } from "@open-base/core/system/workflow/domain/values/execution-grant.value"
 import { z } from "zod"
@@ -7,7 +8,6 @@ import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/p
 import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import type { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/revalidate-personnel-action-execution.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import {
   CompanyOperationError,
@@ -28,7 +28,7 @@ type Props = Readonly<{
   request: PersonnelActionRequestRecord | null
   session: CompanyPersonnelSession
   /** 今有効と確かめた、実行者のアカウント。 */
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   completedAt: Date
 }>
 

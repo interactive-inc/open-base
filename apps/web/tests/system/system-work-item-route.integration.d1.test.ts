@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -36,8 +37,6 @@ const workHistoryResponseSchema = z.strictObject({
   revisions: z.array(workItemSchema).max(50),
   nextRevision: z.number().int().positive().nullable(),
 })
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture() {
   const f = await createSystemWorkTestFixture()
@@ -79,7 +78,7 @@ async function fixture() {
     "282b84eb-787d-4655-a88b-c072960fc970",
   ]) {
     const token = await new SystemAccessTokenAdapter(createContext(f.db)).issue({
-      accountId: zAccountId.parse(account),
+      accountId: new AccountIdValue({ value: account }).value,
       tokenVersion: 0,
       ...(account === "caf47224-b967-45fd-85b2-8d67e7bdd8c9"
         ? { machineCredentialId: "087f472e-41a4-42b5-a66f-c625597754b0" }

@@ -1,4 +1,4 @@
-import { z } from "zod"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
@@ -19,7 +19,6 @@ import type { SystemProposalView } from "@open-base/core/system/workflow/domain/
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/system-decision-target.value"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 const decisionTaskService = new DecisionTaskService()
 
@@ -31,7 +30,7 @@ type Props = Readonly<{
     taskKey: string
     taskRound: number
   }>
-  actorAccountId: AccountId
+  actorAccountId: AccountIdValue["value"]
   actorEmployeeId: EmployeeId
   subjectEmployeeId: EmployeeId | null
   targetDepartmentCode: string | null
@@ -220,12 +219,6 @@ export class AuthorizeCompanyProcedureDecision {
       return new CompanyForbiddenError("差戻しは許可されていません")
     }
 
-    const caseId = z.uuid().brand<"SystemCaseId">().safeParse(props.proposal.caseId)
-
-    if (!caseId.success) {
-      return new CompanyUnexpectedError("案件IDが不正です")
-    }
-
     let nextTask: SystemDecisionTaskBundle | null = null
     let nextGuards: ReadonlyArray<D1PreparedStatement> = []
 
@@ -265,7 +258,7 @@ export class AuthorizeCompanyProcedureDecision {
       } else if (next !== null) {
         const bundle = decisionTaskService.create({
           task: next.task,
-          caseId: caseId.data,
+          caseId: props.proposal.caseId,
           createdByAccountId: props.proposal.createdByAccountId,
           proposalDigest: props.proposal.digest,
         })
@@ -284,7 +277,7 @@ export class AuthorizeCompanyProcedureDecision {
     }
 
     return {
-      caseId: caseId.data,
+      caseId: props.proposal.caseId,
       taskKey: task.key,
       round: task.round,
       actorAccountId: props.actorAccountId,

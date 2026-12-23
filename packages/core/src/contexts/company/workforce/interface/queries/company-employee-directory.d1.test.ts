@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
@@ -7,9 +8,6 @@ import { describe, expect, vi, test } from "vitest"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { createEmployeeEmploymentTestDatabase } from "@open-base/core/company/employment/test/create-employee-employment-test-database.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const legacyAccount = testAccountId("account:legacy")
 
@@ -55,7 +53,7 @@ describe("Company directoryの在籍時点", () => {
       reader.findById(employeeId),
       reader.list(page),
       reader.findForEmployeeIds([employeeId]),
-      reader.findForAccountIds([zAccountId.parse(legacyAccount)]),
+      reader.findForAccountIds([new AccountIdValue({ value: legacyAccount }).value]),
     ]) {
       const result = await read
       expect(result).toBeInstanceOf(Error)
@@ -171,7 +169,7 @@ describe("Company directoryの在籍時点", () => {
       INSERT INTO company_organization_assignment_period_versions VALUES
         ('assignment:1', 1, 'employee:1', '0190005f-0000-7000-8000-2fcb85764fe2', 'PRIMARY', NULL, 'employment:1', '2026-01-01', '2026-10-01', 0);
     `)
-    const accountId = zAccountId.parse("c0975461-26d2-43a1-86d2-124bd000d9c9")
+    const accountId = new AccountIdValue({ value: "c0975461-26d2-43a1-86d2-124bd000d9c9" }).value
     const before = await directory(database, "2026-09-30T14:59:59Z").findForAccountIds([
       accountId,
       accountId,
@@ -211,7 +209,7 @@ describe("Company directoryの在籍時点", () => {
     `)
     expect(
       await directory(database, "2026-09-01T00:00:00Z").findForAccountIds([
-        zAccountId.parse("c0975461-26d2-43a1-86d2-124bd000d9c9"),
+        new AccountIdValue({ value: "c0975461-26d2-43a1-86d2-124bd000d9c9" }).value,
       ]),
     ).toBeInstanceOf(Error)
   })
@@ -221,8 +219,9 @@ describe("Company directoryの在籍時点", () => {
       ${publicAccountLinkSchema}
       ${publicAccountLink("6d819592-afad-4669-a64e-5ce92ac9809b", "employee:1")}
     `)
-    const accountIds = Array.from({ length: 201 }, (_, index) =>
-      zAccountId.parse(testDerivedId("account", index)),
+    const accountIds = Array.from(
+      { length: 201 },
+      (_, index) => new AccountIdValue({ value: testDerivedId("account", index) }).value,
     )
     expect(
       await directory(database, "2026-09-01T00:00:00Z").findForAccountIds(accountIds),
@@ -242,7 +241,7 @@ describe("Company directoryの在籍時点", () => {
     `)
     expect(
       await directory(database, "2026-09-01T00:00:00Z").findForAccountIds([
-        zAccountId.parse(legacyAccount),
+        new AccountIdValue({ value: legacyAccount }).value,
       ]),
     ).toEqual([])
   })

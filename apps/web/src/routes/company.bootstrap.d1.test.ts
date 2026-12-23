@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
@@ -40,8 +41,6 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 組織単位の作成要求の ID。 */
 const UNIT_REQUEST_ID = "6f0d3c2a-1b4e-4a7d-9c8e-5d2f1a0b3c41"
@@ -176,9 +175,9 @@ async function fixture() {
   })
   expect(Number(root.status)).toBe(201)
   const token = await new SystemAccessTokenAdapter(createContext(environment.DB)).issue({
-    accountId: zAccountId.parse(
-      z.object({ account_id: z.string() }).parse(await root.json()).account_id,
-    ),
+    accountId: new AccountIdValue({
+      value: z.object({ account_id: z.string() }).parse(await root.json()).account_id,
+    }).value,
     tokenVersion: 0,
     secret: environment.JWT_SECRET,
     now: clock.now,
@@ -258,7 +257,7 @@ describe("Company bootstrap through System authentication", () => {
     }
     const command = {
       session: {
-        accountId: zAccountId.parse(created.account_id),
+        accountId: new AccountIdValue({ value: created.account_id }).value,
         employeeId,
         hasPermission: (permission: string) => permission === "employee:lifecycle:apply",
       },
@@ -704,7 +703,7 @@ async function responsibilityLifecycleFixture() {
     return createDirectPersonnelAction(context).execute({
       authorizationAssertions: [],
       session: {
-        accountId: zAccountId.parse(created.account_id),
+        accountId: new AccountIdValue({ value: created.account_id }).value,
         employeeId,
         hasPermission: (permission: string) => permission === "employee:lifecycle:apply",
       },
@@ -1009,7 +1008,7 @@ test("申請の実行準備も人事担当の責務を正しい種類で終了�
   } satisfies PersonnelActionInput
   const prepared = await new PersonnelActionCompletionAdapter(f.context).prepare({
     session: {
-      accountId: zAccountId.parse(f.accountId),
+      accountId: new AccountIdValue({ value: f.accountId }).value,
       employeeId: f.employeeId,
       hasPermission: () => true,
     },

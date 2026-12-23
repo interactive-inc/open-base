@@ -1,9 +1,9 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
 import { AccountSessionService } from "@open-base/core/system/identity/domain/services/account-session.service"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { ConnectorStatuses } from "@open-base/core/system/integration/interface/queries/connector-statuses"
 import {
@@ -47,7 +47,7 @@ export class ReadAccessTokenState {
 
   async resolve(
     input: Readonly<{
-      accountId: AccountId
+      accountId: AccountIdValue["value"]
       tokenVersion: number
       issuedAtMs: number
       machineCredentialId?: string

@@ -589,6 +589,28 @@ export function inspectUuidCase(file: string, text: string): StructureViolation[
   }))
 }
 
+/**
+ * 文字列を確かめたことの目印（zodの `brand`）を、値のクラスだけが付けているか。ほかのファイルで同じ目印を付けると、
+ * 確かめ方の写しが増え、一部だけが古い確かめ方のまま残る。
+ */
+export function inspectBrands(sources: readonly SourceText[]): StructureViolation[] {
+  const owners = new Map<string, string>()
+
+  return sources.flatMap((source) =>
+    [...new Set([...source.text.matchAll(/\bbrand<\s*"([^"]+)"/g)].map((match) => match[1] ?? ""))]
+      .filter((name) => {
+        const owner = owners.get(name)
+        owners.set(name, owner ?? source.file)
+
+        return owner !== undefined || !source.file.includes("/domain/values/")
+      })
+      .map((name) => ({
+        file: source.file,
+        reason: `${name} は、確かめるクラスを domain/values に一つ置き、new で作ってください。目印だけを付けないでください`,
+      })),
+  )
+}
+
 function productionFiles(pattern: string, root: string): string[] {
   return globSync(pattern, { cwd: root })
     .map((file) => resolve(root, file))
@@ -646,6 +668,9 @@ function main(): void {
     ...productionFiles("**/*.ts", webRoot)
       .filter(selected)
       .flatMap((file) => inspectUuidCase(file, readFileSync(file, "utf8"))),
+    ...inspectBrands(
+      [...productionFiles("**/*.ts", coreRoot), ...productionFiles("**/*.ts", webRoot)].map(read),
+    ),
     ...inspectUnusedTypes(typed, consumers),
     ...inspectFailureCodes(
       [...productionFiles("**/*.ts", coreRoot), ...productionFiles("**/*.ts", webRoot)].map(read),

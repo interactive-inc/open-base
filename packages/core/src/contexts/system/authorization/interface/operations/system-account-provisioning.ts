@@ -1,3 +1,6 @@
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -5,22 +8,14 @@ import { accountChanges } from "@open-base/core/database/statements/system/ident
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
-import { z } from "zod"
-
-const zIdentityId = z.uuid().brand<"IdentityId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type PreparedSystemAccountProvisioning = Readonly<{
-  accountId: AccountId
-  identityId: IdentityId
+  accountId: AccountIdValue["value"]
+  identityId: IdentityIdValue["value"]
   accountStatement: D1PreparedStatement
   identityStatements: ReadonlyArray<D1PreparedStatement>
 }>
@@ -80,7 +75,7 @@ export class SystemAccountProvisioning {
   }
 
   async canGrantInitialRole(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     role: IamRoleEntity,
     now: Date,
   ): Promise<boolean | Error> {
@@ -111,9 +106,9 @@ export class SystemAccountProvisioning {
 
   prepare(
     input: {
-      actorAccountId: AccountId | null
+      actorAccountId: AccountIdValue["value"] | null
       email: string
-      roleId: IamRoleId
+      roleId: IamRoleIdValue["value"]
       now: Date
     } & (
       | Readonly<{ provider: "passkey"; subject?: never; passwordHash?: never }>
@@ -124,16 +119,16 @@ export class SystemAccountProvisioning {
         }>
     ),
   ): PreparedSystemAccountProvisioning | Error {
-    const accountId = zAccountId.safeParse(this.c.var.uuid())
-    const identityId = zIdentityId.safeParse(this.c.var.uuid())
+    const accountId = new AccountIdValue({ value: this.c.var.uuid() }).value
+    const identityId = new IdentityIdValue({ value: this.c.var.uuid() }).value
 
     const subject = IdentitySubjectValue.create(
-      input.provider === "passkey" ? accountId.data : input.subject,
+      input.provider === "passkey" ? accountId : input.subject,
     )
 
     const passwordHash = input.provider === "passkey" ? null : input.passwordHash
 
-    if (!accountId.success || !identityId.success || subject instanceof Error) {
+    if (subject instanceof Error) {
       return new Error("invalid System provisioning identity")
     }
 
@@ -145,7 +140,7 @@ export class SystemAccountProvisioning {
     }
 
     const afterJson = StableSystemAuditJsonValue.create({
-      identity_id: identityId.data,
+      identity_id: identityId,
       identity_provider: input.provider,
       role_id: input.roleId,
       status: "active",
@@ -159,7 +154,7 @@ export class SystemAccountProvisioning {
       actorAccountId: input.actorAccountId,
       action: new SystemAuditActionValue({ name: "systemAccountProvisioned" }).value,
       targetType: "system:account",
-      targetId: accountId.data,
+      targetId: accountId,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: null,
@@ -177,7 +172,7 @@ export class SystemAccountProvisioning {
 
     const accountStatement = toD1Statement(
       database,
-      accountChanges.registerAccount({ accountId: accountId.data, at: input.now.getTime() }),
+      accountChanges.registerAccount({ accountId, at: input.now.getTime() }),
     )
 
     const identityStatements = [
@@ -185,7 +180,7 @@ export class SystemAccountProvisioning {
         database,
         accountChanges.provisionHumanPrincipal({
           principalId: this.c.var.uuid(),
-          accountId: accountId.data,
+          accountId,
           // 主体の名前の上限は、メールアドレスの上限より短い。
           name: input.email.slice(0, 200),
           at: input.now.getTime(),
@@ -220,8 +215,8 @@ export class SystemAccountProvisioning {
       toD1Statement(
         database,
         accountChanges.provisionIdentity({
-          id: identityId.data,
-          accountId: accountId.data,
+          id: identityId,
+          accountId,
           provider: input.provider,
           subject: subject.value,
           createdAt: input.now.getTime(),
@@ -231,7 +226,7 @@ export class SystemAccountProvisioning {
       toD1Statement(
         database,
         accountChanges.attachIdentityProfile({
-          identityId: identityId.data,
+          identityId,
           email: input.email,
           updatedAt: input.now.getTime(),
         }),
@@ -242,7 +237,7 @@ export class SystemAccountProvisioning {
             toD1Statement(
               database,
               accountChanges.storePassword({
-                identityId: identityId.data,
+                identityId,
                 passwordHash: passwordHash,
                 at: input.now.getTime(),
               }),
@@ -252,14 +247,14 @@ export class SystemAccountProvisioning {
         database,
         sql`INSERT INTO system_role_bindings
              (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
-           VALUES (${this.c.var.uuid()}, ${accountId.data}, ${input.roleId}, NULL, NULL, ${input.now.getTime()}, NULL)`,
+           VALUES (${this.c.var.uuid()}, ${accountId}, ${input.roleId}, NULL, NULL, ${input.now.getTime()}, NULL)`,
       ),
       ...new SystemAuditWriter(this.c).prepareAppend(auditEvent),
     ]
 
     return Object.freeze({
-      accountId: accountId.data,
-      identityId: identityId.data,
+      accountId,
+      identityId,
       accountStatement,
       identityStatements: Object.freeze(identityStatements),
     })

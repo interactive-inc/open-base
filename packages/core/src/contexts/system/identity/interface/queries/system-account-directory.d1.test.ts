@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
@@ -6,9 +7,6 @@ import { InvalidAccountError } from "@open-base/core/system/identity/domain/erro
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { describe, expect, vi, test } from "vitest"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const schema = `
   CREATE TABLE system_accounts (
@@ -34,7 +32,10 @@ describe("SystemAccountDirectory", () => {
         queries += 1
       },
     })
-    const ids = Array.from({ length: 1001 }, (_, index) => zAccountId.parse(testAccountId(index)))
+    const ids = Array.from(
+      { length: 1001 },
+      (_, index) => new AccountIdValue({ value: testAccountId(index) }).value,
+    )
     await database
       .prepare(`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
       SELECT value, 'active', 0, 0, 0 FROM json_each(?1)`)
@@ -67,7 +68,7 @@ describe("SystemAccountDirectory", () => {
       const accounts = await createRepository(database).findMany([
         ...ids,
         ids[0]!,
-        zAccountId.parse(testAccountId("missing")),
+        new AccountIdValue({ value: testAccountId("missing") }).value,
       ])
       if (accounts instanceof Error) {
         throw accounts
@@ -100,13 +101,15 @@ describe("SystemAccountDirectory", () => {
     )
     expect(
       await createRepository(database).findMany([
-        zAccountId.parse(testAccountId("valid")),
-        zAccountId.parse(testAccountId("corrupt")),
+        new AccountIdValue({ value: testAccountId("valid") }).value,
+        new AccountIdValue({ value: testAccountId("corrupt") }).value,
       ]),
     ).toBeInstanceOf(InvalidAccountError)
     await execSql(database, "DROP TABLE system_accounts")
     expect(
-      await createRepository(database).findMany([zAccountId.parse(testAccountId("valid"))]),
+      await createRepository(database).findMany([
+        new AccountIdValue({ value: testAccountId("valid") }).value,
+      ]),
     ).toBeInstanceOf(Error)
   })
 
@@ -121,7 +124,7 @@ describe("SystemAccountDirectory", () => {
       .run()
 
     const account = await createRepository(database).find(
-      zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+      new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
     )
 
     expect(account).toBeInstanceOf(AccountEntity)
@@ -139,7 +142,9 @@ describe("SystemAccountDirectory", () => {
     const database = await createLocalD1Database({ schema })
 
     expect(
-      await createRepository(database).find(zAccountId.parse(testAccountId("missing"))),
+      await createRepository(database).find(
+        new AccountIdValue({ value: testAccountId("missing") }).value,
+      ),
     ).toBeNull()
   })
 
@@ -161,7 +166,7 @@ describe("SystemAccountDirectory", () => {
         .run()
 
       const account = await createRepository(database).find(
-        zAccountId.parse(testAccountId("corrupt")),
+        new AccountIdValue({ value: testAccountId("corrupt") }).value,
       )
 
       expect(account).toBeInstanceOf(InvalidAccountError)
@@ -173,7 +178,7 @@ describe("SystemAccountDirectory", () => {
     await execSql(database, "DROP TABLE system_accounts")
 
     const account = await createRepository(database).find(
-      zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+      new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
     )
 
     expect(account).toBeInstanceOf(Error)

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { captureMethod } from "@tests/capture-method"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
@@ -12,16 +13,15 @@ import { GET as GET_ONE, PATCH } from "@/routes/system.accounts.$accountId"
 import { GET as GET_MANY, POST } from "@/routes/system.accounts"
 import { describe, expect, vi, test } from "vitest"
 import { hc } from "hono/client"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
-const rootAccountId = zAccountId.parse(testAccountId("system-root-account"))
-const delegatedAdministratorAccountId = zAccountId.parse(
-  testAccountId("delegated-administrator-account"),
-)
-const scopedPrivilegedAccountId = zAccountId.parse(testAccountId("scoped-privileged-account"))
+const rootAccountId = new AccountIdValue({ value: testAccountId("system-root-account") }).value
+const delegatedAdministratorAccountId = new AccountIdValue({
+  value: testAccountId("delegated-administrator-account"),
+}).value
+const scopedPrivilegedAccountId = new AccountIdValue({
+  value: testAccountId("scoped-privileged-account"),
+}).value
 
 describe("System AccountEntity HTTP", () => {
   test("AccountEntity作成・一覧・詳細・失効と自己停止拒否をSystemだけで完結する", async () => {

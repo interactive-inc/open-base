@@ -4,12 +4,12 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/values/password-reset-token-hash.value"
+import type { PasswordResetTokenHashValue } from "@open-base/core/system/identity/domain/values/password-reset-token-hash.value"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 type Props = Readonly<{
   challengeId: string
-  tokenHash: PasswordResetTokenHash
+  tokenHash: PasswordResetTokenHashValue["value"]
   accountId: string
   identityId: string
   accountTokenVersion: number

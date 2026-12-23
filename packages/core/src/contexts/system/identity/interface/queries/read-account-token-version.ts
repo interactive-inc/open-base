@@ -1,9 +1,7 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type Props = Readonly<{
   accountId: string
@@ -18,9 +16,7 @@ export class ReadAccountTokenVersion {
   constructor(private readonly c: Context) {}
 
   async execute(props: Props): Promise<number | null | Error> {
-    const accountId = zAccountId.safeParse(props.accountId)
-
-    if (!accountId.success) {
+    if (!AccountIdValue.isValid(props.accountId)) {
       return null
     }
 
@@ -30,7 +26,7 @@ export class ReadAccountTokenVersion {
         this.c.env.DB,
         sql`SELECT account.token_version
          FROM system_accounts account
-         WHERE account.id = ${accountId.data} AND account.status = 'active' AND account.closed_at IS NULL
+         WHERE account.id = ${props.accountId} AND account.status = 'active' AND account.closed_at IS NULL
            AND EXISTS (
              SELECT 1 FROM system_identity_bindings identity
              WHERE identity.account_id = account.id AND identity.provider = ${props.provider}

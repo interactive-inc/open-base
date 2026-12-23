@@ -1,14 +1,11 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResolveExternalAccessTokenAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/resolve-external-access-token-account.adapter"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
 import { SystemAccessTokenSecretValue } from "@open-base/core/system/identity/domain/values/system-access-token-secret.value"
 import { ReadAccessTokenState } from "@open-base/core/system/identity/interface/queries/read-access-token-state"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type Bindings = Parameters<ResolveExternalAccessTokenAccountAdapter["resolve"]>[0]["env"] &
   Readonly<{ JWT_SECRET?: string }>
@@ -24,12 +21,12 @@ type SignedInSession = Readonly<{
 type BearerAccountResolution =
   | Readonly<{
       kind: "accepted"
-      accountId: AccountId
+      accountId: AccountIdValue["value"]
       tokenVersion: number
       readAuthentication: SystemReadAuthentication
       /** このリポジトリが発行したtokenで来たときだけ持つ、署名を検証済みのclaim。 */
       systemAccessToken?: Readonly<{
-        sub: AccountId
+        sub: AccountIdValue["value"]
         ver: number
         issuedAtMs: number
         machineCredentialId?: string
@@ -77,9 +74,7 @@ export class ResolveBearerAccount {
   async resolveSignedIn(
     input: Readonly<{ session: SignedInSession; now: Date }>,
   ): Promise<BearerAccountResolution> {
-    const accountId = zAccountId.safeParse(input.session.accountId)
-
-    if (!accountId.success) {
+    if (!AccountIdValue.isValid(input.session.accountId)) {
       return { kind: "rejected", reason: "invalid session" }
     }
 
@@ -93,7 +88,7 @@ export class ResolveBearerAccount {
     }
 
     const authentication = await new ReadAccessTokenState(this.c).resolve({
-      accountId: accountId.data,
+      accountId: input.session.accountId,
       tokenVersion: input.session.accountTokenVersion,
       issuedAtMs: input.session.createdAt.getTime(),
       sessionFamilyId: null,
@@ -110,10 +105,10 @@ export class ResolveBearerAccount {
 
     return {
       kind: "accepted",
-      accountId: accountId.data,
+      accountId: input.session.accountId,
       tokenVersion: authentication.account.tokenVersion,
       readAuthentication: {
-        accountId: accountId.data,
+        accountId: input.session.accountId,
         tokenVersion: authentication.account.tokenVersion,
         issuedAtMs: input.session.createdAt.getTime(),
         expiresAtMs: input.session.expiresAt.getTime(),
@@ -131,14 +126,12 @@ export class ResolveBearerAccount {
   async resolveVerifiedExternal(
     input: Readonly<{ external: VerifiedExternalAccount; now: Date }>,
   ): Promise<BearerAccountResolution> {
-    const accountId = zAccountId.safeParse(input.external.accountId)
-
-    if (!accountId.success) {
+    if (!AccountIdValue.isValid(input.external.accountId)) {
       return { kind: "rejected", reason: "invalid token" }
     }
 
     const authentication = await new ReadAccessTokenState(this.c).resolve({
-      accountId: accountId.data,
+      accountId: input.external.accountId,
       tokenVersion: input.external.tokenVersion,
       issuedAtMs: 0,
       sessionFamilyId: null,
@@ -155,10 +148,10 @@ export class ResolveBearerAccount {
 
     return {
       kind: "accepted",
-      accountId: accountId.data,
+      accountId: input.external.accountId,
       tokenVersion: input.external.tokenVersion,
       readAuthentication: {
-        accountId: accountId.data,
+        accountId: input.external.accountId,
         tokenVersion: input.external.tokenVersion,
         issuedAtMs: input.external.issuedAtMs,
         expiresAtMs: input.external.expiresAtMs,
@@ -191,14 +184,8 @@ export class ResolveBearerAccount {
       return { kind: "rejected", reason: "invalid token" }
     }
 
-    const accountId = zAccountId.safeParse(claims.sub)
-
-    if (!accountId.success) {
-      return { kind: "rejected", reason: "invalid token" }
-    }
-
     const authentication = await new ReadAccessTokenState(this.c).resolve({
-      accountId: accountId.data,
+      accountId: claims.sub,
       tokenVersion: claims.ver,
       issuedAtMs: claims.issuedAtMs,
       machineCredentialId: claims.machineCredentialId,
@@ -213,11 +200,11 @@ export class ResolveBearerAccount {
     if (authentication.kind === "accepted") {
       return {
         kind: "accepted",
-        accountId: accountId.data,
+        accountId: claims.sub,
         tokenVersion: authentication.account.tokenVersion,
         systemAccessToken: claims,
         readAuthentication: {
-          accountId: accountId.data,
+          accountId: claims.sub,
           tokenVersion: authentication.account.tokenVersion,
           issuedAtMs: claims.issuedAtMs,
           expiresAtMs: claims.exp * 1000,

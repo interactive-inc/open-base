@@ -1,6 +1,6 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
 import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/password-reset-email.adapter"
@@ -14,20 +14,22 @@ type SystemRequestVariables = Readonly<{
   scopedPermissions?: ReadonlyMap<string, ReadonlySet<string>>
   role: string
   roleKeys?: ReadonlyArray<string>
-  userId: string
+  userId: AccountIdValue["value"]
   /** 配備が渡す添付の検査器。無ければ添付は検査待ちのまま残る。 */
   attachmentScanner?: AttachmentContentScanner
   auditContext: SystemRequestAudit
   bearerReadAuthentication?: SystemReadAuthentication
   /** このリポジトリが発行したaccess tokenで来たときだけ持つ、署名を検証済みのclaim。 */
   systemAccessToken?: Readonly<{
-    sub: AccountId
+    sub: AccountIdValue["value"]
     ver: number
     issuedAtMs: number
     machineCredentialId?: string
   }>
   /** 管理者の資格情報の復旧に、合成側が所有する認証手段の失効を同じ保存単位で加える。 */
-  preparePasswordCredentialReset?: (accountId: AccountId) => ReadonlyArray<D1PreparedStatement>
+  preparePasswordCredentialReset?: (
+    accountId: AccountIdValue["value"],
+  ) => ReadonlyArray<D1PreparedStatement>
 }>
 
 /** 配備の設定のうち、SystemのHTTPの入口が読むもの。 */

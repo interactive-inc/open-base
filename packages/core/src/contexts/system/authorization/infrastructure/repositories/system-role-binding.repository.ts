@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -5,7 +6,6 @@ import { accountChanges } from "@open-base/core/database/statements/system/ident
 import { RoleBindingAssignmentService } from "@open-base/core/system/authorization/domain/services/role-binding-assignment.service"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-actor-role-guard.adapter"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 
@@ -35,7 +35,9 @@ export class SystemRoleBindingRepository {
     Object.freeze(this)
   }
 
-  async findMany(accountId: AccountId): Promise<ReadonlyArray<RoleBindingEntity> | Error> {
+  async findMany(
+    accountId: AccountIdValue["value"],
+  ): Promise<ReadonlyArray<RoleBindingEntity> | Error> {
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -88,7 +90,7 @@ export class SystemRoleBindingRepository {
   }
 
   async create(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     role: IamRoleEntity,
     binding: RoleBindingEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
@@ -157,7 +159,7 @@ export class SystemRoleBindingRepository {
   }
 
   async revoke(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     role: IamRoleEntity,
     binding: RoleBindingEntity,
     now: Date,

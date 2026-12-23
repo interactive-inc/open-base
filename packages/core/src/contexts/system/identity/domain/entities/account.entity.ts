@@ -1,12 +1,10 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const propsSchema = z
   .object({
-    id: zAccountId,
+    id: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     /**
      * 認証できるか。suspended は管理上の停止、locked は認証上の保護を表す。Accountの不可逆な終了は
      * statusと直交する `closedAt` で表し、通常の状態遷移から再開できないようにする。
@@ -27,7 +25,7 @@ type Props = z.output<typeof propsSchema>
  * Systemの認証主体。人物・従業員・組織・credential・表示profileは所有しない。
  */
 export class AccountEntity {
-  readonly id: AccountId
+  readonly id: AccountIdValue["value"]
   readonly status: Props["status"]
   readonly tokenVersion: number
   readonly #closedAtEpochMilliseconds: number | null

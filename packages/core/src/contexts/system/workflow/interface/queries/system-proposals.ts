@@ -1,14 +1,12 @@
+import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/domain/values/system-decision-task-view.value"
 import type { SystemAttestationView } from "@open-base/core/system/workflow/domain/values/system-attestation-view.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type SystemProposalList = Readonly<{
   proposals: ReadonlyArray<SystemProposalView>
@@ -19,8 +17,8 @@ type SystemProposalQuery = Readonly<{
   findByNumber(number: number, version?: number): Promise<SystemProposalView | null | Error>
   list(
     input: Readonly<{
-      creatorAccountIds: ReadonlyArray<AccountId> | null
-      actorAccountId: AccountId | null
+      creatorAccountIds: ReadonlyArray<AccountIdValue["value"]> | null
+      actorAccountId: AccountIdValue["value"] | null
       statuses: ReadonlyArray<SystemProposalView["status"]> | null
       procedureKey: string | null
       createdFrom: Date | null
@@ -41,19 +39,19 @@ type SystemProposalQuery = Readonly<{
       round: number
       at: Date
     }>,
-  ): Promise<ReadonlyArray<AccountId> | Error>
+  ): Promise<ReadonlyArray<AccountIdValue["value"]> | Error>
   /** 委任を受けた本人がこのTaskの判断から除外されていれば、委任は見つからないものとして扱う。 */
   findDelegation(
     input: Readonly<{
       caseId: string
       taskKey: string
       round: number
-      actorAccountId: AccountId
-      candidateAccountIds: ReadonlyArray<AccountId>
+      actorAccountId: AccountIdValue["value"]
+      candidateAccountIds: ReadonlyArray<AccountIdValue["value"]>
       delegationId?: string
       at: Date
     }>,
-  ): Promise<Readonly<{ id: string; representedAccountId: AccountId }> | null | Error>
+  ): Promise<Readonly<{ id: string; representedAccountId: AccountIdValue["value"] }> | null | Error>
 }>
 
 type ProposalRow = Readonly<{
@@ -180,7 +178,7 @@ export class SystemProposals {
     input: Readonly<{
       seriesId: string
       version: number
-      creatorAccountId: AccountId
+      creatorAccountId: AccountIdValue["value"]
     }>,
   ): Promise<SystemProposalView | null | Error> {
     if (
@@ -441,30 +439,17 @@ export class SystemProposals {
          ORDER BY decided_at, id`,
       ).all<AttestationRow>()
 
-      const attestations: SystemAttestationView[] = []
-
-      for (const row of rows.results) {
-        const actorAccountId = zAccountId.safeParse(row.actor_account_id)
-        const representedAccountId = zAccountId.safeParse(row.represented_account_id)
-
-        if (!actorAccountId.success || !representedAccountId.success) {
-          return new Error("system attestation contains an invalid AccountEntity ID")
-        }
-
-        attestations.push({
-          id: row.id,
-          taskKey: row.task_key,
-          round: row.round,
-          actorAccountId: actorAccountId.data,
-          representedAccountId: representedAccountId.data,
-          delegationId: row.delegation_id,
-          action: row.action,
-          comment: row.comment,
-          decidedAt: new Date(row.decided_at),
-        })
-      }
-
-      return attestations
+      return rows.results.map((row) => ({
+        id: row.id,
+        taskKey: row.task_key,
+        round: row.round,
+        actorAccountId: new AccountIdValue({ value: row.actor_account_id }).value,
+        representedAccountId: new AccountIdValue({ value: row.represented_account_id }).value,
+        delegationId: row.delegation_id,
+        action: row.action,
+        comment: row.comment,
+        decidedAt: new Date(row.decided_at),
+      }))
     } catch (cause) {
       return cause instanceof Error
         ? cause
@@ -519,7 +504,7 @@ export class SystemProposals {
   async findDelegation(input: Parameters<SystemProposalQuery["findDelegation"]>[0]): Promise<
     | Readonly<{
         id: string
-        representedAccountId: ReturnType<typeof zAccountId.parse>
+        representedAccountId: AccountIdValue["value"]
       }>
     | null
     | Error
@@ -586,11 +571,10 @@ export class SystemProposals {
         return null
       }
 
-      const representedAccountId = zAccountId.safeParse(row.delegator_account_id)
-
-      return representedAccountId.success
-        ? { id: row.id, representedAccountId: representedAccountId.data }
-        : new Error("delegation contains an invalid AccountEntity ID")
+      return {
+        id: row.id,
+        representedAccountId: new AccountIdValue({ value: row.delegator_account_id }).value,
+      }
     } catch (cause) {
       return cause instanceof Error
         ? cause
@@ -600,7 +584,7 @@ export class SystemProposals {
 
   async listTaskCandidateAccountIds(
     input: Parameters<SystemProposalQuery["listTaskCandidateAccountIds"]>[0],
-  ): Promise<ReadonlyArray<ReturnType<typeof zAccountId.parse>> | Error> {
+  ): Promise<ReadonlyArray<AccountIdValue["value"]> | Error> {
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -611,19 +595,9 @@ export class SystemProposals {
          ORDER BY candidate_account_id`,
       ).all<{ candidate_account_id: string }>()
 
-      const accountIds: ReturnType<typeof zAccountId.parse>[] = []
-
-      for (const row of rows.results) {
-        const accountId = zAccountId.safeParse(row.candidate_account_id)
-
-        if (!accountId.success) {
-          return new Error("candidate contains an invalid AccountEntity ID")
-        }
-
-        accountIds.push(accountId.data)
-      }
-
-      return accountIds
+      return rows.results.map(
+        (row) => new AccountIdValue({ value: row.candidate_account_id }).value,
+      )
     } catch (cause) {
       return cause instanceof Error
         ? cause
@@ -632,9 +606,11 @@ export class SystemProposals {
   }
 
   private restoreProposal(row: ProposalRow): SystemProposalView | Error {
-    const createdByAccountId = zAccountId.safeParse(row.created_by_account_id)
-
-    if (!createdByAccountId.success || !ProposalDigestValue.isValid(row.digest)) {
+    if (
+      !AccountIdValue.isValid(row.created_by_account_id) ||
+      !SystemCaseIdValue.isValid(row.case_id) ||
+      !ProposalDigestValue.isValid(row.digest)
+    ) {
       return new Error("system proposal contains invalid identity data")
     }
 
@@ -655,7 +631,7 @@ export class SystemProposals {
       completionOperationKey: row.completion_operation_key,
       bodyJson: row.body_json,
       digest: row.digest,
-      createdByAccountId: createdByAccountId.data,
+      createdByAccountId: row.created_by_account_id,
       createdAt: new Date(row.created_at),
       caseId: row.case_id,
       status: row.status,

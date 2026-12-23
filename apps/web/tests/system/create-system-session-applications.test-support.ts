@@ -1,6 +1,6 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 
@@ -13,7 +13,7 @@ type Props = Readonly<{
 type AuditContext = Readonly<{ authorizationJson: string | null; metadataJson: string | null }>
 
 type IssueProps = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   tokenVersion: number
   now: Date
   auditContext: AuditContext

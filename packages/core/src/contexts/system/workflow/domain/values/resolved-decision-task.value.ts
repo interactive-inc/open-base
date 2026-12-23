@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 
 /** 会社などの資格の持ち主が決めた、次に判断する段階とその候補。Systemは意味を解釈せずに固定する。 */
@@ -13,7 +13,7 @@ export type ResolvedDecisionTask = Readonly<{
   dueAt: Date | null
   candidates: ReadonlyArray<
     Readonly<{
-      accountId: AccountId
+      accountId: AccountIdValue["value"]
       source: "primary" | "escalation"
       evidenceContext: string
       evidenceKind: string
@@ -24,5 +24,5 @@ export type ResolvedDecisionTask = Readonly<{
       resolvedAt: Date
     }>
   >
-  excludedAccountIds: ReadonlyArray<AccountId>
+  excludedAccountIds: ReadonlyArray<AccountIdValue["value"]>
 }>

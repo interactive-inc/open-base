@@ -1,3 +1,5 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
@@ -6,11 +8,6 @@ import { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity
 import { FindPasswordSignInAccount } from "@open-base/core/system/identity/interface/queries/find-password-sign-in-account"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
-import { z } from "zod"
-
-const zIdentityId = z.uuid().brand<"IdentityId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const identityOne = testLiteralId("identity-1")
 
@@ -75,7 +72,7 @@ describe("サインインに使うパスワードの資格", () => {
     await insertCredential(database)
 
     expect(await findSignInAccount(database)).toEqual({
-      accountId: zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
+      accountId: new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value,
       email: "account@example.com",
       passwordHash: "valid-password-hash-value",
     })
@@ -102,8 +99,8 @@ describe("サインインに使うパスワードの資格", () => {
   })
 })
 
-const ownerAccountId = zAccountId.parse("0f3c2d64-5a1e-4c7b-9e2f-6d8a1b3c5e70")
-const otherAccountId = zAccountId.parse("7a9e4b12-3c5d-4f6a-8b7c-9d0e1f2a3b4c")
+const ownerAccountId = new AccountIdValue({ value: "0f3c2d64-5a1e-4c7b-9e2f-6d8a1b3c5e70" }).value
+const otherAccountId = new AccountIdValue({ value: "7a9e4b12-3c5d-4f6a-8b7c-9d0e1f2a3b4c" }).value
 const firstIdentity = testLiteralId("account-password-first")
 const secondIdentity = testLiteralId("account-password-second")
 
@@ -213,7 +210,7 @@ describe("System account password authentication", () => {
       ).toEqual({
         kind: "authenticated",
         accountId: ownerAccountId,
-        identityId: zIdentityId.parse(identityId),
+        identityId: new IdentityIdValue({ value: identityId }).value,
         requiresPasswordRehash: false,
         tokenVersion: 2,
       })
@@ -310,7 +307,7 @@ describe("System account password authentication", () => {
       }),
     ).toMatchObject({
       kind: "authenticated",
-      identityId: zIdentityId.parse(testLiteralId("account-password-1")),
+      identityId: new IdentityIdValue({ value: testLiteralId("account-password-1") }).value,
     })
     expect(latest).toEqual(
       ["password-5", "password-4", "password-3", "password-2", "password-1"].map(hashOf),

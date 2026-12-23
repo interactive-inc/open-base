@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { AuditTextLayoutValue } from "@open-base/core/company/audit/domain/values/audit-text-layout.value"
 import { AuditEventSourceAdapter } from "@open-base/core/company/audit/infrastructure/adapters/audit-event-source.adapter"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
@@ -17,7 +18,9 @@ const layoutRowSchema = z.looseObject({
     .int()
     .safe()
     .refine((value) => Number.isFinite(new Date(value * 1_000).getTime())),
-  actor_account_id: z.uuid().brand<"AccountId">().nullable(),
+  actor_account_id: z
+    .custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value))
+    .nullable(),
   actor_employee_id: z
     .uuid()
     .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))

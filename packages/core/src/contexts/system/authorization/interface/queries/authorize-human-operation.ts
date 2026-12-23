@@ -1,10 +1,8 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type Snapshot = Readonly<{
   principal_id: string
@@ -44,7 +42,7 @@ export class AuthorizeHumanOperation {
     | Error
   > {
     if (
-      !zAccountId.safeParse(props.accountId).success ||
+      !AccountIdValue.isValid(props.accountId) ||
       !Number.isSafeInteger(props.tokenVersion) ||
       props.tokenVersion < 0 ||
       !Number.isSafeInteger(props.now.getTime()) ||

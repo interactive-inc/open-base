@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
@@ -17,7 +18,6 @@ import {
   ValidationError,
 } from "@open-base/core/lib/errors"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 import { CreateCompanySystemAuditEventService } from "@open-base/core/company/personnel/domain/services/create-company-system-audit-event.service"
@@ -431,7 +431,7 @@ export class CreatePersonnelActionRequest {
   private createAudit(
     props: Props,
     action: RequestableAction,
-    accountId: AccountId,
+    accountId: AccountIdValue["value"],
     requesterId: EmployeeId,
     targetId: EmployeeId | null,
   ) {

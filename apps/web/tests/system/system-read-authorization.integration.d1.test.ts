@@ -1,12 +1,10 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const at = new Date("2035-01-01T00:00:00Z")
 
@@ -40,7 +38,7 @@ async function fixture(kind: "human" | "agent" | "service" | "connector" | "lega
       .run()
   }
   const authentication: SystemReadAuthentication = {
-    accountId: zAccountId.parse("f43d89f4-ac52-411f-828b-78838556ce92"),
+    accountId: new AccountIdValue({ value: "f43d89f4-ac52-411f-828b-78838556ce92" }).value,
     tokenVersion: 0,
     issuedAtMs: at.getTime(),
     expiresAtMs: at.getTime() + 60000,

@@ -1,9 +1,8 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"
 import { parseExactSecond } from "@/api/http/audit/parse-exact-second"
 import { ValidationError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 type Props = { filters: AuditEventFiltersValue }
 
@@ -11,7 +10,7 @@ const EXPORT_BODY_MAX_BYTES = 16_384
 const EXPORT_MAX_RANGE_SECONDS = 2_678_400
 
 const exportRangeSchema = z.strictObject({
-  actor_account_id: zAccountId.optional(),
+  actor_account_id: z.uuid().lowercase().optional(),
   action: z.string().min(1).max(200).optional(),
   target_type: z.string().min(1).max(200).optional(),
   target_id: z.string().max(512).optional(),
@@ -85,7 +84,10 @@ export class AuditExportRange {
       }
 
       const filters = AuditEventFiltersValue.create({
-        actorAccountId: parsed.actor_account_id,
+        actorAccountId:
+          parsed.actor_account_id === undefined
+            ? undefined
+            : new AccountIdValue({ value: parsed.actor_account_id }).value,
         action: parsed.action,
         targetType: parsed.target_type,
         targetId: parsed.target_id,

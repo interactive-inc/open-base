@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
@@ -5,9 +6,9 @@ import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-
 import { describe, expect, test } from "vitest"
 import { z } from "zod"
 
-const recipientAccountId = z.uuid().brand<"AccountId">().parse(testAccountId("account-1"))
+const recipientAccountId = new AccountIdValue({ value: testAccountId("account-1") }).value
 
-const deliveryId = z.uuid().brand<"NotificationDeliveryId">().parse(testLiteralId("delivery-1"))
+const deliveryId = z.uuid().parse(testLiteralId("delivery-1"))
 
 /** 壊れた行を読ませるため、本番の制約を外した表を使う。 */
 const unconstrainedSchema = `

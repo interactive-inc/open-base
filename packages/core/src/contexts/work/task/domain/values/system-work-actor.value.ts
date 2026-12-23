@@ -1,8 +1,9 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { z } from "zod"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 const schema = z.object({
-  accountId: z.uuid().brand<"AccountId">(),
+  accountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
   principalId: z.string().min(1).max(255),
   kind: z.enum(["human", "agent"]),
 })

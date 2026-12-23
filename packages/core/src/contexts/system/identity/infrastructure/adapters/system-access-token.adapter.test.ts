@@ -1,15 +1,13 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createUnitContext } from "@open-base/core/lib/database/context.test-support"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { SignJWT } from "jose"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const secret = "shared-test-secret"
 const now = new Date("2026-01-01T00:00:00.000Z")
 const issuedAt = now.getTime() / 1_000
-const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
+const accountId = new AccountIdValue({ value: "d5858208-e680-4db8-a05d-8bf4f900c24e" }).value
 const machineCredentialId = "ad6a0f96-902f-4999-84f6-2b9eb703c2ed"
 const adapter = new SystemAccessTokenAdapter(createUnitContext(() => now))
 

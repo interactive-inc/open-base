@@ -1,3 +1,5 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
@@ -24,9 +26,6 @@ import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachme
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 // 読取資格は実時刻でも有効期間を確かめるため、実時刻を使う。
 const now = new Date(Math.floor(Date.now() / 1_000) * 1_000)
@@ -38,7 +37,7 @@ const reviewerAccountId = testAccountId("acc_reviewer")
 
 function authentication(accountId: string) {
   return {
-    accountId: zAccountId.parse(accountId),
+    accountId: new AccountIdValue({ value: accountId }).value,
     tokenVersion: 0,
     issuedAtMs: now.getTime(),
     expiresAtMs: now.getTime() + 3_600_000,
@@ -149,7 +148,7 @@ async function createFixture() {
       procedureKey: "personal-data-erasure",
       procedureRevision: 1,
       body: prepared.body,
-      createdByAccountId: zAccountId.parse(accountId),
+      createdByAccountId: new AccountIdValue({ value: accountId }).value,
       supersedesProposalId: null,
       createdAt: now,
       subject: prepared.subject,
@@ -158,10 +157,10 @@ async function createFixture() {
         requiredApprovals: 1,
         openedAt: now,
         dueAt: null,
-        excludedAccountIds: [zAccountId.parse(accountId)],
+        excludedAccountIds: [new AccountIdValue({ value: accountId }).value],
         candidates: [
           {
-            accountId: zAccountId.parse(reviewerAccountId),
+            accountId: new AccountIdValue({ value: reviewerAccountId }).value,
             source: "primary",
             evidenceContext: "sample-source",
             evidenceKind: "qualification",
@@ -205,11 +204,11 @@ async function createFixture() {
       decisionEffects: audit,
     })
     const command = {
-      caseId: z.uuid().brand<"SystemCaseId">().parse(current.caseId),
+      caseId: new SystemCaseIdValue({ value: current.caseId }).value,
       taskKey: "review",
       round: 1,
-      actorAccountId: zAccountId.parse(reviewerAccountId),
-      representedAccountId: zAccountId.parse(reviewerAccountId),
+      actorAccountId: new AccountIdValue({ value: reviewerAccountId }).value,
+      representedAccountId: new AccountIdValue({ value: reviewerAccountId }).value,
       delegationId: null,
       proposalDigest: current.digest,
       comment: null,

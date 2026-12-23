@@ -1,8 +1,8 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { PasskeyEnrollmentEntity } from "@open-base/core/system/identity/domain/entities/passkey-enrollment.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 
 type PreparedSystemPasskeyEnrollment = Readonly<{
   token: string
@@ -18,10 +18,10 @@ export class SystemPasskeyEnrollment {
 
   async prepare(
     input: Readonly<{
-      accountId: AccountId
-      identityId: IdentityId
+      accountId: AccountIdValue["value"]
+      identityId: IdentityIdValue["value"]
       reason: PasskeyEnrollmentEntity["reason"]
-      issuedByAccountId: AccountId | null
+      issuedByAccountId: AccountIdValue["value"] | null
       now: Date
     }>,
   ): Promise<PreparedSystemPasskeyEnrollment | Error> {

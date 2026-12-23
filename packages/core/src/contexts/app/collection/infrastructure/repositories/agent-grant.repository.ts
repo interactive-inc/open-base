@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AgentGrantEntity } from "@open-base/core/app/collection/domain/entities/agent-grant.entity"
 import { AgentOperationsValue } from "@open-base/core/app/collection/domain/values/agent-operations.value"
@@ -9,9 +10,6 @@ import {
 } from "@open-base/core/database/schema/app/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type LiveGrant = Readonly<{
   organizationId: string
@@ -69,7 +67,7 @@ export class AgentGrantRepository {
       id: row.id,
       mode: row.mode,
       employeeId: row.employee_id,
-      sponsorId: zAccountId.parse(row.sponsor_id),
+      sponsorId: new AccountIdValue({ value: row.sponsor_id }).value,
       tokenVersion: row.token_version,
       expiresAt: row.expires_at,
       version: row.version,

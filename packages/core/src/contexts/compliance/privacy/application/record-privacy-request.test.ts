@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
@@ -13,9 +14,6 @@ import {
   requestOf,
   savedRequestOf,
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const execution = {
   now,
@@ -86,7 +84,7 @@ test("拒否は案を書いた版を記録した人とその時刻で承認を�
     proposal: {
       ...evidence.submission.proposal,
       procedureKey: "privacy_review",
-      createdByAccountId: zAccountId.parse(authorId),
+      createdByAccountId: new AccountIdValue({ value: authorId }).value,
       createdAt: new Date(state.recordedAt),
     },
     decisions: evidence.submission.decisions,

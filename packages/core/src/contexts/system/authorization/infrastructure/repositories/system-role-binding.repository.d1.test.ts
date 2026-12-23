@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
@@ -6,9 +7,6 @@ import { SystemAccountCatalogRepository } from "@open-base/core/system/authoriza
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-binding.repository"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 /**
  * last-root guardはbatch内でUPDATEの「後ろ」に置かれたpost-state checkであり、
@@ -19,9 +17,12 @@ const zAccountId = z.uuid().brand<"AccountId">()
  */
 
 const now = new Date("2026-01-01T00:00:00.000Z")
-const rootAccountId = zAccountId.parse(testAccountId("system-guard-root"))
-const secondRootAccountId = zAccountId.parse(testAccountId("system-guard-root-2"))
-const actorAccountId = zAccountId.parse(testAccountId("80578462-3441-4701-8709-0fff05cbe826"))
+const rootAccountId = new AccountIdValue({ value: testAccountId("system-guard-root") }).value
+const secondRootAccountId = new AccountIdValue({ value: testAccountId("system-guard-root-2") })
+  .value
+const actorAccountId = new AccountIdValue({
+  value: testAccountId("80578462-3441-4701-8709-0fff05cbe826"),
+}).value
 
 function createRootRole(): IamRoleEntity {
   const role = IamRoleEntity.create({
@@ -370,8 +371,10 @@ describe("System account last-root guard", () => {
 describe("System role binding actor guard", () => {
   test("読取後にロールへ足された権限を操作者が持たなければ、古いRoleEntityでの付与は通らない", async () => {
     const fixture = await createFixture()
-    const operatorAccountId = zAccountId.parse(testAccountId("system-guard-operator"))
-    const targetAccountId = zAccountId.parse(testAccountId("system-guard-target"))
+    const operatorAccountId = new AccountIdValue({ value: testAccountId("system-guard-operator") })
+      .value
+    const targetAccountId = new AccountIdValue({ value: testAccountId("system-guard-target") })
+      .value
     await fixture.database
       .prepare(`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
          VALUES (?1, 'active', 0, ?3, ?3), (?2, 'active', 0, ?3, ?3)`)

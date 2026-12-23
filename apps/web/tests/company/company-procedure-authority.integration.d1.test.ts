@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { createProcedureCandidatesTestContext } from "@tests/company/procedure-candidates.test-support"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
@@ -18,9 +19,6 @@ import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/org
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 describe("Company Taskの判断時点の資格", () => {
   test("旧Account対応を撤去しても公開対応先の従業員変更を保存時に検知する", async () => {
@@ -40,7 +38,7 @@ describe("Company Taskの判断時点の資格", () => {
       .run()
     const guard = await new CompanyAuthoritySnapshotGuard(createContext(database)).execute({
       employeeCodes: [],
-      accountIds: [zAccountId.parse(link.account_id)],
+      accountIds: [new AccountIdValue({ value: link.account_id }).value],
     })
     if (guard instanceof Error) {
       throw guard
@@ -64,11 +62,13 @@ describe("Company Taskの判断時点の資格", () => {
     expect((await fixture.application.execute(fixture.input)).kind).toBe("applied")
     const database = fixture.database
     await database.prepare("UPDATE company_employees SET employee_code = 'REVIEWER'").run()
-    const accountId = zAccountId.parse(
-      await database
-        .prepare("SELECT account_id FROM company_account_employee_links")
-        .first<string>("account_id"),
-    )
+    const accountId = new AccountIdValue({
+      value: String(
+        await database
+          .prepare("SELECT account_id FROM company_account_employee_links")
+          .first<string>("account_id"),
+      ),
+    }).value
     const changeCode = async (employeeCode: string) => {
       const asOf = new ResolveCompanyBusinessDateService().resolve({
         now: fixture.clock.at.toISOString(),

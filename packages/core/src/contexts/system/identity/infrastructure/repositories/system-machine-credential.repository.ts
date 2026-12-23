@@ -1,12 +1,9 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemActorPrincipalGuardAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-actor-principal-guard.adapter"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type CredentialRow = Readonly<{
   id: string
@@ -33,7 +30,7 @@ type AuthenticationRow = CredentialRow &
 type SystemMachineAuthentication =
   | Readonly<{
       kind: "authenticated"
-      accountId: AccountId
+      accountId: AccountIdValue["value"]
       tokenVersion: number
       credentialId: string
     }>
@@ -88,7 +85,7 @@ export class SystemMachineCredentialRepository {
    * 事前読取ではなく保存batchの中で照合し、読取後の昇格・失効でもcredentialと監査を残さない。
    */
   async create(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     credential: SystemMachineCredentialEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"created" | "conflict" | "forbidden" | Error> {
@@ -134,7 +131,9 @@ export class SystemMachineCredentialRepository {
     credentialId: string,
     secretHash: string,
     now: Date,
-    prepareAuditStatements: (accountId: AccountId) => ReadonlyArray<D1PreparedStatement> | Error,
+    prepareAuditStatements: (
+      accountId: AccountIdValue["value"],
+    ) => ReadonlyArray<D1PreparedStatement> | Error,
   ): Promise<SystemMachineAuthentication | Error> {
     try {
       const row = await toD1Statement(
@@ -164,12 +163,7 @@ export class SystemMachineCredentialRepository {
         return Object.freeze({ kind: "rejected" as const })
       }
 
-      const accountId = zAccountId.safeParse(row.account_id)
-
-      if (!accountId.success) {
-        return new Error("System machine Account ID is invalid")
-      }
-
+      const accountId = new AccountIdValue({ value: row.account_id }).value
       const credential = this.restore(row)
 
       if (credential instanceof Error) {
@@ -182,7 +176,7 @@ export class SystemMachineCredentialRepository {
         return Object.freeze({ kind: "rejected" as const })
       }
 
-      const auditStatements = prepareAuditStatements(accountId.data)
+      const auditStatements = prepareAuditStatements(accountId)
 
       if (auditStatements instanceof Error) {
         return auditStatements
@@ -208,7 +202,7 @@ export class SystemMachineCredentialRepository {
                INNER JOIN system_accounts AS account ON account.id = principal.account_id
                LEFT JOIN system_connectors AS connector ON connector.id = principal.connector_id
                WHERE principal.id = system_machine_credentials.principal_id
-                 AND principal.account_id = ${accountId.data} AND account.status = 'active'
+                 AND principal.account_id = ${accountId} AND account.status = 'active'
                  AND account.token_version = ${row.token_version}
                  AND principal.kind IN ('agent', 'service', 'connector')
                  AND (principal.kind <> 'connector' OR connector.status = 'active')
@@ -229,7 +223,7 @@ export class SystemMachineCredentialRepository {
 
       return Object.freeze({
         kind: "authenticated" as const,
-        accountId: accountId.data,
+        accountId,
         tokenVersion: row.token_version,
         credentialId: credential.id,
       })
@@ -243,7 +237,7 @@ export class SystemMachineCredentialRepository {
   }
 
   async revoke(
-    actorAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
     principalId: string,
     credentialId: string,
     now: Date,

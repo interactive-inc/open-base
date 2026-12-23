@@ -1,11 +1,12 @@
 /** /system/accounts/:accountId/identities/:identityId */
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemIdentityNotFoundError,
   SystemIdentityUnavailableError,
-  SystemInvalidSessionError,
   SystemLastActiveIdentityError,
   SystemLastRootIdentityError,
 } from "@/api/http/system/errors"
@@ -15,28 +16,23 @@ import { SystemIdentityCatalogRepository } from "@open-base/core/system/authoriz
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
-import { z } from "zod"
-
-const zIdentityId = z.uuid().lowercase().brand<"IdentityId">()
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:read - 一つのIdentity bindingと公開profileだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
   if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:read")) {
     throw new SystemForbiddenError()
   }
-  const accountId = zAccountId.safeParse(context.req.param("accountId"))
-  const identityId = zIdentityId.safeParse(context.req.param("identityId"))
-  if (!accountId.success || !identityId.success) {
+  const accountId = context.req.param("accountId")
+  const identityId = context.req.param("identityId")
+  if (!AccountIdValue.isValid(accountId) || !IdentityIdValue.isValid(identityId)) {
     throw new SystemIdentityNotFoundError()
   }
   const systemIdentityCatalogRepository = new SystemIdentityCatalogRepository(context)
-  const identity = await systemIdentityCatalogRepository.find(identityId.data)
+  const identity = await systemIdentityCatalogRepository.find(identityId)
   if (identity instanceof Error) {
     throw new SystemIdentityUnavailableError()
   }
-  if (identity === null || identity.binding.accountId !== accountId.data) {
+  if (identity === null || identity.binding.accountId !== accountId) {
     throw new SystemIdentityNotFoundError()
   }
 
@@ -66,23 +62,19 @@ export const DELETE = systemFactory.createHandlers(
     if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:write")) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    const targetAccountId = zAccountId.safeParse(context.req.param("accountId"))
-    const identityId = zIdentityId.safeParse(context.req.param("identityId"))
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
-    if (!targetAccountId.success || !identityId.success) {
+    const targetAccountId = context.req.param("accountId")
+    const identityId = context.req.param("identityId")
+    if (!AccountIdValue.isValid(targetAccountId) || !IdentityIdValue.isValid(identityId)) {
       throw new SystemIdentityNotFoundError()
     }
     const repository = new SystemIdentityCatalogRepository(context)
-    const identity = await repository.find(identityId.data)
+    const identity = await repository.find(identityId)
     if (identity instanceof Error) {
       throw new SystemIdentityUnavailableError()
     }
     if (
       identity === null ||
-      identity.binding.accountId !== targetAccountId.data ||
+      identity.binding.accountId !== targetAccountId ||
       identity.binding.state !== "active"
     ) {
       throw new SystemIdentityNotFoundError()
@@ -102,7 +94,7 @@ export const DELETE = systemFactory.createHandlers(
       throw new SystemIdentityUnavailableError()
     }
     const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemIdentityRevoked" }).value,
       targetType: "system:identity",
       targetId: identity.binding.id,
@@ -120,7 +112,7 @@ export const DELETE = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const revocation = await repository.revoke({
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       identity,
       now,
       auditStatements,

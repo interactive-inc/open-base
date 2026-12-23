@@ -1,19 +1,19 @@
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const propsSchema = z
   .object({
-    id: z.uuid().brand<"HumanAttestationId">(),
-    caseId: z.uuid().brand<"SystemCaseId">(),
+    id: z.uuid(),
+    caseId: z.custom<SystemCaseIdValue["value"]>((value) => SystemCaseIdValue.isValid(value)),
     taskKey: z.string().min(1).max(100),
     round: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    actorAccountId: zAccountId,
-    representedAccountId: zAccountId,
+    actorAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
+    representedAccountId: z.custom<AccountIdValue["value"]>((value) =>
+      AccountIdValue.isValid(value),
+    ),
     delegationId: z.string().min(1).max(255).nullable(),
     action: z.enum(["approve", "reject", "return"]),
     proposalDigest: z.custom<ProposalDigestValue["value"]>((value) =>
@@ -29,11 +29,11 @@ type Props = z.output<typeof propsSchema>
 /** 人間が特定の提案digestへ行った、後から対象を差し替えられない判断証明。 */
 export class HumanAttestationEntity {
   readonly id: Props["id"]
-  readonly caseId: SystemCaseId
+  readonly caseId: SystemCaseIdValue["value"]
   readonly taskKey: string
   readonly round: number
-  readonly actorAccountId: AccountId
-  readonly representedAccountId: AccountId
+  readonly actorAccountId: AccountIdValue["value"]
+  readonly representedAccountId: AccountIdValue["value"]
   readonly delegationId: string | null
   readonly action: "approve" | "reject" | "return"
   readonly proposalDigest: ProposalDigestValue["value"]

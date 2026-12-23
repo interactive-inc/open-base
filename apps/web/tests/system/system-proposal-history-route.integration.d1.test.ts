@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -12,9 +13,6 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { SystemHTTPException } from "@/api/http/system/errors"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { GET } from "@/routes/system.proposals.$number.versions.$version"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture(subjectContext?: string) {
   const f = await createSystemWorkTestFixture()
@@ -41,7 +39,7 @@ async function fixture(subjectContext?: string) {
     dueAt: null,
     candidates: [
       {
-        accountId: zAccountId.parse("86bb9cb9-9f16-4b64-865d-2e7954cf484d"),
+        accountId: new AccountIdValue({ value: "86bb9cb9-9f16-4b64-865d-2e7954cf484d" }).value,
         source: "primary" as const,
         evidenceContext: "authority",
         evidenceKind: "qualification",
@@ -60,7 +58,7 @@ async function fixture(subjectContext?: string) {
     procedureKey: "change",
     procedureRevision: 1,
     body: { original: "retained" },
-    createdByAccountId: zAccountId.parse("45712a13-6a79-4dff-b2b0-d518052d6101"),
+    createdByAccountId: new AccountIdValue({ value: "45712a13-6a79-4dff-b2b0-d518052d6101" }).value,
     supersedesProposalId: null,
     createdAt: f.clock.now,
     firstTask,
@@ -77,7 +75,7 @@ async function fixture(subjectContext?: string) {
     procedureKey: "change",
     procedureRevision: 1,
     body: { revised: "retained" },
-    createdByAccountId: zAccountId.parse("45712a13-6a79-4dff-b2b0-d518052d6101"),
+    createdByAccountId: new AccountIdValue({ value: "45712a13-6a79-4dff-b2b0-d518052d6101" }).value,
     supersedesProposalId: first.proposal.id,
     createdAt: new Date(f.clock.now.getTime() + 1),
     firstTask: { ...firstTask, openedAt: new Date(f.clock.now.getTime() + 1) },
@@ -111,7 +109,7 @@ async function fixture(subjectContext?: string) {
     "282b84eb-787d-4655-a88b-c072960fc970",
   ]) {
     const token = await new SystemAccessTokenAdapter(createContext(f.db)).issue({
-      accountId: zAccountId.parse(account),
+      accountId: new AccountIdValue({ value: account }).value,
       tokenVersion: 0,
       secret,
       now: new Date(f.claims(account).issuedAtMs),
@@ -305,7 +303,8 @@ test("参照中の案件変更は開示を拒否し、再試行で新しい状�
           writer: new SystemWorkflow(createContext(f.db)).withGuards({}),
         }).execute({
           number: f.second.number,
-          createdByAccountId: zAccountId.parse("45712a13-6a79-4dff-b2b0-d518052d6101"),
+          createdByAccountId: new AccountIdValue({ value: "45712a13-6a79-4dff-b2b0-d518052d6101" })
+            .value,
           cancelledAt: f.clock.now,
         }),
       ).toBe(true)

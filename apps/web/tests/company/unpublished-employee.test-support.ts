@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -26,12 +27,9 @@ import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
-import { z } from "zod"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 export const unpublishedEmployeeId = WorkforceIdValue.restoreOpaque(
   "employee",
@@ -134,7 +132,7 @@ export async function createUnpublishedEmployeeFixture() {
     }).execute({
       authorizationAssertions: [],
       session: {
-        accountId: zAccountId.parse(actor.accountId),
+        accountId: new AccountIdValue({ value: actor.accountId }).value,
         employeeId: unpublishedEmployeeId,
         hasPermission: (permission) => permission === "employee:lifecycle:apply",
       },

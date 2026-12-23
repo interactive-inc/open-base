@@ -1,10 +1,10 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type Props = Readonly<{
   id: number
   createdAt: number
-  actorAccountId: AccountId | null
+  actorAccountId: AccountIdValue["value"] | null
   actorEmployeeId: EmployeeId | null
   /** 読む列の順に並べた文字列の大きさ。値の無い列はnull。 */
   byteLengths: ReadonlyArray<number | null>

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
   CompanyConflictError,
   CompanyNotFoundError,
@@ -12,12 +13,9 @@ import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infras
 import { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/revalidate-personnel-action-execution.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
-import { z } from "zod"
 import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
-const accountId = zAccountId.parse("0190005b-0000-7000-8000-000000000001")
+const accountId = new AccountIdValue({ value: "0190005b-0000-7000-8000-000000000001" }).value
 const employeeId = WorkforceIdValue.restoreOpaque(
   "employee",
   "0190005b-0000-7000-8000-000000000002",

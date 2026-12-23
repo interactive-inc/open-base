@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
 import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -10,7 +11,6 @@ import { CompanyProcedureDecisionValue } from "@open-base/core/company/organizat
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -46,7 +46,7 @@ type FirstTask = Parameters<StartSystemProcedure["execute"]>[0]["firstTask"]
 type StartProps = Readonly<{
   procedure: Readonly<{ key: string; revision: number }>
   body: unknown
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   createdAt: Date
   firstTask: FirstTask
   request: PersonnelActionRequest

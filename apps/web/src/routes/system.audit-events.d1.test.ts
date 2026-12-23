@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
@@ -13,12 +14,10 @@ import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const now = new Date("2026-01-02T00:00:00.000Z")
 const occurredAt = new Date("2026-01-01T00:00:00.000Z")
-const readerAccountId = zAccountId.parse(testAccountId("system-audit-reader"))
-const deniedAccountId = zAccountId.parse(testAccountId("system-audit-denied"))
+const readerAccountId = new AccountIdValue({ value: testAccountId("system-audit-reader") }).value
+const deniedAccountId = new AccountIdValue({ value: testAccountId("system-audit-denied") }).value
 
 describe("System Audit HTTP", () => {
   test("System IAMでreadを制御し、成功・拒否を同じappend-only台帳へ自己監査する", async () => {

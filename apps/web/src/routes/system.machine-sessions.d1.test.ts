@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -12,11 +13,9 @@ import { describe, expect, test } from "vitest"
 import { decodeJwt } from "jose"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const secret = "machine-session-test-signing-secret"
 const rawCredential = "1".repeat(64)
-const adminAccountId = zAccountId.parse("3e7d1c2b-4a5f-4b6c-8d9e-0f1a2b3c4d5e")
+const adminAccountId = new AccountIdValue({ value: "3e7d1c2b-4a5f-4b6c-8d9e-0f1a2b3c4d5e" }).value
 
 async function createFixture(kind: "agent" | "service" | "connector" = "service") {
   const fixture = await SystemSessionTestContext.create()
@@ -206,7 +205,7 @@ describe("System machine access token", () => {
       const token = await new SystemAccessTokenAdapter(
         createContext(context.fixture.database),
       ).issue({
-        accountId: zAccountId.parse("13943a8c-a101-4ba6-82d3-560dfa60c19b"),
+        accountId: new AccountIdValue({ value: "13943a8c-a101-4ba6-82d3-560dfa60c19b" }).value,
         tokenVersion: 0,
         machineCredentialId,
         secret,

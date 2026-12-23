@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
@@ -14,7 +15,6 @@ import {
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type Input = Readonly<{
   applicationId: number
@@ -26,7 +26,7 @@ type Input = Readonly<{
   subjectEmployeeId: EmployeeId | null
   targetDepartmentCode: string | null
   excludedEmployeeIds: ReadonlySet<EmployeeId>
-  executorAccountId: AccountId
+  executorAccountId: AccountIdValue["value"]
   executorEmployeeId: EmployeeId
   executedAt: Date
 }>
@@ -115,7 +115,7 @@ export class RevalidateCompanyProcedureExecution {
       return new CompanyForbiddenError("必要な承認段階がありません")
     }
 
-    const validExecutors = new Set<AccountId>()
+    const validExecutors = new Set<AccountIdValue["value"]>()
 
     for (const task of latestTasks.values()) {
       const step = policy.workflow.steps.find((candidate) => candidate.key === task.key)
@@ -231,7 +231,7 @@ export class RevalidateCompanyProcedureExecution {
   }
 
   private async activeEmployee(
-    accountId: AccountId,
+    accountId: AccountIdValue["value"],
     executedAt: Date,
   ): Promise<EmployeeId | null | Error> {
     const links = await new ReadAccountEmployeeLink({

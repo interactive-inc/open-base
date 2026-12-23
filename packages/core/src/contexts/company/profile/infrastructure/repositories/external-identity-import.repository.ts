@@ -1,3 +1,4 @@
+import type { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
@@ -34,7 +35,6 @@ import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workf
 import { type SystemMachineOperationActor } from "@open-base/core/system/authorization/domain/values/system-machine-operation-actor.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { z } from "zod"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
@@ -715,7 +715,7 @@ export class ExternalIdentityImportRepository {
   }
 
   private sourceStatements(
-    identityId: IdentityId,
+    identityId: IdentityIdValue["value"],
     revision: number,
     digest: string,
     previous: number | null,
@@ -739,7 +739,7 @@ export class ExternalIdentityImportRepository {
 
   private audit(
     context: ItemInput,
-    identityId: IdentityId,
+    identityId: IdentityIdValue["value"],
     previousEmail: string | null,
   ): ReadonlyArray<D1PreparedStatement> | Error {
     const event = SystemAuditEventValue.create(this.c.var.uuid(), {

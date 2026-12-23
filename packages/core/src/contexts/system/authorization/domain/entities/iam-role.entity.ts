@@ -1,11 +1,11 @@
+import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { InvalidIamRoleError } from "@open-base/core/system/authorization/domain/errors"
-import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 import { z } from "zod"
 
 const propsSchema = z
   .object({
-    id: z.uuid().brand<"IamRoleId">(),
+    id: z.custom<IamRoleIdValue["value"]>((value) => IamRoleIdValue.isValid(value)),
     key: z
       .string()
       .min(3)
@@ -32,7 +32,7 @@ type Revision = Readonly<{
 
 /** 業務contextの語彙をnamespaced permissionとして束ねるSystem IAM Role。 */
 export class IamRoleEntity {
-  readonly id: IamRoleId
+  readonly id: IamRoleIdValue["value"]
   readonly key: string
   readonly kind: "managed" | "custom"
   readonly resourceType: string | null

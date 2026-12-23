@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -29,8 +30,6 @@ const attachmentPreservationListResponseSchema = z.strictObject({
   preservations: z.array(attachmentPreservationSchema).max(100),
   next_cursor: z.uuid().nullable(),
 })
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const at = new Date("2026-08-21T09:00:00.000Z")
 const old = new Date(at.getTime() - 2 * 24 * 60 * 60 * 1000)
@@ -115,7 +114,7 @@ async function fixture() {
   }
   const headers = async (id = "282b84eb-787d-4655-a88b-c072960fc970") => {
     const issuance = await applications.issue.execute({
-      accountId: zAccountId.parse(id),
+      accountId: new AccountIdValue({ value: id }).value,
       tokenVersion: 0,
       now: new Date(),
       auditContext: { authorizationJson: null, metadataJson: null },

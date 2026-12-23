@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import { databaseMiddleware } from "@/api/database-middleware"
 import { describe, expect, test } from "vitest"
@@ -12,12 +13,9 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2027-04-01T00:00:00.000Z")
-const accountId = zAccountId.parse(testAccountId("operation-control"))
+const accountId = new AccountIdValue({ value: testAccountId("operation-control") }).value
 
 type Principal = "human" | "agent" | "service" | "anonymous"
 

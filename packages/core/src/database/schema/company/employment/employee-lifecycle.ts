@@ -1,8 +1,8 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { PersonnelActionKind } from "@open-base/core/company/employment/domain/values/personnel-action-kind.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { EmploymentId } from "@open-base/core/company/kernel/domain/values/employment-id.value"
 import type { PersonnelActionId } from "@open-base/core/company/kernel/domain/values/personnel-action-id.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, uniqueIndex, unique } from "drizzle-orm/sqlite-core"
 
@@ -17,7 +17,7 @@ export const personnelActions = sqliteTable(
     kind: text("kind").notNull().$type<PersonnelActionKind>(),
     eventOn: text("event_on").notNull(),
     recordedAt: integer("recorded_at").notNull(),
-    recordedByAccountId: text("recorded_by_account_id").$type<AccountId>(),
+    recordedByAccountId: text("recorded_by_account_id").$type<AccountIdValue["value"]>(),
     requestedByEmployeeId: text("requested_by_employee_id").$type<EmployeeId>(),
     sourceType: text("source_type").notNull().$type<"application" | "direct" | "system">(),
     sourceApplicationId: integer("source_application_id"),

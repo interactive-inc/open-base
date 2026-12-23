@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@tests/system/require-issued-system-session.test-support"
@@ -13,14 +14,11 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
-import { z } from "zod"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const now = new Date("2026-01-01T00:00:00.000Z")
-const accountId = zAccountId.parse("bef4604e-c494-4c4b-a921-b479186557c2")
+const accountId = new AccountIdValue({ value: "bef4604e-c494-4c4b-a921-b479186557c2" }).value
 
 describe("System Notification HTTP", () => {
   test("publish・list・detail・既読・一括既読・dismissをAccount境界で完結する", async () => {
@@ -120,7 +118,9 @@ describe("System Notification HTTP", () => {
 
     const unknownRecipient = await client.system.notifications.$post({
       json: {
-        recipient_account_ids: [zAccountId.parse(testAccountId("unknown-account"))],
+        recipient_account_ids: [
+          new AccountIdValue({ value: testAccountId("unknown-account") }).value,
+        ],
         kind: "system:test",
         title: "Unknown recipient",
         body: null,

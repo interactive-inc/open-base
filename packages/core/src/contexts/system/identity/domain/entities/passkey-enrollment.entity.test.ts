@@ -1,12 +1,13 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { expect, test } from "vitest"
 import { PasskeyEnrollmentEntity } from "@open-base/core/system/identity/domain/entities/passkey-enrollment.entity"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
-import { z } from "zod"
 
 const props = {
   id: "5b0c8a0e-7a43-4f0c-9d5e-2d6a3b1c0001",
-  accountId: z.uuid().brand<"AccountId">().parse("5b0c8a0e-7a43-4f0c-9d5e-2d6a3b1c0003"),
-  identityId: z.uuid().brand<"IdentityId">().parse("5b0c8a0e-7a43-4f0c-9d5e-2d6a3b1c0004"),
+  accountId: new AccountIdValue({ value: "5b0c8a0e-7a43-4f0c-9d5e-2d6a3b1c0003" }).value,
+  identityId: new IdentityIdValue({ value: "5b0c8a0e-7a43-4f0c-9d5e-2d6a3b1c0004" }).value,
   reason: "provisioning" as const,
   issuedByAccountId: null,
   now: new Date("2027-01-01T00:00:00.000Z"),

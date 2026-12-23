@@ -1,6 +1,6 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 import {
@@ -20,7 +20,7 @@ type Props = Readonly<{
   procedureKey: string
   procedureRevision: number
   body: unknown
-  createdByAccountId: AccountId
+  createdByAccountId: AccountIdValue["value"]
   supersedesProposalId: string | null
   createdAt: Date
   firstTask: ResolvedDecisionTask

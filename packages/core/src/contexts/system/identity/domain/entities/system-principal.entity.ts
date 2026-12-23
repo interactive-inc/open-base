@@ -1,12 +1,11 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemPrincipalError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
     id: z.string().regex(/^\S{1,255}$/),
-    accountId: zAccountId,
+    accountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     kind: z.enum(["human", "agent", "service", "connector"]),
     name: z.string().trim().min(1).max(200),
     connectorId: z.uuid().lowercase().nullable(),

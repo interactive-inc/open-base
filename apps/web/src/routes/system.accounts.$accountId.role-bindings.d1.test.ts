@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
@@ -9,13 +10,12 @@ import { DELETE } from "@/routes/system.accounts.$accountId.role-bindings.$bindi
 import { GET, POST } from "@/routes/system.accounts.$accountId.role-bindings"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
-const rootAccountId = zAccountId.parse(testAccountId("system-binding-root"))
-const targetAccountId = zAccountId.parse(testAccountId("3ae2c1d9-f704-4381-a719-3333265bb9e4"))
+const rootAccountId = new AccountIdValue({ value: testAccountId("system-binding-root") }).value
+const targetAccountId = new AccountIdValue({
+  value: testAccountId("3ae2c1d9-f704-4381-a719-3333265bb9e4"),
+}).value
 
 describe("System Role Binding HTTP", () => {
   test("付与・一覧・失効・自己付与拒否・自己失効拒否をSystemだけで完結する", async () => {

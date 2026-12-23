@@ -1,3 +1,5 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { externalIdentityFactory } from "@/api/http/company/external-identity-factory"
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
@@ -6,10 +8,6 @@ import { authenticateSystemMachineAccessToken } from "@/api/http/system/authenti
 import { CompanyExternalIdentityImportError } from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-
-const iamRoleIdSchema = z.uuid().lowercase().brand<"IamRoleId">()
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const responseSchema = z
   .object({
@@ -47,8 +45,8 @@ export const POST = externalIdentityFactory.createHandlers(
                 source_revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
                 email: z.email().max(254),
                 name: z.string().trim().min(1).max(200),
-                account_id: zAccountId.nullable().default(null),
-                initial_role_id: iamRoleIdSchema.nullable().default(null),
+                account_id: z.uuid().lowercase().nullable().default(null),
+                initial_role_id: z.uuid().lowercase().nullable().default(null),
                 new_employee: z
                   .object({
                     hire_date: z
@@ -93,8 +91,14 @@ export const POST = externalIdentityFactory.createHandlers(
         sourceRevision: identity.source_revision,
         email: identity.email,
         name: identity.name,
-        accountId: identity.account_id,
-        initialRoleId: identity.initial_role_id,
+        accountId:
+          identity.account_id === null
+            ? null
+            : new AccountIdValue({ value: identity.account_id }).value,
+        initialRoleId:
+          identity.initial_role_id === null
+            ? null
+            : new IamRoleIdValue({ value: identity.initial_role_id }).value,
         newEmployee:
           identity.new_employee === null
             ? null

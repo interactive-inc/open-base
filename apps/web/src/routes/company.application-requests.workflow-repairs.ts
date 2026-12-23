@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { CompanyAccountParticipant } from "@/api/http/accounts/company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { factory } from "@/api/http/factory"
@@ -6,7 +7,6 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { toListPage } from "@/lib/to-list-page"
 import { canRepairWorkflow } from "@/api/http/application-requests/can-repair-workflow"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -32,10 +32,10 @@ const PENDING_INSPECTION_MAX = 10_000
 /** 現在 task が特定できた案件と、その候補 Account ID を保持する検査単位。 */
 type InspectionTarget = Readonly<{
   repair: WorkflowRepair
-  createdByAccountId: AccountId
+  createdByAccountId: AccountIdValue["value"]
   requiredApprovals: number
   requiredParticipants: number
-  candidateAccountIds: ReadonlyArray<AccountId>
+  candidateAccountIds: ReadonlyArray<AccountIdValue["value"]>
 }>
 
 // @authorization permission - workflow監査とtemplate管理の両権限を要求する
@@ -76,7 +76,7 @@ export const GET = factory.createHandlers(
 
     // 1 周目: 案件ごとの task と候補者だけを読み、参加者解決に要る Account ID を集める。
     const targets: InspectionTarget[] = []
-    const accountIds: AccountId[] = []
+    const accountIds: AccountIdValue["value"][] = []
     for (const proposal of pending.proposals) {
       if (proposal.currentTaskKey === null || proposal.currentTaskRound === null) {
         continue
@@ -129,7 +129,7 @@ export const GET = factory.createHandlers(
 
     // 従業員リンクの無い Account は行が返らず Map から欠落する。
     // 引き当て側は空配列として扱い、在籍者数 0 / 申請者名 null という従来の挙動へ揃える。
-    const participantsByAccountId = new Map<AccountId, CompanyAccountParticipant[]>()
+    const participantsByAccountId = new Map<AccountIdValue["value"], CompanyAccountParticipant[]>()
     for (const participant of participants) {
       const current = participantsByAccountId.get(participant.accountId)
       if (current === undefined) {

@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import { afterEach, expect, test, vi } from "vitest"
 import { AuthorizeRoutine } from "@open-base/core/work/routine/interface/queries/authorize-routine"
@@ -6,9 +7,6 @@ import {
   createUnitContext,
   fakeWriteEffect,
 } from "@open-base/core/lib/database/context.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -17,7 +15,7 @@ afterEach(() => {
 const now = new Date("2026-01-01T00:00:00Z")
 const context = createUnitContext(() => now)
 const authentication = {
-  accountId: zAccountId.parse(crypto.randomUUID()),
+  accountId: new AccountIdValue({ value: crypto.randomUUID() }).value,
   tokenVersion: 1,
   issuedAtMs: now.getTime(),
   expiresAtMs: now.getTime() + 60000,

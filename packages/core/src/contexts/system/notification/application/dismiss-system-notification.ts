@@ -1,6 +1,6 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
   InvalidNotificationDeliveryError,
   type InvalidNotificationDeliveryReason,
@@ -13,7 +13,7 @@ type Deps = Readonly<{
 
 type Props = Readonly<{
   deliveryId: NotificationDeliveryEntity["id"]
-  recipientAccountId: AccountId
+  recipientAccountId: AccountIdValue["value"]
   dismissedAt: Date
 }>
 

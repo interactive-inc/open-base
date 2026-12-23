@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
@@ -23,8 +24,6 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 export async function createCompanyAssignmentResourceTestContext(databaseOverride?: D1Database) {
   const base = await createGovernanceTaskTestContext(databaseOverride)
@@ -157,7 +156,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     return createDirectPersonnelAction(context).execute({
       authorizationAssertions: [],
       session: {
-        accountId: zAccountId.parse(base.creator.accountId),
+        accountId: new AccountIdValue({ value: base.creator.accountId }).value,
         employeeId,
         hasPermission: (permission) => permission === "employee:lifecycle:apply",
       },

@@ -1,13 +1,10 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ChangeAccountAccessService } from "@open-base/core/system/identity/domain/services/change-account-access.service"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const changeAccountAccessService = new ChangeAccountAccessService()
 
@@ -26,7 +23,7 @@ type RoleKeyRow = Readonly<{
 }>
 
 type SystemAccountCatalogView = Readonly<{
-  id: AccountId
+  id: AccountIdValue["value"]
   status: "active" | "suspended" | "locked"
   tokenVersion: number
   roleKeys: ReadonlyArray<string>
@@ -83,7 +80,7 @@ export class SystemAccountCatalogRepository {
     }
   }
 
-  async find(accountId: AccountId): Promise<SystemAccountCatalogView | null | Error> {
+  async find(accountId: AccountIdValue["value"]): Promise<SystemAccountCatalogView | null | Error> {
     try {
       const row = await toD1Statement(
         this.c.env.DB,
@@ -117,7 +114,7 @@ export class SystemAccountCatalogRepository {
   }
 
   async create(
-    accountId: AccountId,
+    accountId: AccountIdValue["value"],
     now: Date,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"created" | "conflict" | Error> {
@@ -156,7 +153,7 @@ export class SystemAccountCatalogRepository {
 
   async setStatus(
     input: Readonly<{
-      actorAccountId: AccountId
+      actorAccountId: AccountIdValue["value"]
       expected: Pick<
         SystemAccountCatalogView,
         "id" | "status" | "tokenVersion" | "createdAt" | "updatedAt"
@@ -242,8 +239,8 @@ export class SystemAccountCatalogRepository {
   }
 
   private prepareActorAccountGuard(
-    actorAccountId: AccountId,
-    targetAccountId: AccountId,
+    actorAccountId: AccountIdValue["value"],
+    targetAccountId: AccountIdValue["value"],
   ): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,
@@ -289,9 +286,7 @@ export class SystemAccountCatalogRepository {
     row: AccountRow,
     roleKeyRows: ReadonlyArray<RoleKeyRow>,
   ): SystemAccountCatalogView | Error {
-    const accountId = zAccountId.safeParse(row.id)
-
-    if (!accountId.success) {
+    if (!AccountIdValue.isValid(row.id)) {
       return new Error("System AccountEntity identifier is invalid")
     }
 
@@ -317,7 +312,7 @@ export class SystemAccountCatalogRepository {
     }
 
     return Object.freeze({
-      id: accountId.data,
+      id: row.id,
       status: row.status,
       tokenVersion: row.token_version,
       roleKeys: Object.freeze(

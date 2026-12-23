@@ -1,15 +1,13 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { z } from "zod"
 
 type Qualification =
   CompanyGovernanceAuthorityResolution["candidates"][number]["qualifications"][number]
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type Command = Readonly<{
   resolution: CompanyGovernanceAuthorityResolution
@@ -71,9 +69,7 @@ export class CompanyGovernanceProcedureTaskAdapter {
     const taskCandidates: ResolvedDecisionTask["candidates"][number][] = []
 
     for (const value of candidates) {
-      const accountId = zAccountId.safeParse(value.candidate.accountId)
-
-      if (!accountId.success) {
+      if (!AccountIdValue.isValid(value.candidate.accountId)) {
         return this.invalid()
       }
 
@@ -95,7 +91,7 @@ export class CompanyGovernanceProcedureTaskAdapter {
       const digest = await ProposalDigestValue.create(evidence)
 
       taskCandidates.push({
-        accountId: accountId.data,
+        accountId: value.candidate.accountId,
         source: "primary",
         evidenceContext: "company",
         evidenceKind: "governance-authority",
@@ -110,13 +106,11 @@ export class CompanyGovernanceProcedureTaskAdapter {
     const excludedAccountIds = []
 
     for (const exclusion of command.resolution.exclusions) {
-      const accountId = zAccountId.safeParse(exclusion.accountId)
-
-      if (!accountId.success) {
+      if (!AccountIdValue.isValid(exclusion.accountId)) {
         return this.invalid()
       }
 
-      excludedAccountIds.push(accountId.data)
+      excludedAccountIds.push(exclusion.accountId)
     }
 
     const delegationAllowed = candidates.every((candidate) =>

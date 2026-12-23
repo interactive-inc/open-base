@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/mark-system-notification-read"
@@ -10,9 +11,6 @@ import { SystemNotificationRepository } from "@open-base/core/system/notificatio
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
 import { describe, expect, test } from "vitest"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const notificationSchema = `
 PRAGMA foreign_keys = ON;
@@ -455,7 +453,7 @@ describe("canonical System Notification Application + D1 repository", () => {
     ).toBe(testLiteralId("delivery-original"))
     const stored = await repository.findByDeliveryIdForAccount(
       firstDeliveries.deliveries[0]!.id,
-      zAccountId.parse("4f810255-55d5-43c8-b43f-2df5e7bf5a3c"),
+      new AccountIdValue({ value: "4f810255-55d5-43c8-b43f-2df5e7bf5a3c" }).value,
     )
     expect(stored).not.toBeInstanceOf(Error)
     if (stored instanceof Error || stored === null) {
@@ -585,7 +583,7 @@ describe("canonical System Notification Application + D1 repository", () => {
     expect(await publish.execute({ message, deliveries })).toEqual({ kind: "published" })
     const saved = await repository.findByDeliveryIdForAccount(
       deliveries.deliveries[0]!.id,
-      zAccountId.parse("4f810255-55d5-43c8-b43f-2df5e7bf5a3c"),
+      new AccountIdValue({ value: "4f810255-55d5-43c8-b43f-2df5e7bf5a3c" }).value,
     )
     expect(saved).not.toBeInstanceOf(Error)
     if (saved instanceof Error || saved === null) {
@@ -696,8 +694,10 @@ describe("canonical System Notification Application + D1 repository", () => {
     const markRead = new MarkSystemNotificationRead(createContext(database), {
       notificationRepository: repository,
     })
-    const ownerAccountId = zAccountId.parse("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const otherAccountId = zAccountId.parse("cd2c4c4e-c038-4a89-8411-6f779077ac7e")
+    const ownerAccountId = new AccountIdValue({ value: "4f810255-55d5-43c8-b43f-2df5e7bf5a3c" })
+      .value
+    const otherAccountId = new AccountIdValue({ value: "cd2c4c4e-c038-4a89-8411-6f779077ac7e" })
+      .value
 
     expect(await publish.execute({ message, deliveries })).toEqual({ kind: "published" })
     expect(
@@ -786,7 +786,7 @@ describe("canonical System Notification Application + D1 repository", () => {
       ).toEqual({ kind: "published" })
     }
 
-    const accountId = zAccountId.parse("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const accountId = new AccountIdValue({ value: "4f810255-55d5-43c8-b43f-2df5e7bf5a3c" }).value
     expect(await repository.countUnreadForAccount(accountId)).toBe(2)
 
     const page = await repository.findMany({
@@ -811,7 +811,7 @@ describe("canonical System Notification Application + D1 repository", () => {
     expect(
       await repository.dismissDelivery(
         page.items[0]!.delivery.id,
-        zAccountId.parse("cd2c4c4e-c038-4a89-8411-6f779077ac7e"),
+        new AccountIdValue({ value: "cd2c4c4e-c038-4a89-8411-6f779077ac7e" }).value,
         new Date(4_000),
       ),
     ).toBe(false)
@@ -843,7 +843,7 @@ describe("canonical System Notification Application + D1 repository", () => {
         deliveries,
       }),
     ).toEqual({ kind: "published" })
-    const accountId = zAccountId.parse("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const accountId = new AccountIdValue({ value: "4f810255-55d5-43c8-b43f-2df5e7bf5a3c" }).value
     expect(
       await repository.dismissDelivery(deliveries.deliveries[0]!.id, accountId, new Date(3_000)),
     ).toBe(true)

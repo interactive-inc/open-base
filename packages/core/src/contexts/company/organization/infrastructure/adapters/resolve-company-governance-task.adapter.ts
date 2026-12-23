@@ -1,3 +1,4 @@
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CompanyDecisionParticipantsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-participants.adapter"
@@ -12,9 +13,6 @@ import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organizat
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
 import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-procedure-task.adapter"
 import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
-import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 type Input = Readonly<{
   approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
@@ -103,7 +101,9 @@ export class ResolveCompanyGovernanceTaskAdapter {
     const after = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       approvalTask: input.approvalTask,
       employeeCodes: [],
-      accountIds: candidates.map((candidate) => zAccountId.parse(candidate.accountId)),
+      accountIds: candidates.map(
+        (candidate) => new AccountIdValue({ value: candidate.accountId }).value,
+      ),
     })
 
     if (after instanceof Error) {

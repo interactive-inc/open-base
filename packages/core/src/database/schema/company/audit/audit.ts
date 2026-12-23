@@ -1,5 +1,5 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
@@ -10,7 +10,7 @@ export const auditLogs = sqliteTable(
     id: text("id").primaryKey().notNull(),
     eventId: text("event_id").notNull().unique(),
     requestId: text("request_id").notNull(),
-    actorAccountId: text("actor_account_id").$type<AccountId>(),
+    actorAccountId: text("actor_account_id").$type<AccountIdValue["value"]>(),
     action: text("action").notNull(),
     targetType: text("target_type"),
     targetId: text("target_id"),

@@ -1,12 +1,12 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyAuthoritySnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-authority-snapshot.adapter"
 import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type Props = Readonly<{
   approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
   employeeCodes: ReadonlyArray<string>
-  accountIds: ReadonlyArray<AccountId>
+  accountIds: ReadonlyArray<AccountIdValue["value"]>
 }>
 
 /** Companyの資格参照とSystemの判断保存の間に起きた変更を、同じbatch内で拒否する。 */

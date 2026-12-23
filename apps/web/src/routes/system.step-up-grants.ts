@@ -22,8 +22,6 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
-
 const STEP_UP_LIFETIME_MILLISECONDS = 5 * 60 * 1_000
 const EXTERNAL_IDENTITY_FRESHNESS_MILLISECONDS = 5 * 60 * 1_000
 
@@ -46,10 +44,6 @@ export const POST = systemFactory.createHandlers(
     if (!Number.isSafeInteger(now.getTime())) {
       throw new SystemPrincipalUnavailableError()
     }
-    const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) {
-      throw new SystemPrincipalUnavailableError(accountId.error)
-    }
     const body = context.req.valid("json")
     let method: "password" | "passkey" | "external_identity" = "password"
     if ("method" in body && body.method === "session") {
@@ -58,7 +52,7 @@ export const POST = systemFactory.createHandlers(
       if (
         session === null ||
         session.method === "device" ||
-        session.accountId !== accountId.data ||
+        session.accountId !== context.var.userId ||
         !Number.isSafeInteger(at) ||
         at > now.getTime() ||
         now.getTime() - at > EXTERNAL_IDENTITY_FRESHNESS_MILLISECONDS
@@ -74,7 +68,7 @@ export const POST = systemFactory.createHandlers(
       // 盗まれたセッションから現在のパスワードを総当たりされないよう、検証より前にAccount単位で数える。
       const rateLimit = new LoginRateLimitAdapter(context)
       const gate = await rateLimit.recordAndCheckPasswordReauthentication({
-        accountId: accountId.data,
+        accountId: context.var.userId,
         now: now.getTime(),
       })
       if (gate.limited) {
@@ -82,7 +76,7 @@ export const POST = systemFactory.createHandlers(
       }
       const systemPasswordCredentialAdapter = new SystemPasswordCredentialAdapter(context)
       const authentication = await systemPasswordCredentialAdapter.authenticateAccount({
-        accountId: accountId.data,
+        accountId: context.var.userId,
         password: body.password,
         pepper,
         now,
@@ -93,7 +87,7 @@ export const POST = systemFactory.createHandlers(
       if (authentication.kind === "rejected") {
         throw new SystemCredentialsInvalidError()
       }
-      await rateLimit.resetPasswordReauthentication({ accountId: accountId.data })
+      await rateLimit.resetPasswordReauthentication({ accountId: context.var.userId })
     } else if (body.method === "external_identity") {
       method = "external_identity"
       const issuer = context.env.IDENTITY_ISSUER
@@ -137,7 +131,7 @@ export const POST = systemFactory.createHandlers(
       }
       if (
         login === null ||
-        login.account.id !== accountId.data ||
+        login.account.id !== context.var.userId ||
         login.account.status !== "active"
       ) {
         throw new SystemCredentialsInvalidError()
@@ -192,7 +186,7 @@ export const POST = systemFactory.createHandlers(
     }
     const grant = SystemStepUpGrantEntity.create({
       id: crypto.randomUUID(),
-      accountId: accountId.data,
+      accountId: context.var.userId,
       tokenHash,
       method,
       issuedAt: now,

@@ -1,20 +1,20 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
 import { ResolveBearerAccount } from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
 import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 
 type BearerPrincipalResolution =
   | Readonly<{
       kind: "authorized"
-      accountId: AccountId
+      accountId: AccountIdValue["value"]
       tokenVersion: number
       readAuthentication: SystemReadAuthentication
       /** Systemが発行したaccess tokenで認証したときだけ持つ。 */
       systemAccessToken:
         | Readonly<{
-            sub: AccountId
+            sub: AccountIdValue["value"]
             ver: number
             issuedAtMs: number
             machineCredentialId?: string

@@ -1,6 +1,6 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AuthorizeCredentialIssuance } from "@open-base/core/system/identity/interface/queries/authorize-credential-issuance"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 export class AuthorizeIdentityAttachment {
   constructor(private readonly c: Context) {
@@ -9,8 +9,8 @@ export class AuthorizeIdentityAttachment {
 
   /** 対象Accountへの追加を操作主体に許すかを返す。評価できない場合はErrorを返す。 */
   async canAttach(input: {
-    accountId: AccountId
-    actorAccountId: AccountId
+    accountId: AccountIdValue["value"]
+    actorAccountId: AccountIdValue["value"]
     now: Date
   }): Promise<boolean | Error> {
     if (!Number.isSafeInteger(input.now.getTime())) {

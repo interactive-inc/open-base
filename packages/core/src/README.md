@@ -44,6 +44,7 @@ apps/web/tests/<話題>/
 - `*.repository.ts` は集約ルートまたは Entity の永続化を担う、ファイル名と一致した単一の `XxxRepository` class だけに使う。照会、外部通信、通知、base64変換などは `adapters/` の単一 `XxxAdapter` class にする。
 - テスト専用の補助ファイル（`.test-support.ts`）は利用する層の数によらず各contextの `test/` に置く。単体テストは対象の隣に置く。
 - Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` 一つを受け取り、呼び出し側は項目名を指定する。業務上の各項目を独立した readonly プロパティで保持する。保存用のレコードや、検証していない入力を丸ごと保持しない。版を持つ記録は、検証済みの値オブジェクトを `version` に持ってよい。保存形式への変換は永続化側が担う。
+- IDのように、確かめた文字列をほかの文字列と取り違えないよう区別する値は、`domain/values` に値のクラスを一つ置く。`new AccountIdValue({ value }).value` で作り、`AccountIdValue["value"]` の型の文字列として渡す。合わないときに例外ではない答えを返す所だけ、`AccountIdValue.isValid(value)` で確かめる。zodの `brand` はそのクラスだけが付け、`scripts/web/check-code-structure.ts` が検査する。認証や前の処理が確かめた値を確かめ直さない。
 - 外部入力の形式は、HTTPとMCPの入口（`apps/web`）で検証する。保存や復元でも守る制約は対象の値やエンティティと一緒に定義する。検証ライブラリに合わせて `domain` の下に `schemas` を作らない。
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置き、ユースケースだけが使う読み取りは `infrastructure/adapters` に置く。閲覧の監査だけを記録する処理も照会として扱う。
 - Application は一つのユースケースを一つのクラスにし、公開する操作を `async execute(props: Props)` に限る。実行ごとの入力は同じファイルの `type Props` に明記する。ドメインの検証用スキーマから `Props` を推論しない。入力全体を外部のスキーマで再検証しない。業務上の制約はエンティティや値が保証する。入力項目は `Props` 直下に明記し、`props` に別名を付けずに参照する。SQL の組み立てと実行は永続化側に置く。同一バッチに必要な照合や書き込みを受け渡す場合、Application は具体的な SQL の型を知らず、型引数 `Effect` で準備側と保存側を対応付ける。

@@ -1,10 +1,10 @@
 /** /system/accounts/:accountId/role-bindings/:bindingId */
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
-  SystemInvalidSessionError,
   SystemLastRootBindingError,
   SystemRoleBindingNotFoundError,
 } from "@/api/http/system/errors"
@@ -15,11 +15,6 @@ import { SystemRoleBindingRepository } from "@open-base/core/system/authorizatio
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
-import { z } from "zod"
-
-const roleBindingIdSchema = z.uuid().lowercase().brand<"RoleBindingId">()
-
-const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:write - live権限・token失効・last-rootを同じ更新境界で検査する
 export const DELETE = systemFactory.createHandlers(
@@ -29,25 +24,17 @@ export const DELETE = systemFactory.createHandlers(
     if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:write")) {
       throw new SystemForbiddenError()
     }
-    const actorAccountId = zAccountId.safeParse(context.var.userId)
-    const targetAccountId = zAccountId.safeParse(context.req.param("accountId"))
-    const bindingId = roleBindingIdSchema.safeParse(context.req.param("bindingId"))
-    if (!actorAccountId.success) {
-      throw new SystemInvalidSessionError()
-    }
-    if (!targetAccountId.success || !bindingId.success) {
+    const targetAccountId = context.req.param("accountId")
+    const bindingId = context.req.param("bindingId")
+    if (!AccountIdValue.isValid(targetAccountId) || bindingId === undefined) {
       throw new SystemRoleBindingNotFoundError()
     }
     const repository = new SystemRoleBindingRepository(context)
-    const binding = await repository.find(bindingId.data)
+    const binding = await repository.find(bindingId)
     if (binding instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    if (
-      binding === null ||
-      binding.accountId !== targetAccountId.data ||
-      binding.revokedAt !== null
-    ) {
+    if (binding === null || binding.accountId !== targetAccountId || binding.revokedAt !== null) {
       throw new SystemRoleBindingNotFoundError()
     }
     const systemRoleCatalogRepository = new SystemRoleCatalogRepository(context)
@@ -72,7 +59,7 @@ export const DELETE = systemFactory.createHandlers(
       throw new SystemIAMUnavailableError()
     }
     const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
-      actorAccountId: actorAccountId.data,
+      actorAccountId: context.var.userId,
       action: new SystemAuditActionValue({ name: "systemIamRoleBindingRevoked" }).value,
       targetType: "system:role-binding",
       targetId: binding.id,
@@ -90,7 +77,7 @@ export const DELETE = systemFactory.createHandlers(
     const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const revocation = await repository.revoke(
-      actorAccountId.data,
+      context.var.userId,
       role,
       binding,
       now,

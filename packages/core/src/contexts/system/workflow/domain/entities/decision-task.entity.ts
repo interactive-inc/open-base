@@ -1,19 +1,22 @@
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const propsSchema = z
   .object({
-    caseId: z.uuid().brand<"SystemCaseId">(),
+    caseId: z.custom<SystemCaseIdValue["value"]>((value) => SystemCaseIdValue.isValid(value)),
     key: z.string().min(1).max(100),
     round: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    candidateAccountIds: z.array(zAccountId).min(1).max(100),
-    excludedAccountIds: z.array(zAccountId).max(100),
+    candidateAccountIds: z
+      .array(z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)))
+      .min(1)
+      .max(100),
+    excludedAccountIds: z
+      .array(z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)))
+      .max(100),
     requiredApprovals: z.number().int().positive().max(100),
     requiredParticipants: z.number().int().positive().max(100).default(1),
     negativeDecisionRule: z.enum(["any-reject", "approval-impossible"]).default("any-reject"),
@@ -33,11 +36,11 @@ type DecisionTaskOutcome = "pending" | "approved" | "rejected" | "returned"
 
 /** 判断候補、除外主体、quorum、対象digestを開始時点で固定するSystem Task。 */
 export class DecisionTaskEntity {
-  readonly caseId: SystemCaseId
+  readonly caseId: SystemCaseIdValue["value"]
   readonly key: string
   readonly round: number
-  readonly candidateAccountIds: ReadonlyArray<AccountId>
-  readonly excludedAccountIds: ReadonlyArray<AccountId>
+  readonly candidateAccountIds: ReadonlyArray<AccountIdValue["value"]>
+  readonly excludedAccountIds: ReadonlyArray<AccountIdValue["value"]>
   readonly requiredApprovals: number
   readonly requiredParticipants: number
   readonly negativeDecisionRule: "any-reject" | "approval-impossible"
@@ -127,8 +130,8 @@ export class DecisionTaskEntity {
       >
     >,
   ): DecisionTaskOutcome | InvalidSystemWorkflowError {
-    const actorAccountIds = new Set<AccountId>()
-    const representedAccountIds = new Set<AccountId>()
+    const actorAccountIds = new Set<AccountIdValue["value"]>()
+    const representedAccountIds = new Set<AccountIdValue["value"]>()
 
     for (const attestation of attestations) {
       if (

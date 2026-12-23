@@ -1,17 +1,13 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { IdentityIdValue } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import { InvalidIdentityBindingError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
-const zIdentityId = z.uuid().brand<"IdentityId">()
-
-const zAccountId = z.uuid().brand<"AccountId">()
-
 const propsSchema = z
   .object({
-    id: zIdentityId,
-    accountId: zAccountId,
+    id: z.custom<IdentityIdValue["value"]>((value) => IdentityIdValue.isValid(value)),
+    accountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     /** 認証方式。未知のproviderはcodeとmigrationなしに受理しない。 */
     provider: z.enum(["password", "passkey", "google", "github", "oidc"]),
     subject: z.string(),
@@ -31,8 +27,8 @@ type IdentityBindingState = "active" | "pending" | "revoked"
  * credential secret、連絡先、人物・従業員・組織projectionは所有しない。
  */
 export class IdentityBindingEntity {
-  readonly id: IdentityId
-  readonly accountId: AccountId
+  readonly id: IdentityIdValue["value"]
+  readonly accountId: AccountIdValue["value"]
   readonly provider: Props["provider"]
   readonly subject: Props["subject"]
   readonly #createdAtEpochMilliseconds: number

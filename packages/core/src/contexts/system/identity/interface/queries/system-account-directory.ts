@@ -1,5 +1,5 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { eq, sql } from "drizzle-orm"
@@ -10,7 +10,7 @@ export class SystemAccountDirectory {
     Object.freeze(this)
   }
 
-  async find(accountId: AccountId): Promise<AccountEntity | null | Error> {
+  async find(accountId: AccountIdValue["value"]): Promise<AccountEntity | null | Error> {
     try {
       const database = this.c.var.database
 
@@ -30,7 +30,7 @@ export class SystemAccountDirectory {
 
   /** 指定されたAccountを一括復元し、欠損と停止状態を呼び出し元へそのまま返す。 */
   async findMany(
-    accountIds: ReadonlyArray<AccountId>,
+    accountIds: ReadonlyArray<AccountIdValue["value"]>,
   ): Promise<ReadonlyArray<AccountEntity> | Error> {
     if (accountIds.length === 0) {
       return []

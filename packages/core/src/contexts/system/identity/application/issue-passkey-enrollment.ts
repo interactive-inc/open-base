@@ -1,15 +1,15 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { NotFoundError } from "@open-base/core/lib/errors"
 import type { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { PasskeyEnrollmentEntity } from "@open-base/core/system/identity/domain/entities/passkey-enrollment.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type Deps = Readonly<{ enrollments: SystemPasskeyEnrollmentAdapter }>
 
 type Props = Readonly<{
-  accountId: AccountId
+  accountId: AccountIdValue["value"]
   reason: "provisioning" | "reissue" | "recovery"
-  issuedByAccountId: AccountId | null
+  issuedByAccountId: AccountIdValue["value"] | null
   now: Date
   lifetimeMilliseconds?: number
 }>

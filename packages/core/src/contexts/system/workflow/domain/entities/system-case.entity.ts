@@ -1,10 +1,8 @@
-import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { z } from "zod"
-
-const zAccountId = z.uuid().brand<"AccountId">()
 
 const referenceNameSchema = z
   .string()
@@ -14,7 +12,7 @@ const referenceNameSchema = z
 
 const propsSchema = z
   .object({
-    id: z.uuid().brand<"SystemCaseId">(),
+    id: z.custom<SystemCaseIdValue["value"]>((value) => SystemCaseIdValue.isValid(value)),
     subject: z
       .object({
         context: referenceNameSchema,
@@ -26,7 +24,7 @@ const propsSchema = z
     proposalDigest: z.custom<ProposalDigestValue["value"]>((value) =>
       ProposalDigestValue.isValid(value),
     ),
-    createdByAccountId: zAccountId,
+    createdByAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
     status: z.enum(["pending", "approved", "rejected", "returned", "cancelled", "executed"]),
     createdAt: z.date(),
     updatedAt: z.date(),
@@ -38,7 +36,7 @@ type CreateInput = Readonly<{
   id: string
   subject: Readonly<Props["subject"]>
   proposalDigest: ProposalDigestValue["value"]
-  createdByAccountId: AccountId
+  createdByAccountId: AccountIdValue["value"]
   status: Props["status"]
   createdAt: Date
   updatedAt: Date
@@ -46,10 +44,10 @@ type CreateInput = Readonly<{
 
 /** 業務payloadを持たず、変更不能な対象版と提案digestだけを追跡するSystem案件。 */
 export class SystemCaseEntity {
-  readonly id: SystemCaseId
+  readonly id: SystemCaseIdValue["value"]
   readonly subject: Readonly<Props["subject"]>
   readonly proposalDigest: ProposalDigestValue["value"]
-  readonly createdByAccountId: AccountId
+  readonly createdByAccountId: AccountIdValue["value"]
   readonly status: Props["status"]
   readonly #createdAtEpochMilliseconds: number
   readonly #updatedAtEpochMilliseconds: number
