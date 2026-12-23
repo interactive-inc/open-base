@@ -491,7 +491,7 @@ test("目標、確度、見込みの写しは理由を省いて書けて、閲�
   expect((await as(owner, targets, hidden)).status).toBe(200)
   expect(await remove(member, `${targets}/${hidden.id}`, 1)).toMatchObject({
     status: 404,
-    error: "target_unavailable",
+    error: "target_not_found",
   })
   expect(await remove(owner, `${probabilities}/${rates.id}`, 1)).toMatchObject({
     status: 409,

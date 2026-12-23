@@ -33,7 +33,7 @@ test("読んだ最新の版を前提に告知を全ての版ごと消す", async
 test("無い告知と再送は404、読んだ後に版が足されていれば競合にする", async () => {
   const announcementNotFound = await new DeleteAnnouncement(
     unitContext,
-    fake(new NotFoundError("catalog_record_unavailable")).store,
+    fake(new NotFoundError("catalog_record_not_found")).store,
   ).execute({
     id,
     expected_revision: 1,

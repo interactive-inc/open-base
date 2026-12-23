@@ -36,7 +36,7 @@ export class DeleteVehicle {
     const latestRevision = await this.deps.vehicleRepository.latestRevision(command.id)
 
     if (latestRevision === null) {
-      return new NotFoundError("vehicle_unavailable")
+      return new NotFoundError("vehicle_not_found")
     }
 
     if (latestRevision !== command.expected_revision) {
@@ -50,7 +50,7 @@ export class DeleteVehicle {
     const result = await this.deps.vehicleRepository.delete(command)
 
     if (result instanceof NotFoundError) {
-      return new NotFoundError("vehicle_unavailable", undefined, { cause: result })
+      return new NotFoundError("vehicle_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {

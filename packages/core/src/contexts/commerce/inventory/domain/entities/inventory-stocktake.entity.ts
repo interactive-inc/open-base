@@ -94,7 +94,7 @@ export class InventoryStocktakeEntity {
     const locations = context.locations.get(next.location_id)
 
     if (!locations?.length) {
-      return new ConflictError("inventory_location_not_found")
+      return new ConflictError("inventory_location_unavailable")
     }
 
     if (inventoryLedgerRules.versionOn(locations, next.counted_on)?.status !== "active") {
@@ -105,7 +105,7 @@ export class InventoryStocktakeEntity {
       const items = context.items.get(line.item_id)
 
       if (!items?.length) {
-        return new ConflictError("inventory_item_not_found")
+        return new ConflictError("inventory_item_unavailable")
       }
 
       if (!inventoryLedgerRules.versionOn(items, next.counted_on)) {

@@ -45,7 +45,7 @@ export class DeleteObjective {
     const objective = await this.deps.objectivesRepository.latest(command.id)
 
     if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer)) {
-      return new NotFoundError("objective_unavailable")
+      return new NotFoundError("objective_not_found")
     }
 
     if (objective.revision !== command.expected_revision) {
@@ -58,8 +58,8 @@ export class DeleteObjective {
 
     const result = await this.deps.objectivesRepository.delete(command, viewer)
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("objective_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("objective_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {

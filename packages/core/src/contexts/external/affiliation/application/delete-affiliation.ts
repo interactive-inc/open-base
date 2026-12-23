@@ -43,7 +43,7 @@ export class DeleteAffiliation {
       return result
     }
 
-    if (result.code === "catalog_record_unavailable") {
+    if (result instanceof NotFoundError) {
       return new NotFoundError("affiliation_not_found", undefined, { cause: result })
     }
 

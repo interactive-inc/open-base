@@ -374,7 +374,7 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
       target_slug: "example-missing",
       target_expected_revision: 1,
     }),
-  ).toMatchObject({ constructor: ConflictError, code: "work_execution_replace_target_not_found" })
+  ).toMatchObject({ constructor: ConflictError, code: "work_execution_replace_target_unavailable" })
   expect(
     await repository.replaceDefinition({
       access,

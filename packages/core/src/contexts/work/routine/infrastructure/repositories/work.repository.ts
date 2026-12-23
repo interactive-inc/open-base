@@ -327,7 +327,7 @@ export class WorkExecutionRepository {
     }
 
     if (current.target_id == null || current.target_revision == null) {
-      return new ConflictError("work_execution_replace_target_not_found")
+      return new ConflictError("work_execution_replace_target_unavailable")
     }
 
     if (current.target_status !== "active") {

@@ -36,7 +36,7 @@ export class DeleteAsset {
     const latestRevision = await this.deps.assetRepository.latestRevision(command.id)
 
     if (latestRevision === null) {
-      return new NotFoundError("asset_unavailable")
+      return new NotFoundError("asset_not_found")
     }
 
     if (latestRevision !== command.expected_revision) {
@@ -50,7 +50,7 @@ export class DeleteAsset {
     const result = await this.deps.assetRepository.delete(command)
 
     if (result instanceof NotFoundError) {
-      return new NotFoundError("asset_unavailable", undefined, { cause: result })
+      return new NotFoundError("asset_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {

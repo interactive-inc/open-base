@@ -72,7 +72,7 @@ test("読んだ最新の版の工程を消し、無い工程、古い版、読�
   const missing = fake({ latest: null })
   expect(await new DeletePlanPhase(unitContext, missing.context).execute(command)).toMatchObject({
     constructor: NotFoundError,
-    code: "plan_phase_unavailable",
+    code: "plan_phase_not_found",
   })
   const stale = fake()
   expect(

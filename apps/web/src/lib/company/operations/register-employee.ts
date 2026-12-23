@@ -161,7 +161,7 @@ export class RegisterEmployee {
     const role = roles.find((candidate) => candidate.key === `company:${props.roleKey}`)
 
     if (role === undefined) {
-      return new ValidationError("Roleが見つかりません", "role_not_found")
+      return new ValidationError("Roleが見つかりません", "role_unavailable")
     }
 
     if (!role.permissionKeys.every((permission) => session.hasPermission(permission))) {

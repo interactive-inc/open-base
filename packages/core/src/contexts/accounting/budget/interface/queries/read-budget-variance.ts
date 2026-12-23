@@ -26,7 +26,7 @@ export class ReadBudgetVariance {
     const found = await this.budgetRepository.find(props.id, props.revision)
 
     if (!found) {
-      return new NotFoundError("budget_unavailable")
+      return new NotFoundError("budget_not_found")
     }
 
     const chosen = found.chosen

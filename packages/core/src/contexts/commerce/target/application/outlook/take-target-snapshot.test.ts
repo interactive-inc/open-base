@@ -192,7 +192,7 @@ test("会社全体でない目標、確度の無い期間、管理できない�
       key: crypto.randomUUID(),
     }),
     NotFoundError,
-    "target_unavailable",
+    "target_not_found",
   )
   const forbidden = fake({})
   expectFailure(

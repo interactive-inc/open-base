@@ -55,7 +55,7 @@ test("無い商談、古い版、参照が残る商談を符号で分ける", as
       opportunityRepository: repositoryFake(OpportunityRepository, fake(result).repository),
     }).execute(request)
   expectFailure(
-    await run(new NotFoundError("catalog_record_unavailable")),
+    await run(new NotFoundError("catalog_record_not_found")),
     NotFoundError,
     "opportunity_not_found",
   )

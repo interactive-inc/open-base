@@ -35,8 +35,8 @@ export class DeleteTarget {
 
     const result = await this.deps.targetRepository.delete(command, props.employeeId)
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("target_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("target_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

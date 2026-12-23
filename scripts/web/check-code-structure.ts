@@ -15,6 +15,7 @@ const cliRoot = resolve(repositoryRoot, "apps/cli")
  * - 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。
  * - ユースケースは失敗を `lib/errors` の `ApplicationError` か所有者の Error で返し、文字列では返さない。
  * - クラスの引数の型と `schema` をほかのファイルから借りない。入力、引数、クラスの項目は、それぞれが自分で書く。
+ * - 失敗の符号は一つの型だけで返す。
  * - クラスの `execute` は、同じファイルの `type Props` を `props: Props` で一つだけ受け取る。
  */
 type StructureViolation = Readonly<{ file: string; reason: string }>
@@ -379,6 +380,79 @@ export function inspectRelays(file: string, source: string): StructureViolation[
     }))
 }
 
+type FailureCode = Readonly<{ file: string; type: string; code: string }>
+
+const FAILURE_TYPES = new Set([
+  "NotFoundError",
+  "ForbiddenError",
+  "ConflictError",
+  "ValidationError",
+  "UnprocessableError",
+  "PayloadTooLargeError",
+  "TooManyRequestsError",
+  "UnavailableError",
+])
+
+/** `lib/errors` の Error を作る式から、型と符号の組を取り出す。符号を省いた式は、説明をそのまま符号に使う。 */
+function failureCodes(file: string, text: string): FailureCode[] {
+  const codes: FailureCode[] = []
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      FAILURE_TYPES.has(node.expression.text)
+    ) {
+      const message = node.arguments?.[0]
+      const given = node.arguments?.[1]
+      const code = given && ts.isStringLiteral(given) ? given : message
+      if (code && ts.isStringLiteral(code)) {
+        codes.push({ file, type: node.expression.text, code: code.text })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true))
+  return codes
+}
+
+/** 一つの符号は一つの型で返す。呼び出し側が符号だけで、対象が無いのか参照先を使えないのかを見分けられるようにする。 */
+export function inspectFailureCodes(sources: readonly SourceText[]): StructureViolation[] {
+  const codes = sources.flatMap((source) => failureCodes(source.file, source.text))
+  const types = new Map<string, Set<string>>()
+  for (const failure of codes) {
+    types.set(failure.code, (types.get(failure.code) ?? new Set()).add(failure.type))
+  }
+
+  return codes.flatMap((failure) => {
+    const used = [...(types.get(failure.code) ?? [])].sort()
+    if (used.length > 1) {
+      return [
+        {
+          file: failure.file,
+          reason: `符号 ${failure.code} を ${used.join(" と ")} で返しています。意味ごとに符号を分けてください`,
+        },
+      ]
+    }
+    if (failure.type === "NotFoundError" && failure.code.endsWith("unavailable")) {
+      return [
+        {
+          file: failure.file,
+          reason: `符号 ${failure.code} は、操作の対象が無いことを表す _not_found で終えてください`,
+        },
+      ]
+    }
+    if (failure.type !== "NotFoundError" && failure.code.endsWith("_not_found")) {
+      return [
+        {
+          file: failure.file,
+          reason: `符号 ${failure.code} は NotFoundError だけに使います。参照先を使えないときは _unavailable で終えてください`,
+        },
+      ]
+    }
+    return []
+  })
+}
+
 /** api/http 直下に置ける、どの業務にも属さない部品。業務の合成は分類のディレクトリに置く。 */
 const HTTP_ROOT_FILES = new Set([
   "catalog-heads-migration.d1.test.ts",
@@ -459,6 +533,9 @@ function main(): void {
       new Set([...borrowedShapes].map((file) => resolve(repositoryRoot, file)).filter(selected)),
     ),
     ...inspectUnusedTypes(typed, consumers),
+    ...inspectFailureCodes(
+      [...productionFiles("**/*.ts", coreRoot), ...productionFiles("**/*.ts", webRoot)].map(read),
+    ),
     ...inspectInterfaceRoot(files),
     ...inspectBusinessPorts(files),
     ...inspectHttpRoot(globSync("*.ts", { cwd: httpRoot }).map((file) => resolve(httpRoot, file))),

@@ -41,8 +41,8 @@ export class DeleteClientProject {
 
     const result = await this.deps.clientProjectRepository.delete(props.kind, command)
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("client_project_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("client_project_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {

@@ -44,7 +44,7 @@ export class DeleteContact {
       return result
     }
 
-    if (result.code === "catalog_record_unavailable") {
+    if (result instanceof NotFoundError) {
       return new NotFoundError("contact_not_found", undefined, { cause: result })
     }
 

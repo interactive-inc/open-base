@@ -36,7 +36,7 @@ export class ReadFixedAssetSchedule {
     const history = await this.fixedAssetRepository.history(props.id)
 
     if (!history) {
-      return new NotFoundError("fixed_asset_unavailable")
+      return new NotFoundError("fixed_asset_not_found")
     }
 
     const snapshot = history.snapshot

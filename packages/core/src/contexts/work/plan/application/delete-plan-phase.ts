@@ -32,7 +32,7 @@ export class DeletePlanPhase {
     const phase = await this.deps.phasesRepository.latest(command.id)
 
     if (!phase) {
-      return new NotFoundError("plan_phase_unavailable")
+      return new NotFoundError("plan_phase_not_found")
     }
 
     if (phase.revision !== command.expected_revision) {

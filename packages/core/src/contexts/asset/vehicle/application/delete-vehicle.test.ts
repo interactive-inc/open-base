@@ -36,7 +36,7 @@ test("運転の記録が指していない車両を消す", async () => {
 
 test("無い車両、古い版、運転の記録が指す車両を符号で分けて断る", async () => {
   for (const [result, constructor, code] of [
-    [new NotFoundError("catalog_record_unavailable"), NotFoundError, "vehicle_unavailable"],
+    [new NotFoundError("catalog_record_not_found"), NotFoundError, "vehicle_not_found"],
     [new ConflictError("catalog_revision_conflict"), ConflictError, "vehicle_revision_conflict"],
     [new ConflictError("reference_unavailable"), ConflictError, "vehicle_referenced"],
   ] as const) {
@@ -48,7 +48,7 @@ test("無い車両、古い版、運転の記録が指す車両を符号で分�
 
 test("読んだ版が無いか古いか、参照が残る記録は、削除の文を実行する前に断る", async () => {
   for (const [latestRevision, isReferenced, constructor, code] of [
-    [null, true, NotFoundError, "vehicle_unavailable"],
+    [null, true, NotFoundError, "vehicle_not_found"],
     [9, true, ConflictError, "vehicle_revision_conflict"],
     [command.expected_revision, true, ConflictError, "vehicle_referenced"],
   ] as const) {

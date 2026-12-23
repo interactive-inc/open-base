@@ -23,7 +23,7 @@ export class ReadPlanImpact {
     const phase = await this.phasesRepository.latest(props.phaseId)
 
     if (!phase) {
-      return new NotFoundError("plan_phase_unavailable")
+      return new NotFoundError("plan_phase_not_found")
     }
 
     const graph = await this.phasesRepository.graph(phase.snapshot.project_id)

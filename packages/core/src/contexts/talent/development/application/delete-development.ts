@@ -24,8 +24,8 @@ export class DeleteDevelopment {
   async execute(props: Props) {
     const result = await this.deps.developmentRepository.delete(new RevisionToDelete(props))
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("development_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("development_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

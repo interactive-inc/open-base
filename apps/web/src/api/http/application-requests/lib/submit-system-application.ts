@@ -2,10 +2,10 @@ import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import {
+  ConflictError,
   ApplicationError,
   NotFoundError,
   UnexpectedError,
-  UnprocessableError,
 } from "@open-base/core/lib/errors"
 import { loadSystemProcedure } from "@/api/http/application-templates/lib/load-system-procedure"
 import { parseSystemProcedureInputSchema } from "@/api/http/application-templates/lib/parse-system-procedure-input-schema"
@@ -32,7 +32,7 @@ export async function submitSystemApplication(
     return new NotFoundError("template not found", "template_not_found")
   }
   if (definition.completionOperationKey !== null) {
-    return new UnprocessableError(
+    return new ConflictError(
       "system template requires its dedicated request route",
       "system_template_requires_dedicated_route",
     )

@@ -416,7 +416,7 @@ export class RevisionStore implements RevisionPort {
       const row = result?.results[0]
 
       if (!row || row.owned !== 1) {
-        return new NotFoundError("catalog_record_unavailable")
+        return new NotFoundError("catalog_record_not_found")
       }
 
       if (row.revision !== expected) {

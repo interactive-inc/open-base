@@ -160,7 +160,7 @@ test("記録を消すと最新の版の行も消え、読んだ後に版が足�
   expectFailure(
     await revisions.delete(headed, { id, expected_revision: 2 }),
     NotFoundError,
-    "catalog_record_unavailable",
+    "catalog_record_not_found",
   )
   expect(await save(id, 0, "again")).toEqual({ id, revision: 1 })
 })

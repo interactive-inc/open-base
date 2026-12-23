@@ -45,7 +45,7 @@ test("別の組織の部署は無い部署、親や統合先や他の業務の�
       organizationId,
       isReferenced: false,
     })
-  const departmentNotFound = await run(new NotFoundError("catalog_record_unavailable"))
+  const departmentNotFound = await run(new NotFoundError("catalog_record_not_found"))
   expect(departmentNotFound).toBeInstanceOf(NotFoundError)
   expect(departmentNotFound).toMatchObject({ code: "department_not_found" })
   const departmentRevisionConflict = await run(new ConflictError("catalog_revision_conflict"))

@@ -51,7 +51,7 @@ export class DeleteObjectiveMeasurement {
       !objective ||
       !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
     ) {
-      return new NotFoundError("objective_measurement_unavailable")
+      return new NotFoundError("objective_measurement_not_found")
     }
 
     if (measurement.revision !== command.expected_revision) {
@@ -60,8 +60,8 @@ export class DeleteObjectiveMeasurement {
 
     const result = await this.deps.measurementsRepository.delete(command, props.viewer)
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("objective_measurement_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("objective_measurement_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

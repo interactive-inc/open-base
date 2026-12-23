@@ -60,7 +60,7 @@ test("無い報告、古い版、読んだ後の変更では消さない", async
   const missing = fake({ latest: null })
   expect(await new DeletePlanReport(unitContext, missing.deps).execute(command)).toMatchObject({
     constructor: NotFoundError,
-    code: "plan_report_unavailable",
+    code: "plan_report_not_found",
   })
   const stale = fake()
   expect(

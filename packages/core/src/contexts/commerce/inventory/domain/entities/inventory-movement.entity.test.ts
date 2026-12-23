@@ -124,7 +124,7 @@ test("未来の日付、知らない品目、単位の違い、閉鎖した置�
   expectFailure(
     record(receiptOf(main.id, "2027-01-10", [{ item_id: nextId(), quantity: 1 }])),
     ConflictError,
-    "inventory_item_not_found",
+    "inventory_item_unavailable",
   )
   expectFailure(
     record(receiptOf(main.id, "2026-12-31", [{ item_id: item.id, quantity: 1 }])),
@@ -142,7 +142,7 @@ test("未来の日付、知らない品目、単位の違い、閉鎖した置�
   expectFailure(
     record(receiptOf(nextId(), "2027-02-01", [{ item_id: item.id, quantity: 1 }])),
     ConflictError,
-    "inventory_location_not_found",
+    "inventory_location_unavailable",
   )
   expectFailure(
     record(receiptOf(main.id, "2027-03-01", [{ item_id: item.id, quantity: 1 }])),

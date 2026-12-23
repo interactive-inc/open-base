@@ -37,7 +37,7 @@ type OutlookRequest = Readonly<{
 export async function buildTargetOutlook(sources: OutlookSources, request: OutlookRequest) {
   const target = await sources.targetRepository.latest(request.targetId)
   if (!target || !new TargetVisibilityService().canViewTarget(target.record, request.employeeId)) {
-    return new NotFoundError("target_unavailable")
+    return new NotFoundError("target_not_found")
   }
   if (target.record.status !== "active") {
     return new ConflictError("target_cancelled")

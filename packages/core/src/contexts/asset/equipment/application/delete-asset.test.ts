@@ -35,7 +35,7 @@ test("予約が指していない備品か施設を消す", async () => {
 
 test("無い記録、古い版、予約が指す施設を符号で分けて断る", async () => {
   for (const [result, constructor, code] of [
-    [new NotFoundError("catalog_record_unavailable"), NotFoundError, "asset_unavailable"],
+    [new NotFoundError("catalog_record_not_found"), NotFoundError, "asset_not_found"],
     [new ConflictError("catalog_revision_conflict"), ConflictError, "asset_revision_conflict"],
     [new ConflictError("catalog_record_referenced"), ConflictError, "asset_referenced"],
     [new ConflictError("reference_unavailable"), ConflictError, "asset_referenced"],
@@ -50,7 +50,7 @@ test("無い記録、古い版、予約が指す施設を符号で分けて断�
 
 test("読んだ版が無いか古いか、参照が残る記録は、削除の文を実行する前に断る", async () => {
   for (const [latestRevision, isReferenced, constructor, code] of [
-    [null, true, NotFoundError, "asset_unavailable"],
+    [null, true, NotFoundError, "asset_not_found"],
     [9, true, ConflictError, "asset_revision_conflict"],
     [command.expected_revision, true, ConflictError, "asset_referenced"],
   ] as const) {

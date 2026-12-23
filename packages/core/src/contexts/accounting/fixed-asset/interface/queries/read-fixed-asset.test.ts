@@ -71,7 +71,7 @@ test("資産が無ければ読めず、事業年度を指定せず記録も無�
       id: "id",
       query: { fiscalYear: null, years: 1 },
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "fixed_asset_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "fixed_asset_not_found" })
   const result = await new ReadFixedAssetSchedule(unitContext, history()).execute({
     id: "id",
     query: {

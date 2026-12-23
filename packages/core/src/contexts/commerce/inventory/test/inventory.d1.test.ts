@@ -615,7 +615,7 @@ test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指�
       expected_revision: 1,
     }),
     NotFoundError,
-    "inventory_item_unavailable",
+    "inventory_item_not_found",
   )
   const unused = locationOf({ name: "Unused" })
   await new RecordInventoryLocation(createContext(db), c).execute({ ...unused, key: key() })

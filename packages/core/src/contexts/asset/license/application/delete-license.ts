@@ -26,7 +26,7 @@ export class DeleteLicense {
     const result = await this.deps.licenseRepository.delete(new RevisionToDelete(props))
 
     if (result instanceof NotFoundError) {
-      return new NotFoundError("license_unavailable", undefined, { cause: result })
+      return new NotFoundError("license_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {

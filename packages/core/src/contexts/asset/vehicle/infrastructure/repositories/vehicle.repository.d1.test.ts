@@ -200,7 +200,7 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
   expect(await vehicles.readState(vehicleId)).toBeNull()
   expect(await remove(vehicleId, 2)).toMatchObject({
     constructor: NotFoundError,
-    code: "vehicle_unavailable",
+    code: "vehicle_not_found",
   })
 
   const driving = {

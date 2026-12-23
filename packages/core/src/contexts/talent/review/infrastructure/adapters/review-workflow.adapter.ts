@@ -329,7 +329,7 @@ export class ReviewWorkflowAdapter {
 
     if (prepared instanceof CompanyOperationError) {
       return prepared.code === "decision_target_changed"
-        ? new ConflictError("decision_not_authorized", undefined, { cause: prepared })
+        ? new ConflictError("decision_target_changed", undefined, { cause: prepared })
         : new ForbiddenError("decision_not_authorized", undefined, { cause: prepared })
     }
 

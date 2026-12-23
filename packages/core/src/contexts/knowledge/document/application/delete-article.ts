@@ -29,7 +29,7 @@ export class DeleteArticle {
     const latest = await this.deps.articleRepository.latest(command.id)
 
     if (!latest) {
-      return new NotFoundError("article_unavailable")
+      return new NotFoundError("article_not_found")
     }
 
     if (ArticleEntity.isDecision(latest.snapshot.content)) {
@@ -42,8 +42,8 @@ export class DeleteArticle {
 
     const result = await this.deps.articleRepository.delete(command)
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("article_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("article_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {

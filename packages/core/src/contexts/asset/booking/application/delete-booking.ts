@@ -30,7 +30,7 @@ export class DeleteBooking {
     )
 
     if (result instanceof NotFoundError) {
-      return new NotFoundError("booking_unavailable", undefined, { cause: result })
+      return new NotFoundError("booking_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

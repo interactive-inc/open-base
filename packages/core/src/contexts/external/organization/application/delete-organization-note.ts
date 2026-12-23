@@ -31,7 +31,7 @@ export class DeleteOrganizationNote {
       return result
     }
 
-    if (result.code === "catalog_record_unavailable") {
+    if (result instanceof NotFoundError) {
       return new NotFoundError("organization_note_not_found", undefined, { cause: result })
     }
 

@@ -24,8 +24,8 @@ export class DeleteTargetProbability {
   async execute(props: Props) {
     const result = await this.deps.targetProbabilityRepository.delete(new RevisionToDelete(props))
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("target_probability_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("target_probability_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {

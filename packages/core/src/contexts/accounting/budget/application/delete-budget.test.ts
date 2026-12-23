@@ -74,16 +74,16 @@ test("一度も確定していない予算は読んだ版で消し、確定し�
   expect(amended.calls).toEqual([])
   expect(
     await new DeleteBudget(unitContext, budgets(null)).execute({ id, expected_revision: 1 }),
-  ).toMatchObject({ constructor: NotFoundError, code: "budget_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "budget_not_found" })
 })
 
 test("消す文が断った理由を予算の言葉に直す", async () => {
   const draft: Latest = { revision: 1, status: "draft", confirmation: null }
   const run = (outcome: Outcome) =>
     new DeleteBudget(unitContext, budgets(draft, outcome)).execute({ id, expected_revision: 1 })
-  expect(await run(new NotFoundError("catalog_record_unavailable"))).toMatchObject({
+  expect(await run(new NotFoundError("catalog_record_not_found"))).toMatchObject({
     constructor: NotFoundError,
-    code: "budget_unavailable",
+    code: "budget_not_found",
   })
   expect(await run(new ConflictError("catalog_record_referenced"))).toMatchObject({
     constructor: ConflictError,

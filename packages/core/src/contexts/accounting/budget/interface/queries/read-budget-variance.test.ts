@@ -117,7 +117,7 @@ test("無い予算、確定していない版、組織の単位の予算は実�
   const missing = fake(null, null)
   expect(
     await missing.query.execute({ asOf, id: crypto.randomUUID(), revision: undefined }),
-  ).toMatchObject({ constructor: NotFoundError, code: "budget_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "budget_not_found" })
   const draft = change(null, { type: "drafted" })
   const unconfirmed = fake({ revision: 1, snapshot: draft }, null)
   expect(

@@ -23,7 +23,7 @@ export class DeletePlanReport {
     const report = await this.deps.reportsRepository.latest(command.id)
 
     if (!report) {
-      return new NotFoundError("plan_report_unavailable")
+      return new NotFoundError("plan_report_not_found")
     }
 
     if (report.revision !== command.expected_revision) {

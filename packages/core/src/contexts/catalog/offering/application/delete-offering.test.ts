@@ -38,7 +38,7 @@ test("在庫、見積、受注、案件のどれからも指されていない�
 
 test("無い商品、古い版、他の業務が指す商品を符号で分けて断る", async () => {
   for (const [result, kind, code] of [
-    [new NotFoundError("catalog_record_unavailable"), NotFoundError, "offering_unavailable"],
+    [new NotFoundError("catalog_record_not_found"), NotFoundError, "offering_not_found"],
     [new ConflictError("catalog_revision_conflict"), ConflictError, "offering_revision_conflict"],
     [new ConflictError("reference_unavailable"), ConflictError, "offering_referenced"],
   ] as const) {
@@ -52,7 +52,7 @@ test("無い商品、古い版、他の業務が指す商品を符号で分け�
 
 test("読んだ版が無いか古いか、参照が残る記録は、削除の文を実行する前に断る", async () => {
   for (const [latestRevision, isReferenced, constructor, code] of [
-    [null, true, NotFoundError, "offering_unavailable"],
+    [null, true, NotFoundError, "offering_not_found"],
     [9, true, ConflictError, "offering_revision_conflict"],
     [command.expected_revision, true, ConflictError, "offering_referenced"],
   ] as const) {

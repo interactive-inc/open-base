@@ -36,7 +36,7 @@ export class DeleteOffering {
     const latestRevision = await this.deps.offeringRepository.latestRevision(command.id)
 
     if (latestRevision === null) {
-      return new NotFoundError("offering_unavailable")
+      return new NotFoundError("offering_not_found")
     }
 
     if (latestRevision !== command.expected_revision) {
@@ -49,8 +49,8 @@ export class DeleteOffering {
 
     const result = await this.deps.offeringRepository.delete(command)
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("offering_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("offering_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {

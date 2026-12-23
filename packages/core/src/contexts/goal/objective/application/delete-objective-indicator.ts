@@ -49,7 +49,7 @@ export class DeleteObjectiveIndicator {
       !objective ||
       !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
     ) {
-      return new NotFoundError("objective_indicator_unavailable")
+      return new NotFoundError("objective_indicator_not_found")
     }
 
     if (indicator.revision !== command.expected_revision) {
@@ -58,8 +58,8 @@ export class DeleteObjectiveIndicator {
 
     const result = await this.deps.indicatorsRepository.delete(command, props.viewer)
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("objective_indicator_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("objective_indicator_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {

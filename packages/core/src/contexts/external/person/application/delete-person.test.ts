@@ -40,7 +40,7 @@ test("参照が無い記録を、理由を求めずに全ての版ごと消す",
 
 test("無い記録、古い版、参照が残る記録を符号で分ける", async () => {
   const personNotFound = await new DeletePerson(unitContext, {
-    ...fake(new NotFoundError("catalog_record_unavailable")).context,
+    ...fake(new NotFoundError("catalog_record_not_found")).context,
   }).execute({ ...command, isReferenced: false })
   expect(personNotFound).toBeInstanceOf(NotFoundError)
   expect(personNotFound).toMatchObject({ code: "person_not_found" })

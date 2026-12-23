@@ -175,7 +175,7 @@ test("引き渡しは従業員台帳にいる従業員だけを指せる", async
       ...session,
       isHandoverEmployeeKnown: false,
     }),
-  ).toMatchObject({ constructor: ConflictError, code: "recruitment_handover_employee_not_found" })
+  ).toMatchObject({ constructor: ConflictError, code: "recruitment_handover_employee_unavailable" })
   const found = fake({ latest: accepted })
   expect(
     await new RecordApplication(unitContext, found.context).execute({

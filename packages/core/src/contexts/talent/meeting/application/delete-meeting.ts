@@ -24,8 +24,8 @@ export class DeleteMeeting {
   async execute(props: Props) {
     const result = await this.deps.meetingRepository.delete(new RevisionToDelete(props))
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("meeting_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("meeting_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

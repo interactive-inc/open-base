@@ -44,7 +44,7 @@ export class DeletePerson {
       return result
     }
 
-    if (result.code === "catalog_record_unavailable") {
+    if (result instanceof NotFoundError) {
       return new NotFoundError("person_not_found", undefined, { cause: result })
     }
 

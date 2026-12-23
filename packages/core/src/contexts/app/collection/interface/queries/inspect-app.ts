@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
+import { UnavailableError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { DefinitionImpactService } from "@open-base/core/app/collection/domain/services/definition-impact.service"
 import type { z } from "zod"
@@ -55,7 +55,7 @@ export class InspectApplication {
     const audit = props.auditInspection()
 
     if (!audit.length) {
-      return new NotFoundError("", "unavailable")
+      return new UnavailableError("app_audit_unavailable")
     }
 
     if (query.view === "history") {
@@ -124,7 +124,7 @@ export class InspectApplication {
       const row = rows[0]
 
       if (!row) {
-        return new NotFoundError("", "unavailable")
+        return new NotFoundError("app_not_found")
       }
 
       const definition = collectionRules.appDefinition.parse(JSON.parse(row.definition_json))
@@ -134,7 +134,7 @@ export class InspectApplication {
         : null
 
       if (row.published && !published) {
-        return new NotFoundError("", "unavailable")
+        return new NotFoundError("app_not_found")
       }
 
       return {

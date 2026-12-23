@@ -25,8 +25,8 @@ export class DeleteSurvey {
   async execute(props: Props) {
     const result = await this.deps.surveyRepository.delete(new RevisionToDelete(props))
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("survey_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("survey_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

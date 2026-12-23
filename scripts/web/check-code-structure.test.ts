@@ -8,6 +8,7 @@ import {
   inspectExecuteProps,
   inspectBusinessPorts,
   inspectInterfaceRoot,
+  inspectFailureCodes,
   inspectRelays,
   inspectUnusedTypes,
 } from "./check-code-structure"
@@ -119,6 +120,22 @@ test("interface で別の層のクラスに名前を付け直すだけの公開�
   expect(inspectRelays(file, 'export { A } from "./b"')).toHaveLength(1)
   expect(inspectRelays(file, "export class A {}\nexport const LIMIT = 1")).toEqual([])
   expect(inspectRelays("/contexts/system/workflow/lib/a.ts", "export const B = A")).toEqual([])
+})
+
+test("一つの符号を違う型で返すことと、型に合わない符号の終わり方を断る", () => {
+  const source = (file: string, text: string) => ({ file, text })
+  const missing = source("a.ts", 'new NotFoundError("asset_not_found", undefined, { cause })')
+  const unusable = source("b.ts", 'new ConflictError("asset_unavailable")')
+  expect(inspectFailureCodes([missing, unusable, unusable])).toEqual([])
+  expect(
+    inspectFailureCodes([unusable, source("c.ts", 'new ForbiddenError("asset_unavailable")')]),
+  ).toHaveLength(2)
+  expect(
+    inspectFailureCodes([source("c.ts", 'new NotFoundError("asset_unavailable")')]),
+  ).toHaveLength(1)
+  expect(
+    inspectFailureCodes([source("c.ts", 'new ConflictError("無い", "asset_not_found")')]),
+  ).toHaveLength(1)
 })
 
 test("未対応の一覧は減る方向にだけ動く", () => {

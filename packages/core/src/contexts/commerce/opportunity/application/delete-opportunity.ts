@@ -49,7 +49,7 @@ export class DeleteOpportunity {
 
     const result = await this.deps.opportunityRepository.delete(command)
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
+    if (result instanceof NotFoundError) {
       return new NotFoundError("opportunity_not_found", undefined, { cause: result })
     }
 

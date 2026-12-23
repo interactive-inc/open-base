@@ -25,8 +25,8 @@ export class DeleteInventoryItem {
   async execute(props: Props) {
     const result = await this.deps.inventoryItemRepository.delete(new RevisionToDelete(props))
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("inventory_item_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("inventory_item_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {

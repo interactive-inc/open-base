@@ -38,12 +38,12 @@ test("予約を読んだ版で消し、無い予約と古い版を断る", async
     await new DeleteBooking(unitContext, {
       bookingRepository: repositoryFake(
         BookingRepository,
-        fake(new NotFoundError("catalog_record_unavailable")).repository,
+        fake(new NotFoundError("catalog_record_not_found")).repository,
       ),
     }).execute({
       ...command,
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "booking_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "booking_not_found" })
   expect(
     await new DeleteBooking(unitContext, {
       bookingRepository: repositoryFake(

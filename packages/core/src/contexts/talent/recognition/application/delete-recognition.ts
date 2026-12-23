@@ -25,8 +25,8 @@ export class DeleteRecognition {
   async execute(props: Props) {
     const result = await this.deps.recognitionRepository.delete(new RevisionToDelete(props))
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("recognition_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("recognition_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

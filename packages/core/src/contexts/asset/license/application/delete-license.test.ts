@@ -24,7 +24,7 @@ test("契約を読んだ版で消し、割当が残る契約は参照として�
     deleted_revisions: 2,
   })
   for (const [result, constructor, code] of [
-    [new NotFoundError("catalog_record_unavailable"), NotFoundError, "license_unavailable"],
+    [new NotFoundError("catalog_record_not_found"), NotFoundError, "license_not_found"],
     [new ConflictError("catalog_revision_conflict"), ConflictError, "license_revision_conflict"],
     [new ConflictError("catalog_record_referenced"), ConflictError, "license_referenced"],
   ] as const) {
@@ -49,10 +49,10 @@ test("割当を回収の版も含めて読んだ版で消す", async () => {
     await new DeleteLicenseAssignment(unitContext, {
       licenseAssignmentRepository: repositoryFake(
         LicenseAssignmentRepository,
-        fake(new NotFoundError("catalog_record_unavailable")),
+        fake(new NotFoundError("catalog_record_not_found")),
       ),
     }).execute(command),
-  ).toMatchObject({ constructor: NotFoundError, code: "license_assignment_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "license_assignment_not_found" })
   expect(
     await new DeleteLicenseAssignment(unitContext, {
       licenseAssignmentRepository: repositoryFake(

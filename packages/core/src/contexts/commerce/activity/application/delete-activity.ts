@@ -24,7 +24,7 @@ export class DeleteActivity {
   async execute(props: Props) {
     const result = await this.deps.activityRepository.delete(new RevisionToDelete(props))
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
+    if (result instanceof NotFoundError) {
       return new NotFoundError("activity_not_found", undefined, { cause: result })
     }
 

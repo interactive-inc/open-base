@@ -61,7 +61,7 @@ test("決定の記録でない資料は読んだ版で消し、決定の記録�
     expected_revision: 1,
   })
   expect(articleUnavailable).toBeInstanceOf(NotFoundError)
-  expect(articleUnavailable).toMatchObject({ code: "article_unavailable" })
+  expect(articleUnavailable).toMatchObject({ code: "article_not_found" })
 })
 
 test("出典に挙がる資料は消す文が断り、引用されていることを返す", async () => {

@@ -123,7 +123,7 @@ export class InventoryMovementEntity {
       const items = context.items.get(entry.item_id)
 
       if (!items?.length) {
-        return new ConflictError("inventory_item_not_found")
+        return new ConflictError("inventory_item_unavailable")
       }
 
       const item = inventoryLedgerRules.versionOn(items, entry.effective_on)
@@ -143,7 +143,7 @@ export class InventoryMovementEntity {
       const locations = context.locations.get(entry.location_id)
 
       if (!locations?.length) {
-        return new ConflictError("inventory_location_not_found")
+        return new ConflictError("inventory_location_unavailable")
       }
 
       if (inventoryLedgerRules.versionOn(locations, entry.effective_on)?.status !== "active") {

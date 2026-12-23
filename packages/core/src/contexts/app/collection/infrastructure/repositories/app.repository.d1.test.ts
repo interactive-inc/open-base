@@ -1,4 +1,5 @@
 import {
+  UnavailableError,
   ApplicationError,
   ConflictError,
   ForbiddenError,
@@ -560,7 +561,7 @@ test("複数参照を元の順序で一行に展開し、別会社と欠損・�
       actor: { ...actor, organizationId: crypto.randomUUID() },
       query,
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "app_not_found" })
 }, 30000)
 
 test("監査を用意できない照会や書き込みは成功させない", async () => {
@@ -581,13 +582,13 @@ test("監査を用意できない照会や書き込みは成功させない", as
       ...context,
       query: { view: "definition", appId: "library" },
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "unavailable" })
+  ).toMatchObject({ constructor: UnavailableError, code: "app_audit_unavailable" })
   expect(
     await new SearchRecords(createContext(database)).execute({
       ...context,
       query: { appId: "library", collectionId: "books" },
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "unavailable" })
+  ).toMatchObject({ constructor: UnavailableError, code: "app_audit_unavailable" })
   const execution = createContext(database)
   const change = new ChangeApp(execution, {
     appRepository: new AppRepository(execution),

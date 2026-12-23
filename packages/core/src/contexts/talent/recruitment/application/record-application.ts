@@ -191,7 +191,7 @@ export class RecordApplication {
     }
 
     if (props.change.type === "handed_over" && !props.isHandoverEmployeeKnown) {
-      return new ConflictError("recruitment_handover_employee_not_found")
+      return new ConflictError("recruitment_handover_employee_unavailable")
     }
 
     const result = await this.deps.applicationsRepository.save(application, props.key)

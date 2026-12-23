@@ -25,7 +25,7 @@ export class DeleteLicenseAssignment {
     const result = await this.deps.licenseAssignmentRepository.delete(new RevisionToDelete(props))
 
     if (result instanceof NotFoundError) {
-      return new NotFoundError("license_assignment_unavailable", undefined, { cause: result })
+      return new NotFoundError("license_assignment_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

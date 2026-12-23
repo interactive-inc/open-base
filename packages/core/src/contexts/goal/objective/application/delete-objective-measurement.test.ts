@@ -79,7 +79,7 @@ test("目標を閲覧できる人は誰でも実績値を消せ、閲覧でき�
       ...command,
       viewer: as(crypto.randomUUID()),
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "objective_measurement_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "objective_measurement_not_found" })
   expect(
     await new DeleteObjectiveMeasurement(unitContext, context).execute({
       ...command,

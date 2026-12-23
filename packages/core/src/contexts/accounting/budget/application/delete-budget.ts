@@ -28,7 +28,7 @@ export class DeleteBudget {
     const found = await this.deps.budgetRepository.find(command.id, undefined)
 
     if (!found) {
-      return new NotFoundError("budget_unavailable")
+      return new NotFoundError("budget_not_found")
     }
 
     if (!BudgetEntity.isDeletable(found.latest.snapshot)) {
@@ -42,7 +42,7 @@ export class DeleteBudget {
     const result = await this.deps.budgetRepository.delete(command)
 
     if (result instanceof NotFoundError) {
-      return new NotFoundError("budget_unavailable", undefined, { cause: result })
+      return new NotFoundError("budget_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ConflictError && result.code === "catalog_record_referenced") {

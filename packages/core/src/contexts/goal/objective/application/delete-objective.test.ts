@@ -73,7 +73,7 @@ test("閲覧できない人には無い目標と返し、古い版では消さ�
       ...command,
       ...values(crypto.randomUUID()),
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "objective_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "objective_not_found" })
   expect(
     await new DeleteObjective(unitContext, context).execute({
       ...values(owner),
@@ -87,7 +87,7 @@ test("閲覧できない人には無い目標と返し、古い版では消さ�
       id: crypto.randomUUID(),
       expected_revision: 1,
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "objective_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "objective_not_found" })
   // 閲覧できない目標は、参照が残っていても、残っていることを教えない。
   expect(
     await new DeleteObjective(unitContext, context).execute({
@@ -95,7 +95,7 @@ test("閲覧できない人には無い目標と返し、古い版では消さ�
       ...values(crypto.randomUUID()),
       isReferenced: true,
     }),
-  ).toMatchObject({ constructor: NotFoundError, code: "objective_unavailable" })
+  ).toMatchObject({ constructor: NotFoundError, code: "objective_not_found" })
   expect(deleted).toEqual([])
 })
 

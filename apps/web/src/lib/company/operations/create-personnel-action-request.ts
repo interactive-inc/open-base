@@ -682,7 +682,7 @@ export class CreatePersonnelActionRequest {
     organizationRevision: number | null
   }): Promise<true | ApplicationError> {
     if (!Number.isInteger(input.employeeRevision) || input.employeeRevision < 0) {
-      return new ValidationError("人事revisionが不正です", "personnel_action_stale")
+      return new ValidationError("人事revisionが不正です", "personnel_action_invalid_revision")
     }
 
     if (input.prospective) {

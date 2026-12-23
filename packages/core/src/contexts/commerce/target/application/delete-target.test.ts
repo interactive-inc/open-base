@@ -45,13 +45,13 @@ test("他の人の目標は無い目標、古い版は競合として返す", as
   expectFailure(
     await new DeleteTarget(
       unitContext,
-      fake(new NotFoundError("catalog_record_unavailable")).context,
+      fake(new NotFoundError("catalog_record_not_found")).context,
     ).execute({
       ...command,
       employeeId,
     }),
     NotFoundError,
-    "target_unavailable",
+    "target_not_found",
   )
   expectFailure(
     await new DeleteTarget(

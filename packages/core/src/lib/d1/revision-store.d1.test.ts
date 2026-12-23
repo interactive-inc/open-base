@@ -79,7 +79,7 @@ test("最新の版を前提に全ての版を消し、同じバッチで監査�
   expect(await revisions.delete(storage, input)).toEqual({ id, deleted_revisions: 2 })
   expect(await count(id)).toBe(0)
   expect(await audits()).toEqual([{ action: "note.record.deleted", target_id: id, revision: 2 }])
-  expectFailure(await revisions.delete(storage, input), NotFoundError, "catalog_record_unavailable")
+  expectFailure(await revisions.delete(storage, input), NotFoundError, "catalog_record_not_found")
   expect(await audits()).toHaveLength(1)
 })
 
@@ -121,7 +121,7 @@ test("持ち主でない人には無い記録として返す", async () => {
   expectFailure(
     await revisions.delete(storage, { id, expected_revision: 1, owner }),
     NotFoundError,
-    "catalog_record_unavailable",
+    "catalog_record_not_found",
   )
   expect(await count(id)).toBe(1)
 })

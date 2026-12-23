@@ -25,7 +25,7 @@ export class DeleteAnnouncement {
   async execute(props: Props) {
     const result = await this.deps.announcementsRepository.delete(new RevisionToDelete(props))
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
+    if (result instanceof NotFoundError) {
       return new NotFoundError("announcement_not_found", undefined, { cause: result })
     }
 

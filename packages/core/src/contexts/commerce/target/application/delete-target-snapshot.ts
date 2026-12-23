@@ -32,8 +32,8 @@ export class DeleteTargetSnapshot {
       props.employeeId,
     )
 
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
-      return new NotFoundError("target_snapshot_unavailable", undefined, { cause: result })
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("target_snapshot_not_found", undefined, { cause: result })
     }
 
     if (result instanceof ApplicationError) {

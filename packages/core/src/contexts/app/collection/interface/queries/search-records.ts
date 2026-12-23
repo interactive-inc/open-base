@@ -1,4 +1,9 @@
-import { ApplicationError, NotFoundError, UnprocessableError } from "@open-base/core/lib/errors"
+import {
+  UnavailableError,
+  ApplicationError,
+  NotFoundError,
+  UnprocessableError,
+} from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompileRecordSearch } from "@open-base/core/app/collection/interface/queries/compile-record-search"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -66,7 +71,7 @@ export class SearchRecords {
     ).first<{ version: number; definition_json: string; sequence: number }>()
 
     if (!publication) {
-      return new NotFoundError("", "unavailable")
+      return new NotFoundError("app_not_found")
     }
 
     const definition = collectionRules.appDefinition.parse(JSON.parse(publication.definition_json))
@@ -128,7 +133,7 @@ export class SearchRecords {
     })
 
     if (!audit.length) {
-      return new NotFoundError("", "unavailable")
+      return new UnavailableError("app_audit_unavailable")
     }
 
     const sameSnapshot = toD1Statement(
