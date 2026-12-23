@@ -37,17 +37,15 @@ export class RecordPreservationProposalValue {
     }>,
   ): Promise<RecordPreservationProposalValue | Error> {
     const record = preservedRecordFields(input.record)
-    const disclosure = input.disclosure
-    const preservation = input.preservation
 
     if (
       !input.record.matchesPreservation(input.preservation) ||
-      disclosure.recordId !== record.id ||
-      disclosure.id !== record.disclosurePolicyId ||
-      disclosure.revision !== record.disclosurePolicyRevision ||
-      disclosure.status !== "active" ||
-      disclosure.actorAccountId !== record.actorAccountId ||
-      Date.parse(disclosure.publishedAt) > Date.parse(record.finalizedAt)
+      input.disclosure.recordId !== record.id ||
+      input.disclosure.id !== record.disclosurePolicyId ||
+      input.disclosure.revision !== record.disclosurePolicyRevision ||
+      input.disclosure.status !== "active" ||
+      input.disclosure.actorAccountId !== record.actorAccountId ||
+      Date.parse(input.disclosure.publishedAt) > Date.parse(record.finalizedAt)
     ) {
       return new Error("record preservation proposal references do not match")
     }
@@ -63,16 +61,16 @@ export class RecordPreservationProposalValue {
       attachmentDigest: record.attachmentDigest,
       sourceAuthorizationRef: record.sourceAuthorizationRef,
       preservation: {
-        id: preservation.id,
-        kind: preservation.kind,
-        retainUntil: preservation.retainUntil,
-        reason: preservation.reason,
+        id: input.preservation.id,
+        kind: input.preservation.kind,
+        retainUntil: input.preservation.retainUntil,
+        reason: input.preservation.reason,
       },
       disclosure: {
-        id: disclosure.id,
-        revision: disclosure.revision,
-        reason: disclosure.reason,
-        grants: disclosure.grants,
+        id: input.disclosure.id,
+        revision: input.disclosure.revision,
+        reason: input.disclosure.reason,
+        grants: input.disclosure.grants,
       },
     })
   }

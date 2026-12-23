@@ -74,12 +74,11 @@ export class InquiryErasureRepository {
   }
 
   async save(erasure: InquiryErasureEntity, key: string) {
-    const inquiryId = erasure.inquiryId
     const erasedAt = this.c.var.revisions.access.now.toISOString()
 
     const unchanged = batchGuard(
       this.c.env.DB,
-      sql`(SELECT max(${inquiries.revision}) FROM ${inquiries} WHERE ${inquiries.recordId} = ${inquiryId}) = ${erasure.target.revision}`,
+      sql`(SELECT max(${inquiries.revision}) FROM ${inquiries} WHERE ${inquiries.recordId} = ${erasure.inquiryId}) = ${erasure.target.revision}`,
     )
 
     const insert = toD1Statement(
@@ -95,11 +94,11 @@ export class InquiryErasureRepository {
           erasures.revision,
         ].map((column) => sql.identifier(column.name)),
         sql`, `,
-      )}) VALUES (${inquiryId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${erasure.target.revision})`,
+      )}) VALUES (${erasure.inquiryId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${erasure.target.revision})`,
     )
 
     const ofInquiry = (snapshot: SQLWrapper) =>
-      sql`json_extract(${snapshot}, '$.inquiry_id') = ${inquiryId}`
+      sql`json_extract(${snapshot}, '$.inquiry_id') = ${erasure.inquiryId}`
 
     const statements = [
       toD1Statement(
@@ -107,7 +106,7 @@ export class InquiryErasureRepository {
         sql`UPDATE ${inquiries} SET snapshot_json = json_replace(snapshot_json,
           '$.subject', NULL, '$.body', NULL, '$.reason', NULL,
           '$.requester.name', NULL, '$.requester.address', NULL)
-          WHERE ${inquiries.recordId} = ${inquiryId}`,
+          WHERE ${inquiries.recordId} = ${erasure.inquiryId}`,
       ),
       toD1Statement(
         this.c.env.DB,
@@ -132,28 +131,31 @@ export class InquiryErasureRepository {
         unchanged,
         insert,
         ...statements,
-        ...this.c.var.revisions.access.audit("inquiry_erasure", inquiryId, erasure.target.revision),
+        ...this.c.var.revisions.access.audit(
+          "inquiry_erasure",
+          erasure.inquiryId,
+          erasure.target.revision,
+        ),
       ])
 
       return {
-        inquiry_id: inquiryId,
+        inquiry_id: erasure.inquiryId,
         basis: erasure.basis,
         erased_at: erasedAt,
         actor_account_id: this.c.var.revisions.access.accountId,
         revision: erasure.target.revision,
       } satisfies InquiryErasureRecord
     } catch (error) {
-      const loaded = await this.load(inquiryId, key)
-      const replay = loaded.replay
-      const erased = loaded.erased
+      const loaded = await this.load(erasure.inquiryId, key)
 
-      if (replay) {
-        return replay.inquiry_id === inquiryId && replay.basis === erasure.basis
-          ? replay
+      if (loaded.replay) {
+        return loaded.replay.inquiry_id === erasure.inquiryId &&
+          loaded.replay.basis === erasure.basis
+          ? loaded.replay
           : new ConflictError("idempotency_key_reused")
       }
 
-      if (erased) {
+      if (loaded.erased) {
         return new ConflictError("inquiry_erased")
       }
 

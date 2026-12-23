@@ -62,10 +62,7 @@ export class DepreciationCalculator {
     first: string,
     last: string,
   ): Start | ConflictError | null {
-    const content = input.content
-    const rule = input.rule
     const year = input.fiscalYear
-    const through = input.through
     const previous = input.last
 
     if (previous) {
@@ -74,7 +71,7 @@ export class DepreciationCalculator {
           return new ConflictError("fixed_asset_year_mismatch")
         }
 
-        if (previous.to_month >= through) {
+        if (previous.to_month >= input.through) {
           return null
         }
 
@@ -92,7 +89,7 @@ export class DepreciationCalculator {
         return new ConflictError("fixed_asset_year_mismatch")
       }
 
-      const finished = previous.book_after_yen <= rule.residual_yen
+      const finished = previous.book_after_yen <= input.rule.residual_yen
 
       const contiguous =
         previous.to_month === fixedAssetMonthRules.monthOf(previous.fiscal_year.ends_on) &&
@@ -112,7 +109,7 @@ export class DepreciationCalculator {
       }
     }
 
-    const opening = content.opening
+    const opening = input.content.opening
 
     if (opening) {
       if (fixedAssetMonthRules.monthOf(opening.on) > last) {
@@ -133,9 +130,9 @@ export class DepreciationCalculator {
       }
     }
 
-    const service = fixedAssetMonthRules.monthOf(content.service_started_on)
+    const service = fixedAssetMonthRules.monthOf(input.content.service_started_on)
 
-    if (service > through) {
+    if (service > input.through) {
       return null
     }
 
@@ -146,7 +143,7 @@ export class DepreciationCalculator {
     return {
       before: 0,
       inYear: 0,
-      from: content.method === "lump_sum" ? first : service,
+      from: input.content.method === "lump_sum" ? first : service,
       revised: null,
       elapsed: 0,
       decides: true,
@@ -159,25 +156,22 @@ export class DepreciationCalculator {
     start: Start,
     range: Readonly<{ first: string; last: string; months: number }>,
   ) {
-    const content = input.content
-    const rule = input.rule
-    const through = input.through
-    const rates = rule.rates
+    const rates = input.rule.rates
 
     if (!rates) {
       return null
     }
 
-    const cost = BigInt(content.acquisition_cost_yen)
-    const service = fixedAssetMonthRules.monthOf(content.service_started_on)
+    const cost = BigInt(input.content.acquisition_cost_yen)
+    const service = fixedAssetMonthRules.monthOf(input.content.service_started_on)
     const begin = service > range.first ? service : range.first
     const total = fixedAssetMonthRules.monthsBetween(begin, range.last)
-    const done = fixedAssetMonthRules.monthsBetween(begin, through)
+    const done = fixedAssetMonthRules.monthsBetween(begin, input.through)
     let revised = start.revised
     let base = cost
     let rate = rates.rate
 
-    if (content.method === "declining_balance") {
+    if (input.content.method === "declining_balance") {
       const book = cost - BigInt(start.before)
 
       if (
@@ -201,7 +195,7 @@ export class DepreciationCalculator {
 
     return {
       amount: DepreciationCalculator.max(0n, cumulative - BigInt(start.inYear)),
-      revised: content.method === "declining_balance" ? revised : null,
+      revised: input.content.method === "declining_balance" ? revised : null,
     }
   }
 
@@ -218,13 +212,10 @@ export class DepreciationCalculator {
    * - 前の事業年度の最後の月まで記録していない資産は、償却を終えていなければ計算しない。記録する月が無ければ null。
    */
   static computeDepreciation(input: DepreciationInput): DepreciationLine | ConflictError | null {
-    const content = input.content
-    const rule = input.rule
     const year = input.fiscalYear
-    const through = input.through
     const range = fixedAssetMonthRules.fiscalYearRange(year)
 
-    if (!range || through < range.first || through > range.last) {
+    if (!range || input.through < range.first || input.through > range.last) {
       return new ConflictError("fixed_asset_month_outside_year")
     }
 
@@ -234,8 +225,8 @@ export class DepreciationCalculator {
       return start
     }
 
-    const cost = BigInt(content.acquisition_cost_yen)
-    const limit = cost - BigInt(rule.residual_yen)
+    const cost = BigInt(input.content.acquisition_cost_yen)
+    const limit = cost - BigInt(input.rule.residual_yen)
     const accumulated = BigInt(start.before + start.inYear)
 
     if (accumulated >= limit) {
@@ -246,10 +237,10 @@ export class DepreciationCalculator {
     let revised: number | null = null
     let elapsed: number | null = null
 
-    if (content.method === "immediate" || content.method === "immediate_sme") {
+    if (input.content.method === "immediate" || input.content.method === "immediate_sme") {
       amount = cost - accumulated
-    } else if (content.method === "lump_sum") {
-      elapsed = (start.elapsed ?? 0) + fixedAssetMonthRules.monthsBetween(start.from, through)
+    } else if (input.content.method === "lump_sum") {
+      elapsed = (start.elapsed ?? 0) + fixedAssetMonthRules.monthsBetween(start.from, input.through)
 
       amount = DepreciationCalculator.max(
         0n,
@@ -276,7 +267,7 @@ export class DepreciationCalculator {
 
     return {
       from_month: start.from,
-      to_month: through,
+      to_month: input.through,
       fiscal_year: { starts_on: year.starts_on, ends_on: year.ends_on },
       amount_yen: Number(amount),
       accumulated_yen: Number(after),

@@ -35,7 +35,6 @@ export class SystemWorkEvidenceGuardAdapter {
     input: Readonly<{ workItemId: string; attachment: AttachmentProof; now: Date }>,
   ): D1PreparedStatement {
     const row = input.attachment
-    const workItemId = input.workItemId
     const createdAt = row.createdAt.getTime()
     const linkedAt = row.linkedAt?.getTime() ?? null
     const now = input.now.getTime()
@@ -44,7 +43,7 @@ export class SystemWorkEvidenceGuardAdapter {
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (
       SELECT 1 FROM system_attachments attachment JOIN ${taskEvidence} claim ON claim.attachment_id=attachment.id
-      WHERE claim.work_item_id=${workItemId} AND claim.plaintext_sha256=${row.plaintextSha256} AND attachment.id=${row.id} AND attachment.owner_account_id=${row.ownerAccountId}
+      WHERE claim.work_item_id=${input.workItemId} AND claim.plaintext_sha256=${row.plaintextSha256} AND attachment.id=${row.id} AND attachment.owner_account_id=${row.ownerAccountId}
         AND attachment.status='linked' AND attachment.plaintext_sha256=${row.plaintextSha256} AND attachment.file_name=${row.fileName}
         AND attachment.content_type=${row.contentType} AND attachment.byte_size=${row.byteSize} AND attachment.object_key=${row.objectKey}
         AND attachment.wrapped_dek=${row.wrappedDek} AND attachment.wrapped_dek_iv=${row.wrappedDekIv} AND attachment.content_iv=${row.contentIv}

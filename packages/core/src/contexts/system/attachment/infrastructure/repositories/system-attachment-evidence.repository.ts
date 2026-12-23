@@ -35,13 +35,10 @@ export class SystemAttachmentEvidenceRepository {
     return stored === null ? null : rowSchema.safeParse(stored)
   }
   guard(attachment: z.infer<typeof rowSchema>) {
-    const id = attachment.id
-    const status = attachment.status
-
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM system_attachments WHERE id = ${id} AND owner_account_id = ${attachment.ownerAccountId} AND status = ${status}
+          SELECT 1 FROM system_attachments WHERE id = ${attachment.id} AND owner_account_id = ${attachment.ownerAccountId} AND status = ${attachment.status}
             AND plaintext_sha256 = ${attachment.sha256} AND file_name = ${attachment.fileName} AND content_type = ${attachment.contentType} AND byte_size = ${attachment.byteSize}
             AND object_key = ${attachment.objectKey} AND wrapped_dek = ${attachment.wrappedDek} AND wrapped_dek_iv = ${attachment.wrappedDekIv} AND content_iv = ${attachment.contentIv}
             AND kek_version = ${attachment.kekVersion} AND created_at = ${attachment.createdAt} AND linked_at IS ${attachment.linkedAt} AND erased_at IS NULL

@@ -43,15 +43,14 @@ export class RecognitionRepository {
       owner: sql`json_extract(${recognitionCatalogRevisions.snapshotJson},'$.sender_id')=${this.c.var.revisions.employeeId}`,
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     const parse = (row: { snapshot_json: string }) =>
       recordSchema.parse(JSON.parse(row.snapshot_json))
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      original: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      original: loaded.current ? parse(loaded.current) : null,
     }
   }
   save(entity: RecognitionEntity, key: string) {

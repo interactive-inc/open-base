@@ -107,14 +107,16 @@ export class ObjectiveMeasurementEntity {
       return new ConflictError("objective_measurement_void")
     }
 
-    const indicator = definition.indicator
-
     if (!previous) {
       if (next.action !== "record") {
         return new ConflictError("invalid_objective_measurement")
       }
 
-      if (!indicator || indicator.status !== "active" || indicator.id !== next.indicator_id) {
+      if (
+        !definition.indicator ||
+        definition.indicator.status !== "active" ||
+        definition.indicator.id !== next.indicator_id
+      ) {
         return new ConflictError("objective_indicator_unavailable")
       }
 
@@ -131,7 +133,7 @@ export class ObjectiveMeasurementEntity {
         return new ConflictError("invalid_objective_measurement")
       }
 
-      if (!indicator || indicator.id !== next.indicator_id) {
+      if (!definition.indicator || definition.indicator.id !== next.indicator_id) {
         return new ConflictError("objective_indicator_unavailable")
       }
 
@@ -154,7 +156,7 @@ export class ObjectiveMeasurementEntity {
     }
 
     if (
-      objectiveFieldsRules.decimalScale(next.value) !== indicator.scale ||
+      objectiveFieldsRules.decimalScale(next.value) !== definition.indicator.scale ||
       next.measured_on > context.today
     ) {
       return new ConflictError("invalid_objective_measurement")
@@ -170,7 +172,7 @@ export class ObjectiveMeasurementEntity {
       evidence: next.evidence,
       source: next.source,
       action: next.action,
-      objectiveId: indicator.objective_id,
+      objectiveId: definition.indicator.objective_id,
       recordedBy: context.employeeId,
       status: next.action === "void" ? "void" : "recorded",
       reason: next.reason,

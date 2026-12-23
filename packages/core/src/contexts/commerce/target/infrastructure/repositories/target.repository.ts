@@ -147,12 +147,11 @@ export class TargetRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { record: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { record: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

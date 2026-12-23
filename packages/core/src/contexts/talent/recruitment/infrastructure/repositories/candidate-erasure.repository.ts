@@ -161,8 +161,6 @@ export class CandidateErasureRepository {
   }
 
   async save(erasure: CandidateErasureEntity, key: string) {
-    const candidateId = erasure.candidateId
-
     const expected = JSON.stringify(
       erasure.applications.map((target) => ({ id: target.id, revision: target.revision })),
     )
@@ -170,13 +168,13 @@ export class CandidateErasureRepository {
     const unchanged = batchGuard(
       this.c.env.DB,
       sql`(SELECT count(DISTINCT ${applications.recordId}) FROM ${applications}
-          WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${candidateId}
+          WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.candidateId}
         ) = ${erasure.applications.length} AND (
           SELECT count(*) FROM json_each(${expected}) target
           WHERE (
             SELECT max(${applications.revision}) FROM ${applications}
             WHERE ${applications.recordId} = json_extract(target.value, '$.id')
-              AND json_extract(${applications.snapshotJson}, '$.candidate_id') = ${candidateId}
+              AND json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.candidateId}
           ) = json_extract(target.value, '$.revision')
         ) = ${erasure.applications.length}`,
     )
@@ -197,12 +195,12 @@ export class CandidateErasureRepository {
           erasures.applicationIdsJson,
         ].map((column) => sql.identifier(column.name)),
         sql`, `,
-      )}) VALUES (${candidateId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${ids})`,
+      )}) VALUES (${erasure.candidateId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${ids})`,
     )
 
     const remove = toD1Statement(
       this.c.env.DB,
-      sql`DELETE FROM ${applications} WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${candidateId}`,
+      sql`DELETE FROM ${applications} WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.candidateId}`,
     )
 
     try {
@@ -211,27 +209,26 @@ export class CandidateErasureRepository {
         unchanged,
         insert,
         remove,
-        ...this.c.var.revisions.access.audit("recruitment_erasure", candidateId, 1),
+        ...this.c.var.revisions.access.audit("recruitment_erasure", erasure.candidateId, 1),
       ])
 
       return {
-        candidate_id: candidateId,
+        candidate_id: erasure.candidateId,
         basis: erasure.basis,
         erased_at: erasedAt,
         application_ids: erasure.applicationIds,
       }
     } catch (error) {
-      const loaded = await this.load(candidateId, key)
-      const replay = loaded.replay
-      const erased = loaded.erased
+      const loaded = await this.load(erasure.candidateId, key)
 
-      if (replay) {
-        return replay.candidate_id === candidateId && replay.basis === erasure.basis
-          ? replay
+      if (loaded.replay) {
+        return loaded.replay.candidate_id === erasure.candidateId &&
+          loaded.replay.basis === erasure.basis
+          ? loaded.replay
           : new ConflictError("idempotency_key_reused")
       }
 
-      if (erased) {
+      if (loaded.erased) {
         return new ConflictError("recruitment_candidate_erased")
       }
 

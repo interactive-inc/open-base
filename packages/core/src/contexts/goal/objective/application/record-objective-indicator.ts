@@ -47,25 +47,27 @@ export class RecordObjectiveIndicator {
 
   async execute(props: Props) {
     const loaded = await this.deps.indicatorsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.snapshot, ["status"])
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.snapshot, ["status"])
 
       return sameJson(stored, omitKeys(props, ["key", "viewer"]))
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const viewer = props.viewer
     const objective = await this.deps.objectivesRepository.latest(props.objective_id)
 
-    if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer)) {
+    if (
+      !objective ||
+      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
+    ) {
       return new ConflictError("objective_unavailable")
     }
 
-    if (!objectiveVisibilityService.canManageObjective(objective.snapshot, viewer.employeeId)) {
+    if (
+      !objectiveVisibilityService.canManageObjective(objective.snapshot, props.viewer.employeeId)
+    ) {
       return new ConflictError("objective_manager_required")
     }
 
@@ -73,12 +75,15 @@ export class RecordObjectiveIndicator {
       return new ConflictError("objective_finalized")
     }
 
-    const indicator = ObjectiveIndicatorEntity.change(latest, omitKeys(props, ["key", "viewer"]))
+    const indicator = ObjectiveIndicatorEntity.change(
+      loaded.latest,
+      omitKeys(props, ["key", "viewer"]),
+    )
 
     if (indicator instanceof ApplicationError) {
       return indicator
     }
 
-    return this.deps.indicatorsRepository.save(indicator, props.key, viewer)
+    return this.deps.indicatorsRepository.save(indicator, props.key, props.viewer)
   }
 }

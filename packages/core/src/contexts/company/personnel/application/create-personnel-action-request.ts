@@ -216,30 +216,32 @@ export class CreatePersonnelActionRequest {
       return participants
     }
 
-    const target = participants.target
-    const requester = participants.requester
-
-    const completed = await this.findCompleted(props, action, employeeCode, requester.id)
+    const completed = await this.findCompleted(
+      props,
+      action,
+      employeeCode,
+      participants.requester.id,
+    )
 
     if (completed !== null) {
       return completed
     }
 
-    if (action.kind !== "hire" && target === null) {
+    if (action.kind !== "hire" && participants.target === null) {
       return new ConflictError("対象従業員が見つかりません", "employee_unavailable")
     }
 
-    if (action.kind === "hire" && target !== null) {
+    if (action.kind === "hire" && participants.target !== null) {
       return new ConflictError("従業員コードはすでに使用されています", "idempotency_conflict")
     }
 
-    const targetId = target?.id ?? null
+    const targetId = participants.target?.id ?? null
     const targetDepartmentCode = "departmentCode" in action ? (action.departmentCode ?? null) : null
 
     const authority = await this.deps.authority.execute({
       session: props.session,
-      requesterId: requester.id,
-      requesterCode: requester.employeeCode,
+      requesterId: participants.requester.id,
+      requesterCode: participants.requester.employeeCode,
       targetId,
       targetDepartmentCode,
     })
@@ -268,19 +270,23 @@ export class CreatePersonnelActionRequest {
       policy: procedure.policy,
       payload: action,
       applicant: {
-        employeeId: requester.id,
-        employeeCode: requester.employeeCode,
-        employmentStatus: requester.employment?.status ?? null,
-        organizationUnitId: requester.primaryAssignment?.organizationUnitId ?? null,
-        organizationUnitCode: requester.primaryAssignment?.organizationUnitCode ?? null,
-        organizationUnitName: requester.primaryAssignment?.organizationUnitName ?? null,
-        positionTitle: requester.primaryAssignment?.positionTitle ?? null,
+        employeeId: participants.requester.id,
+        employeeCode: participants.requester.employeeCode,
+        employmentStatus: participants.requester.employment?.status ?? null,
+        organizationUnitId: participants.requester.primaryAssignment?.organizationUnitId ?? null,
+        organizationUnitCode:
+          participants.requester.primaryAssignment?.organizationUnitCode ?? null,
+        organizationUnitName:
+          participants.requester.primaryAssignment?.organizationUnitName ?? null,
+        positionTitle: participants.requester.primaryAssignment?.positionTitle ?? null,
       },
       activatedAt: props.createdAt,
       afterTaskKey: null,
       authoritySubjectEmployeeId: targetId,
       targetDepartmentCode,
-      excludedEmployeeIds: new Set(targetId === null ? [requester.id] : [requester.id, targetId]),
+      excludedEmployeeIds: new Set(
+        targetId === null ? [participants.requester.id] : [participants.requester.id, targetId],
+      ),
     })
 
     if (task instanceof Error || task === null) {
@@ -311,7 +317,7 @@ export class CreatePersonnelActionRequest {
       props.baseCompanyRevision,
     )
 
-    const audit = this.createAudit(props, action, accountId, requester.id, targetId)
+    const audit = this.createAudit(props, action, accountId, participants.requester.id, targetId)
 
     if (audit instanceof Error) {
       return new UnexpectedError("人事変更申請の監査記録を作成できません", { cause: audit })
@@ -333,7 +339,7 @@ export class CreatePersonnelActionRequest {
         kind: action.kind,
         payloadJson: payload.toString(),
         payloadFingerprint: fingerprint,
-        requestedByEmployeeId: requester.id,
+        requestedByEmployeeId: participants.requester.id,
         baseEmployeeRevision: props.baseEmployeeRevision,
         baseOrganizationRevision: props.baseOrganizationRevision,
         baseCompanyRevision: props.baseCompanyRevision ?? null,
@@ -362,7 +368,12 @@ export class CreatePersonnelActionRequest {
     })
 
     if (started instanceof Error) {
-      const completedAfterRace = await this.findCompleted(props, action, employeeCode, requester.id)
+      const completedAfterRace = await this.findCompleted(
+        props,
+        action,
+        employeeCode,
+        participants.requester.id,
+      )
 
       if (completedAfterRace !== null) {
         return completedAfterRace

@@ -31,16 +31,13 @@ function signedBytes(sequence: number, digest: string) {
 
 async function verifyCheckpoint(key: CryptoKey, checkpoint: Checkpoint) {
   const parsed = checkpointSchema.parse(checkpoint)
-  const sequence = parsed.sequence
-  const digest = parsed.digest
-  const signature = parsed.signature
-  const sig = Uint8Array.from(signature.match(/../g) ?? [], (part) => parseInt(part, 16))
+  const sig = Uint8Array.from(parsed.signature.match(/../g) ?? [], (part) => parseInt(part, 16))
   if (
     !(await crypto.subtle.verify(
       { name: "ECDSA", hash: "SHA-256" },
       key,
       sig,
-      signedBytes(sequence, digest),
+      signedBytes(parsed.sequence, parsed.digest),
     ))
   ) {
     throw new Error("Invalid archive signature")

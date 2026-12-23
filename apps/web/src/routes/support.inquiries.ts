@@ -59,16 +59,15 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("inquiry:write", "inquiry:read")
-    const requester = command.requester
     // 相手は最初の版から変えないので、相手を読む権限は最初の版だけに求める。
     if (command.expected_revision === 0) {
-      if (requester.type !== "employee" && requester.type !== "unknown") {
+      if (command.requester.type !== "employee" && command.requester.type !== "unknown") {
         requireReadableFeature(c, actor, {
-          key: requester.type,
-          message: `${requester.type}_reference_forbidden`,
+          key: command.requester.type,
+          message: `${command.requester.type}_reference_forbidden`,
         })
       }
-      if (requester.type === "person" && requester.contact_id !== null) {
+      if (command.requester.type === "person" && command.requester.contact_id !== null) {
         requireReadableFeature(c, actor, {
           key: "contact",
           message: "contact_reference_forbidden",
@@ -80,19 +79,23 @@ export const POST = factory.createHandlers(
     const directory = new InquiryDirectoryAdapter(context)
     const isKnownRequester =
       command.expected_revision === 0 &&
-      ((requester.type === "person" &&
-        (await new IsKnownPerson(context).execute({ id: requester.person_id }))) ||
-        (requester.type === "organization" &&
-          (await new IsKnownOrganization(context).execute({ id: requester.organization_id }))) ||
-        (requester.type === "counterparty" &&
-          (await new IsKnownCounterparty(context).execute({ id: requester.counterparty_id }))))
+      ((command.requester.type === "person" &&
+        (await new IsKnownPerson(context).execute({ id: command.requester.person_id }))) ||
+        (command.requester.type === "organization" &&
+          (await new IsKnownOrganization(context).execute({
+            id: command.requester.organization_id,
+          }))) ||
+        (command.requester.type === "counterparty" &&
+          (await new IsKnownCounterparty(context).execute({
+            id: command.requester.counterparty_id,
+          }))))
     const isRequesterContact =
       command.expected_revision === 0 &&
-      requester.type === "person" &&
-      requester.contact_id !== null &&
+      command.requester.type === "person" &&
+      command.requester.contact_id !== null &&
       (await new IsPersonContact(context).execute({
-        contactId: requester.contact_id,
-        personId: requester.person_id,
+        contactId: command.requester.contact_id,
+        personId: command.requester.person_id,
       }))
     const recordInquiry = new RecordInquiry(context, {
       inquiriesRepository,
@@ -106,9 +109,9 @@ export const POST = factory.createHandlers(
       isKnownRequester,
       isRequesterContact,
       isKnownEmployee:
-        requester.type === "employee" &&
+        command.requester.type === "employee" &&
         (await c.var.employees.exists(
-          requester.employee_id,
+          command.requester.employee_id,
           c.var.businessDateOf(actor.now.toISOString()),
         )),
     })

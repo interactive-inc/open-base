@@ -149,27 +149,24 @@ export class RecordPurchase {
     ])
 
     const loaded = await this.deps.purchaseRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(PurchaseEntity.commandOf(replay.snapshot), change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(PurchaseEntity.commandOf(loaded.replay.snapshot), change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("purchase_revision_conflict")
     }
 
     let authorization = null
 
-    if (props.change.type === "ordered" && latest && recordedAt) {
+    if (props.change.type === "ordered" && loaded.latest && loaded.recordedAt) {
       authorization = await this.deps.approval.execute({
         number: props.change.application_number,
-        author: latest.requested_by,
-        submittedAt: recordedAt,
+        author: loaded.latest.requested_by,
+        submittedAt: loaded.recordedAt,
         accountId: props.accountId,
         procedure: props.procedure,
         at: props.at,
@@ -188,7 +185,7 @@ export class RecordPurchase {
 
     const document = PurchaseEntity.noticeDocument(props)
 
-    const purchase = PurchaseEntity.change(latest, change, {
+    const purchase = PurchaseEntity.change(loaded.latest, change, {
       accountId: props.accountId,
       approval: authorization?.approval ?? null,
       noticeDigest: document === null ? null : await toSha256Hex(document),

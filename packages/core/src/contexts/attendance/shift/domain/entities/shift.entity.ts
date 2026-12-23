@@ -136,17 +136,14 @@ export class ShiftEntity {
     }
 
     const time = now.toISOString()
-    const id = command.id
-    const action = command.action
-    const expected_revision = command.expected_revision
 
     if (
       previous
-        ? previous.id !== id ||
+        ? previous.id !== command.id ||
           previous.employee_id !== employeeId ||
-          previous.expected_revision + 1 !== expected_revision ||
+          previous.expected_revision + 1 !== command.expected_revision ||
           previous.status === "void"
-        : expected_revision !== 0
+        : command.expected_revision !== 0
     ) {
       return null
     }
@@ -164,24 +161,22 @@ export class ShiftEntity {
         business_date: calendarDate(command.correction?.starts_at ?? time, zone),
         time_zone: zone,
       }),
-      id,
+      id: command.id,
       command,
-      expected_revision,
+      expected_revision: command.expected_revision,
     }
 
     if (state.pending) {
-      if (action === "withdraw") {
+      if (command.action === "withdraw") {
         if (state.status === "missing") {
           state.status = "void"
         }
-      } else if (action === "apply") {
-        const pending = state.pending
-
-        if (pending.action === "void") {
+      } else if (command.action === "apply") {
+        if (state.pending.action === "void") {
           state.status = "void"
           state.worked_ms = null
         } else {
-          const t = pending.timeline
+          const t = state.pending.timeline
 
           if (!t) {
             return null
@@ -205,20 +200,24 @@ export class ShiftEntity {
 
       state.pending = null
       state.approval_payload = null
-    } else if (action === "correct" || action === "close" || action === "void") {
-      if (action === "void" && !previous) {
+    } else if (
+      command.action === "correct" ||
+      command.action === "close" ||
+      command.action === "void"
+    ) {
+      if (command.action === "void" && !previous) {
         return null
       }
 
       if (
-        action === "close" &&
+        command.action === "close" &&
         (state.status !== "recorded" || !state.starts_at || !state.ends_at)
       ) {
         return null
       }
 
       const timeline =
-        action === "void"
+        command.action === "void"
           ? null
           : (command.correction ??
             timelineSchema.parse({
@@ -235,12 +234,12 @@ export class ShiftEntity {
         return null
       }
 
-      state.pending = { action, timeline }
+      state.pending = { action: command.action, timeline }
 
       const record = JSON.stringify({
         type: "shift",
-        id,
-        revision: expected_revision + 1,
+        id: command.id,
+        revision: command.expected_revision + 1,
         employee_id: employeeId,
         time_zone: state.time_zone,
         prior: {
@@ -258,17 +257,17 @@ export class ShiftEntity {
       }
 
       state.approval_payload = { attendance_record: record }
-    } else if (action === "clock_in" && !previous) {
+    } else if (command.action === "clock_in" && !previous) {
       state.starts_at = time
       state.status = "working"
-    } else if (action === "break_start" && state.status === "working" && state.starts_at) {
+    } else if (command.action === "break_start" && state.status === "working" && state.starts_at) {
       if (time <= (state.breaks.at(-1)?.end ?? state.starts_at) || state.breaks.length >= 48) {
         return null
       }
 
       state.breaks = [...state.breaks, { start: time, end: null }]
       state.status = "break"
-    } else if (action === "break_end" && state.status === "break") {
+    } else if (command.action === "break_end" && state.status === "break") {
       const last = state.breaks.at(-1)
 
       if (!last || last.end || time <= last.start) {
@@ -277,7 +276,7 @@ export class ShiftEntity {
 
       state.breaks = [...state.breaks.slice(0, -1), { start: last.start, end: time }]
       state.status = "working"
-    } else if (action === "clock_out" && state.status === "working" && state.starts_at) {
+    } else if (command.action === "clock_out" && state.status === "working" && state.starts_at) {
       const worked = duration(state.starts_at, time, state.breaks)
 
       if (worked === null) {

@@ -38,16 +38,14 @@ export class AppendIncidentEntry {
 
   async execute(props: Props) {
     const loaded = await this.deps.entriesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const existing = loaded.existing
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key", "now"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "now"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
+    if (loaded.existing) {
       return new ConflictError("incident_entry_exists")
     }
 

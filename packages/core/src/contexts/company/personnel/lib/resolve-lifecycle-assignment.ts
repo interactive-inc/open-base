@@ -11,11 +11,10 @@ export function resolveLifecycleAssignment(props: Props): LifecycleAssignmentSta
   const projection = props.projections.find(
     (candidate) => candidate.periodId === props.assignment.periodId,
   )
-  const managerEmployeeId = props.assignment.managerEmployeeId
   const hasSameManager =
-    managerEmployeeId === null
+    props.assignment.managerEmployeeId === null
       ? projection?.managerEmployeeId === null
-      : managerEmployeeId === projection?.managerEmployeeId
+      : props.assignment.managerEmployeeId === projection?.managerEmployeeId
 
   if (
     projection === undefined ||

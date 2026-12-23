@@ -74,7 +74,6 @@ export class AccidentReportRepository {
       limit: number
     }>,
   ) {
-    const accidentId = query.accidentId
     const page = omitKeys(query, ["accidentId"])
 
     return this.c.var.revisions.read<AccidentReportRecord>(
@@ -82,10 +81,10 @@ export class AccidentReportRepository {
         ...storage,
         predicate: () => sql`0`,
         scope:
-          accidentId === undefined
+          query.accidentId === undefined
             ? undefined
             : sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.accident_ids')
-                WHERE value = ${accidentId})`,
+                WHERE value = ${query.accidentId})`,
       },
       page,
     )

@@ -118,9 +118,10 @@ function hasTooManyQueryEntries(input: unknown): boolean {
   if (typeof input !== "object" || input === null || !("query" in input)) {
     return false
   }
-  const query = input.query
   return (
-    typeof query === "object" && query !== null && Object.keys(query).length > MAX_QUERY_ENTRIES
+    typeof input.query === "object" &&
+    input.query !== null &&
+    Object.keys(input.query).length > MAX_QUERY_ENTRIES
   )
 }
 
@@ -224,14 +225,31 @@ async function toResult(
   // 切り詰めたときは末尾の不完全なUTF-8文字を捨て、置換文字を足さない。
   const text = new TextDecoder().decode(read.bytes, { stream: read.truncated })
   const isJson = contentType !== null && /^application\/(?:[\w.+-]+\+)?json\b/iu.test(contentType)
-  const status = response.status
   if (text.length === 0) {
-    return { ok: true, status, headers: { contentType }, body: null, truncated: read.truncated }
+    return {
+      ok: true,
+      status: response.status,
+      headers: { contentType },
+      body: null,
+      truncated: read.truncated,
+    }
   }
   if (read.truncated || !isJson) {
-    return { ok: true, status, headers: { contentType }, body: text, truncated: read.truncated }
+    return {
+      ok: true,
+      status: response.status,
+      headers: { contentType },
+      body: text,
+      truncated: read.truncated,
+    }
   }
-  return { ok: true, status, headers: { contentType }, body: parseJson(text), truncated: false }
+  return {
+    ok: true,
+    status: response.status,
+    headers: { contentType },
+    body: parseJson(text),
+    truncated: false,
+  }
 }
 
 function parseJson(text: string): unknown {

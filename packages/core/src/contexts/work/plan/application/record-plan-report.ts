@@ -44,18 +44,16 @@ export class RecordPlanReport {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "employeeId", "today", "isProjectOpen"])
     const loaded = await this.deps.reportsRepository.load(props.id, props.key, props.employeeId)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.snapshot, ["project_id", "reporter_id", "status"])
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.snapshot, ["project_id", "reporter_id", "status"])
 
       return sameJson(stored, change)
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (props.expected_revision > 0 && !latest) {
+    if (props.expected_revision > 0 && !loaded.latest) {
       return new ConflictError("plan_report_revision_conflict")
     }
 
@@ -65,7 +63,7 @@ export class RecordPlanReport {
       return new ConflictError("plan_phase_unavailable")
     }
 
-    const report = PlanReportEntity.change(latest, change, {
+    const report = PlanReportEntity.change(loaded.latest, change, {
       employeeId: props.employeeId,
       today: props.today,
       phase: phase.snapshot,
@@ -80,7 +78,7 @@ export class RecordPlanReport {
     }
 
     if (
-      latest?.phase_id !== props.phase_id &&
+      loaded.latest?.phase_id !== props.phase_id &&
       (await this.deps.reportsRepository.hasRecorded(
         props.phase_id,
         props.employeeId,

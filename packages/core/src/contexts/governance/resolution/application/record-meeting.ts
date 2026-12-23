@@ -89,12 +89,10 @@ export class RecordMeeting {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "today", "shareholderRevisions"])
     const loaded = await this.deps.meetingsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(MeetingEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(MeetingEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -114,7 +112,7 @@ export class RecordMeeting {
       return shareholders
     }
 
-    const meeting = MeetingEntity.change(latest, command, {
+    const meeting = MeetingEntity.change(loaded.latest, command, {
       today: props.today,
       frozen: { officers, shareholders },
     })

@@ -20,12 +20,11 @@ export class AuthorizePreservedRecordDossierAdapter {
   }
 
   async authorize(options: OperationOptions, at: Date) {
-    const authentication = options.authentication
     const recordAuthorization = new PreservedRecordAuthorizationAdapter(this.c)
 
     const read = await recordAuthorization.authorize({
       action: "export",
-      authentication: authentication,
+      authentication: options.authentication,
       at: at,
     })
 
@@ -38,9 +37,9 @@ export class AuthorizePreservedRecordDossierAdapter {
     }
 
     const human = await new AuthorizeHumanOperation(this.c).execute({
-      accountId: authentication.accountId,
-      tokenVersion: authentication.tokenVersion,
-      sessionFamilyId: authentication.sessionFamilyId,
+      accountId: options.authentication.accountId,
+      tokenVersion: options.authentication.tokenVersion,
+      sessionFamilyId: options.authentication.sessionFamilyId,
       permissions: ["system:admin"],
       now: at,
     })
@@ -54,9 +53,9 @@ export class AuthorizePreservedRecordDossierAdapter {
     }
 
     const audit = await new AuthorizeSystemAuditDisclosure(this.c).prepare({
-      accountId: authentication.accountId,
-      tokenVersion: authentication.tokenVersion,
-      sessionFamilyId: authentication.sessionFamilyId,
+      accountId: options.authentication.accountId,
+      tokenVersion: options.authentication.tokenVersion,
+      sessionFamilyId: options.authentication.sessionFamilyId,
       permission: SystemFeaturePermission.AUDIT_EXPORT.key,
       purpose: options.purpose,
       now: at,
@@ -91,7 +90,7 @@ export class AuthorizePreservedRecordDossierAdapter {
           ) SELECT CASE WHEN NOT EXISTS (
             SELECT 1 FROM system_audit_disclosure_policy_revisions p
             JOIN system_audit_events a ON a.event_id = p.audit_event_id
-            WHERE p.scope IN ('*', ${authentication.accountId}) AND p.revision = (
+            WHERE p.scope IN ('*', ${options.authentication.accountId}) AND p.revision = (
               SELECT MAX(revision) FROM system_audit_disclosure_policy_revisions latest WHERE latest.scope = p.scope
             ) AND json_extract(a.after_json, '$.enabled') = 1
               AND json_extract(a.after_json, '$.expiresAt') IS NOT NULL

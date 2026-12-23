@@ -81,12 +81,13 @@ export class MeetingResolutionRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? { revision: current.revision, snapshot: parse(current) } : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current
+        ? { revision: loaded.current.revision, snapshot: parse(loaded.current) }
+        : null,
     }
   }
 

@@ -36,18 +36,16 @@ export class ReadPlanImpact {
       )
       .map((impact) => {
         const version = versions.get(impact.id)!
-        const snapshot = version.snapshot
-        const revision = version.revision
 
         return {
           ...impact,
-          revision,
-          name: snapshot.name,
-          kind: snapshot.kind,
-          assignee_id: snapshot.assignee_id,
-          starts_on: snapshot.starts_on,
-          ends_on: snapshot.ends_on,
-          progress: snapshot.progress,
+          revision: version.revision,
+          name: version.snapshot.name,
+          kind: version.snapshot.kind,
+          assignee_id: version.snapshot.assignee_id,
+          starts_on: version.snapshot.starts_on,
+          ends_on: version.snapshot.ends_on,
+          progress: version.snapshot.progress,
         }
       })
 

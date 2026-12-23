@@ -75,12 +75,11 @@ export class PublishSystemAuditDisclosurePolicy {
         : new SystemAuditDisclosureError("conflict")
     }
 
-    const expectedRevision = command.expectedRevision
     const policyFields = omitKeys(command, ["expectedRevision"])
 
     const policy = SystemAuditDisclosurePolicyEntity.create({
       ...policyFields,
-      revision: expectedRevision + 1,
+      revision: command.expectedRevision + 1,
       recordedAt: props.now.toISOString(),
       auditEventId: this.c.var.uuid(),
     })

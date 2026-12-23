@@ -37,20 +37,18 @@ export class RecordMeeting {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "employeeId", "now", "isPartnerActive"])
     const loaded = await this.deps.meetingRepository.load(props.id, props.key)
-    const previous = loaded.previous
-    const replay = loaded.replay
 
-    if (replay) {
-      return sameJson(replay.snapshot.command, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot.command, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.previous ? loaded.previous.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("stale_meeting_revision")
     }
 
-    const entity = MeetingEntity.change(previous, change, props.employeeId, props.now)
+    const entity = MeetingEntity.change(loaded.previous, change, props.employeeId, props.now)
 
     if (entity && props.action !== "cancel" && !props.isPartnerActive) {
       return new ConflictError("participant_unavailable")

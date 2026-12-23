@@ -150,7 +150,6 @@ export class PersonnelActionCompletionAdapter {
     }
 
     const currentWorkforce = new ReadOrganizationWorkforceSnapshot(this.c)
-    const prospectiveEmployee = props.prospectiveEmployee
 
     const workforce: WorkforceSnapshotReadPort = {
       async readAllSnapshot(asOf) {
@@ -160,11 +159,9 @@ export class PersonnelActionCompletionAdapter {
           return current
         }
 
-        const employeeId = props.employeeId
-
         const lifecycle = workforceSchedule
           .workforceScheduleFromLifecycle([props.projection.schedule])
-          .find((schedule) => schedule.employeeId === employeeId)
+          .find((schedule) => schedule.employeeId === props.employeeId)
 
         if (lifecycle === undefined) {
           return {
@@ -173,15 +170,15 @@ export class PersonnelActionCompletionAdapter {
           }
         }
 
-        if (prospectiveEmployee === undefined) {
-          if (!current.schedules.some((schedule) => schedule.employee.id === employeeId)) {
+        if (props.prospectiveEmployee === undefined) {
+          if (!current.schedules.some((schedule) => schedule.employee.id === props.employeeId)) {
             return { ok: false, cause: new Error("employee workforce snapshot is missing") }
           }
 
           return {
             ok: true,
             schedules: current.schedules.map((schedule) =>
-              schedule.employee.id === employeeId
+              schedule.employee.id === props.employeeId
                 ? { ...schedule, employments: lifecycle.employments, statuses: lifecycle.statuses }
                 : schedule,
             ),
@@ -197,9 +194,9 @@ export class PersonnelActionCompletionAdapter {
             ...current.schedules,
             {
               employee: {
-                id: employeeId,
-                officialName: prospectiveEmployee.name,
-                employeeCode: prospectiveEmployee.code,
+                id: props.employeeId,
+                officialName: props.prospectiveEmployee.name,
+                employeeCode: props.prospectiveEmployee.code,
                 email: null,
                 phone: null,
               },

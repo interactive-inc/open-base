@@ -62,12 +62,10 @@ export class RecordInquiryHarassment {
     ])
 
     const loaded = await this.deps.harassmentRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -82,7 +80,7 @@ export class RecordInquiryHarassment {
     }
 
     const entity = InquiryHarassmentEntity.change(
-      latest,
+      loaded.latest,
       command,
       props.today,
       props.escalationRole,
@@ -92,7 +90,7 @@ export class RecordInquiryHarassment {
       return entity
     }
 
-    if (!latest) {
+    if (!loaded.latest) {
       if (await this.deps.harassmentRepository.hasOtherCase(props.inquiry_id, props.id)) {
         return new ConflictError("inquiry_harassment_exists")
       }

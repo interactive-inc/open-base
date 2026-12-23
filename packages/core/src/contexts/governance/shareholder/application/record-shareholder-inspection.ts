@@ -45,16 +45,14 @@ export class RecordShareholderInspection {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "today", "decidedByHuman"])
     const loaded = await this.deps.inspectionsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const inspection = ShareholderInspectionEntity.change(latest, command, {
+    const inspection = ShareholderInspectionEntity.change(loaded.latest, command, {
       today: props.today,
       decidedByHuman: props.decidedByHuman,
     })

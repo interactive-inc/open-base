@@ -46,41 +46,32 @@ export class InspectApplication {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const query = props.query
-
     const database = this.c.env.DB
-    const actor = props.actor
-    const guards = props.guards
-    const organization = actor.organizationId
     const audit = props.auditInspection()
 
     if (!audit.length) {
       return new UnavailableError("app_audit_unavailable")
     }
 
-    if (query.view === "history") {
-      if (!actor.canManage) {
+    if (props.query.view === "history") {
+      if (!props.actor.canManage) {
         return new ForbiddenError("", "forbidden")
       }
-
-      const appId = query.appId
-      const collectionId = query.collectionId
-      const recordId = query.recordId
 
       const history = toD1Statement(
         database,
         sql`SELECT e.sequence,e.command_id,e.actor_json,e.reason,e.action,e.recorded_at,e.effective_at,coalesce(m.snapshot_json,e.snapshot_json) AS snapshot_json
- FROM ${collectionEvents} e LEFT JOIN ${collectionMigrationRows} m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=${collectionId} AND m.record_id=${recordId}
- WHERE e.organization_id=${organization} AND e.app_id=${appId} AND e.sequence<${query.before ?? Number.MAX_SAFE_INTEGER}
- AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=${collectionId} AND json_extract(e.snapshot_json,'$.row.recordId')=${recordId}))
- ORDER BY e.sequence DESC LIMIT ${query.limit + 1}`,
+ FROM ${collectionEvents} e LEFT JOIN ${collectionMigrationRows} m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=${props.query.collectionId} AND m.record_id=${props.query.recordId}
+ WHERE e.organization_id=${props.actor.organizationId} AND e.app_id=${props.query.appId} AND e.sequence<${props.query.before ?? Number.MAX_SAFE_INTEGER}
+ AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=${props.query.collectionId} AND json_extract(e.snapshot_json,'$.row.recordId')=${props.query.recordId}))
+ ORDER BY e.sequence DESC LIMIT ${props.query.limit + 1}`,
       )
 
-      const batch = await database.batch<HistoryRow>([...guards, history, ...audit])
-      const rows = batch[guards.length]!.results
+      const batch = await database.batch<HistoryRow>([...props.guards, history, ...audit])
+      const rows = batch[props.guards.length]!.results
 
       return {
-        history: rows.slice(0, query.limit).map((row) => ({
+        history: rows.slice(0, props.query.limit).map((row) => ({
           sequence: row.sequence,
           commandId: row.command_id,
           actor: JSON.parse(row.actor_json),
@@ -90,23 +81,23 @@ export class InspectApplication {
           effectiveAt: row.effective_at,
           snapshot: JSON.parse(row.snapshot_json),
         })),
-        before: rows.length > query.limit ? rows[query.limit - 1]!.sequence : null,
+        before: rows.length > props.query.limit ? rows[props.query.limit - 1]!.sequence : null,
       }
     }
 
-    const designer = actor.canDesign || actor.canPublish
+    const designer = props.actor.canDesign || props.actor.canPublish
 
-    if (query.view === "definition" && !designer) {
+    if (props.query.view === "definition" && !designer) {
       return new ForbiddenError("", "forbidden")
     }
 
     const statement =
-      query.view === "catalog"
+      props.query.view === "catalog"
         ? toD1Statement(
             database,
             sql`SELECT p.app_id,p.version,v.definition_json FROM (
  SELECT organization_id,app_id,max(version) AS version FROM ${collectionPublications}
- WHERE organization_id=${organization} AND app_id>${query.after ?? ""} AND app_id NOT LIKE 'ext:%' GROUP BY organization_id,app_id ORDER BY app_id LIMIT ${query.limit + 1}
+ WHERE organization_id=${props.actor.organizationId} AND app_id>${props.query.after ?? ""} AND app_id NOT LIKE 'ext:%' GROUP BY organization_id,app_id ORDER BY app_id LIMIT ${props.query.limit + 1}
  ) p JOIN ${collectionVersions} v USING(organization_id,app_id,version) ORDER BY p.app_id`,
           )
         : toD1Statement(
@@ -114,13 +105,13 @@ export class InspectApplication {
             sql`SELECT v.app_id,v.version,v.definition_json,(SELECT max(sequence) FROM ${collectionEvents} WHERE organization_id=v.organization_id AND app_id=v.app_id) AS sequence,(SELECT coalesce(max(version),0) FROM ${collectionPublications} p WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id) AS published,
  (SELECT current.definition_json FROM ${collectionPublications} p JOIN ${collectionVersions} current USING(organization_id,app_id,version)
  WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id ORDER BY p.version DESC LIMIT 1) AS published_json
- FROM ${collectionVersions} v WHERE v.organization_id=${organization} AND v.app_id=${query.appId} ${query.version === undefined ? sql`` : sql`AND version=${query.version}`} ORDER BY version DESC LIMIT 1`,
+ FROM ${collectionVersions} v WHERE v.organization_id=${props.actor.organizationId} AND v.app_id=${props.query.appId} ${props.query.version === undefined ? sql`` : sql`AND version=${props.query.version}`} ORDER BY version DESC LIMIT 1`,
           )
 
-    const results = await database.batch<DefinitionRow>([...guards, statement, ...audit])
-    const rows = results[guards.length]!.results
+    const results = await database.batch<DefinitionRow>([...props.guards, statement, ...audit])
+    const rows = results[props.guards.length]!.results
 
-    if (query.view === "definition") {
+    if (props.query.view === "definition") {
       const row = rows[0]
 
       if (!row) {
@@ -146,21 +137,27 @@ export class InspectApplication {
       }
     }
 
-    const apps = rows.slice(0, query.limit).flatMap((row) => {
+    const apps = rows.slice(0, props.query.limit).flatMap((row) => {
       const app = collectionRules.appDefinition.parse(JSON.parse(row.definition_json))
 
       const collections = app.collections
         .filter(
-          (collection) => actor.canManage || (actor.employeeId && collection.access !== "managers"),
+          (collection) =>
+            props.actor.canManage || (props.actor.employeeId && collection.access !== "managers"),
         )
         .map((collection) => ({
           ...collection,
-          fields: collection.fields.filter((f) => actor.canManage || f.visibility !== "managers"),
+          fields: collection.fields.filter(
+            (f) => props.actor.canManage || f.visibility !== "managers",
+          ),
         }))
 
       return collections.length ? [{ ...app, version: row.version, collections }] : []
     })
 
-    return { apps, after: rows.length > query.limit ? rows[query.limit - 1]!.app_id : null }
+    return {
+      apps,
+      after: rows.length > props.query.limit ? rows[props.query.limit - 1]!.app_id : null,
+    }
   }
 }

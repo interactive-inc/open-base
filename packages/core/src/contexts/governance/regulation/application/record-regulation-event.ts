@@ -77,15 +77,13 @@ export class RecordRegulationEvent {
         : props.revision
 
     const loaded = await this.deps.regulationsRepository.find(props.regulationId, revision)
-    const head = loaded.head
-    const target = loaded.target
 
     const planned = regulationEventRules.planRegulationEvent(
       this.c.var.uuid(),
       omitKeys(props, ["regulationId", "key", "today"]),
       {
-        head,
-        target,
+        head: loaded.head,
+        target: loaded.target,
         events,
         today: props.today,
       },
@@ -97,7 +95,7 @@ export class RecordRegulationEvent {
 
     let reminder: Readonly<{ title: string; accountId: string }> | null = null
 
-    if (planned.kind === "reminded" && planned.employee_id !== null && target !== null) {
+    if (planned.kind === "reminded" && planned.employee_id !== null && loaded.target !== null) {
       const accountId = await this.deps.renewalAdapter.recipient(planned.employee_id, props.today)
 
       if (accountId instanceof Error) {
@@ -110,12 +108,12 @@ export class RecordRegulationEvent {
         return new ConflictError("regulation_renewal_owner_unavailable")
       }
 
-      reminder = { title: target.title, accountId }
+      reminder = { title: loaded.target.title, accountId }
     }
 
     const saved = await this.deps.eventsRepository.save(
       planned,
-      (head?.expected_revision ?? 0) + 1,
+      (loaded.head?.expected_revision ?? 0) + 1,
       props.key,
       reminder,
     )

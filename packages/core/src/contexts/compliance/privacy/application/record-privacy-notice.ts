@@ -30,17 +30,15 @@ export class RecordPrivacyNotice {
 
   async execute(props: Props) {
     const loaded = await this.deps.noticesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key", "today"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "today"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const notice = PrivacyNoticeEntity.change(
-      latest,
+      loaded.latest,
       omitKeys(props, ["key", "today"]),
       props.today,
     )

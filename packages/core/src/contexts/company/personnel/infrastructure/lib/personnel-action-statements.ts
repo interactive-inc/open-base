@@ -112,10 +112,13 @@ function buildPersonnelActionStatements(
     props.projection.mutations,
   )
   // 訂正元を戻す途中で置換後の雇用を再び閉じない。各段階で親を開いてから子を開き、子を閉じてから親を閉じる。
-  const restored = props.projection.restorationMutationCount
   const persistenceMutations = [
-    ...personnelPeriodStatements.orderedMutations(props.projection.mutations.slice(0, restored)),
-    ...personnelPeriodStatements.orderedMutations(props.projection.mutations.slice(restored)),
+    ...personnelPeriodStatements.orderedMutations(
+      props.projection.mutations.slice(0, props.projection.restorationMutationCount),
+    ),
+    ...personnelPeriodStatements.orderedMutations(
+      props.projection.mutations.slice(props.projection.restorationMutationCount),
+    ),
   ]
   const nextOrganizationRevision = props.revisions.organizationRevision + canonicalMutations.length
   const before = currentProjection(props.scheduleBefore, props.businessDate, props.employeeCodes)
@@ -249,16 +252,18 @@ function buildPersonnelActionStatements(
     abortWhenPreviousStatementChangedNoRows(db),
     // 訂正では元の発令を戻し終えてから新しい雇用を開く。同じ従業員の有効な雇用を並べない。
     ...persistenceMutations.flatMap((mutation, index) => [
-      ...(index === restored ? openingEmploymentStatements : []),
+      ...(index === props.projection.restorationMutationCount ? openingEmploymentStatements : []),
       ...personnelPeriodStatements.mutationStatements(db, mutation, {
-        restoring: index < restored,
+        restoring: index < props.projection.restorationMutationCount,
         businessDate: props.businessDate,
         newEmploymentType: props.projection.newEmploymentType,
         publicAssignmentPeriodIds,
         projectedEmploymentIds,
       }),
     ]),
-    ...(persistenceMutations.length <= restored ? openingEmploymentStatements : []),
+    ...(persistenceMutations.length <= props.projection.restorationMutationCount
+      ? openingEmploymentStatements
+      : []),
     ...journalStatements,
   )
 

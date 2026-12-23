@@ -105,16 +105,14 @@ export class RecordInventoryMovement {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "today", "isPurchaseReceived", "isOrderConfirmed"])
     const loaded = await this.deps.inventoryMovementRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const existing = loaded.existing
 
-    if (replay) {
-      return sameJson(replay.snapshot, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
+    if (loaded.existing) {
       return new ConflictError("inventory_movement_exists")
     }
 

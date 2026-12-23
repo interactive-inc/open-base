@@ -67,14 +67,13 @@ export class CompanyEmploymentResourceProjection {
   }
 
   async prepare(props: Props): Promise<Projection | Error> {
-    const resource = props.resource
     const firstStaged = props.stagedHistory[0]
 
-    if (firstStaged === undefined || props.stagedHistory.at(-1) !== resource) {
+    if (firstStaged === undefined || props.stagedHistory.at(-1) !== props.resource) {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    const history = await new CompanyEmploymentResourceHistory(this.c).read(resource)
+    const history = await new CompanyEmploymentResourceHistory(this.c).read(props.resource)
 
     if (history instanceof Error) {
       return history
@@ -84,7 +83,10 @@ export class CompanyEmploymentResourceProjection {
     // 訂正元が有効な履歴に残り、正本の時点参照と違う期間を投影する。
     const stagedCorrections = new Map(
       props.change.corrections
-        .filter((correction) => correction.type === resource.type && correction.id === resource.id)
+        .filter(
+          (correction) =>
+            correction.type === props.resource.type && correction.id === props.resource.id,
+        )
         .map((correction) => [correction.revision, correction.correctsRevision]),
     )
 
@@ -113,7 +115,7 @@ export class CompanyEmploymentResourceProjection {
       toD1Statement(
         this.c.env.DB,
         sql`SELECT organization_id, resource_revision, lifecycle_revision, last_action_id
-        FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND resource_id = ${resource.id}`,
+        FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND resource_id = ${props.resource.id}`,
       ),
       toD1Statement(
         this.c.env.DB,
@@ -122,12 +124,12 @@ export class CompanyEmploymentResourceProjection {
       toD1Statement(
         this.c.env.DB,
         sql`SELECT period_id, revision, employee_id, starts_on, ends_on, is_void
-        FROM ${employmentPeriodVersions} WHERE period_id = ${resource.id} ORDER BY revision DESC LIMIT 1`,
+        FROM ${employmentPeriodVersions} WHERE period_id = ${props.resource.id} ORDER BY revision DESC LIMIT 1`,
       ),
       toD1Statement(
         this.c.env.DB,
         sql`SELECT period_id, revision, employee_id, status, starts_on, ends_on, is_void
-        FROM company_employee_status_period_versions AS period WHERE employment_period_id = ${resource.id}
+        FROM company_employee_status_period_versions AS period WHERE employment_period_id = ${props.resource.id}
           AND NOT EXISTS (SELECT 1 FROM company_employee_status_period_versions AS newer
             WHERE newer.period_id = period.period_id AND newer.revision > period.revision)`,
       ),
@@ -169,14 +171,14 @@ export class CompanyEmploymentResourceProjection {
       (candidate) =>
         candidate.type === "employee" &&
         candidate.id === timeline.employeeId &&
-        candidate.organizationId === resource.organizationId &&
+        candidate.organizationId === props.resource.organizationId &&
         candidate.revision === 1,
     )
 
     if (
       (employeeBinding.data === null && !declaredEmployee) ||
       (employeeBinding.data !== null &&
-        (employeeBinding.data.organization_id !== resource.organizationId ||
+        (employeeBinding.data.organization_id !== props.resource.organizationId ||
           employeeBinding.data.lifecycle_revision !== baseRevision))
     ) {
       return new CompanyResourceValidationError("invalid_resource")
@@ -185,7 +187,7 @@ export class CompanyEmploymentResourceProjection {
     if (
       (binding.data === null && (firstStaged.revision !== 1 || previous.data !== null)) ||
       (binding.data !== null &&
-        (binding.data.organization_id !== resource.organizationId ||
+        (binding.data.organization_id !== props.resource.organizationId ||
           binding.data.resource_revision !== firstStaged.revision - 1 ||
           binding.data.lifecycle_revision !== baseRevision ||
           previous.data === null))
@@ -218,7 +220,7 @@ export class CompanyEmploymentResourceProjection {
         !props.change.corrections.some(
           (correction) =>
             correction.type === "employment" &&
-            correction.id === resource.id &&
+            correction.id === props.resource.id &&
             correction.correctsRevision === previousStart.revision &&
             props.stagedHistory.some((entry) => entry.revision === correction.revision),
         )
@@ -239,17 +241,17 @@ export class CompanyEmploymentResourceProjection {
 
     const summary = CanonicalSystemJsonValue.create({
       kind: "employment_revised",
-      eventOn: resource.effectiveFrom,
+      eventOn: props.resource.effectiveFrom,
       employeeId: timeline.employeeId,
       status:
-        resource.state === "void" || resource.readText("status") === "TERMINATED"
+        props.resource.state === "void" || props.resource.readText("status") === "TERMINATED"
           ? "retired"
-          : resource.readText("status") === "ON_LEAVE"
+          : props.resource.readText("status") === "ON_LEAVE"
             ? "leave"
             : "active",
-      resourceId: resource.id,
-      resourceRevision: resource.revision,
-      resource: resource.attributes,
+      resourceId: props.resource.id,
+      resourceRevision: props.resource.revision,
+      resource: props.resource.attributes,
       reason: props.change.reason,
     })
 
@@ -293,14 +295,14 @@ export class CompanyEmploymentResourceProjection {
             actionId,
             employeeId: timeline.employeeId,
             kind: actionKind,
-            eventOn: resource.effectiveFrom,
+            eventOn: props.resource.effectiveFrom,
             recordedAt,
             recordedByAccountId: props.change.actorAccountId,
             requestedByEmployeeId: null,
             sourceType: "system",
             sourceApplicationId: null,
             correctsActionId: null,
-            operationId: `resource:${props.fingerprint}:${props.change.resources.indexOf(resource)}`,
+            operationId: `resource:${props.fingerprint}:${props.change.resources.indexOf(props.resource)}`,
             payloadFingerprint: props.fingerprint,
             summaryJson: summary.toString(),
           }),
@@ -338,7 +340,7 @@ export class CompanyEmploymentResourceProjection {
           this.c.env.DB,
           sql`INSERT INTO ${employments}
         (id, employee_id, contract_name, employment_type, hire_date, status, termination_date, created_at, updated_at)
-        SELECT ${resource.id}, ${timeline.employeeId}, coalesce(${resource.readNullableText("officialName") ?? null}, employee.official_name), ${timeline.employmentType}, ${startsOn}, ${status},
+        SELECT ${props.resource.id}, ${timeline.employeeId}, coalesce(${props.resource.readNullableText("officialName") ?? null}, employee.official_name), ${timeline.employmentType}, ${startsOn}, ${status},
           CASE WHEN ${endsOn} IS NULL THEN NULL ELSE date(${endsOn}, '-1 day') END, ${props.change.recordedAt}, ${props.change.recordedAt}
         FROM company_employees AS employee WHERE employee.id = ${timeline.employeeId}`,
         ),
@@ -348,14 +350,14 @@ export class CompanyEmploymentResourceProjection {
         toD1Statement(
           this.c.env.DB,
           sql`UPDATE ${employments} SET
-        contract_name = coalesce(${resource.readNullableText("officialName") ?? null}, contract_name), employment_type = ${timeline.employmentType},
+        contract_name = coalesce(${props.resource.readNullableText("officialName") ?? null}, contract_name), employment_type = ${timeline.employmentType},
         hire_date = CASE WHEN ${
           // 人事発令は既存の雇用の開始日を変えない。開始日の訂正は公開履歴の訂正として扱う。
           props.recordedBy === undefined ? 0 : 1
         } = 1 THEN hire_date ELSE ${startsOn} END,
         status = coalesce(${status}, status),
         termination_date = CASE WHEN ${isVoid ? 1 : 0} = 1 THEN termination_date WHEN ${endsOn} IS NULL THEN NULL ELSE date(${endsOn}, '-1 day') END,
-        updated_at = max(updated_at, ${props.change.recordedAt}) WHERE id = ${resource.id} AND employee_id = ${timeline.employeeId}`,
+        updated_at = max(updated_at, ${props.change.recordedAt}) WHERE id = ${props.resource.id} AND employee_id = ${timeline.employeeId}`,
         ),
       )
     }
@@ -376,7 +378,7 @@ export class CompanyEmploymentResourceProjection {
           this.c.env.DB,
           sql`INSERT INTO ${employmentPeriodVersions}
         (period_id, revision, employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        VALUES (${resource.id}, ${(previous.data?.revision ?? 0) + 1}, ${timeline.employeeId}, ${startsOn}, ${endsOn}, ${isVoid ? 1 : 0}, ${actionId}, ${recordedAt})`,
+        VALUES (${props.resource.id}, ${(previous.data?.revision ?? 0) + 1}, ${timeline.employeeId}, ${startsOn}, ${endsOn}, ${isVoid ? 1 : 0}, ${actionId}, ${recordedAt})`,
         ),
       )
     }

@@ -39,22 +39,21 @@ export async function readApiCommandBody(
     delete json.expectedRevision
   }
 
-  const secret = command.secret
-  if (secret === undefined) {
+  if (command.secret === undefined) {
     return { json, headers }
   }
 
-  if (json !== null && secret.field in json) {
+  if (json !== null && command.secret.field in json) {
     throw new InputError(
-      `${secret.field} はJSONに書かず --${secret.flag} で標準入力から渡してください`,
+      `${command.secret.field} はJSONに書かず --${command.secret.flag} で標準入力から渡してください`,
     )
   }
-  if (flags[secret.flag] === undefined) {
-    if (secret.required) {
-      throw new UsageError(`--${secret.flag} で標準入力から渡してください`)
+  if (flags[command.secret.flag] === undefined) {
+    if (command.secret.required) {
+      throw new UsageError(`--${command.secret.flag} で標準入力から渡してください`)
     }
     return { json, headers }
   }
 
-  return { json: { ...json, [secret.field]: await readSecretStdin() }, headers }
+  return { json: { ...json, [command.secret.field]: await readSecretStdin() }, headers }
 }

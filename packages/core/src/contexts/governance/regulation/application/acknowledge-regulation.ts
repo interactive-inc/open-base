@@ -26,25 +26,27 @@ export class AcknowledgeRegulation {
   }
 
   async execute(props: Props) {
-    const revision = props.revision
-    const target = { id: props.regulationId, revision, employeeId: props.employeeId }
-    const loaded = await this.deps.acknowledgmentsRepository.load({ ...target, key: props.key })
-    const replay = loaded.replay
-    const existing = loaded.existing
+    const target = {
+      id: props.regulationId,
+      revision: props.revision,
+      employeeId: props.employeeId,
+    }
 
-    if (replay) {
-      return replay.regulation_id === props.regulationId &&
-        replay.revision === revision &&
-        replay.employee_id === props.employeeId
-        ? replay
+    const loaded = await this.deps.acknowledgmentsRepository.load({ ...target, key: props.key })
+
+    if (loaded.replay) {
+      return loaded.replay.regulation_id === props.regulationId &&
+        loaded.replay.revision === props.revision &&
+        loaded.replay.employee_id === props.employeeId
+        ? loaded.replay
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
-      return existing
+    if (loaded.existing) {
+      return loaded.existing
     }
 
-    const version = (await this.deps.regulationsRepository.find(props.regulationId, revision))
+    const version = (await this.deps.regulationsRepository.find(props.regulationId, props.revision))
       .target
 
     const events = await this.deps.eventsRepository.list(props.regulationId)
@@ -52,7 +54,7 @@ export class AcknowledgeRegulation {
     const noticed = events.some(
       (event) =>
         event.kind === "notified" &&
-        event.revision === revision &&
+        event.revision === props.revision &&
         regulationEventRules.isStandingEvent(event, events),
     )
 

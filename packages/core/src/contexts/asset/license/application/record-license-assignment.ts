@@ -40,18 +40,16 @@ export class RecordLicenseAssignment {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "today", "actorEmployeeId", "isAssigneeActive"])
     const loaded = await this.deps.licenseAssignmentRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.snapshot, ["assigned_by", "revoked_by"])
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.snapshot, ["assigned_by", "revoked_by"])
 
       return sameJson(stored, change)
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest?.expected_revision ?? -1) + 1 !== props.expected_revision) {
+    if ((loaded.latest?.expected_revision ?? -1) + 1 !== props.expected_revision) {
       return new ConflictError("license_assignment_revision_conflict")
     }
 
@@ -61,7 +59,7 @@ export class RecordLicenseAssignment {
     }
 
     if (props.expected_revision === 1) {
-      const revoked = LicenseAssignmentEntity.revoke(latest, change, context)
+      const revoked = LicenseAssignmentEntity.revoke(loaded.latest, change, context)
 
       return revoked instanceof ApplicationError
         ? revoked

@@ -189,35 +189,28 @@ export class PurchaseChangeValue {
 
   /** 受領と検査の記録から決まる進み具合。 */
   private static deliveryStatus(purchase: Props) {
-    const receipts = purchase.receipts
-    const inspections = purchase.inspections
-
-    if (receipts.length === 0) {
-      return inspections.length === 0 ? "ordered" : null
+    if (purchase.receipts.length === 0) {
+      return purchase.inspections.length === 0 ? "ordered" : null
     }
 
-    if (receipts.length === inspections.length + 1) {
+    if (purchase.receipts.length === purchase.inspections.length + 1) {
       return "received"
     }
 
-    if (receipts.length !== inspections.length) {
+    if (purchase.receipts.length !== purchase.inspections.length) {
       return null
     }
 
-    return inspections.at(-1)?.result === "accepted" ? "accepted" : "redo"
+    return purchase.inspections.at(-1)?.result === "accepted" ? "accepted" : "redo"
   }
 
   private static deliveryInOrder(purchase: Props) {
-    const receipts = purchase.receipts
-    const inspections = purchase.inspections
-    const notice = purchase.notice
-
-    return receipts.every((item, index) => {
-      const checked = inspections[index]
-      const next = receipts[index + 1]
+    return purchase.receipts.every((item, index) => {
+      const checked = purchase.inspections[index]
+      const next = purchase.receipts[index + 1]
 
       return (
-        (notice === null || item.received_on >= notice.ordered_on) &&
+        (purchase.notice === null || item.received_on >= purchase.notice.ordered_on) &&
         (checked === undefined || checked.inspected_on >= item.received_on) &&
         (next === undefined ||
           (checked !== undefined && next.received_on >= checked.inspected_on)) &&
@@ -243,35 +236,35 @@ export class PurchaseChangeValue {
 
   /** 一つの版の中で成り立つ規則。版をまたぐ規則は `PurchaseEntity` が持つ。 */
   static isConsistent(this: void, purchase: Props) {
-    const status = purchase.status
-    const notice = purchase.notice
-    const receipts = purchase.receipts
-    const payment = purchase.payment
     const allowed: readonly string[] = PurchaseChangeValue.STATUS_BY_CHANGE[purchase.change.type]
     const total = purchase.lines.reduce((sum, item) => sum + item.amount_minor, 0)
 
     const empty =
-      receipts.length === 0 &&
+      purchase.receipts.length === 0 &&
       purchase.nonconformities.length === 0 &&
       purchase.negotiations.length === 0 &&
-      payment === null
+      purchase.payment === null
 
     const progress =
-      status === "requested"
-        ? notice === null && empty
-        : status === "cancelled"
-          ? receipts.length === 0 && purchase.inspections.length === 0 && payment === null
-          : notice !== null &&
-            PurchaseChangeValue.deliveryStatus(purchase) === status &&
+      purchase.status === "requested"
+        ? purchase.notice === null && empty
+        : purchase.status === "cancelled"
+          ? purchase.receipts.length === 0 &&
+            purchase.inspections.length === 0 &&
+            purchase.payment === null
+          : purchase.notice !== null &&
+            PurchaseChangeValue.deliveryStatus(purchase) === purchase.status &&
             PurchaseChangeValue.deliveryInOrder(purchase)
 
     return (
-      allowed.includes(status) &&
+      allowed.includes(purchase.status) &&
       Number.isSafeInteger(total) &&
       total === purchase.total_minor &&
       progress &&
-      (status === "accepted" || purchase.nonconformities.length === 0) &&
-      (payment === null || notice === null || payment.paid_on >= notice.ordered_on) &&
+      (purchase.status === "accepted" || purchase.nonconformities.length === 0) &&
+      (purchase.payment === null ||
+        purchase.notice === null ||
+        purchase.payment.paid_on >= purchase.notice.ordered_on) &&
       purchase.negotiations.slice(0, -1).every((entry) => entry.responded_on !== null)
     )
   }

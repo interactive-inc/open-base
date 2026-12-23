@@ -157,13 +157,11 @@ export class SettingsFile {
     // 未知の root キー・エントリを温存するため、raw な形のまま保持する。
     const root: Record<string, unknown> = { ...value }
 
-    const endpoints = root.endpoints
-
-    if (typeof endpoints !== "object" || endpoints === null) {
+    if (typeof root.endpoints !== "object" || root.endpoints === null) {
       return { ...root, endpoints: {} }
     }
 
-    return { ...root, endpoints: { ...endpoints } }
+    return { ...root, endpoints: { ...root.endpoints } }
   }
 }
 

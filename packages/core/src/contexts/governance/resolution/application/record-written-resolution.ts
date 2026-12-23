@@ -57,17 +57,15 @@ export class RecordWrittenResolution {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "today", "shareholderRevisions"])
     const loaded = await this.deps.proposalsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(WrittenResolutionEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(WrittenResolutionEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const results = await Promise.all([
-      latest ? this.deps.consentsRepository.readFor(props.id) : [],
+      loaded.latest ? this.deps.consentsRepository.readFor(props.id) : [],
       props.body === "board" ? this.deps.articlesRepository.readAll() : [],
     ])
 
@@ -91,7 +89,7 @@ export class RecordWrittenResolution {
 
     const effective = ResolutionArticlesEntity.selectEffective(articles, props.proposed_on)
 
-    const proposal = WrittenResolutionEntity.change(latest, command, {
+    const proposal = WrittenResolutionEntity.change(loaded.latest, command, {
       today: props.today,
       frozen: { officers, shareholders },
       articles: effective

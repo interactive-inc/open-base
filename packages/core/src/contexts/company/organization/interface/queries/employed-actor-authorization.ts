@@ -21,16 +21,13 @@ export class EmployedActorAuthorization {
   }
   async execute(props: Props) {
     const actor = props.session
-    const authentication = props.authentication
-    const permission = props.permission
-    const requiredPermissions = props.requiredPermissions
     const now = this.c.var.now()
 
     if (
       !actor ||
-      !authentication ||
-      authentication.machineCredentialId !== null ||
-      authentication.accountId !== actor.accountId
+      !props.authentication ||
+      props.authentication.machineCredentialId !== null ||
+      props.authentication.accountId !== actor.accountId
     ) {
       throw new ForbiddenError("human_session_required", "human_session_required")
     }
@@ -38,7 +35,7 @@ export class EmployedActorAuthorization {
     const authorization = new AuthorizeSystemRead(this.c)
 
     const proof = await authorization.execute({
-      authentication,
+      authentication: props.authentication,
       at: now,
     })
 
@@ -48,8 +45,8 @@ export class EmployedActorAuthorization {
 
     if (
       proof === null ||
-      !proof.permissionKeys.has(permission) ||
-      requiredPermissions.some((key) => !proof.permissionKeys.has(key))
+      !proof.permissionKeys.has(props.permission) ||
+      props.requiredPermissions.some((key) => !proof.permissionKeys.has(key))
     ) {
       throw new ForbiddenError("permission_required", "permission_required")
     }
@@ -87,7 +84,7 @@ export class EmployedActorAuthorization {
       accountId: actor.accountId,
       now,
       requestId: props.requestId,
-      permission,
+      permission: props.permission,
       guards,
     })
 

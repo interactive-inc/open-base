@@ -85,10 +85,8 @@ export class RevisionStore implements RevisionPort {
       head?: CatalogHeadTable
     }>,
   ): Promise<Readonly<{ replay: Row | null; current: Row | null }>> {
-    const access = this.access
-    const db = this.db
-    const guards = access.guards
-    const accountId = access.accountId
+    const guards = this.access.guards
+    const accountId = this.access.accountId
 
     const columns = {
       revision: table.revision,
@@ -97,11 +95,10 @@ export class RevisionStore implements RevisionPort {
     }
 
     const compared = new QueryBuilder().select(columns).from(table)
-    const head = input.head
 
-    const batch = await db.batch<Row>([
+    const batch = await this.db.batch<Row>([
       toD1Statement(
-        db,
+        this.db,
         new QueryBuilder()
           .select(columns)
           .from(table)
@@ -114,16 +111,19 @@ export class RevisionStore implements RevisionPort {
           ),
       ),
       toD1Statement(
-        db,
+        this.db,
         input.compare === "first"
           ? compared.where(and(eq(table.recordId, input.id), eq(table.revision, 1), input.owner))
-          : head
+          : input.head
             ? compared
                 .innerJoin(
-                  head,
-                  and(eq(head.recordId, table.recordId), eq(head.revision, table.revision)),
+                  input.head,
+                  and(
+                    eq(input.head.recordId, table.recordId),
+                    eq(input.head.revision, table.revision),
+                  ),
                 )
-                .where(and(eq(head.recordId, input.id), input.owner))
+                .where(and(eq(input.head.recordId, input.id), input.owner))
             : compared
                 .where(and(eq(table.recordId, input.id), input.owner))
                 .orderBy(desc(table.revision))
@@ -146,7 +146,6 @@ export class RevisionStore implements RevisionPort {
     source: CatalogStorage & { predicate: CatalogPredicate; scope?: SQL },
     query: CatalogQuery,
   ) {
-    const access = this.access
     const current = alias(source.table, "current")
     const latest = alias(source.table, "latest")
 
@@ -205,7 +204,7 @@ export class RevisionStore implements RevisionPort {
       actor_account_id: string
       recorded_at: string
       request_id: string
-    }>([statement, ...access.guards])
+    }>([statement, ...this.access.guards])
 
     const result = batch[0]
 
@@ -214,7 +213,7 @@ export class RevisionStore implements RevisionPort {
     }
 
     if (source.target !== null) {
-      await access.disclose(
+      await this.access.disclose(
         source.target,
         result.results.map((row) => ({ id: row.record_id, revision: row.revision })),
       )
@@ -245,43 +244,48 @@ export class RevisionStore implements RevisionPort {
       after?: readonly D1PreparedStatement[]
     },
   ) {
-    const access = this.access
-    const db = this.db
-    const guards = access.guards
-    const accountId = access.accountId
-    const requestId = access.requestId
-    const now = access.now
-    const table = destination.table
-    const command = input.command
-    const key = input.key
-    const snapshot = JSON.stringify(command)
-    const revision = command.expected_revision + 1
+    const guards = this.access.guards
+    const accountId = this.access.accountId
+    const requestId = this.access.requestId
+    const now = this.access.now
+    const snapshot = JSON.stringify(input.command)
+    const revision = input.command.expected_revision + 1
 
     const audit =
-      destination.target === null ? [] : access.audit(destination.target, command.id, revision)
+      destination.target === null
+        ? []
+        : this.access.audit(destination.target, input.command.id, revision)
 
     const columns = [
-      table.recordId,
-      table.revision,
-      table.actorAccountId,
-      table.requestId,
-      table.idempotencyKey,
-      table.recordedAt,
-      table.snapshotJson,
+      destination.table.recordId,
+      destination.table.revision,
+      destination.table.actorAccountId,
+      destination.table.requestId,
+      destination.table.idempotencyKey,
+      destination.table.recordedAt,
+      destination.table.snapshotJson,
     ].map((column) => sql.identifier(column.name))
 
-    const values = [command.id, revision, accountId, requestId, key, now.toISOString(), snapshot]
+    const values = [
+      input.command.id,
+      revision,
+      accountId,
+      requestId,
+      input.key,
+      now.toISOString(),
+      snapshot,
+    ]
 
     const insert = toD1Statement(
-      db,
-      sql`INSERT INTO ${table} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
+      this.db,
+      sql`INSERT INTO ${destination.table} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
         values.map((value) => sql`${value}`),
         sql`, `,
       )})`,
     )
 
     try {
-      await db.batch([
+      await this.db.batch([
         ...guards,
         ...(input.references ?? []),
         insert,
@@ -289,21 +293,26 @@ export class RevisionStore implements RevisionPort {
         ...audit,
       ])
 
-      return { id: command.id, revision }
+      return { id: input.command.id, revision }
     } catch (error) {
       const replay = toD1Statement(
-        db,
+        this.db,
         new QueryBuilder()
           .select({
-            record_id: table.recordId,
-            revision: table.revision,
-            snapshot_json: table.snapshotJson,
+            record_id: destination.table.recordId,
+            revision: destination.table.revision,
+            snapshot_json: destination.table.snapshotJson,
           })
-          .from(table)
-          .where(and(eq(table.actorAccountId, accountId), eq(table.idempotencyKey, key))),
+          .from(destination.table)
+          .where(
+            and(
+              eq(destination.table.actorAccountId, accountId),
+              eq(destination.table.idempotencyKey, input.key),
+            ),
+          ),
       )
 
-      const batch = await db.batch<{
+      const batch = await this.db.batch<{
         record_id: string
         revision: number
         snapshot_json: string
@@ -364,21 +373,16 @@ export class RevisionStore implements RevisionPort {
       trailing?: readonly D1PreparedStatement[]
     }>,
   ): Promise<Readonly<{ id: string; deleted_revisions: number }> | NotFoundError | ConflictError> {
-    const access = this.access
-    const db = this.db
-    const guards = access.guards
-    const table = destination.table
-    const target = destination.target
-    const id = input.id
+    const guards = this.access.guards
     const expected = input.expected_revision
-    const latest = isLatestCatalogRevision(destination, table)
+    const latest = isLatestCatalogRevision(destination, destination.table)
 
     const head = [
       ...guards,
       ...(input.references ?? []),
       batchGuard(
-        db,
-        sql`EXISTS (SELECT 1 FROM ${table} WHERE ${table.recordId} = ${id} AND ${table.revision} = ${expected}
+        this.db,
+        sql`EXISTS (SELECT 1 FROM ${destination.table} WHERE ${destination.table.recordId} = ${input.id} AND ${destination.table.revision} = ${expected}
           AND ${latest}${input.owner ? sql` AND ${input.owner}` : sql``})`,
       ),
       ...(input.dependents ?? []),
@@ -386,28 +390,38 @@ export class RevisionStore implements RevisionPort {
 
     try {
       // 消す版の数は削除の前に数える。削除の件数には、triggerが一緒に消した写しの行も入ることがある。
-      const results = await db.batch<{ revisions?: number }>([
+      const results = await this.db.batch<{ revisions?: number }>([
         ...head,
         toD1Statement(
-          db,
-          sql`SELECT count(*) AS revisions FROM ${table} WHERE ${table.recordId} = ${id}`,
+          this.db,
+          sql`SELECT count(*) AS revisions FROM ${destination.table} WHERE ${destination.table.recordId} = ${input.id}`,
         ),
-        toD1Statement(db, sql`DELETE FROM ${table} WHERE ${table.recordId} = ${id}`),
+        toD1Statement(
+          this.db,
+          sql`DELETE FROM ${destination.table} WHERE ${destination.table.recordId} = ${input.id}`,
+        ),
         ...(input.trailing ?? []),
-        ...(target === null ? [] : access.audit(target, id, expected, `${target}.record.deleted`)),
+        ...(destination.target === null
+          ? []
+          : this.access.audit(
+              destination.target,
+              input.id,
+              expected,
+              `${destination.target}.record.deleted`,
+            )),
       ])
 
-      return { id, deleted_revisions: results[head.length]?.results[0]?.revisions ?? 0 }
+      return { id: input.id, deleted_revisions: results[head.length]?.results[0]?.revisions ?? 0 }
     } catch (error) {
       if (!(error instanceof Error)) {
         throw error
       }
 
-      const batch = await db.batch<{ revision: number; owned: number }>([
+      const batch = await this.db.batch<{ revision: number; owned: number }>([
         toD1Statement(
-          db,
-          sql`SELECT ${table.revision} AS revision, ${input.owner ?? sql`1`} AS owned FROM ${table}
-            WHERE ${table.recordId} = ${id} AND ${latest}`,
+          this.db,
+          sql`SELECT ${destination.table.revision} AS revision, ${input.owner ?? sql`1`} AS owned FROM ${destination.table}
+            WHERE ${destination.table.recordId} = ${input.id} AND ${latest}`,
         ),
         ...guards,
       ])
@@ -449,15 +463,15 @@ export class RevisionStore implements RevisionPort {
       owner: sql`json_extract(${table.snapshotJson}, '$.employee_id') = ${employeeId}`,
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay
-        ? { snapshot: decode(JSON.parse(replay.snapshot_json)), revision: replay.revision }
+      replay: loaded.replay
+        ? {
+            snapshot: decode(JSON.parse(loaded.replay.snapshot_json)),
+            revision: loaded.replay.revision,
+          }
         : null,
-      previous: current ? decode(JSON.parse(current.snapshot_json)) : null,
-      recordedAt: current?.recorded_at,
+      previous: loaded.current ? decode(JSON.parse(loaded.current.snapshot_json)) : null,
+      recordedAt: loaded.current?.recorded_at,
     }
   }
 
@@ -467,8 +481,6 @@ export class RevisionStore implements RevisionPort {
     input: Readonly<{ id: string; revision: number }>,
     decode: (value: unknown) => T,
   ): Promise<T | null> {
-    const access = this.access
-
     if (input.revision === 0) {
       return null
     }
@@ -481,7 +493,7 @@ export class RevisionStore implements RevisionPort {
         .where(and(eq(table.recordId, input.id), eq(table.revision, input.revision))),
     )
 
-    const batch = await this.db.batch<{ snapshot_json: string }>([statement, ...access.guards])
+    const batch = await this.db.batch<{ snapshot_json: string }>([statement, ...this.access.guards])
     const result = batch[0]
     const row = result?.results[0]
 

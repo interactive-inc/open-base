@@ -53,24 +53,32 @@ export class TaxRateResolver {
       return new UnprocessableError("tax_rule_unavailable")
     }
 
-    const category = line.category
-    const transitional = line.transitional
-
-    if (transitional) {
+    if (line.transitional) {
       const rule = version.transitional
 
-      if (!rule || rule.category !== category || !TaxRateResolver.qualifies(rule, transitional)) {
+      if (
+        !rule ||
+        rule.category !== line.category ||
+        !TaxRateResolver.qualifies(rule, line.transitional)
+      ) {
         return new UnprocessableError("tax_transitional_not_applicable")
       }
 
-      return { version: version.id, category, rate: rule.rate, transitional: transitional.type }
+      return {
+        version: version.id,
+        category: line.category,
+        rate: rule.rate,
+        transitional: line.transitional.type,
+      }
     }
 
     const rate =
-      category === "standard" || category === "reduced_food" || category === "reduced_newspaper"
-        ? version.rates[category]
+      line.category === "standard" ||
+      line.category === "reduced_food" ||
+      line.category === "reduced_newspaper"
+        ? version.rates[line.category]
         : null
 
-    return { version: version.id, category, rate, transitional: null }
+    return { version: version.id, category: line.category, rate, transitional: null }
   }
 }

@@ -47,8 +47,6 @@ export class PurchaseConditions {
    */
   static determinePurchaseRule(purchase: OrderingFacts): PurchaseRule | null {
     const notice = purchase.notice
-    const scale = purchase.scale
-    const kind = purchase.kind
 
     if (notice === null) {
       return null
@@ -60,37 +58,38 @@ export class PurchaseConditions {
       return null
     }
 
-    const outsourcing = kind !== "goods"
+    const outsourcing = purchase.kind !== "goods"
 
     const threshold =
-      kind === "information" || kind === "service"
+      purchase.kind === "information" || purchase.kind === "service"
         ? version.subcontract.other
         : version.subcontract.production
 
     const large = threshold.large_capital_yen
     const small = threshold.small_capital_yen
-    const employees = threshold.employees
 
     const subcontract =
       outsourcing &&
       PurchaseConditions.any(
         PurchaseConditions.all(
-          PurchaseConditions.above(scale.self_capital_yen, large),
-          PurchaseConditions.within(scale.supplier_capital_yen, large),
+          PurchaseConditions.above(purchase.scale.self_capital_yen, large),
+          PurchaseConditions.within(purchase.scale.supplier_capital_yen, large),
         ),
         PurchaseConditions.all(
-          PurchaseConditions.above(scale.self_capital_yen, small),
-          PurchaseConditions.within(scale.self_capital_yen, large),
-          PurchaseConditions.within(scale.supplier_capital_yen, small),
+          PurchaseConditions.above(purchase.scale.self_capital_yen, small),
+          PurchaseConditions.within(purchase.scale.self_capital_yen, large),
+          PurchaseConditions.within(purchase.scale.supplier_capital_yen, small),
         ),
         PurchaseConditions.all(
-          PurchaseConditions.above(scale.self_employees, employees),
-          PurchaseConditions.within(scale.supplier_employees, employees),
+          PurchaseConditions.above(purchase.scale.self_employees, threshold.employees),
+          PurchaseConditions.within(purchase.scale.supplier_employees, threshold.employees),
         ),
       ) !== false
 
-    const freelance = outsourcing && (scale.supplier_employees ?? 0) === 0
-    const freelanceDue = freelance && (scale.self_employees === null || scale.self_employees > 0)
+    const freelance = outsourcing && (purchase.scale.supplier_employees ?? 0) === 0
+
+    const freelanceDue =
+      freelance && (purchase.scale.self_employees === null || purchase.scale.self_employees > 0)
 
     const limited =
       subcontract || freelanceDue || (outsourcing && version.payment_limit_for_all_outsourcing)

@@ -54,12 +54,9 @@ export class RecordWhistleblowingExclusion {
       return loaded
     }
 
-    const replay = loaded.replay
-    const current = loaded.current
-
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -74,32 +71,36 @@ export class RecordWhistleblowingExclusion {
     }
 
     // 記録の通報は、要求の通報（合成側が外されていないことを確かめた通報）と同じでなければならない。
-    if (current && current.snapshot.report_id !== props.report_id) {
+    if (loaded.current && loaded.current.snapshot.report_id !== props.report_id) {
       return new ConflictError("whistleblowing_exclusion_content_fixed")
     }
 
-    if ((current?.revision ?? 0) !== props.expected_revision) {
+    if ((loaded.current?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const fresh = current === null
+    const fresh = loaded.current === null
 
-    const exclusion = WhistleblowingExclusionEntity.change(current?.snapshot ?? null, command, {
-      actorEmployeeId: props.handler.employeeId,
-      decidedByHuman: props.decidedByHuman,
-      targetDesignated:
-        fresh && props.employee_id !== props.handler.employeeId
-          ? (await this.deps.designationReadAdapter.latestFor(props.employee_id)).some(
-              (item) =>
-                item.status === "proposed" ||
-                item.status === "designated" ||
-                item.status === "release_proposed",
-            )
+    const exclusion = WhistleblowingExclusionEntity.change(
+      loaded.current?.snapshot ?? null,
+      command,
+      {
+        actorEmployeeId: props.handler.employeeId,
+        decidedByHuman: props.decidedByHuman,
+        targetDesignated:
+          fresh && props.employee_id !== props.handler.employeeId
+            ? (await this.deps.designationReadAdapter.latestFor(props.employee_id)).some(
+                (item) =>
+                  item.status === "proposed" ||
+                  item.status === "designated" ||
+                  item.status === "release_proposed",
+              )
+            : false,
+        openExists: fresh
+          ? await this.deps.exclusionsRepository.hasOpen(props.report_id, props.employee_id)
           : false,
-      openExists: fresh
-        ? await this.deps.exclusionsRepository.hasOpen(props.report_id, props.employee_id)
-        : false,
-    })
+      },
+    )
 
     if (exclusion instanceof ApplicationError) {
       return exclusion

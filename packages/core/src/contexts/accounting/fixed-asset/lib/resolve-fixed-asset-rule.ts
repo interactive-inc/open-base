@@ -29,13 +29,12 @@ export class FixedAssetRuleResolver {
    * 行われるものを除く。）の用に供した資産は、それを外す版では少額の資産、一括償却資産、特例にしない。
    */
   static resolveFixedAssetRule(content: DepreciableAsset): FixedAssetRule | ConflictError {
-    const method = content.method
     const acquired = content.acquired_on
     const cost = content.acquisition_cost_yen
 
-    if (method === "straight_line" || method === "declining_balance") {
+    if (content.method === "straight_line" || content.method === "declining_balance") {
       const version = FixedAssetRules.ruleVersionOn(
-        FixedAssetRules.DEPRECIATION_RULE_VERSIONS.filter((item) => item.method === method),
+        FixedAssetRules.DEPRECIATION_RULE_VERSIONS.filter((item) => item.method === content.method),
         acquired,
       )
 
@@ -46,7 +45,7 @@ export class FixedAssetRuleResolver {
       }
 
       const rates =
-        method === "straight_line"
+        content.method === "straight_line"
           ? { rate: FixedAssetRuleResolver.straightLineRate(years), revised: null, guarantee: null }
           : (version.declining[years] ?? null)
 
@@ -55,7 +54,7 @@ export class FixedAssetRuleResolver {
       }
 
       return {
-        version: `${method}:${version.id}`,
+        version: `${content.method}:${version.id}`,
         residual_yen: version.residual_yen,
         rates,
         sme_annual_cap_yen: null,
@@ -68,8 +67,9 @@ export class FixedAssetRuleResolver {
       return new ConflictError("fixed_asset_rule_unavailable")
     }
 
-    if (method === "immediate" || method === "lump_sum") {
-      const below = method === "immediate" ? small.immediate_below_yen : small.lump_sum_below_yen
+    if (content.method === "immediate" || content.method === "lump_sum") {
+      const below =
+        content.method === "immediate" ? small.immediate_below_yen : small.lump_sum_below_yen
 
       if (cost >= below) {
         return new ConflictError("fixed_asset_cost_out_of_range")

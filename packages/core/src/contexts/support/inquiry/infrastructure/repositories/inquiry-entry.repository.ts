@@ -56,12 +56,11 @@ export class InquiryEntryRepository {
       compare: "first",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      existing: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      existing: loaded.current ? parse(loaded.current) : null,
     }
   }
 

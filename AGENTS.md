@@ -45,7 +45,7 @@
 - Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` を受け取り、各項目を readonly で保持してインスタンスを凍結する。値を持たない検証や計算は所有する context の `lib` に置く。
 - Repository と Adapter は `Deps` の直下に実体の型で宣言する。業務固有の照会や承認処理も直接受け取り、`preparation` にまとめない。
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置き、ユースケースだけが使う読み取りは `infrastructure/adapters` に置く。閲覧の監査だけを記録する処理も照会として扱う。
-- Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` や `props.scope` を別の変数に移し替えず、そのまま使う。
+- Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` や `props.scope` を別の変数に移し替えず、そのまま使う。`const latest = loaded.latest` のように同じ名前の変数へ移すだけの行も書かない。確かめた型を内側の関数で使うときだけ許す。
 - 照会、公開操作、Adapterの `execute` も同じく `props: Props` 一つを受け取る。引数が一つの値だけでも項目名を付ける。
 - `Deps` には自分の業務の Repository と Adapter だけを並べる。関数の型や値をその場に書かない。ユースケースは `interface` をimportせず、ほかの業務に確かめることは入口が照会した答えを `Props` で受け取る。SystemとCompanyの承認の確認と監査だけは公開操作を並べてよい。日時、主体、設定などの値は `Props` で渡す。
 - HTTPとMCPの入力のスキーマは `apps/web/src/api/http/<分類>` に置く。Coreの `interface` の直下にファイルを置かない。

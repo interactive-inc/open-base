@@ -50,16 +50,14 @@ export class ReadOrderAgreement {
       return null
     }
 
-    const agreement = order.agreement
-
     return {
       agreement: {
-        customer_id: agreement.customer_id,
-        customer_revision: agreement.customer_revision,
-        customer_name: agreement.customer_name,
-        currency: agreement.currency,
-        total_minor: agreement.total_minor,
-        lines: agreement.lines.map((line) => ({
+        customer_id: order.agreement.customer_id,
+        customer_revision: order.agreement.customer_revision,
+        customer_name: order.agreement.customer_name,
+        currency: order.agreement.currency,
+        total_minor: order.agreement.total_minor,
+        lines: order.agreement.lines.map((line) => ({
           offering_id: line.offering_id,
           offering_name: line.offering_name,
           quantity: line.quantity,

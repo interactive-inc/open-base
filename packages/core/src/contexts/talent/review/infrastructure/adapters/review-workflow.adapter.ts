@@ -275,14 +275,16 @@ export class ReviewWorkflowAdapter {
     command: ReviewCommand,
     guards: ReadonlyArray<D1PreparedStatement>,
   ) {
-    const approval = sheet.approval,
-      repo = new ReviewSheetRepository(this.c)
+    const repo = new ReviewSheetRepository(this.c)
 
-    if (approval === null || !["goals_pending", "evaluation_pending"].includes(sheet.status)) {
+    if (
+      sheet.approval === null ||
+      !["goals_pending", "evaluation_pending"].includes(sheet.status)
+    ) {
       return new ConflictError("sheet_not_pending")
     }
 
-    if (approval.phase === "evaluation" && input.action === "approve") {
+    if (sheet.approval.phase === "evaluation" && input.action === "approve") {
       const refused = sheet.validateAssessments(input.assessments ?? [])
 
       if (refused) {
@@ -294,18 +296,18 @@ export class ReviewWorkflowAdapter {
       return new UnprocessableError("assessments_not_expected")
     }
 
-    if (approval.phase === "goals" && input.assessments !== undefined) {
+    if (sheet.approval.phase === "goals" && input.assessments !== undefined) {
       return new UnprocessableError("assessments_not_expected")
     }
 
     const proposal = await new SystemProposals(this.c)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
-      .findByNumber(approval.number)
+      .findByNumber(sheet.approval.number)
 
     if (
       proposal instanceof Error ||
       proposal === null ||
-      proposal.proposalId !== approval.proposal_id
+      proposal.proposalId !== sheet.approval.proposal_id
     ) {
       return new ConflictError("proposal_changed")
     }
@@ -346,7 +348,7 @@ export class ReviewWorkflowAdapter {
     }
 
     const summary =
-      approval.phase === "evaluation" && input.action === "approve"
+      sheet.approval.phase === "evaluation" && input.action === "approve"
         ? sheet.summarizeAssessments(input.assessments ?? [])
         : null
 
@@ -367,7 +369,7 @@ export class ReviewWorkflowAdapter {
           ...(summary === null ? {} : { evaluation_summary: summary }),
         },
       },
-      { kind: "decision", caseId: approval.case_id, phase: approval.phase },
+      { kind: "decision", caseId: sheet.approval.case_id, phase: sheet.approval.phase },
     )
 
     if (effects instanceof ApplicationError) {

@@ -129,11 +129,9 @@ export class ValidatePersonnelOrganizationChangeAdapter {
           return current
         }
 
-        const employeeId = props.employeeId
-
         const lifecycle = workforceSchedule
           .workforceScheduleFromLifecycle([props.projection.schedule])
-          .find((schedule) => schedule.employeeId === employeeId)
+          .find((schedule) => schedule.employeeId === props.employeeId)
 
         if (lifecycle === undefined) {
           return {
@@ -142,14 +140,14 @@ export class ValidatePersonnelOrganizationChangeAdapter {
           }
         }
 
-        if (!current.schedules.some((schedule) => schedule.employee.id === employeeId)) {
+        if (!current.schedules.some((schedule) => schedule.employee.id === props.employeeId)) {
           return { ok: false, cause: new Error("employee workforce snapshot is missing") }
         }
 
         return {
           ok: true,
           schedules: current.schedules.map((schedule) =>
-            schedule.employee.id === employeeId
+            schedule.employee.id === props.employeeId
               ? { ...schedule, employments: lifecycle.employments, statuses: lifecycle.statuses }
               : schedule,
           ),

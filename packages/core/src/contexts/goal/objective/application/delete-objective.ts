@@ -41,10 +41,12 @@ export class DeleteObjective {
       expected_revision: props.expected_revision,
     })
 
-    const viewer = props.viewer
     const objective = await this.deps.objectivesRepository.latest(command.id)
 
-    if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer)) {
+    if (
+      !objective ||
+      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
+    ) {
       return new NotFoundError("objective_not_found")
     }
 
@@ -56,7 +58,7 @@ export class DeleteObjective {
       return new ConflictError("objective_referenced")
     }
 
-    const result = await this.deps.objectivesRepository.delete(command, viewer)
+    const result = await this.deps.objectivesRepository.delete(command, props.viewer)
 
     if (result instanceof NotFoundError) {
       return new NotFoundError("objective_not_found", undefined, { cause: result })

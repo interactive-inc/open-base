@@ -55,21 +55,20 @@ export class AffiliationRepository {
 
   /** 所属の版を一覧する。人物、組織、部署で絞り、検索語は役職に一致させる。読んだ識別子と版を監査に残す。 */
   list(query: AffiliationQuery) {
-    const person_id = query.person_id
-    const organization_id = query.organization_id
-    const department_id = query.department_id
     const page = omitKeys(query, ["person_id", "organization_id", "department_id"])
 
     const filters: SQL[] = [
-      ...(person_id === undefined
+      ...(query.person_id === undefined
         ? []
-        : [sql`json_extract(current.snapshot_json, '$.person_id') = ${person_id}`]),
-      ...(organization_id === undefined
+        : [sql`json_extract(current.snapshot_json, '$.person_id') = ${query.person_id}`]),
+      ...(query.organization_id === undefined
         ? []
-        : [sql`json_extract(current.snapshot_json, '$.organization_id') = ${organization_id}`]),
-      ...(department_id === undefined
+        : [
+            sql`json_extract(current.snapshot_json, '$.organization_id') = ${query.organization_id}`,
+          ]),
+      ...(query.department_id === undefined
         ? []
-        : [sql`json_extract(current.snapshot_json, '$.department_id') = ${department_id}`]),
+        : [sql`json_extract(current.snapshot_json, '$.department_id') = ${query.department_id}`]),
     ]
 
     return this.c.var.revisions.read<AffiliationRecord>(
@@ -90,12 +89,11 @@ export class AffiliationRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

@@ -61,22 +61,20 @@ export class RecordContact {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "isOwnerKnown"])
     const loaded = await this.deps.contactsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const contact = ContactEntity.change(latest, command)
+    const contact = ContactEntity.change(loaded.latest, command)
 
     if (contact instanceof ApplicationError) {
       return contact
     }
 
-    if (!latest && !props.isOwnerKnown) {
+    if (!loaded.latest && !props.isOwnerKnown) {
       return new NotFoundError("contact_owner_not_found")
     }
 

@@ -15,13 +15,12 @@ function rotateRight(value: number, bits: number): number {
 
 /** 同期で使える SHA-256。発令の投影のように同期で決まる ID を作るためだけに使う。 */
 function sha256(bytes: Uint8Array): Uint8Array {
-  const length = bytes.length
-  const padded = new Uint8Array(Math.ceil((length + 9) / 64) * 64)
+  const padded = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64)
   padded.set(bytes)
-  padded[length] = 0x80
+  padded[bytes.length] = 0x80
   const view = new DataView(padded.buffer)
-  view.setUint32(padded.length - 8, Math.floor((length * 8) / 2 ** 32))
-  view.setUint32(padded.length - 4, (length * 8) >>> 0)
+  view.setUint32(padded.length - 8, Math.floor((bytes.length * 8) / 2 ** 32))
+  view.setUint32(padded.length - 4, (bytes.length * 8) >>> 0)
   const hash = new Uint32Array([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ])

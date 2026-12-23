@@ -60,22 +60,19 @@ export class TargetSnapshotEntity {
       outlook: TargetOutlook
     }>,
   ): TargetSnapshotEntity | ConflictError {
-    const target = context.target
-    const outlook = context.outlook
-
-    if (target.record.status !== "active") {
+    if (context.target.record.status !== "active") {
       return new ConflictError("target_cancelled")
     }
 
-    if (!new TargetVisibilityService().canManageTarget(target.record, context.employeeId)) {
+    if (!new TargetVisibilityService().canManageTarget(context.target.record, context.employeeId)) {
       return new ConflictError("target_manager_required")
     }
 
     if (
-      request.target_id !== target.record.id ||
-      request.target_revision !== target.revision ||
-      outlook.target.id !== target.record.id ||
-      outlook.target.revision !== target.revision
+      request.target_id !== context.target.record.id ||
+      request.target_revision !== context.target.revision ||
+      context.outlook.target.id !== context.target.record.id ||
+      context.outlook.target.revision !== context.target.revision
     ) {
       return new ConflictError("target_revision_conflict")
     }
@@ -86,7 +83,7 @@ export class TargetSnapshotEntity {
       targetRevision: request.target_revision,
       expectedRevision: 0,
       takenBy: takenBySchema.parse(context.employeeId),
-      outlook: targetOutlookRules.schema.parse(outlook),
+      outlook: targetOutlookRules.schema.parse(context.outlook),
       reason: request.reason,
     })
   }

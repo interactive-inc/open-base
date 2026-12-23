@@ -184,27 +184,26 @@ export class InventoryMovementRepository {
       limit: number
     }>,
   ) {
-    const item_id = query.item_id
-    const location_id = query.location_id
-    const kind = query.kind
     const page = omitKeys(query, ["item_id", "location_id", "kind"])
 
     const filters = [
-      ...(item_id === undefined
+      ...(query.item_id === undefined
         ? []
         : [
             sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.lines') line
-              WHERE json_extract(line.value, '$.item_id') = ${item_id})`,
+              WHERE json_extract(line.value, '$.item_id') = ${query.item_id})`,
           ]),
-      ...(location_id === undefined
+      ...(query.location_id === undefined
         ? []
         : [
-            sql`${location_id} IN (
+            sql`${query.location_id} IN (
               json_extract(current.snapshot_json, '$.location_id'),
               json_extract(current.snapshot_json, '$.from_location_id'),
               json_extract(current.snapshot_json, '$.to_location_id'))`,
           ]),
-      ...(kind === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.kind') = ${kind}`]),
+      ...(query.kind === undefined
+        ? []
+        : [sql`json_extract(current.snapshot_json, '$.kind') = ${query.kind}`]),
     ]
 
     return this.c.var.revisions.read<MovementSnapshot>(
@@ -224,12 +223,11 @@ export class InventoryMovementRepository {
       compare: "first",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      existing: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      existing: loaded.current ? parse(loaded.current) : null,
     }
   }
 

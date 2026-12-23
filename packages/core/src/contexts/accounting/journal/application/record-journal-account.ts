@@ -37,22 +37,20 @@ export class RecordJournalAccount {
 
   async execute(props: Props) {
     const loaded = await this.deps.journalAccountRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const taken =
-      latest === null &&
+      loaded.latest === null &&
       (await this.deps.journalAccountRepository.findActiveByCodes([props.code])).some(
         (other) => other.id !== props.id,
       )
 
-    const account = JournalAccountEntity.change(latest, omitKeys(props, ["key"]), {
+    const account = JournalAccountEntity.change(loaded.latest, omitKeys(props, ["key"]), {
       codeTaken: taken,
     })
 

@@ -51,12 +51,10 @@ export class ReleaseAttachmentPreservation {
       return new NotFoundError("保全が見つかりません", "preservation_not_found")
     }
 
-    const release = existing.release
-
-    if (release !== null) {
-      return release.operationId === command.operationId &&
-        release.reason === command.reason &&
-        release.actorAccountId === command.actorAccountId
+    if (existing.release !== null) {
+      return existing.release.operationId === command.operationId &&
+        existing.release.reason === command.reason &&
+        existing.release.actorAccountId === command.actorAccountId
         ? { kind: "replayed" as const, preservation: existing }
         : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
     }

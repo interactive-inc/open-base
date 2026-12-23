@@ -70,11 +70,12 @@ export class ResolutionInspectionRepository {
     }>,
     personal: boolean,
   ) {
-    const status = query.status
     const page = omitKeys(query, ["status"])
 
     const filters: SQL[] =
-      status === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]
+      query.status === undefined
+        ? []
+        : [sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`]
 
     const rows = await this.c.var.revisions.read<ResolutionInspectionRecord>(
       {
@@ -123,12 +124,11 @@ export class ResolutionInspectionRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

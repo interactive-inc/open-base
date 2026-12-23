@@ -79,17 +79,15 @@ export class CommitteeMeetingEntity {
       return new ConflictError("committee_meeting_committee_fixed")
     }
 
-    const committee = context.committee
-
-    if (!committee || committee.id !== next.committee_id) {
+    if (!context.committee || context.committee.id !== next.committee_id) {
       return new NotFoundError("committee_not_found")
     }
 
-    if (!previous && committee.status !== "active") {
+    if (!previous && context.committee.status !== "active") {
       return new NotFoundError("committee_not_found")
     }
 
-    const members = new Set(committee.members.map((member) => member.employee_id))
+    const members = new Set(context.committee.members.map((member) => member.employee_id))
     const kept = new Set(previous?.attendee_employee_ids ?? [])
 
     if (

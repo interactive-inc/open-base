@@ -111,9 +111,7 @@ export class AppChangeEntity {
       migration: command.action === "publish" ? (command.migration ?? null) : null,
     }
 
-    const sequence = change.sequence
-
-    if ((request.effectiveAt ?? now) > now || !Number.isSafeInteger(sequence)) {
+    if ((request.effectiveAt ?? now) > now || !Number.isSafeInteger(change.sequence)) {
       return new UnprocessableError("invalid")
     }
 
@@ -133,9 +131,7 @@ export class AppChangeEntity {
       return new AppChangeEntity({ ...change, definition: command.definition, row: null })
     }
 
-    const definition = current.definition
-
-    if (!definition || definition.id !== request.appId) {
+    if (!current.definition || current.definition.id !== request.appId) {
       return new ConflictError("conflict")
     }
 
@@ -163,7 +159,7 @@ export class AppChangeEntity {
         return new ConflictError("conflict")
       }
 
-      return new AppChangeEntity({ ...change, definition, row: null })
+      return new AppChangeEntity({ ...change, definition: current.definition, row: null })
     }
 
     if (!actor.canWrite) {
@@ -174,7 +170,7 @@ export class AppChangeEntity {
       return new ConflictError("conflict")
     }
 
-    const collection = definition.collections.find((c) => c.id === command.collectionId)
+    const collection = current.definition.collections.find((c) => c.id === command.collectionId)
 
     if (!collection) {
       return new UnprocessableError("invalid")
@@ -242,6 +238,6 @@ export class AppChangeEntity {
       owner: record.owner,
     })
 
-    return new AppChangeEntity({ ...change, definition, row })
+    return new AppChangeEntity({ ...change, definition: current.definition, row })
   }
 }

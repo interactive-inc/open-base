@@ -63,20 +63,22 @@ const STATUS_BY_CHANGE: Readonly<Record<string, readonly ApplicationStatus[]>> =
 
 /** 一つの版の中で成り立つ規則。版をまたぐ規則は `ApplicationEntity` が持つ。 */
 function isConsistentApplication(this: void, application: Application) {
-  const status = application.status
-  const response = application.response
-  const closed_on = application.closed_on
-  const responded = status === "accepted" || status === "handed_over" || status === "declined"
+  const responded =
+    application.status === "accepted" ||
+    application.status === "handed_over" ||
+    application.status === "declined"
 
   return (
-    (STATUS_BY_CHANGE[application.change.type] ?? []).includes(status) &&
-    CLOSED_STATUSES.includes(status) === (closed_on !== null) &&
-    (closed_on === null || closed_on >= application.applied_on) &&
-    (!OFFER_STATUSES.includes(status) || application.offer !== null) &&
-    responded === (response !== null) &&
-    (response === null || (response.answer === "declined") === (status === "declined")) &&
-    (status !== "declined" || closed_on === response?.responded_on) &&
-    (status === "handed_over") === (application.handover !== null) &&
+    (STATUS_BY_CHANGE[application.change.type] ?? []).includes(application.status) &&
+    CLOSED_STATUSES.includes(application.status) === (application.closed_on !== null) &&
+    (application.closed_on === null || application.closed_on >= application.applied_on) &&
+    (!OFFER_STATUSES.includes(application.status) || application.offer !== null) &&
+    responded === (application.response !== null) &&
+    (application.response === null ||
+      (application.response.answer === "declined") === (application.status === "declined")) &&
+    (application.status !== "declined" ||
+      application.closed_on === application.response?.responded_on) &&
+    (application.status === "handed_over") === (application.handover !== null) &&
     application.evaluations.every((evaluation) => evaluation.evaluated_on >= application.applied_on)
   )
 }

@@ -45,12 +45,10 @@ export class RecordInventoryStocktake {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "today"])
     const loaded = await this.deps.inventoryStocktakeRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -69,7 +67,7 @@ export class RecordInventoryStocktake {
     const entries = results[3]
 
     const stocktake = InventoryStocktakeEntity.change(
-      latest,
+      loaded.latest,
       new InventoryStocktakeChangeValue(change),
       {
         today: props.today,

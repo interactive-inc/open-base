@@ -42,9 +42,6 @@ export class TaxProfileRepository {
       return null
     }
 
-    const record_id = row.record_id
-    const revision = row.revision
-
     const rest = omitKeys(row, [
       "record_id",
       "revision",
@@ -53,9 +50,12 @@ export class TaxProfileRepository {
       "request_id",
     ])
 
-    const snapshot = taxProfileSnapshotSchema.parse({ ...rest, expected_revision: revision - 1 })
+    const snapshot = taxProfileSnapshotSchema.parse({
+      ...rest,
+      expected_revision: row.revision - 1,
+    })
 
-    return { id: record_id, revision, snapshot }
+    return { id: row.record_id, revision: row.revision, snapshot }
   }
 
   async load(id: string, key: string) {
@@ -65,12 +65,11 @@ export class TaxProfileRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

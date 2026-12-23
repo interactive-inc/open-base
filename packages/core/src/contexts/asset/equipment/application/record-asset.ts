@@ -50,19 +50,17 @@ export class RecordAsset {
     ])
 
     const loaded = await this.deps.assetRepository.load(props.id, props.key)
-    const original = loaded.original
-    const replay = loaded.replay
 
-    if (replay) {
-      const performed_by = replay.snapshot.performed_by
-      const stored = omitKeys(replay.snapshot, ["performed_by", "status", "inspected_at"])
+    if (loaded.replay) {
+      const performed_by = loaded.replay.snapshot.performed_by
+      const stored = omitKeys(loaded.replay.snapshot, ["performed_by", "status", "inspected_at"])
 
       return performed_by === props.employeeId && sameJson(stored, change)
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const asset = AssetEntity.change(original, change, props.employeeId, props.now)
+    const asset = AssetEntity.change(loaded.original, change, props.employeeId, props.now)
 
     if (!asset) {
       return new ConflictError("asset_unavailable")

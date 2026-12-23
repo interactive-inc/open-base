@@ -90,11 +90,9 @@ export class IncidentReportEntity {
       return new ConflictError("incident_closed")
     }
 
-    const recipient = next.recipient
-
     if (
-      !RECIPIENTS[next.kind].includes(recipient.type) ||
-      (recipient.type === "other" && recipient.description === null)
+      !RECIPIENTS[next.kind].includes(next.recipient.type) ||
+      (next.recipient.type === "other" && next.recipient.description === null)
     ) {
       return new ConflictError("incident_report_recipient_invalid")
     }

@@ -72,30 +72,28 @@ export class RecordHealthDesignation {
     ])
 
     const loaded = await this.deps.designationsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const state = loaded.state
 
-    if (replay) {
-      return sameJson(replay.snapshot, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((state?.revision ?? 0) !== props.expected_revision) {
+    if ((loaded.state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
     }
 
-    if (!state && (await this.deps.designationsRepository.hasOpenFor(props.employee_id))) {
+    if (!loaded.state && (await this.deps.designationsRepository.hasOpenFor(props.employee_id))) {
       return new ConflictError("health_designation_open")
     }
 
     let authorization = null
 
-    if (state && props.change.type === "designated" && props.decidedByHuman) {
+    if (loaded.state && props.change.type === "designated" && props.decidedByHuman) {
       authorization = await this.deps.approval.execute({
         number: props.change.application_number,
-        author: state.actorAccountId,
-        submittedAt: state.recordedAt,
+        author: loaded.state.actorAccountId,
+        submittedAt: loaded.state.recordedAt,
         accountId: props.accountId,
         procedure: props.procedure,
         at: props.at,
@@ -114,7 +112,7 @@ export class RecordHealthDesignation {
       }
     }
 
-    const designation = HealthDesignationEntity.change(state, change, {
+    const designation = HealthDesignationEntity.change(loaded.state, change, {
       today: props.today,
       actorEmployeeId: props.actorEmployeeId,
       decidedByHuman: props.decidedByHuman,

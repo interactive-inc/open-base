@@ -42,11 +42,9 @@ export class RecordAnnouncement {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "today"])
     const loaded = await this.deps.announcementRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.snapshot, [
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.snapshot, [
         "status",
         "published_on",
         "content_revision",
@@ -54,15 +52,15 @@ export class RecordAnnouncement {
       ])
 
       return sameJson(stored, change)
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest?.expected_revision ?? -1) + 1 !== props.expected_revision) {
+    if ((loaded.latest?.expected_revision ?? -1) + 1 !== props.expected_revision) {
       return new ConflictError("announcement_revision_conflict")
     }
 
-    const publishes = latest?.status === "draft" && props.change.type === "published"
+    const publishes = loaded.latest?.status === "draft" && props.change.type === "published"
 
     const recipients = publishes
       ? await this.deps.audienceAdapter.resolve(props.audience, props.today)
@@ -72,7 +70,7 @@ export class RecordAnnouncement {
       return recipients
     }
 
-    const announcement = AnnouncementEntity.change(latest, change, {
+    const announcement = AnnouncementEntity.change(loaded.latest, change, {
       today: props.today,
       recipients,
     })

@@ -39,10 +39,8 @@ export class OrganizationRegistrationEntity {
 
   get result(): OrganizationRegistrationResult {
     const organization_id = this.organizationId
-    const revision = this.revision
-    const outcome = this.outcome
 
-    return { id: organization_id, revision, outcome }
+    return { id: organization_id, revision: this.revision, outcome: this.outcome }
   }
 
   replay(requestDigest: string): OrganizationRegistrationResult | ConflictError {

@@ -287,9 +287,8 @@ export class ExternalIdentityImportRepository {
   }
 
   private async prepareItem(context: ItemInput): Promise<PreparedItem | Failure> {
-    const input = context.input
     const identityAdapter = new SystemProvisionedIdentities(this.c)
-    const current = await identityAdapter.find("oidc", input.subject)
+    const current = await identityAdapter.find("oidc", context.input.subject)
 
     if (current instanceof Error) {
       return { kind: "unavailable", cause: current }
@@ -306,17 +305,21 @@ export class ExternalIdentityImportRepository {
       return { kind: "conflict", reason: "identity_inactive" }
     }
 
-    if (current !== null && input.accountId !== null && input.accountId !== current.accountId) {
+    if (
+      current !== null &&
+      context.input.accountId !== null &&
+      context.input.accountId !== current.accountId
+    ) {
       return { kind: "conflict", reason: "identity_owner" }
     }
 
     const canonical = CanonicalSystemJsonValue.create({
-      subject: input.subject,
-      email: input.email,
-      name: input.name,
-      accountId: input.accountId,
-      initialRoleId: input.initialRoleId,
-      newEmployee: input.newEmployee,
+      subject: context.input.subject,
+      email: context.input.email,
+      name: context.input.name,
+      accountId: context.input.accountId,
+      initialRoleId: context.input.initialRoleId,
+      newEmployee: context.input.newEmployee,
     })
 
     if (canonical instanceof Error) {
@@ -341,9 +344,9 @@ export class ExternalIdentityImportRepository {
       return { kind: "forbidden" }
     }
 
-    if (source !== null && input.sourceRevision <= source.source_revision) {
+    if (source !== null && context.input.sourceRevision <= source.source_revision) {
       if (
-        input.sourceRevision === source.source_revision &&
+        context.input.sourceRevision === source.source_revision &&
         digest.toString() === source.source_digest
       ) {
         return { kind: "prepared", outcome: "skipped", resources: [], before: [], after: [] }
@@ -352,11 +355,11 @@ export class ExternalIdentityImportRepository {
       return { kind: "conflict", reason: "source_revision" }
     }
 
-    if (current === null && input.accountId === null) {
+    if (current === null && context.input.accountId === null) {
       return this.prepareNew(context, digest.toString())
     }
 
-    const accountId = current?.accountId ?? input.accountId
+    const accountId = current?.accountId ?? context.input.accountId
 
     if (accountId === null) {
       return { kind: "invalid", reason: "account" }
@@ -501,8 +504,8 @@ export class ExternalIdentityImportRepository {
             actorAccountId: context.actor.accountId,
             accountId,
             provider: "oidc",
-            subject: input.subject,
-            email: input.email,
+            subject: context.input.subject,
+            email: context.input.email,
             now: context.now,
           })
         : null
@@ -523,15 +526,15 @@ export class ExternalIdentityImportRepository {
 
     if (current !== null) {
       before.push(
-        ...identityAdapter.prepareUpdate({ current, email: input.email, now: context.now }),
+        ...identityAdapter.prepareUpdate({ current, email: context.input.email, now: context.now }),
       )
     }
 
     const resources: ResourceRevisionInput[] = []
 
     if (
-      person.readText("officialName") !== input.name ||
-      person.readNullableText("email") !== input.email
+      person.readText("officialName") !== context.input.name ||
+      person.readNullableText("email") !== context.input.email
     ) {
       resources.push({
         organizationId,
@@ -541,7 +544,11 @@ export class ExternalIdentityImportRepository {
         state: "active",
         effectiveFrom: context.effectiveOn,
         effectiveTo: person.effectiveTo,
-        attributes: { ...person.attributes, officialName: input.name, email: input.email },
+        attributes: {
+          ...person.attributes,
+          officialName: context.input.name,
+          email: context.input.email,
+        },
       })
     }
 
@@ -559,7 +566,7 @@ export class ExternalIdentityImportRepository {
       after: [
         ...this.sourceStatements(
           identityId,
-          input.sourceRevision,
+          context.input.sourceRevision,
           digest.toString(),
           source?.source_revision ?? null,
           context.now,
@@ -573,14 +580,12 @@ export class ExternalIdentityImportRepository {
     context: ItemInput,
     sourceDigest: string,
   ): Promise<PreparedItem | Failure> {
-    const input = context.input
-
-    if (input.newEmployee === null || input.initialRoleId === null) {
+    if (context.input.newEmployee === null || context.input.initialRoleId === null) {
       return { kind: "invalid", reason: "employment_and_role_required" }
     }
 
     const existingEmail = await new ReadSystemIdentityByEmail(this.c).execute({
-      email: input.email,
+      email: context.input.email,
     })
 
     if (existingEmail instanceof Error) {
@@ -598,7 +603,8 @@ export class ExternalIdentityImportRepository {
     }
 
     const role = roles.find(
-      (candidate) => candidate.id === input.initialRoleId && candidate.resourceType === null,
+      (candidate) =>
+        candidate.id === context.input.initialRoleId && candidate.resourceType === null,
     )
 
     if (role === undefined) {
@@ -622,8 +628,8 @@ export class ExternalIdentityImportRepository {
     const account = new SystemAccountProvisioning(this.c).prepare({
       actorAccountId: context.actor.accountId,
       provider: "oidc",
-      subject: input.subject,
-      email: input.email,
+      subject: context.input.subject,
+      email: context.input.email,
       passwordHash: null,
       roleId: role.id,
       now: context.now,
@@ -636,7 +642,7 @@ export class ExternalIdentityImportRepository {
     const employeeId = this.c.var.uuid()
     const employmentId = this.c.var.uuid()
     const personId = companyId.generateCompanyId("person", employeeId)
-    const effectiveFrom = CalendarDateValue.restore(input.newEmployee.hireDate)
+    const effectiveFrom = CalendarDateValue.restore(context.input.newEmployee.hireDate)
 
     const resources: ResourceRevisionInput[] = [
       {
@@ -647,7 +653,7 @@ export class ExternalIdentityImportRepository {
         state: "active",
         effectiveFrom,
         effectiveTo: null,
-        attributes: { officialName: input.name, email: input.email, phone: null },
+        attributes: { officialName: context.input.name, email: context.input.email, phone: null },
       },
       {
         organizationId,
@@ -669,7 +675,7 @@ export class ExternalIdentityImportRepository {
         effectiveTo: null,
         attributes: {
           employeeId,
-          employmentType: input.newEmployee.employmentType,
+          employmentType: context.input.newEmployee.employmentType,
           status: "ACTIVE",
         },
       },
@@ -695,17 +701,17 @@ export class ExternalIdentityImportRepository {
       kind: "prepared",
       outcome: "created",
       resources,
-      newAccountEmail: input.email,
+      newAccountEmail: context.input.email,
       before: [account.accountStatement, ...account.identityStatements],
       after: [
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO ${companyAccountProfiles}
-          (organization_id, account_id, display_name, created_at, updated_at) VALUES (${organizationId}, ${account.accountId}, ${input.name}, ${context.now.getTime()}, ${context.now.getTime()})`,
+          (organization_id, account_id, display_name, created_at, updated_at) VALUES (${organizationId}, ${account.accountId}, ${context.input.name}, ${context.now.getTime()}, ${context.now.getTime()})`,
         ),
         ...this.sourceStatements(
           account.identityId,
-          input.sourceRevision,
+          context.input.sourceRevision,
           sourceDigest,
           null,
           context.now,

@@ -17,33 +17,33 @@ export class JournalTaxAdapter {
   }
 
   async execute(props: Props): Promise<JournalTaxResult | null | ConflictError> {
-    const setting = props.entry.tax
-
-    if (setting === null) {
+    if (props.entry.tax === null) {
       return null
     }
 
-    const self = setting.rounding === null ? await new TaxRegistrations(this.c).self() : null
-    const rounding = setting.rounding ?? self?.invoice_rounding ?? null
+    const self =
+      props.entry.tax.rounding === null ? await new TaxRegistrations(this.c).self() : null
+
+    const rounding = props.entry.tax.rounding ?? self?.invoice_rounding ?? null
 
     if (rounding === null) {
       return new ConflictError("journal_tax_rounding_unset")
     }
 
-    const debit = this.calculate(props.entry, "debit", setting.price_basis, rounding)
+    const debit = this.calculate(props.entry, "debit", props.entry.tax.price_basis, rounding)
 
     if (debit instanceof ApplicationError) {
       return debit
     }
 
-    const credit = this.calculate(props.entry, "credit", setting.price_basis, rounding)
+    const credit = this.calculate(props.entry, "credit", props.entry.tax.price_basis, rounding)
 
     if (credit instanceof ApplicationError) {
       return credit
     }
 
     return {
-      price_basis: setting.price_basis,
+      price_basis: props.entry.tax.price_basis,
       rounding,
       rounding_source: self ? "profile" : "entry",
       profile: self?.profile ?? null,

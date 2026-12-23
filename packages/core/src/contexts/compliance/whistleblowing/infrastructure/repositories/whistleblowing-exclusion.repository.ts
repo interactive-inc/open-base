@@ -78,23 +78,23 @@ export class WhistleblowingExclusionRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-    const replayed = replay ? await this.open(replay, access) : null
+    const replayed = loaded.replay ? await this.open(loaded.replay, access) : null
 
     if (replayed instanceof Error) {
       return replayed
     }
 
-    const latest = current ? await this.open(current, access) : null
+    const latest = loaded.current ? await this.open(loaded.current, access) : null
 
     if (latest instanceof Error) {
       return latest
     }
 
     return {
-      replay: replay && replayed ? { snapshot: replayed, revision: replay.revision } : null,
-      current: current && latest ? { snapshot: latest, revision: current.revision } : null,
+      replay:
+        loaded.replay && replayed ? { snapshot: replayed, revision: loaded.replay.revision } : null,
+      current:
+        loaded.current && latest ? { snapshot: latest, revision: loaded.current.revision } : null,
     }
   }
 
@@ -131,17 +131,13 @@ export class WhistleblowingExclusionRepository {
     key: string,
     access: WhistleblowingReportAccess,
   ) {
-    const id = exclusion.id
-    const reportId = exclusion.reportId
-    const employeeId = exclusion.employeeId
-    const status = exclusion.status
     const revision = exclusion.baseRevision + 1
 
     const stored = await sealRecord(
       access.contents,
       this.toRecord(exclusion),
       PLAIN,
-      bindingOf(id, revision),
+      bindingOf(exclusion.id, revision),
     )
 
     if (stored instanceof Error) {
@@ -157,12 +153,12 @@ export class WhistleblowingExclusionRepository {
         ...this.c.var.revisions.access,
         audit: () => [
           new WhistleblowingAccessEventRepository(this.c).prepareAccess({
-            action: status === "excluded" ? "excluded" : "exclusion_lifted",
+            action: exclusion.status === "excluded" ? "excluded" : "exclusion_lifted",
             occurredOn: access.today,
-            reportId,
+            reportId: exclusion.reportId,
             records: [
-              { type: "exclusion", id, revision },
-              { type: "employee", id: employeeId, revision: 0 },
+              { type: "exclusion", id: exclusion.id, revision },
+              { type: "employee", id: exclusion.employeeId, revision: 0 },
             ],
           }),
         ],
@@ -172,7 +168,7 @@ export class WhistleblowingExclusionRepository {
         {
           command: stored as { id: string; expected_revision: number },
           key,
-          references: [this.requireRevision(id, exclusion.baseRevision)],
+          references: [this.requireRevision(exclusion.id, exclusion.baseRevision)],
           same: async (prior) => {
             const opened = await this.open(prior, access)
 

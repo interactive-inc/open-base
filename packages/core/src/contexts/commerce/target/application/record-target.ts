@@ -62,18 +62,16 @@ export class RecordTarget {
     }
 
     const loaded = await this.deps.targetRepository.load(command.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.record, ["created_by", "status"])
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.record, ["created_by", "status"])
 
       return sameJson(stored, command)
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const target = TargetEntity.change(latest, new TargetChangeValue(command), {
+    const target = TargetEntity.change(loaded.latest, new TargetChangeValue(command), {
       employeeId: props.employeeId,
     })
 

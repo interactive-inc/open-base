@@ -8,11 +8,12 @@ type Props = {
 
 /** 所属を維持したまま、指定した雇用の空白に限って上長の指定を外す。 */
 export function splitAssignmentManagerPeriod(props: Props): ReadonlyArray<OrgAssignmentPeriod> {
-  const assignment = props.assignment
-  const startsOn = assignment.startsOn > props.startsOn ? assignment.startsOn : props.startsOn
+  const startsOn =
+    props.assignment.startsOn > props.startsOn ? props.assignment.startsOn : props.startsOn
   const endsOn =
-    props.endsOn === null || (assignment.endsOn !== null && assignment.endsOn < props.endsOn)
-      ? assignment.endsOn
+    props.endsOn === null ||
+    (props.assignment.endsOn !== null && props.assignment.endsOn < props.endsOn)
+      ? props.assignment.endsOn
       : props.endsOn
 
   if (endsOn !== null && startsOn >= endsOn) {
@@ -20,12 +21,12 @@ export function splitAssignmentManagerPeriod(props: Props): ReadonlyArray<OrgAss
   }
 
   const periods: OrgAssignmentPeriod[] = []
-  if (assignment.startsOn < startsOn) {
-    periods.push({ ...assignment, endsOn: startsOn })
+  if (props.assignment.startsOn < startsOn) {
+    periods.push({ ...props.assignment, endsOn: startsOn })
   }
-  periods.push({ ...assignment, startsOn, endsOn, managerEmployeeId: null })
-  if (endsOn !== null && (assignment.endsOn === null || endsOn < assignment.endsOn)) {
-    periods.push({ ...assignment, startsOn: endsOn })
+  periods.push({ ...props.assignment, startsOn, endsOn, managerEmployeeId: null })
+  if (endsOn !== null && (props.assignment.endsOn === null || endsOn < props.assignment.endsOn)) {
+    periods.push({ ...props.assignment, startsOn: endsOn })
   }
   return periods
 }

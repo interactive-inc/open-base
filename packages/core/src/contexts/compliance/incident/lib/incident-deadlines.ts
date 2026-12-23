@@ -39,16 +39,16 @@ export class IncidentDeadlines {
   readonly gdpr
 
   constructor(props: Props) {
-    const incident = props.incident
-    const discoveredOn = props.dateOf(incident.discovered_at)
+    const discoveredOn = props.dateOf(props.incident.discovered_at)
     const version = IncidentDeadlineRule.incidentDeadlineRuleOn(discoveredOn)
 
     this.rule = version && { id: version.id, sources: version.sources }
 
     const flags = {
-      ...incident.categories,
+      ...props.incident.categories,
       over_thousand:
-        incident.categories.over_thousand || (incident.affected_people?.estimate ?? 0) > 1000,
+        props.incident.categories.over_thousand ||
+        (props.incident.affected_people?.estimate ?? 0) > 1000,
     }
 
     this.candidates = { ...flags, may_need_report: Object.values(flags).some(Boolean) }
@@ -88,7 +88,7 @@ export class IncidentDeadlines {
 
     if (props.gdprApplies) {
       const due = new Date(
-        Date.parse(incident.discovered_at) +
+        Date.parse(props.incident.discovered_at) +
           IncidentDeadlineRule.INCIDENT_GDPR_RULE.hours * 3_600_000,
       ).toISOString()
 

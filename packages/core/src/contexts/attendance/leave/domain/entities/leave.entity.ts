@@ -68,70 +68,69 @@ export class LeaveEntity {
     zone: string,
   ) {
     const command = new LeaveChangeValue(input)
-    const id = command.id
-    const expected_revision = command.expected_revision
-    const action = command.action
-    const starts_at = command.starts_at
-    const ends_at = command.ends_at
 
     if (!previous) {
-      if (expected_revision !== 0 || action !== "notify") {
+      if (command.expected_revision !== 0 || command.action !== "notify") {
         return null
       }
     } else {
       if (
-        previous.id !== id ||
+        previous.id !== command.id ||
         previous.employee_id !== employeeId ||
-        previous.expected_revision + 1 !== expected_revision ||
+        previous.expected_revision + 1 !== command.expected_revision ||
         previous.status === "cancelled" ||
         previous.command.category !== command.category ||
-        action === "notify"
+        command.action === "notify"
       ) {
-        return null
-      }
-
-      if (previous.status === "taken" && action !== "correct" && action !== "cancel") {
-        return null
-      }
-
-      if (action === "correct" && previous.status !== "taken") {
         return null
       }
 
       if (
-        (action === "take" || action === "cancel") &&
-        (previous.starts_at !== starts_at || previous.ends_at !== ends_at)
+        previous.status === "taken" &&
+        command.action !== "correct" &&
+        command.action !== "cancel"
       ) {
         return null
       }
 
-      if (action === "cancel" && previous.status === "taken" && !command.reference) {
+      if (command.action === "correct" && previous.status !== "taken") {
+        return null
+      }
+
+      if (
+        (command.action === "take" || command.action === "cancel") &&
+        (previous.starts_at !== command.starts_at || previous.ends_at !== command.ends_at)
+      ) {
+        return null
+      }
+
+      if (command.action === "cancel" && previous.status === "taken" && !command.reference) {
         return null
       }
     }
 
     const status =
-      action === "take" || action === "correct"
+      command.action === "take" || command.action === "correct"
         ? "taken"
-        : action === "cancel"
+        : command.action === "cancel"
           ? "cancelled"
           : "notified"
 
-    if (status === "taken" && ends_at > now.toISOString()) {
+    if (status === "taken" && command.ends_at > now.toISOString()) {
       return null
     }
 
     const time_zone = previous?.time_zone ?? zone
 
     const fields: Readonly<LeaveSnapshot> = {
-      id,
-      expected_revision,
+      id: command.id,
+      expected_revision: command.expected_revision,
       employee_id: employeeId,
       command,
-      starts_at,
-      ends_at,
+      starts_at: command.starts_at,
+      ends_at: command.ends_at,
       status,
-      business_date: calendarDate(starts_at, time_zone),
+      business_date: calendarDate(command.starts_at, time_zone),
       time_zone,
     }
 

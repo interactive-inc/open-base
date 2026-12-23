@@ -454,6 +454,52 @@ export function inspectHttpRoot(files: readonly string[]): StructureViolation[] 
     }))
 }
 
+/**
+ * 項目を変数へ移すだけの行を断る。`props.scope` のように、項目をそのまま読む。同じ名前の変数と、`props` から移す
+ * 変数を対象にする。内側の関数で使う変数は、確かめた型を保つために要るので許す。
+ */
+export function inspectPointlessAliases(file: string, text: string): StructureViolation[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const violations: StructureViolation[] = []
+  function isUsedInClosure(scope: ts.Node, name: string): boolean {
+    let used = false
+    function visit(node: ts.Node, nested: boolean) {
+      const isMember =
+        (ts.isPropertyAccessExpression(node.parent) || ts.isPropertyAssignment(node.parent)) &&
+        node.parent.name === node
+      if (nested && !isMember && ts.isIdentifier(node) && node.text === name) {
+        used = true
+      }
+      ts.forEachChild(node, (child) => visit(child, nested || ts.isFunctionLike(node)))
+    }
+    ts.forEachChild(scope, (child) => visit(child, false))
+    return used
+  }
+  function visit(node: ts.Node) {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer &&
+      ts.isPropertyAccessExpression(node.initializer) &&
+      !node.initializer.questionDotToken &&
+      node.parent.flags & ts.NodeFlags.Const
+    ) {
+      const path = node.initializer.getText().split(".")
+      const isMoved = path[0] === "props" || (path.length === 2 && path[1] === node.name.text)
+      const isPath = path.every((name) => /^\w+$/.test(name))
+      if (isPath && isMoved && !isUsedInClosure(node.parent.parent.parent, node.name.text)) {
+        violations.push({
+          file,
+          reason: `${node.getText()} は項目を移すだけです。${node.initializer.getText()} をそのまま使ってください`,
+        })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return violations
+}
+
 function productionFiles(pattern: string, root: string): string[] {
   return globSync(pattern, { cwd: root })
     .map((file) => resolve(root, file))
@@ -507,6 +553,7 @@ function main(): void {
   ].map(read)
   const violations = [
     ...shapes.flatMap((file) => inspectBorrowedShapes(file, readFileSync(file, "utf8"))),
+    ...typed.flatMap((source) => inspectPointlessAliases(source.file, source.text)),
     ...inspectUnusedTypes(typed, consumers),
     ...inspectFailureCodes(
       [...productionFiles("**/*.ts", coreRoot), ...productionFiles("**/*.ts", webRoot)].map(read),

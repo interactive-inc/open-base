@@ -65,8 +65,6 @@ export class SystemWorkflow {
     input: Parameters<SystemWorkflowWriter["start"]>[0],
   ): D1PreparedStatement[] {
     const database = this.c.env.DB
-    const proposal = input.proposal
-    const workflowCase = input.workflowCase
 
     return [
       ...(options.startGuards ?? []),
@@ -77,9 +75,9 @@ export class SystemWorkflow {
         sql`INSERT INTO system_proposals
                (id, series_id, version, procedure_key, procedure_revision, body_json,
                 digest, created_by_account_id, supersedes_proposal_id, created_at)
-             SELECT ${proposal.id}, ${proposal.seriesId}, ${proposal.version}, ${proposal.procedureKey}, ${proposal.procedureRevision}, ${proposal.bodyJson}, ${proposal.digest}, ${proposal.createdByAccountId}, ${proposal.supersedesProposalId}, ${proposal.createdAt.getTime()}
+             SELECT ${input.proposal.id}, ${input.proposal.seriesId}, ${input.proposal.version}, ${input.proposal.procedureKey}, ${input.proposal.procedureRevision}, ${input.proposal.bodyJson}, ${input.proposal.digest}, ${input.proposal.createdByAccountId}, ${input.proposal.supersedesProposalId}, ${input.proposal.createdAt.getTime()}
              WHERE EXISTS (
-               SELECT 1 FROM system_accounts WHERE id = ${proposal.createdByAccountId} AND status = 'active'
+               SELECT 1 FROM system_accounts WHERE id = ${input.proposal.createdByAccountId} AND status = 'active'
              )`,
       ),
       abortWhenPreviousStatementChangedNoRows(database),
@@ -88,19 +86,19 @@ export class SystemWorkflow {
         sql`INSERT INTO system_cases
                (id, subject_context, subject_kind, subject_id, subject_version,
                 proposal_digest, created_by_account_id, status, created_at, updated_at)
-             VALUES (${workflowCase.id}, ${workflowCase.subject.context}, ${workflowCase.subject.kind}, ${workflowCase.subject.id}, ${workflowCase.subject.version}, ${workflowCase.proposalDigest}, ${workflowCase.createdByAccountId}, 'pending', ${workflowCase.createdAt.getTime()}, ${workflowCase.createdAt.getTime()})`,
+             VALUES (${input.workflowCase.id}, ${input.workflowCase.subject.context}, ${input.workflowCase.subject.kind}, ${input.workflowCase.subject.id}, ${input.workflowCase.subject.version}, ${input.workflowCase.proposalDigest}, ${input.workflowCase.createdByAccountId}, 'pending', ${input.workflowCase.createdAt.getTime()}, ${input.workflowCase.createdAt.getTime()})`,
       ),
       toD1Statement(
         database,
         sql`INSERT INTO system_proposal_cases (proposal_id, case_id, linked_at)
-             VALUES (${proposal.id}, ${workflowCase.id}, ${workflowCase.createdAt.getTime()})`,
+             VALUES (${input.proposal.id}, ${input.workflowCase.id}, ${input.workflowCase.createdAt.getTime()})`,
       ),
       this.prepareTaskInsert(input.firstTask),
       ...this.prepareExclusionInserts(input.firstTask),
       ...this.prepareCandidateInserts(input.firstTask, true),
       toD1Statement(
         database,
-        sql`SELECT number FROM system_proposal_numbers WHERE series_id = ${proposal.seriesId}`,
+        sql`SELECT number FROM system_proposal_numbers WHERE series_id = ${input.proposal.seriesId}`,
       ),
     ]
   }
@@ -194,9 +192,7 @@ export class SystemWorkflow {
   private prepareSupersededCaseStatements(
     input: Parameters<SystemWorkflowWriter["start"]>[0],
   ): ReadonlyArray<D1PreparedStatement> {
-    const proposal = input.proposal
-
-    if (proposal.version === 1) {
+    if (input.proposal.version === 1) {
       return []
     }
 
@@ -204,21 +200,21 @@ export class SystemWorkflow {
       toD1Statement(
         this.c.env.DB,
         sql`UPDATE system_decision_tasks
-         SET outcome = 'cancelled', closed_at = ${proposal.createdAt.getTime()}
+         SET outcome = 'cancelled', closed_at = ${input.proposal.createdAt.getTime()}
          WHERE case_id = (
            SELECT link.case_id
            FROM system_proposal_cases AS link
-           WHERE link.proposal_id = ${proposal.supersedesProposalId}
+           WHERE link.proposal_id = ${input.proposal.supersedesProposalId}
          ) AND outcome IS NULL`,
       ),
       toD1Statement(
         this.c.env.DB,
         sql`UPDATE system_cases
-         SET status = 'cancelled', updated_at = ${proposal.createdAt.getTime()}
+         SET status = 'cancelled', updated_at = ${input.proposal.createdAt.getTime()}
          WHERE id = (
            SELECT link.case_id
            FROM system_proposal_cases AS link
-           WHERE link.proposal_id = ${proposal.supersedesProposalId}
+           WHERE link.proposal_id = ${input.proposal.supersedesProposalId}
          ) AND status = 'pending'`,
       ),
       toD1Statement(
@@ -231,10 +227,10 @@ export class SystemWorkflow {
                ON number.series_id = previous.series_id
              JOIN system_proposal_cases AS link ON link.proposal_id = previous.id
              JOIN system_cases AS workflow_case ON workflow_case.id = link.case_id
-             WHERE previous.id = ${proposal.supersedesProposalId}
-               AND previous.series_id = ${proposal.seriesId}
-               AND previous.version = ${proposal.version} - 1
-               AND previous.created_by_account_id = ${proposal.createdByAccountId}
+             WHERE previous.id = ${input.proposal.supersedesProposalId}
+               AND previous.series_id = ${input.proposal.seriesId}
+               AND previous.version = ${input.proposal.version} - 1
+               AND previous.created_by_account_id = ${input.proposal.createdByAccountId}
                AND workflow_case.status IN ('returned', 'rejected', 'cancelled')
            ) THEN json_extract('', '$')
            ELSE 1
@@ -246,9 +242,7 @@ export class SystemWorkflow {
   private prepareSeriesStatements(
     input: Parameters<SystemWorkflowWriter["start"]>[0],
   ): ReadonlyArray<D1PreparedStatement> {
-    const proposal = input.proposal
-
-    if (proposal.version > 1) {
+    if (input.proposal.version > 1) {
       return []
     }
 
@@ -257,15 +251,15 @@ export class SystemWorkflow {
         this.c.env.DB,
         sql`INSERT INTO system_proposal_series
            (id, procedure_key, created_by_account_id, created_at)
-         SELECT ${proposal.seriesId}, ${proposal.procedureKey}, ${proposal.createdByAccountId}, ${proposal.createdAt.getTime()}
+         SELECT ${input.proposal.seriesId}, ${input.proposal.procedureKey}, ${input.proposal.createdByAccountId}, ${input.proposal.createdAt.getTime()}
          WHERE EXISTS (
-           SELECT 1 FROM system_accounts WHERE id = ${proposal.createdByAccountId} AND status = 'active'
+           SELECT 1 FROM system_accounts WHERE id = ${input.proposal.createdByAccountId} AND status = 'active'
          )`,
       ),
       abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       toD1Statement(
         this.c.env.DB,
-        sql`INSERT INTO system_proposal_numbers (series_id) VALUES (${proposal.seriesId})`,
+        sql`INSERT INTO system_proposal_numbers (series_id) VALUES (${input.proposal.seriesId})`,
       ),
     ]
   }
@@ -275,7 +269,6 @@ export class SystemWorkflow {
     input: SystemWorkflowDecisionPersistence,
   ): Promise<SystemWorkflowDecisionResult | Error> {
     const database = this.c.env.DB
-    const attestation = input.attestation
 
     try {
       const statements: D1PreparedStatement[] = [
@@ -285,17 +278,17 @@ export class SystemWorkflow {
           sql`INSERT INTO system_human_attestations
                (id, case_id, task_key, round, actor_account_id, represented_account_id,
                 delegation_id, action, proposal_digest, comment, decided_at)
-             SELECT ${attestation.id}, ${attestation.caseId}, ${attestation.taskKey}, ${attestation.round}, ${attestation.actorAccountId}, ${attestation.representedAccountId}, ${attestation.delegationId}, ${attestation.action}, ${attestation.proposalDigest}, ${attestation.comment}, ${attestation.decidedAt.getTime()}
+             SELECT ${input.attestation.id}, ${input.attestation.caseId}, ${input.attestation.taskKey}, ${input.attestation.round}, ${input.attestation.actorAccountId}, ${input.attestation.representedAccountId}, ${input.attestation.delegationId}, ${input.attestation.action}, ${input.attestation.proposalDigest}, ${input.attestation.comment}, ${input.attestation.decidedAt.getTime()}
              WHERE EXISTS (
                SELECT 1 FROM system_accounts
-               WHERE id = ${attestation.actorAccountId} AND status = 'active' AND closed_at IS NULL AND created_at <= ${attestation.decidedAt.getTime()}
+               WHERE id = ${input.attestation.actorAccountId} AND status = 'active' AND closed_at IS NULL AND created_at <= ${input.attestation.decidedAt.getTime()}
              )
              AND EXISTS (
                SELECT 1 FROM system_accounts
-               WHERE id = ${attestation.representedAccountId} AND status = 'active' AND closed_at IS NULL AND created_at <= ${attestation.decidedAt.getTime()}
+               WHERE id = ${input.attestation.representedAccountId} AND status = 'active' AND closed_at IS NULL AND created_at <= ${input.attestation.decidedAt.getTime()}
              )
-             AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${attestation.actorAccountId} AND kind = 'human' AND created_at <= ${attestation.decidedAt.getTime()})
-             AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${attestation.representedAccountId} AND kind = 'human' AND created_at <= ${attestation.decidedAt.getTime()})`,
+             AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${input.attestation.actorAccountId} AND kind = 'human' AND created_at <= ${input.attestation.decidedAt.getTime()})
+             AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${input.attestation.representedAccountId} AND kind = 'human' AND created_at <= ${input.attestation.decidedAt.getTime()})`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
         toD1Statement(
@@ -306,7 +299,7 @@ export class SystemWorkflow {
                       count(*) FILTER (WHERE action = 'reject') AS rejection_count,
                       count(*) FILTER (WHERE action = 'return') AS return_count
                FROM system_human_attestations
-               WHERE case_id = ${attestation.caseId} AND task_key = ${attestation.taskKey} AND round = ${attestation.round}
+               WHERE case_id = ${input.attestation.caseId} AND task_key = ${input.attestation.taskKey} AND round = ${input.attestation.round}
              ), decision AS (
                SELECT CASE
                  WHEN votes.return_count > 0 THEN 'returned'
@@ -314,7 +307,7 @@ export class SystemWorkflow {
                    task.negative_decision_rule = 'any-reject'
                    OR votes.rejection_count > (
                      SELECT count(*) FROM system_decision_task_candidates
-                     WHERE case_id = ${attestation.caseId} AND task_key = ${attestation.taskKey} AND round = ${attestation.round}
+                     WHERE case_id = ${input.attestation.caseId} AND task_key = ${input.attestation.taskKey} AND round = ${input.attestation.round}
                    ) - task.required_approvals
                  ) THEN 'rejected'
                  WHEN votes.approval_count >= task.required_approvals
@@ -322,13 +315,13 @@ export class SystemWorkflow {
                  ELSE NULL
                END AS outcome
                FROM system_decision_tasks AS task CROSS JOIN votes
-               WHERE task.case_id = ${attestation.caseId} AND task.task_key = ${attestation.taskKey} AND task.round = ${attestation.round}
-                 AND task.proposal_digest = ${attestation.proposalDigest}
+               WHERE task.case_id = ${input.attestation.caseId} AND task.task_key = ${input.attestation.taskKey} AND task.round = ${input.attestation.round}
+                 AND task.proposal_digest = ${input.attestation.proposalDigest}
              )
              UPDATE system_decision_tasks
              SET outcome = (SELECT outcome FROM decision), closed_at = ${input.decidedAt.getTime()}
-             WHERE case_id = ${attestation.caseId} AND task_key = ${attestation.taskKey} AND round = ${attestation.round}
-               AND proposal_digest = ${attestation.proposalDigest}
+             WHERE case_id = ${input.attestation.caseId} AND task_key = ${input.attestation.taskKey} AND round = ${input.attestation.round}
+               AND proposal_digest = ${input.attestation.proposalDigest}
                AND outcome IS NULL
                AND (SELECT outcome FROM decision) IS NOT NULL`,
         ),
@@ -340,19 +333,19 @@ export class SystemWorkflow {
              SET status = CASE
                    WHEN EXISTS (
                      SELECT 1 FROM system_decision_tasks
-                     WHERE case_id = ${attestation.caseId} AND outcome = 'rejected'
+                     WHERE case_id = ${input.attestation.caseId} AND outcome = 'rejected'
                    ) THEN 'rejected'
                    WHEN EXISTS (
                      SELECT 1 FROM system_decision_tasks
-                     WHERE case_id = ${attestation.caseId} AND outcome = 'returned'
+                     WHERE case_id = ${input.attestation.caseId} AND outcome = 'returned'
                    ) THEN 'returned'
                    ELSE 'approved'
                  END,
                  updated_at = ${input.decidedAt.getTime()}
-             WHERE id = ${attestation.caseId} AND status = 'pending'
+             WHERE id = ${input.attestation.caseId} AND status = 'pending'
                AND NOT EXISTS (
                  SELECT 1 FROM system_decision_tasks
-                 WHERE case_id = ${attestation.caseId} AND outcome IS NULL
+                 WHERE case_id = ${input.attestation.caseId} AND outcome IS NULL
                )`,
         ),
         ...(options.decisionEffects ?? []),
@@ -364,9 +357,9 @@ export class SystemWorkflow {
              FROM system_cases AS workflow_case
              JOIN system_decision_tasks AS task
                ON task.case_id = workflow_case.id
-              AND task.task_key = ${attestation.taskKey}
-              AND task.round = ${attestation.round}
-             WHERE workflow_case.id = ${attestation.caseId}`,
+              AND task.task_key = ${input.attestation.taskKey}
+              AND task.round = ${input.attestation.round}
+             WHERE workflow_case.id = ${input.attestation.caseId}`,
         ),
       ]
 

@@ -73,12 +73,11 @@ export class ExpenseJournal {
 
   /** 払い戻した事実の仕訳の下書き。未払金を借方に、払い戻しに使った科目を貸方に置く。送金はしない。 */
   reimbursement(entity: ExpenseEntity, accounts: ExpenseJournalAccounts, id: string) {
-    const change = entity.change
-
     return {
       id,
       expected_revision: 0,
-      entry_date: change.type === "reimbursed" ? change.reimbursed_on : entity.spentOn,
+      entry_date:
+        entity.change.type === "reimbursed" ? entity.change.reimbursed_on : entity.spentOn,
       description: "立て替えた経費の払い戻し",
       counterparty: null,
       lines: [

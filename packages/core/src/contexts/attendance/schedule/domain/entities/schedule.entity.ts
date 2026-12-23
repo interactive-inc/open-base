@@ -80,66 +80,61 @@ export class ScheduleEntity {
       return null
     }
 
-    const id = command.id
-    const expected_revision = command.expected_revision
-    const action = command.action
-    const starts_at = command.starts_at
-    const ends_at = command.ends_at
-
     if (
       previous
-        ? previous.id !== id ||
+        ? previous.id !== command.id ||
           previous.employee_id !== employeeId ||
-          previous.expected_revision + 1 !== expected_revision ||
+          previous.expected_revision + 1 !== command.expected_revision ||
           previous.status === "cancelled" ||
           previous.status === "approved"
-        : expected_revision !== 0
+        : command.expected_revision !== 0
     ) {
       return null
     }
 
-    const same = previous && starts_at === previous.starts_at && ends_at === previous.ends_at
+    const same =
+      previous && command.starts_at === previous.starts_at && command.ends_at === previous.ends_at
 
-    if (action === "apply" && (!same || previous?.status !== "requested")) {
+    if (command.action === "apply" && (!same || previous?.status !== "requested")) {
       return null
     }
 
-    if (action === "cancel" && !same) {
+    if (command.action === "cancel" && !same) {
       return null
     }
 
     if (
-      action === "plan" &&
-      (starts_at <= now.toISOString() || (previous && previous.status !== "planned"))
+      command.action === "plan" &&
+      (command.starts_at <= now.toISOString() || (previous && previous.status !== "planned"))
     ) {
       return null
     }
 
-    if (action === "overtime" && previous && previous.status !== "requested") {
+    if (command.action === "overtime" && previous && previous.status !== "requested") {
       return null
     }
 
     const status =
-      action === "plan"
+      command.action === "plan"
         ? "planned"
-        : action === "overtime"
+        : command.action === "overtime"
           ? "requested"
-          : action === "apply"
+          : command.action === "apply"
             ? "approved"
             : "cancelled"
 
     const time_zone = previous?.time_zone ?? zone
 
     const approval_payload =
-      action === "overtime"
+      command.action === "overtime"
         ? {
             attendance_record: JSON.stringify({
               type: "overtime",
-              id,
-              revision: expected_revision + 1,
+              id: command.id,
+              revision: command.expected_revision + 1,
               employee_id: employeeId,
-              starts_at,
-              ends_at,
+              starts_at: command.starts_at,
+              ends_at: command.ends_at,
               time_zone,
               reason: command.reason,
             }),
@@ -147,14 +142,14 @@ export class ScheduleEntity {
         : null
 
     const fields: Readonly<ScheduleSnapshot> = {
-      id,
-      expected_revision,
+      id: command.id,
+      expected_revision: command.expected_revision,
       employee_id: employeeId,
       command,
-      starts_at,
-      ends_at,
+      starts_at: command.starts_at,
+      ends_at: command.ends_at,
       status,
-      business_date: calendarDate(starts_at, time_zone),
+      business_date: calendarDate(command.starts_at, time_zone),
       time_zone,
       approval_payload,
     }

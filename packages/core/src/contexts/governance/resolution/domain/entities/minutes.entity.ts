@@ -117,20 +117,18 @@ export class MinutesEntity {
       return new ConflictError("resolution_minutes_revision_conflict")
     }
 
-    const meeting = context.meeting
-
-    if (!meeting) {
+    if (!context.meeting) {
       return new NotFoundError("resolution_meeting_not_found")
     }
 
-    if (meeting.snapshot.status !== "held") {
+    if (context.meeting.snapshot.status !== "held") {
       return new ConflictError("resolution_meeting_not_held")
     }
 
     if (
       command.author_attendee_id !== null &&
-      (meeting.snapshot.body === "audit_board" ||
-        !meeting.snapshot.attendees.some(
+      (context.meeting.snapshot.body === "audit_board" ||
+        !context.meeting.snapshot.attendees.some(
           (attendee) => attendee.id === command.author_attendee_id && attendee.kind === "director",
         ))
     ) {
@@ -157,7 +155,7 @@ export class MinutesEntity {
       correctsRevision = previous.snapshot.corrects_revision
     }
 
-    const agenda = new Set(meeting.snapshot.agenda.map((item) => item.id))
+    const agenda = new Set(context.meeting.snapshot.agenda.map((item) => item.id))
 
     const resolutions = context.resolutions
       .filter((resolution) => agenda.has(resolution.agenda_item_id))
@@ -176,7 +174,7 @@ export class MinutesEntity {
         return new ConflictError("resolution_minutes_content_changed")
       }
 
-      if (previous.snapshot.meeting_revision !== meeting.revision) {
+      if (previous.snapshot.meeting_revision !== context.meeting.revision) {
         return new ConflictError("resolution_minutes_meeting_changed")
       }
 
@@ -189,9 +187,9 @@ export class MinutesEntity {
       }
 
       if (
-        meetingBodyRules.minutesRequireSignatures(meeting.snapshot.body) &&
+        meetingBodyRules.minutesRequireSignatures(context.meeting.snapshot.body) &&
         minutesSignaturesRules.unsignedSigners(
-          meeting.snapshot,
+          context.meeting.snapshot,
           previous.revision,
           context.signatures,
         ).length > 0
@@ -215,7 +213,7 @@ export class MinutesEntity {
       notes: command.notes,
       original: command.original,
       correction_reason: command.correction_reason,
-      meeting_revision: meeting.revision,
+      meeting_revision: context.meeting.revision,
       resolution_revisions: resolutions,
       corrects_revision: correctsRevision,
     })

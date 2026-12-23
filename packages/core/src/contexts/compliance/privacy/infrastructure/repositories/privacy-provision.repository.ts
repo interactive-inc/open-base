@@ -87,26 +87,24 @@ export class PrivacyProvisionRepository {
 
   /** 第三者提供と受領の記録を一覧する。本人、相手の組織、向きで絞り、読んだ識別子と版だけを監査に残す。 */
   list(query: PrivacyProvisionQuery) {
-    const person_id = query.person_id
-    const employee_id = query.employee_id
-    const organization_id = query.organization_id
-    const direction = query.direction
     const page = omitKeys(query, ["person_id", "employee_id", "organization_id", "direction"])
     const snapshot = sql`current.snapshot_json`
 
     const filters: SQL[] = [
-      ...(person_id === undefined ? [] : [ofSubject(snapshot, { type: "person", person_id })]),
-      ...(employee_id === undefined
+      ...(query.person_id === undefined
         ? []
-        : [ofSubject(snapshot, { type: "employee", employee_id })]),
-      ...(organization_id === undefined
+        : [ofSubject(snapshot, { type: "person", person_id: query.person_id })]),
+      ...(query.employee_id === undefined
+        ? []
+        : [ofSubject(snapshot, { type: "employee", employee_id: query.employee_id })]),
+      ...(query.organization_id === undefined
         ? []
         : [
-            sql`json_extract(current.snapshot_json, '$.counterparty.organization_id') = ${organization_id}`,
+            sql`json_extract(current.snapshot_json, '$.counterparty.organization_id') = ${query.organization_id}`,
           ]),
-      ...(direction === undefined
+      ...(query.direction === undefined
         ? []
-        : [sql`json_extract(current.snapshot_json, '$.direction') = ${direction}`]),
+        : [sql`json_extract(current.snapshot_json, '$.direction') = ${query.direction}`]),
     ]
 
     return this.c.var.revisions.read<PrivacyProvisionRecord>(
@@ -126,12 +124,11 @@ export class PrivacyProvisionRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

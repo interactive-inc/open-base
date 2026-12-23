@@ -158,8 +158,7 @@ export class CompanyBootstrapRepository {
 
     const actionId = companyId.generateCompanyId("bootstrap-employee", employeeId)
     const organizationActionId = companyId.generateCompanyId("bootstrap-organization", employeeId)
-    const recordedAt = command.recordedAt
-    const actionRecordedAt = Math.floor(recordedAt / 1_000)
+    const actionRecordedAt = Math.floor(command.recordedAt / 1_000)
 
     const summary = CanonicalSystemJsonValue.create({
       kind: "initial_state",
@@ -237,7 +236,7 @@ export class CompanyBootstrapRepository {
         profileChanges.registerBootstrapProfile({
           accountId: command.accountId,
           displayName: command.employeeName,
-          recordedAt,
+          recordedAt: command.recordedAt,
         }),
       ),
       toD1Statement(
@@ -265,7 +264,7 @@ export class CompanyBootstrapRepository {
               status, recorded_at, request_fingerprint, actor_account_id, reason,
               evidence_references_json)
            SELECT ${organizationActionId}, revision, ${changeCount}, 0, revision + ${changeCount}, 'PENDING',
-             ${recordedAt}, ${fingerprint}, ${command.accountId}, ${command.reason}, '[]'
+             ${command.recordedAt}, ${fingerprint}, ${command.accountId}, ${command.reason}, '[]'
            FROM ${organizationLifecycleState} WHERE id = 1`,
       ),
       toD1Statement(
@@ -275,14 +274,14 @@ export class CompanyBootstrapRepository {
         VALUES (${companyResources.root.periodId}, 2, ${companyResources.root.organizationUnitId}, ${companyResources.root.code},
           ${companyResources.root.officialName}, 'COMPANY', NULL, ${companyResources.root.startsOn},
           ${companyResources.closeOriginal ? command.observedOn : null}, ${companyResources.closeOriginal ? 0 : 1},
-          ${organizationActionId}, ${recordedAt})`,
+          ${organizationActionId}, ${command.recordedAt})`,
       ),
       toD1Statement(
         db,
         sql`INSERT INTO ${organizationUnitPeriodVersions}
         (period_id, revision, organization_unit_id, code, official_name, kind, parent_organization_unit_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
         VALUES (${companyResources.currentPeriodId}, 1, ${companyResources.root.organizationUnitId}, ${companyResources.root.code},
-          ${command.organizationName}, 'COMPANY', NULL, ${command.observedOn}, NULL, 0, ${organizationActionId}, ${recordedAt})`,
+          ${command.organizationName}, 'COMPANY', NULL, ${command.observedOn}, NULL, 0, ${organizationActionId}, ${command.recordedAt})`,
       ),
       toD1Statement(
         db,
@@ -291,7 +290,7 @@ export class CompanyBootstrapRepository {
               assignment_type, position_title, manager_employee_id, starts_on, ends_on,
               is_void, recorded_by_action_id, recorded_at)
            VALUES (${assignmentPeriodId}, 1, ${employmentId}, ${employeeId}, ${companyResources.root.organizationUnitId},
-                   'PRIMARY', NULL, NULL, ${command.effectiveOn}, NULL, 0, ${organizationActionId}, ${recordedAt})`,
+                   'PRIMARY', NULL, NULL, ${command.effectiveOn}, NULL, 0, ${organizationActionId}, ${command.recordedAt})`,
       ),
       ...command.initialResponsibilities.map((responsibilityType) =>
         toD1Statement(
@@ -300,7 +299,7 @@ export class CompanyBootstrapRepository {
         (period_id, revision, employment_id, employee_id, organization_unit_id, responsibility_type, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
         VALUES (${companyId.generateCompanyId("bootstrap-responsibility", responsibilityType.toLowerCase(), employeeId)},
           1, ${employmentId}, ${employeeId}, ${companyResources.root.organizationUnitId}, ${responsibilityType},
-          ${command.observedOn}, NULL, 0, ${organizationActionId}, ${recordedAt})`,
+          ${command.observedOn}, NULL, 0, ${organizationActionId}, ${command.recordedAt})`,
         ),
       ),
       ...companyResources.completion,
@@ -317,7 +316,7 @@ export class CompanyBootstrapRepository {
         employeeId,
         declarationJson: declaration,
         sourceJson: snapshot.sourceJson,
-        recordedAt,
+        recordedAt: command.recordedAt,
       }),
     ]
 

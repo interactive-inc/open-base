@@ -29,8 +29,6 @@ export class JournalPeriodRepository {
     )
 
     return rows.map((row) => {
-      const revision = row.revision
-
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -41,7 +39,7 @@ export class JournalPeriodRepository {
 
       const parsed = journalPeriodSnapshotSchema.parse({
         ...snapshot,
-        expected_revision: revision - 1,
+        expected_revision: row.revision - 1,
       })
 
       return { ...row, approval_payload: JournalPeriodEntity.approvalPayloadOf(parsed) }
@@ -55,13 +53,12 @@ export class JournalPeriodRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
-      recordedAt: current?.recorded_at ?? null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
+      recordedAt: loaded.current?.recorded_at ?? null,
     }
   }
 

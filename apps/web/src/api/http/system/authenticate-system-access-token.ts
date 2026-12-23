@@ -14,23 +14,22 @@ async function authenticate(
   c: Context<SystemHonoEnv>,
   now: Date,
 ): ReturnType<ResolveBearerPrincipal["execute"]> {
-  const env = c.env
   const principals = new ResolveBearerPrincipal(c)
-  const serviceBindingAccount = new SystemServiceBindingAccountChannel({ env }).read()
+  const serviceBindingAccount = new SystemServiceBindingAccountChannel({ env: c.env }).read()
   if (serviceBindingAccount !== null) {
-    return await principals.execute({ env, credential: { serviceBindingAccount }, now })
+    return await principals.execute({ env: c.env, credential: { serviceBindingAccount }, now })
   }
 
-  const signedInSession = new SystemSignedInSessionChannel({ env }).read()
+  const signedInSession = new SystemSignedInSessionChannel({ env: c.env }).read()
   if (signedInSession !== null) {
-    return await principals.execute({ env, credential: { signedInSession }, now })
+    return await principals.execute({ env: c.env, credential: { signedInSession }, now })
   }
 
   const authorization = readBearerAuthorization(c.req.header("authorization"))
   if (authorization.kind !== "token") {
     throw new SystemInvalidSessionError()
   }
-  return await principals.execute({ env, credential: { token: authorization.token }, now })
+  return await principals.execute({ env: c.env, credential: { token: authorization.token }, now })
 }
 
 /** access tokenと現在のAccount / IAM状態を検証してSystem主体だけを注入する。 */

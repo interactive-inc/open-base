@@ -15,23 +15,21 @@ export class AuthorizeRoutine {
   }
 
   async execute(props: Props): Promise<RoutineAccess | ApplicationError> {
-    const authentication = props.authentication
-    const permission = props.permission
-    const machine = authentication.machineCredentialId !== null
+    const machine = props.authentication.machineCredentialId !== null
 
-    if (permission === "routine:manage" && machine) {
+    if (props.permission === "routine:manage" && machine) {
       return new ForbiddenError("routine_forbidden")
     }
 
     const now = this.c.var.now()
     const authorization = new AuthorizeSystemRead(this.c)
-    const proof = await authorization.execute({ authentication, at: now })
+    const proof = await authorization.execute({ authentication: props.authentication, at: now })
 
     if (proof instanceof Error) {
       return new UnavailableError("routine_authorization_unavailable", undefined, { cause: proof })
     }
 
-    if (!proof?.permissionKeys.has(permission)) {
+    if (!proof?.permissionKeys.has(props.permission)) {
       return new ForbiddenError("routine_forbidden")
     }
 
@@ -43,7 +41,7 @@ export class AuthorizeRoutine {
 
     return {
       now,
-      accountId: authentication.accountId,
+      accountId: props.authentication.accountId,
       machine,
       guards,
     }

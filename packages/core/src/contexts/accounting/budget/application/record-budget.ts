@@ -64,35 +64,29 @@ export class RecordBudget {
     ])
 
     const loaded = await this.deps.budgetRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(BudgetEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(BudgetEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("budget_revision_conflict")
     }
 
-    const scope = props.scope
-    const change = props.change
-
-    const requiresUnit = BudgetEntity.requiresOrganizationUnit(latest, command)
+    const requiresUnit = BudgetEntity.requiresOrganizationUnit(loaded.latest, command)
 
     if (requiresUnit && !props.organizationUnit) {
       return new ConflictError("budget_organization_unavailable")
     }
 
     const authorization =
-      change.type === "confirmed" && latest?.status === "draft" && recordedAt
+      props.change.type === "confirmed" && loaded.latest?.status === "draft" && loaded.recordedAt
         ? await this.deps.approval.execute({
-            number: change.application_number,
-            author: latest.drafted_by,
-            submittedAt: recordedAt,
+            number: props.change.application_number,
+            author: loaded.latest.drafted_by,
+            submittedAt: loaded.recordedAt,
             procedure: props.procedure,
             accountId: props.accountId,
             at: props.at,
@@ -109,11 +103,11 @@ export class RecordBudget {
       return new ConflictError("budget_approval_invalid", undefined, { cause: authorization })
     }
 
-    const others = latest
+    const others = loaded.latest
       ? []
-      : await this.deps.budgetRepository.findOverlapping(scope, props.fiscal_year)
+      : await this.deps.budgetRepository.findOverlapping(props.scope, props.fiscal_year)
 
-    const budget = BudgetEntity.change(latest, command, {
+    const budget = BudgetEntity.change(loaded.latest, command, {
       accountId: props.accountId,
       approval: authorization?.approval ?? null,
       organizationUnit: requiresUnit ? props.organizationUnit : null,
@@ -124,7 +118,7 @@ export class RecordBudget {
       return budget
     }
 
-    if (change.type !== "cancelled" && !props.areAccountsActive) {
+    if (props.change.type !== "cancelled" && !props.areAccountsActive) {
       return new ConflictError("budget_account_unavailable")
     }
 

@@ -90,17 +90,17 @@ export class MeetingResolutionEntity {
       return new ConflictError("resolution_item_meeting_fixed")
     }
 
-    const meeting = context.meeting
-
-    if (!meeting) {
+    if (!context.meeting) {
       return new NotFoundError("resolution_meeting_not_found")
     }
 
-    if (meeting.snapshot.status !== "held") {
+    if (context.meeting.snapshot.status !== "held") {
       return new ConflictError("resolution_meeting_not_held")
     }
 
-    const item = meeting.snapshot.agenda.find((agenda) => agenda.id === command.agenda_item_id)
+    const item = context.meeting.snapshot.agenda.find(
+      (agenda) => agenda.id === command.agenda_item_id,
+    )
 
     if (!item) {
       return new NotFoundError("resolution_agenda_item_not_found")
@@ -111,14 +111,14 @@ export class MeetingResolutionEntity {
     }
 
     const directors = new Set(
-      meeting.snapshot.attendees
+      context.meeting.snapshot.attendees
         .filter((attendee) => attendee.kind === "director")
         .map((attendee) => attendee.id),
     )
 
     if (
       command.special_interest_attendee_ids.length > 0 &&
-      (meeting.snapshot.body !== "board" ||
+      (context.meeting.snapshot.body !== "board" ||
         command.special_interest_attendee_ids.some((attendeeId) => !directors.has(attendeeId)))
     ) {
       return new ConflictError("resolution_special_interest_invalid")
@@ -141,7 +141,7 @@ export class MeetingResolutionEntity {
       special_interest_attendee_ids: command.special_interest_attendee_ids,
       summary: command.summary,
       reason: command.reason,
-      meeting_revision: meeting.revision,
+      meeting_revision: context.meeting.revision,
     })
 
     return new MeetingResolutionEntity({

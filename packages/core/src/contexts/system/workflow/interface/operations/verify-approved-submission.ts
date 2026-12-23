@@ -23,9 +23,7 @@ export class VerifyApprovedSubmission {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const procedure = props.procedure
-
-    if (!procedure) {
+    if (!props.procedure) {
       return new UnavailableError("approval_unavailable")
     }
 
@@ -40,7 +38,7 @@ export class VerifyApprovedSubmission {
       decisions: evidence.decisions,
       author: props.author,
       submittedAt: props.submittedAt,
-      procedure,
+      procedure: props.procedure,
     })
 
     if (!approval) {

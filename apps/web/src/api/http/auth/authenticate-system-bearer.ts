@@ -17,15 +17,14 @@ async function resolvePrincipal(
   c: Context<HonoEnv>,
   now: Date,
 ): ReturnType<ResolveBearerPrincipal["execute"]> {
-  const env = c.env
-  const principals = new ResolveBearerPrincipal(createContext({ env }))
-  const serviceBindingAccount = new SystemServiceBindingAccountChannel({ env }).read()
+  const principals = new ResolveBearerPrincipal(createContext({ env: c.env }))
+  const serviceBindingAccount = new SystemServiceBindingAccountChannel({ env: c.env }).read()
   if (serviceBindingAccount !== null) {
-    return await principals.execute({ env, credential: { serviceBindingAccount }, now })
+    return await principals.execute({ env: c.env, credential: { serviceBindingAccount }, now })
   }
-  const signedInSession = new SystemSignedInSessionChannel({ env }).read()
+  const signedInSession = new SystemSignedInSessionChannel({ env: c.env }).read()
   if (signedInSession !== null) {
-    return await principals.execute({ env, credential: { signedInSession }, now })
+    return await principals.execute({ env: c.env, credential: { signedInSession }, now })
   }
 
   const authorization = readBearerAuthorization(c.req.header("authorization"))
@@ -33,7 +32,7 @@ async function resolvePrincipal(
     throw new UnauthorizedError(INVALID_TOKEN_MESSAGE)
   }
   return await principals.execute({
-    env,
+    env: c.env,
     credential: { token: authorization.token },
     now,
   })

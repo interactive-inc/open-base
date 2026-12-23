@@ -54,13 +54,14 @@ export class CompanyRevisionRepository {
       return { kind: "invalid", error: new CompanyResourceValidationError("invalid_change") }
     }
 
-    const change = entry.change
-
     if ((options.atomicStatements?.length ?? 0) > 0 && options.atomicPayload === undefined) {
       return { kind: "unavailable", cause: new Error("Atomic statements require a payload") }
     }
 
-    const journal = await new CompanyResourceJournal(this.c).prepare(change, options.atomicPayload)
+    const journal = await new CompanyResourceJournal(this.c).prepare(
+      entry.change,
+      options.atomicPayload,
+    )
 
     if (journal instanceof Error) {
       return { kind: "unavailable", cause: journal }
@@ -104,12 +105,10 @@ export class CompanyRevisionRepository {
     entry: CompanyRevisionEntity,
     journal: PreparedCompanyResourceJournal,
   ): Promise<CompanyResourceWriteResult> {
-    const change = entry.change
-    const organizationId = entry.organizationId
     const organizationRevision = entry.revision
-    const actualRevision = await this.readOrganizationRevision(organizationId)
+    const actualRevision = await this.readOrganizationRevision(entry.organizationId)
 
-    if (actualRevision !== change.expectedRevision) {
+    if (actualRevision !== entry.change.expectedRevision) {
       return { kind: "conflict", actualRevision }
     }
 
@@ -119,12 +118,12 @@ export class CompanyRevisionRepository {
       return resourceConflict
     }
 
-    const projection = await options.prepareProjection(change, journal.fingerprint)
+    const projection = await options.prepareProjection(entry.change, journal.fingerprint)
 
     if (projection instanceof Error || "kind" in projection) {
-      const concurrentRevision = await this.readOrganizationRevision(organizationId)
+      const concurrentRevision = await this.readOrganizationRevision(entry.organizationId)
 
-      if (concurrentRevision !== change.expectedRevision) {
+      if (concurrentRevision !== entry.change.expectedRevision) {
         return { kind: "conflict", actualRevision: concurrentRevision }
       }
 
@@ -140,7 +139,7 @@ export class CompanyRevisionRepository {
     }
 
     const statements = [
-      ...(options.writeGuard?.prepare(change) ?? []),
+      ...(options.writeGuard?.prepare(entry.change) ?? []),
       ...journal.statements,
       ...projection,
       ...(options.atomicStatements ?? []),
@@ -152,9 +151,9 @@ export class CompanyRevisionRepository {
 
       return { kind: "applied", organizationRevision, replayed: false }
     } catch (cause) {
-      const concurrentRevision = await this.readOrganizationRevision(organizationId)
+      const concurrentRevision = await this.readOrganizationRevision(entry.organizationId)
 
-      if (concurrentRevision !== change.expectedRevision) {
+      if (concurrentRevision !== entry.change.expectedRevision) {
         return { kind: "conflict", actualRevision: concurrentRevision }
       }
 

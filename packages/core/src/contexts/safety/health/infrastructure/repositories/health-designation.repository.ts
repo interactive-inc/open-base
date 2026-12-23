@@ -35,7 +35,6 @@ export class HealthDesignationRepository {
 
   /** 指定の版を一覧する。案の版には申請に回す本文を添える。読んだ識別子と版をSystemの監査に残す。 */
   async list(query: HealthDesignationQuery) {
-    const status = query.status
     const page = omitKeys(query, ["status"])
 
     const rows = await this.c.var.revisions.read<HealthDesignation>(
@@ -43,9 +42,9 @@ export class HealthDesignationRepository {
         ...storage,
         predicate: () => sql`0`,
         scope:
-          status === undefined
+          query.status === undefined
             ? undefined
-            : sql`json_extract(current.snapshot_json, '$.status') = ${status}`,
+            : sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`,
       },
       page,
     )

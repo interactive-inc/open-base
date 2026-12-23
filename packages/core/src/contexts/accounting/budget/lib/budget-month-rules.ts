@@ -36,9 +36,8 @@ function list(year: Readonly<{ starts_month: string; ends_month: string }>) {
 /** 月の初日と末日。仕訳の範囲を日付で示すときに使う。 */
 function range(month: string) {
   const source = partsOf(month)
-  const year = source.year
   const value = source.month
-  const last = new Date(Date.UTC(year, value, 0)).getUTCDate()
+  const last = new Date(Date.UTC(source.year, value, 0)).getUTCDate()
   return { starts_on: `${month}-01`, ends_on: `${month}-${pad(last)}` }
 }
 export const budgetMonthRules = Object.freeze({

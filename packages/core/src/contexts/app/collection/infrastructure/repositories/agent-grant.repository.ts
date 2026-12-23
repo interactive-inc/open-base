@@ -94,11 +94,8 @@ export class AgentGrantRepository {
       throw new Error("grant target missing")
     }
 
-    const actor = grant.actor
-    const now = grant.now
-    const tokenVersion = grant.tokenVersion
     const db = this.c.env.DB
-    const canManage = Number(actor.canManage)
+    const canManage = Number(grant.actor.canManage)
 
     // 付与先は有効な別人の agent と機械資格に限り、最新の公開版と存在する collection だけを対象にする。
     const statement =
@@ -106,18 +103,18 @@ export class AgentGrantRepository {
         ? toD1Statement(
             db,
             sql`INSERT INTO ${collectionAgentGrants}
- SELECT ${grant.grantId},${actor.organizationId},${grant.appId},${grant.version},${grant.collectionId ?? null},${grant.principalId},${grant.credentialId},${actor.accountId},${actor.employeeId},${tokenVersion},${grant.mode},${JSON.stringify(grant.operations)},${grant.channel},${grant.reason},${now},${grant.expiresAt} WHERE EXISTS(
+ SELECT ${grant.grantId},${grant.actor.organizationId},${grant.appId},${grant.version},${grant.collectionId ?? null},${grant.principalId},${grant.credentialId},${grant.actor.accountId},${grant.actor.employeeId},${grant.tokenVersion},${grant.mode},${JSON.stringify(grant.operations)},${grant.channel},${grant.reason},${grant.now},${grant.expiresAt} WHERE EXISTS(
  SELECT 1 FROM system_principals p JOIN system_machine_credentials c ON c.principal_id=p.id
  JOIN system_accounts a ON a.id=p.account_id
- WHERE p.kind='agent' AND p.id=${grant.principalId} AND c.id=${grant.credentialId} AND p.account_id<>${actor.accountId} AND a.status='active' AND a.closed_at IS NULL
+ WHERE p.kind='agent' AND p.id=${grant.principalId} AND c.id=${grant.credentialId} AND p.account_id<>${grant.actor.accountId} AND a.status='active' AND a.closed_at IS NULL
  AND c.status='active' AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at>=${grant.expiresAt}))
- AND ${grant.version}=(SELECT max(version) FROM ${collectionPublications} WHERE organization_id=${actor.organizationId} AND app_id=${grant.appId})
- AND (${grant.collectionId ?? null} IS NULL OR EXISTS(SELECT 1 FROM ${collectionFields} WHERE organization_id=${actor.organizationId} AND app_id=${grant.appId} AND version=${grant.version} AND collection_id=${grant.collectionId ?? null}))
+ AND ${grant.version}=(SELECT max(version) FROM ${collectionPublications} WHERE organization_id=${grant.actor.organizationId} AND app_id=${grant.appId})
+ AND (${grant.collectionId ?? null} IS NULL OR EXISTS(SELECT 1 FROM ${collectionFields} WHERE organization_id=${grant.actor.organizationId} AND app_id=${grant.appId} AND version=${grant.version} AND collection_id=${grant.collectionId ?? null}))
  ON CONFLICT(id) DO NOTHING`,
           )
         : toD1Statement(
             db,
-            sql`INSERT INTO ${collectionAgentRevocations} SELECT id,${actor.accountId},${grant.reason},${now} FROM ${collectionAgentGrants} WHERE id=${grant.grantId} AND organization_id=${actor.organizationId} AND app_id=${grant.appId} AND (sponsor_id=${actor.accountId} OR ${canManage}=1) ON CONFLICT(grant_id) DO NOTHING`,
+            sql`INSERT INTO ${collectionAgentRevocations} SELECT id,${grant.actor.accountId},${grant.reason},${grant.now} FROM ${collectionAgentGrants} WHERE id=${grant.grantId} AND organization_id=${grant.actor.organizationId} AND app_id=${grant.appId} AND (sponsor_id=${grant.actor.accountId} OR ${canManage}=1) ON CONFLICT(grant_id) DO NOTHING`,
           )
 
     try {
@@ -131,10 +128,10 @@ export class AgentGrantRepository {
           ? toD1Statement(
               db,
               sql`SELECT CASE WHEN EXISTS (
- SELECT 1 FROM (${liveGrant({ organizationId: actor.organizationId, credentialId: grant.credentialId, principalId: grant.principalId, channel: grant.channel, now })}) g JOIN system_machine_credentials c ON c.id=g.credential_id
+ SELECT 1 FROM (${liveGrant({ organizationId: grant.actor.organizationId, credentialId: grant.credentialId, principalId: grant.principalId, channel: grant.channel, now: grant.now })}) g JOIN system_machine_credentials c ON c.id=g.credential_id
  JOIN system_principals p ON p.id=c.principal_id JOIN system_accounts a ON a.id=p.account_id
  WHERE g.id=${grant.grantId} AND g.app_id=${grant.appId} AND g.version=${grant.version} AND g.collection_id IS ${grant.collectionId ?? null}
- AND g.sponsor_id=${actor.accountId} AND g.employee_id=${actor.employeeId} AND g.token_version=${tokenVersion}
+ AND g.sponsor_id=${grant.actor.accountId} AND g.employee_id=${grant.actor.employeeId} AND g.token_version=${grant.tokenVersion}
  AND g.mode=${grant.mode} AND g.operations=${JSON.stringify(grant.operations)} AND g.reason=${grant.reason} AND g.expires_at=${grant.expiresAt}
  AND p.id=g.principal_id AND p.kind='agent' AND p.account_id<>g.sponsor_id
  AND a.status='active' AND a.closed_at IS NULL AND c.status='active' AND c.revoked_at IS NULL
@@ -145,8 +142,8 @@ export class AgentGrantRepository {
               db,
               sql`SELECT CASE WHEN EXISTS (
  SELECT 1 FROM ${collectionAgentRevocations} r JOIN ${collectionAgentGrants} g ON g.id=r.grant_id
- WHERE g.id=${grant.grantId} AND g.organization_id=${actor.organizationId} AND g.app_id=${grant.appId} AND r.actor_id=${actor.accountId} AND r.reason=${grant.reason}
- AND (g.sponsor_id=${actor.accountId} OR ${canManage}=1)
+ WHERE g.id=${grant.grantId} AND g.organization_id=${grant.actor.organizationId} AND g.app_id=${grant.appId} AND r.actor_id=${grant.actor.accountId} AND r.reason=${grant.reason}
+ AND (g.sponsor_id=${grant.actor.accountId} OR ${canManage}=1)
  ) THEN 1 ELSE json_extract('{}','app_grant_denied') END`,
             ),
         ...audit,

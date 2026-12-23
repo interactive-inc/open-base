@@ -45,17 +45,14 @@ export class RecordJournalPeriod {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "accountId", "procedure", "at"])
     const loaded = await this.deps.journalPeriodRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(JournalPeriodEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(JournalPeriodEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("journal_period_revision_conflict")
     }
 
@@ -68,11 +65,11 @@ export class RecordJournalPeriod {
     const confirming = props.change.type === "closed" || props.change.type === "reopened"
 
     const authorization =
-      confirming && "application_number" in props.change && latest && recordedAt
+      confirming && "application_number" in props.change && loaded.latest && loaded.recordedAt
         ? await this.deps.approval.execute({
             number: props.change.application_number,
-            author: latest.requested_by,
-            submittedAt: recordedAt,
+            author: loaded.latest.requested_by,
+            submittedAt: loaded.recordedAt,
             procedure: props.procedure,
             accountId: props.accountId,
             at: props.at,
@@ -94,7 +91,7 @@ export class RecordJournalPeriod {
       range.ends_on,
     )
 
-    const period = JournalPeriodEntity.change(latest, command, {
+    const period = JournalPeriodEntity.change(loaded.latest, command, {
       accountId: props.accountId,
       approval: authorization?.approval ?? null,
       others,

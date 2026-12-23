@@ -152,15 +152,14 @@ export class ReviewSheetEntity {
       return new UnprocessableError("invalid_sheet")
     }
 
-    const data = parsed.data
-    const policy = data.evaluation_policy
-    const refused = policy.validateGoals(data.goals, false)
+    const policy = parsed.data.evaluation_policy
+    const refused = policy.validateGoals(parsed.data.goals, false)
 
     if (refused) {
       return refused
     }
 
-    for (const assessment of data.self_assessments) {
+    for (const assessment of parsed.data.self_assessments) {
       const invalid = policy.validateScore(assessment.score)
 
       if (invalid) {
@@ -168,32 +167,32 @@ export class ReviewSheetEntity {
       }
     }
 
-    if (new Set(data.goals.map((goal) => goal.id)).size !== data.goals.length) {
+    if (new Set(parsed.data.goals.map((goal) => goal.id)).size !== parsed.data.goals.length) {
       return new UnprocessableError("duplicate_goal")
     }
 
-    data.goals.forEach(Object.freeze)
-    Object.freeze(data.goals)
-    data.self_assessments.forEach(Object.freeze)
-    Object.freeze(data.self_assessments)
+    parsed.data.goals.forEach(Object.freeze)
+    Object.freeze(parsed.data.goals)
+    parsed.data.self_assessments.forEach(Object.freeze)
+    Object.freeze(parsed.data.self_assessments)
 
-    if (data.approval !== null) {
-      Object.freeze(data.approval)
+    if (parsed.data.approval !== null) {
+      Object.freeze(parsed.data.approval)
     }
 
     return new ReviewSheetEntity({
-      id: data.id,
-      cycleId: data.cycle_id,
-      ownerAccountId: data.owner_account_id,
-      employeeId: data.employee_id,
-      revision: data.revision,
-      status: data.status,
-      goals: data.goals,
+      id: parsed.data.id,
+      cycleId: parsed.data.cycle_id,
+      ownerAccountId: parsed.data.owner_account_id,
+      employeeId: parsed.data.employee_id,
+      revision: parsed.data.revision,
+      status: parsed.data.status,
+      goals: parsed.data.goals,
       evaluationPolicy: policy.terms(),
-      selfAssessments: data.self_assessments,
-      approval: data.approval,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
+      selfAssessments: parsed.data.self_assessments,
+      approval: parsed.data.approval,
+      createdAt: parsed.data.created_at,
+      updatedAt: parsed.data.updated_at,
     })
   }
 
@@ -352,15 +351,17 @@ export class ReviewSheetEntity {
     }
 
     for (const assessment of assessments) {
-      const goal_id = assessment.goal_id
-      const score = assessment.score
-      const comment = assessment.comment
-
-      if (!assessmentSchema.safeParse({ goal_id, score, comment }).success) {
+      if (
+        !assessmentSchema.safeParse({
+          goal_id: assessment.goal_id,
+          score: assessment.score,
+          comment: assessment.comment,
+        }).success
+      ) {
         return new UnprocessableError("invalid_assessment")
       }
 
-      const invalid = policy.validateScore(score)
+      const invalid = policy.validateScore(assessment.score)
 
       if (invalid) {
         return invalid

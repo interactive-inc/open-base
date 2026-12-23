@@ -39,21 +39,19 @@ export class RecordWhistleblowingNotice {
 
   async execute(props: Props) {
     const loaded = await this.deps.noticesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const current = loaded.current
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "context"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((current?.revision ?? 0) !== props.expected_revision) {
+    if ((loaded.current?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
     }
 
     const notice = WhistleblowingNoticeEntity.change(
-      current?.notice ?? null,
+      loaded.current?.notice ?? null,
       omitKeys(props, ["key", "context"]),
       props.context,
     )

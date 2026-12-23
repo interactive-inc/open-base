@@ -26,32 +26,26 @@ export class ApprovedSubmission {
     author: string
     submittedAt: string
   }) {
-    const proposal = input.proposal
-    const decisions = input.decisions
-    const author = input.author
-    const submittedAt = input.submittedAt
-    const procedure = input.procedure
-
     if (
-      !procedure ||
-      proposal.status !== "approved" ||
-      proposal.lastTaskOutcome !== "approved" ||
-      proposal.createdByAccountId !== author ||
-      !(proposal.createdAt.getTime() >= Date.parse(submittedAt)) ||
-      procedure !== `${proposal.procedureKey}@${proposal.procedureRevision}` ||
-      !decisions.some(
+      !input.procedure ||
+      input.proposal.status !== "approved" ||
+      input.proposal.lastTaskOutcome !== "approved" ||
+      input.proposal.createdByAccountId !== input.author ||
+      !(input.proposal.createdAt.getTime() >= Date.parse(input.submittedAt)) ||
+      input.procedure !== `${input.proposal.procedureKey}@${input.proposal.procedureRevision}` ||
+      !input.decisions.some(
         (d) =>
-          d.taskKey === proposal.lastTaskKey &&
-          d.round === proposal.lastTaskRound &&
+          d.taskKey === input.proposal.lastTaskKey &&
+          d.round === input.proposal.lastTaskRound &&
           d.action === "approve" &&
-          d.actorAccountId !== author &&
-          d.representedAccountId !== author,
+          d.actorAccountId !== input.author &&
+          d.representedAccountId !== input.author,
       )
     ) {
       return null
     }
 
-    return new ApprovedSubmission({ number: proposal.number, body: proposal.bodyJson })
+    return new ApprovedSubmission({ number: input.proposal.number, body: input.proposal.bodyJson })
   }
   matches(number: number | undefined, payload: Readonly<Record<string, string | number>>) {
     if (this.number !== number) {

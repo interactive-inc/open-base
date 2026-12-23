@@ -35,20 +35,18 @@ export class RecordDevelopment {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "employeeId", "today"])
     const loaded = await this.deps.developmentRepository.load(props.id, props.key)
-    const previous = loaded.previous
-    const replay = loaded.replay
 
-    if (replay) {
-      return sameJson(replay.snapshot.command, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot.command, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.previous ? loaded.previous.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("stale_development_revision")
     }
 
-    const entity = DevelopmentEntity.change(previous, change, props.employeeId, props.today)
+    const entity = DevelopmentEntity.change(loaded.previous, change, props.employeeId, props.today)
 
     return entity
       ? this.deps.developmentRepository.save(entity, props.key)

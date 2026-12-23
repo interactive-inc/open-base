@@ -48,12 +48,10 @@ export class RecordInventoryItem {
     }
 
     const loaded = await this.deps.inventoryItemRepository.load(command.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: command.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: command.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -61,11 +59,11 @@ export class RecordInventoryItem {
       return new ConflictError("inventory_offering_unavailable")
     }
 
-    const entries = latest
+    const entries = loaded.latest
       ? await this.deps.inventoryEntryAdapter.readEntries({ item_id: command.id })
       : []
 
-    const item = InventoryItemEntity.change(latest, new InventoryItemChangeValue(command), {
+    const item = InventoryItemEntity.change(loaded.latest, new InventoryItemChangeValue(command), {
       entries,
     })
 

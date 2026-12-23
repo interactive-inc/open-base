@@ -72,11 +72,10 @@ export class CompanyPersonnelReportingChangeValue {
     for (const entry of boundaries.entries()) {
       const current = this.at(history, entry[1])
       const basis = this.at(props.basis, entry[1])
-      const replacement = props.replacement
 
       const managerEmployeeId =
-        replacement !== undefined && this.contains(replacement, entry[1])
-          ? replacement.managerEmployeeId
+        props.replacement !== undefined && this.contains(props.replacement, entry[1])
+          ? props.replacement.managerEmployeeId
           : basis?.state === "active" && basis.contains(entry[1])
             ? basis.readText("managerEmployeeId")
             : null
@@ -121,15 +120,13 @@ export class CompanyPersonnelReportingChangeValue {
     for (const interval of intervals) {
       const date = interval.startsOn
       const end = interval.endsOn
-      const state = interval.state
-      const manager = interval.manager
       const current = this.at(history, date)
 
       if (
         current?.effectiveFrom === date &&
         current.effectiveTo === end &&
-        current.state === state &&
-        current.readText("managerEmployeeId") === manager
+        current.state === interval.state &&
+        current.readText("managerEmployeeId") === interval.manager
       ) {
         continue
       }
@@ -139,12 +136,12 @@ export class CompanyPersonnelReportingChangeValue {
         type: "reporting-relation",
         id: props.resourceId,
         revision: history.length + resources.length + 1,
-        state,
+        state: interval.state,
         effectiveFrom: date,
         effectiveTo: end,
         attributes: {
           employeeId: props.employeeId,
-          managerEmployeeId: manager,
+          managerEmployeeId: interval.manager,
           organizationUnitId: props.organizationUnitId,
         },
       })

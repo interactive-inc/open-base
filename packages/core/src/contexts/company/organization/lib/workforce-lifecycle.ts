@@ -81,15 +81,14 @@ function validateWorkforceManagers(
 function validateWorkforceEmployee(
   schedule: WorkforceSchedule,
 ): WorkforceInvariantViolation | null {
-  const employee = schedule.employee
-  if (!employeeIdentity.isCanonicalEmployeeIdentity(employee)) {
+  if (!employeeIdentity.isCanonicalEmployeeIdentity(schedule.employee)) {
     return new WorkforceInvariantViolationValue({
       code: "invalid_employee",
       message: "employee profile is not canonical",
     })
   }
 
-  if (schedule.accountLink !== null && schedule.accountLink.employeeId !== employee.id) {
+  if (schedule.accountLink !== null && schedule.accountLink.employeeId !== schedule.employee.id) {
     return new WorkforceInvariantViolationValue({
       code: "account_link_mismatch",
       message: "account link belongs to another employee",

@@ -117,10 +117,9 @@ export class ReviewSheetRepository {
       // 申請の番号は System が採番する。同じバッチで採番された番号を記録へ写す。
       expression = sql`json_set(${snapshot}, '$.approval.number', (SELECT number FROM system_proposal_numbers WHERE series_id = ${reflection.seriesId}))`
     } else if (reflection?.kind === "decision") {
-      const phase = reflection.phase
-      const approved = phase === "goals" ? "goals_approved" : "finalized"
+      const approved = reflection.phase === "goals" ? "goals_approved" : "finalized"
 
-      expression = sql`json_set(${snapshot}, '$.status', (SELECT CASE status WHEN 'approved' THEN ${approved} WHEN 'returned' THEN ${`${phase}_returned`} WHEN 'rejected' THEN ${`${phase}_rejected`} ELSE ${`${phase}_pending`} END FROM system_cases WHERE id = ${reflection.caseId}))`
+      expression = sql`json_set(${snapshot}, '$.status', (SELECT CASE status WHEN 'approved' THEN ${approved} WHEN 'returned' THEN ${`${reflection.phase}_returned`} WHEN 'rejected' THEN ${`${reflection.phase}_rejected`} ELSE ${`${reflection.phase}_pending`} END FROM system_cases WHERE id = ${reflection.caseId}))`
     }
 
     const write =

@@ -61,13 +61,11 @@ export class SearchRecords {
     }
 
     const query = parsed.data
-    const organizationId = props.actor.organizationId
-    const appId = query.appId
 
     const publication = await toD1Statement(
       this.c.env.DB,
       sql`SELECT p.version,d.definition_json,(SELECT max(sequence) FROM ${collectionEvents} e WHERE e.organization_id=p.organization_id AND e.app_id=p.app_id) AS sequence FROM ${collectionPublications} p JOIN ${collectionVersions} d USING(organization_id,app_id,version)
- WHERE p.organization_id=${organizationId} AND p.app_id=${appId} ORDER BY p.version DESC LIMIT 1`,
+ WHERE p.organization_id=${props.actor.organizationId} AND p.app_id=${query.appId} ORDER BY p.version DESC LIMIT 1`,
     ).first<{ version: number; definition_json: string; sequence: number }>()
 
     if (!publication) {
@@ -87,22 +85,20 @@ export class SearchRecords {
     }
 
     const search = prepared.query
-    const fields = prepared.fields
     const statement = toD1Statement(this.c.env.DB, search)
     const batch = await this.c.env.DB.batch<Row>([...props.guards, statement])
     const source = batch[props.guards.length]!
     const rows = source.results
-    const meta = source.meta
 
     props.observeSearch?.({
-      rowsRead: meta.rows_read,
-      rowsWritten: meta.rows_written,
-      durationMs: meta.duration,
+      rowsRead: source.meta.rows_read,
+      rowsWritten: source.meta.rows_written,
+      durationMs: source.meta.duration,
     })
 
     const result = {
       version: publication.version,
-      fields: [...fields.values()],
+      fields: [...prepared.fields.values()],
       nextOffset: rows.length > query.limit ? query.offset + query.limit : null,
       records: rows.slice(0, query.limit).map((row) => ({
         recordId: row.record_id,
@@ -116,7 +112,7 @@ export class SearchRecords {
         version: row.version,
         values: Object.fromEntries(
           Object.entries(collectionRules.recordValues.parse(JSON.parse(row.values_json))).filter(
-            (entry) => fields.has(entry[0]),
+            (entry) => prepared.fields.has(entry[0]),
           ),
         ),
       })),
@@ -124,7 +120,7 @@ export class SearchRecords {
 
     const audit = props.auditSearch({
       version: publication.version,
-      fields: [...fields.keys()],
+      fields: [...prepared.fields.keys()],
       records: result.records.map((item, index) => ({
         recordId: item.recordId,
         revision: item.revision,
@@ -138,7 +134,7 @@ export class SearchRecords {
 
     const sameSnapshot = toD1Statement(
       this.c.env.DB,
-      sql`SELECT CASE WHEN ${publication.sequence}=(SELECT max(sequence) FROM ${collectionEvents} WHERE organization_id=${organizationId} AND app_id=${appId}) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
+      sql`SELECT CASE WHEN ${publication.sequence}=(SELECT max(sequence) FROM ${collectionEvents} WHERE organization_id=${props.actor.organizationId} AND app_id=${query.appId}) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
     )
 
     await this.c.env.DB.batch([...props.guards, sameSnapshot, ...audit])

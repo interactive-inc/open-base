@@ -10,19 +10,17 @@ export async function syncPasswordCredential(
     email: string
   }>,
 ): Promise<void> {
-  const email = props.email
-  const adapter = props.adapter
-  const identity = await props.accounts.execute({ email })
+  const identity = await props.accounts.execute({ email: props.email })
   if (identity instanceof Error) {
     throw identity
   }
   if (identity === null) {
-    const user = await adapter.findOne<{ id: string }>({
+    const user = await props.adapter.findOne<{ id: string }>({
       model: "user",
-      where: [{ field: "email", value: email }],
+      where: [{ field: "email", value: props.email }],
     })
     if (user !== null) {
-      await adapter.deleteMany({
+      await props.adapter.deleteMany({
         model: "account",
         where: [
           { field: "userId", value: user.id },
@@ -35,10 +33,10 @@ export async function syncPasswordCredential(
   await ensureAuthUser(
     {
       context: {
-        adapter,
+        adapter: props.adapter,
         internalAdapter: {
           findUserById: (id) =>
-            adapter.findOne({ model: "user", where: [{ field: "id", value: id }] }),
+            props.adapter.findOne({ model: "user", where: [{ field: "id", value: id }] }),
         },
       },
     },
@@ -53,9 +51,9 @@ export async function syncPasswordCredential(
     password: identity.passwordHash,
     updatedAt: new Date(),
   }
-  const existing = await adapter.findOne<{ id: string }>({ model: "account", where })
+  const existing = await props.adapter.findOne<{ id: string }>({ model: "account", where })
   if (existing !== null) {
-    await adapter.update({
+    await props.adapter.update({
       model: "account",
       where: [{ field: "id", value: existing.id }],
       update: data,
@@ -63,7 +61,7 @@ export async function syncPasswordCredential(
     return
   }
   try {
-    await adapter.create({
+    await props.adapter.create({
       model: "account",
       forceAllowId: true,
       data: {
@@ -75,11 +73,11 @@ export async function syncPasswordCredential(
       },
     })
   } catch (error) {
-    const raced = await adapter.findOne<{ id: string }>({ model: "account", where })
+    const raced = await props.adapter.findOne<{ id: string }>({ model: "account", where })
     if (raced === null) {
       throw error
     }
-    await adapter.update({
+    await props.adapter.update({
       model: "account",
       where: [{ field: "id", value: raced.id }],
       update: data,

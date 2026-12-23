@@ -71,34 +71,32 @@ export class RecordWhistleblowingDesignation {
     ])
 
     const loaded = await this.deps.designationsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const state = loaded.state
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((state?.revision ?? 0) !== props.expected_revision) {
+    if ((loaded.state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
     }
 
-    if (!state && (await this.deps.designationsRepository.hasOpenFor(props.employee_id))) {
+    if (!loaded.state && (await this.deps.designationsRepository.hasOpenFor(props.employee_id))) {
       return new ConflictError("whistleblowing_designation_open")
     }
 
-    const change = props.change
-
     const applicationNumber =
-      change.type === "designated" || change.type === "released" ? change.application_number : null
+      props.change.type === "designated" || props.change.type === "released"
+        ? props.change.application_number
+        : null
 
     const authorization =
-      state && applicationNumber !== null
+      loaded.state && applicationNumber !== null
         ? await this.deps.approval.execute({
             number: applicationNumber,
-            author: state.actorAccountId,
-            submittedAt: state.recordedAt,
+            author: loaded.state.actorAccountId,
+            submittedAt: loaded.state.recordedAt,
             accountId: props.accountId,
             procedure: props.procedure,
             at: props.at,
@@ -117,7 +115,7 @@ export class RecordWhistleblowingDesignation {
       })
     }
 
-    const designation = WhistleblowingDesignationEntity.change(state, command, {
+    const designation = WhistleblowingDesignationEntity.change(loaded.state, command, {
       today: props.today,
       actorEmployeeId: props.actorEmployeeId,
       decidedByHuman: props.decidedByHuman,
@@ -128,7 +126,7 @@ export class RecordWhistleblowingDesignation {
       return designation
     }
 
-    if (["proposed", "designated", "acknowledged"].includes(change.type)) {
+    if (["proposed", "designated", "acknowledged"].includes(props.change.type)) {
       const employee = await this.deps.employeeAdapter.requireEmployee(
         props.employee_id,
         props.today,

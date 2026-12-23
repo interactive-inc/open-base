@@ -39,10 +39,8 @@ export class PersonRegistrationEntity {
 
   get result(): PersonRegistrationResult {
     const person_id = this.personId
-    const revision = this.revision
-    const outcome = this.outcome
 
-    return { id: person_id, revision, outcome }
+    return { id: person_id, revision: this.revision, outcome: this.outcome }
   }
 
   replay(requestDigest: string): PersonRegistrationResult | ConflictError {

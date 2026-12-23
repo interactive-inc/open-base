@@ -259,25 +259,23 @@ export class HireEmployee {
 
   /** 配備の方式と、受け取った資格情報の組み合わせを確かめる。 */
   private validateSignIn(props: Props): SignInMethod | ValidationError {
-    const method = props.signInMethod
-
-    if (method === null) {
+    if (props.signInMethod === null) {
       return new ValidationError("認証方式の設定が不正です", "invalid_sign_in_method")
     }
 
-    if (method === "oidc" && !props.oidcSubject?.trim()) {
+    if (props.signInMethod === "oidc" && !props.oidcSubject?.trim()) {
       return new ValidationError("外部認証の主体が必要です", "identity_subject_required")
     }
 
-    if (method !== "password" && props.password !== undefined) {
+    if (props.signInMethod !== "password" && props.password !== undefined) {
       return new ValidationError("この方式ではパスワードを使いません", "unexpected_password")
     }
 
-    if (method !== "oidc" && props.oidcSubject !== undefined) {
+    if (props.signInMethod !== "oidc" && props.oidcSubject !== undefined) {
       return new ValidationError("この方式では外部認証の主体を使いません", "unexpected_subject")
     }
 
-    return method
+    return props.signInMethod
   }
 
   /** 登録者が持つ権限の範囲で割り当てられるロールを返す。 */

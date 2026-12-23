@@ -16,9 +16,7 @@ import { systemFactory } from "@/api/http/system/system-factory"
 export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
   const form = await context.req.parseBody()
 
-  const file = form.file
-
-  if (!(file instanceof File)) {
+  if (!(form.file instanceof File)) {
     throw new SystemAttachmentFileRequiredError()
   }
 
@@ -32,9 +30,9 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
       var: { attachmentScanner: context.var.attachmentScanner },
     },
     ownerAccountId: context.var.userId,
-    fileName: file.name,
-    contentType: file.type,
-    content: new Uint8Array(await file.arrayBuffer()),
+    fileName: form.file.name,
+    contentType: form.file.type,
+    content: new Uint8Array(await form.file.arrayBuffer()),
     now: context.var.now(),
   })
 

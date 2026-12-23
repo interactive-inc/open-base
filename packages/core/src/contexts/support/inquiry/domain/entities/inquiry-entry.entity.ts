@@ -58,13 +58,11 @@ export class InquiryEntryEntity {
     }
 
     if (next.corrects_id !== null) {
-      const corrected = context.corrected
-
-      if (!corrected || corrected.inquiry_id !== next.inquiry_id) {
+      if (!context.corrected || context.corrected.inquiry_id !== next.inquiry_id) {
         return new NotFoundError("inquiry_entry_correction_not_found")
       }
 
-      if (corrected.kind !== next.kind) {
+      if (context.corrected.kind !== next.kind) {
         return new ConflictError("inquiry_entry_correction_kind_mismatch")
       }
 

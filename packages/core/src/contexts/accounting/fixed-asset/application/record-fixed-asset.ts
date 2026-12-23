@@ -123,38 +123,38 @@ export class RecordFixedAsset {
     ])
 
     const loaded = await this.deps.fixedAssetRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(FixedAssetEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(FixedAssetEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("fixed_asset_revision_conflict")
     }
 
-    const change = props.change
-
-    const target = change.type === "correction_requested" ? (props.correction ?? command) : command
+    const target =
+      props.change.type === "correction_requested" ? (props.correction ?? command) : command
 
     const unit = target.organization_unit_id
 
-    if (unit !== null && unit !== latest?.organization_unit_id && !props.isOrganizationUnitActive) {
+    if (
+      unit !== null &&
+      unit !== loaded.latest?.organization_unit_id &&
+      !props.isOrganizationUnitActive
+    ) {
       return new ConflictError("fixed_asset_organization_unavailable")
     }
 
-    const number = "application_number" in change ? change.application_number : null
+    const number = "application_number" in props.change ? props.change.application_number : null
 
     const authorization =
-      number !== null && latest && recordedAt
+      number !== null && loaded.latest && loaded.recordedAt
         ? await this.deps.approval.execute({
             number,
-            author: latest.requested_by,
-            submittedAt: recordedAt,
+            author: loaded.latest.requested_by,
+            submittedAt: loaded.recordedAt,
             procedure: props.procedure,
             accountId: props.accountId,
             at: props.at,
@@ -172,18 +172,18 @@ export class RecordFixedAsset {
     }
 
     const last =
-      latest && NEEDS_LAST.has(change.type)
+      loaded.latest && NEEDS_LAST.has(props.change.type)
         ? await this.deps.fixedAssetRepository.lastDepreciation(props.id)
         : null
 
-    const disposal = change.type === "disposed" ? props.disposal : null
+    const disposal = props.change.type === "disposed" ? props.disposal : null
 
     const smeUsed =
       disposal && props.method === "immediate_sme"
         ? await this.deps.fixedAssetRepository.smeUsage(disposal.fiscal_year)
         : 0
 
-    const asset = FixedAssetEntity.change(latest, command, {
+    const asset = FixedAssetEntity.change(loaded.latest, command, {
       accountId: props.accountId,
       approval: authorization?.approval ?? null,
       thresholdYen: props.thresholdYen,

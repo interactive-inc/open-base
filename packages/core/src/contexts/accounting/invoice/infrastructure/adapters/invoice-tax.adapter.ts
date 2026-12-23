@@ -16,8 +16,7 @@ export class InvoiceTaxAdapter {
   }
 
   async execute(props: Props) {
-    const invoice = props.invoice
-    const issuer = await new TaxRegistrations(this.c).issuerOn(invoice.issued_on)
+    const issuer = await new TaxRegistrations(this.c).issuerOn(props.invoice.issued_on)
 
     if (!issuer?.registration_number) {
       return new ConflictError("invoice_issuer_unregistered")
@@ -29,9 +28,9 @@ export class InvoiceTaxAdapter {
 
     const tax = new TaxCalculator().invoice({
       currency: "JPY",
-      price_basis: invoice.price_basis,
+      price_basis: props.invoice.price_basis,
       rounding: issuer.invoice_rounding,
-      lines: invoice.lines.map((line) => ({ amount_minor: line.amount_minor, ...line.tax })),
+      lines: props.invoice.lines.map((line) => ({ amount_minor: line.amount_minor, ...line.tax })),
     })
 
     if (tax instanceof ApplicationError) {

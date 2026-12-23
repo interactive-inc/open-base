@@ -122,19 +122,18 @@ export class ClientProjectEntity {
     }
 
     const source = value as Record<string, unknown>
-    const reference_sources = source.reference_sources
     const fields = omitKeys(source, ["reference_sources"])
     const command = ClientProjectChangeValue.parse(fields)
 
     const provenance =
       command.action.kind === "effort"
         ? null
-        : reference_sources === undefined
+        : source.reference_sources === undefined
           ? {
               customer: { kind: "local" as const },
               offering: command.action.offering_id ? { kind: "local" as const } : null,
             }
-          : sources.parse(reference_sources)
+          : sources.parse(source.reference_sources)
 
     return ClientProjectEntity.fromVersion(command, provenance, null)
   }

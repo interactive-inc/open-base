@@ -27,14 +27,11 @@ const format = (time: number) => new Date(time).toISOString().slice(0, 10)
 function keepUntil(from: string, years: number) {
   const start = format(Date.parse(`${from}T00:00:00Z`) + DAY)
   const parsed = parse(start)
-  const year = parsed.year
-  const month = parsed.month
-  const day = parsed.day
-  const last = new Date(Date.UTC(year + years, month, 0)).getUTCDate()
-  if (day > last) {
-    return format(Date.UTC(year + years, month - 1, last))
+  const last = new Date(Date.UTC(parsed.year + years, parsed.month, 0)).getUTCDate()
+  if (parsed.day > last) {
+    return format(Date.UTC(parsed.year + years, parsed.month - 1, last))
   }
-  return format(Date.UTC(year + years, month - 1, day) - DAY)
+  return format(Date.UTC(parsed.year + years, parsed.month - 1, parsed.day) - DAY)
 }
 
 /**

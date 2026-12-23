@@ -13,8 +13,7 @@ type Props = Readonly<{
 
 /** 共通Workforceの判断へ、既存APIだけが必要とする表示値とrevisionを合成する。 */
 export function toEmployeeLifecycleState(props: Props): EmployeeLifecycleState | Error {
-  const employmentPeriodId = props.workforce.employmentId
-  if (props.projection.employmentPeriodId !== employmentPeriodId) {
+  if (props.projection.employmentPeriodId !== props.workforce.employmentId) {
     return new Error("workforce employment differs from the lifecycle projection")
   }
 
@@ -90,7 +89,7 @@ export function toEmployeeLifecycleState(props: Props): EmployeeLifecycleState |
     ...props.projection,
     asOf: props.workforce.asOf,
     status: toLifecycleStatus(props.workforce.status),
-    employmentPeriodId,
+    employmentPeriodId: props.workforce.employmentId,
     primaryAssignment,
     concurrentAssignments,
     responsibilities: props.projection.responsibilities,

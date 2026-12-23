@@ -40,15 +40,13 @@ export class RecordMeetingResolution {
 
   async execute(props: Props) {
     const loaded = await this.deps.resolutionsRepository.load(props.agenda_item_id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
+    if (loaded.replay) {
       return sameJson(
-        MeetingResolutionEntity.commandOf(replay.snapshot),
+        MeetingResolutionEntity.commandOf(loaded.replay.snapshot),
         omitKeys(props, ["key", "decidedByHuman"]),
       )
-        ? { id: props.agenda_item_id, revision: replay.revision }
+        ? { id: props.agenda_item_id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -61,7 +59,7 @@ export class RecordMeetingResolution {
     const minutes = results[1]
 
     const resolution = MeetingResolutionEntity.change(
-      latest,
+      loaded.latest,
       omitKeys(props, ["key", "decidedByHuman"]),
       {
         meeting,

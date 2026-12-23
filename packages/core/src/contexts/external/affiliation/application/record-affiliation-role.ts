@@ -38,17 +38,15 @@ export class RecordAffiliationRole {
 
   async execute(props: Props) {
     const loaded = await this.deps.rolesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key", "today"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "today"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const role = AffiliationRoleEntity.change(
-      latest,
+      loaded.latest,
       omitKeys(props, ["key", "today"]),
       props.today,
     )
@@ -57,7 +55,7 @@ export class RecordAffiliationRole {
       return role
     }
 
-    if (!latest) {
+    if (!loaded.latest) {
       const status = await this.deps.affiliationsRepository.readStatus(props.affiliation_id)
 
       if (status === null) {

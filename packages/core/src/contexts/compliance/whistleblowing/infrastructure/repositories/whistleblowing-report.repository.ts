@@ -55,13 +55,12 @@ const bindingOf = (id: string) => ({ table: "whistleblowing_reports", id, revisi
  * 連絡先、立場、件名、本文、発令の識別子、同意の有無は暗号化する。
  */
 async function sealSubmission(contents: JsonSealer, id: string, submission: SubmissionRecord) {
-  const kind = submission.kind
   const secret = omitKeys(submission, ["kind"])
   const sealed = await contents.seal(secret, bindingOf(id))
   if (sealed instanceof Error) {
     return sealed
   }
-  return JSON.stringify({ kind, identity_type: submission.identity.type, sealed })
+  return JSON.stringify({ kind: submission.kind, identity_type: submission.identity.type, sealed })
 }
 
 /** 同じ冪等キーで受け付けた要求。 */

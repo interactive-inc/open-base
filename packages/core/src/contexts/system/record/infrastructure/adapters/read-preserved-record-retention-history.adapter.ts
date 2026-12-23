@@ -26,11 +26,9 @@ export class ReadPreservedRecordRetentionHistoryAdapter {
     }
 
     try {
-      const attachmentId = record.attachmentId
-
       const batches = await this.c.env.DB.batch<{ snapshot: string }>([
         ...options.assertions,
-        toD1Statement(this.c.env.DB, snapshotSql(attachmentId)),
+        toD1Statement(this.c.env.DB, snapshotSql(record.attachmentId)),
       ])
 
       if (
@@ -51,7 +49,7 @@ export class ReadPreservedRecordRetentionHistoryAdapter {
 
       while (true) {
         const page = await reader.execute({
-          attachmentId,
+          attachmentId: record.attachmentId,
           afterId: preservations.at(-1)?.id ?? "",
           limit: 100,
           assertions: options.assertions,
@@ -63,7 +61,7 @@ export class ReadPreservedRecordRetentionHistoryAdapter {
 
         for (const preservation of page) {
           if (
-            preservation.attachmentId !== attachmentId ||
+            preservation.attachmentId !== record.attachmentId ||
             preservation.sha256 !== record.attachmentDigest
           ) {
             return new Error("retention history belongs to different content")
@@ -97,7 +95,7 @@ export class ReadPreservedRecordRetentionHistoryAdapter {
         guard: toD1Statement(
           this.c.env.DB,
           sql`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM (${snapshotSql(attachmentId)}) current WHERE current.snapshot = ${snapshot}
+          SELECT 1 FROM (${snapshotSql(record.attachmentId)}) current WHERE current.snapshot = ${snapshot}
         ) THEN 1 ELSE json_extract('{}', 'record_retention_history_changed') END`,
         ),
       })

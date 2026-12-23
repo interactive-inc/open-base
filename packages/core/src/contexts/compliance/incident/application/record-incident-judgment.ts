@@ -39,12 +39,10 @@ export class RecordIncidentJudgment {
 
   async execute(props: Props) {
     const loaded = await this.deps.judgmentsRepository.load(props.incident_id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key", "now", "decidedByHuman"]))
-        ? { id: props.incident_id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "now", "decidedByHuman"]))
+        ? { id: props.incident_id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -55,7 +53,7 @@ export class RecordIncidentJudgment {
     }
 
     const judgment = IncidentJudgmentEntity.change(
-      latest,
+      loaded.latest,
       omitKeys(props, ["key", "now", "decidedByHuman"]),
       {
         now: props.now,

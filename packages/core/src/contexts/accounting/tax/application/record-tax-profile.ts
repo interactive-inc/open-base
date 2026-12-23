@@ -51,18 +51,16 @@ export class RecordTaxProfile {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "isCounterpartyCurrent"])
     const loaded = await this.deps.taxProfileRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.snapshot, ["subject_key"])
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.snapshot, ["subject_key"])
 
       return sameJson(stored, command)
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const profile = TaxProfileEntity.change(latest, command)
+    const profile = TaxProfileEntity.change(loaded.latest, command)
 
     if (profile instanceof ApplicationError) {
       return profile

@@ -46,24 +46,22 @@ export class SelectEffectiveRegulationsService {
     const chosen = new Map<string, EstablishedRegulationVersion>()
 
     for (const version of versions) {
-      const snapshot = version.snapshot
-
       if (
-        snapshot.status !== "established" ||
-        !SelectEffectiveRegulationsService.isEffectiveOn(snapshot, day)
+        version.snapshot.status !== "established" ||
+        !SelectEffectiveRegulationsService.isEffectiveOn(version.snapshot, day)
       ) {
         continue
       }
 
-      const current = chosen.get(snapshot.id)
+      const current = chosen.get(version.snapshot.id)
 
       if (
         !current ||
-        snapshot.effective_from > current.snapshot.effective_from ||
-        (snapshot.effective_from === current.snapshot.effective_from &&
+        version.snapshot.effective_from > current.snapshot.effective_from ||
+        (version.snapshot.effective_from === current.snapshot.effective_from &&
           version.revision > current.revision)
       ) {
-        chosen.set(snapshot.id, version)
+        chosen.set(version.snapshot.id, version)
       }
     }
 

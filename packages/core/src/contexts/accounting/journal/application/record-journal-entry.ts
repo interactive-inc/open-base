@@ -79,26 +79,23 @@ export class RecordJournalEntry {
     ])
 
     const loaded = await this.deps.journalEntryRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(JournalEntryEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(JournalEntryEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("journal_entry_revision_conflict")
     }
 
     const authorization =
-      props.change.type === "posted" && latest && recordedAt
+      props.change.type === "posted" && loaded.latest && loaded.recordedAt
         ? await this.deps.approval.execute({
             number: props.change.application_number,
-            author: latest.prepared_by,
-            submittedAt: recordedAt,
+            author: loaded.latest.prepared_by,
+            submittedAt: loaded.recordedAt,
             procedure: props.procedure,
             accountId: props.accountId,
             at: props.at,
@@ -121,7 +118,7 @@ export class RecordJournalEntry {
       return reference
     }
 
-    const entry = JournalEntryEntity.change(latest, command, {
+    const entry = JournalEntryEntity.change(loaded.latest, command, {
       accountId: props.accountId,
       approval: authorization?.approval ?? null,
       tax: reference.tax,

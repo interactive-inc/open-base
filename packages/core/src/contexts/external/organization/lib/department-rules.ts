@@ -11,21 +11,19 @@ function isWellFormedDepartment(
     ending: { type: "closed" } | { type: "merged"; into_id: string } | null
   },
 ) {
-  const periods = value.periods
-  const ending = value.ending
-  const last = periods.at(-1)
+  const last = value.periods.at(-1)
   return (
     last !== undefined &&
-    periods.every(
+    value.periods.every(
       (period, index) =>
         (period.ends_on === null
-          ? index === periods.length - 1
+          ? index === value.periods.length - 1
           : period.starts_on < period.ends_on) &&
-        (index === 0 || periods[index - 1]!.ends_on === period.starts_on) &&
+        (index === 0 || value.periods[index - 1]!.ends_on === period.starts_on) &&
         period.parent_id !== value.id,
     ) &&
-    (ending === null) === (last.ends_on === null) &&
-    (ending?.type !== "merged" || ending.into_id !== value.id)
+    (value.ending === null) === (last.ends_on === null) &&
+    (value.ending?.type !== "merged" || value.ending.into_id !== value.id)
   )
 }
 

@@ -43,25 +43,23 @@ export class CompleteApprovedPersonnelActionRequest {
   }
 
   async execute(props: Props): Promise<Readonly<{ actionId: string }> | CompanyOperationError> {
-    const request = props.request
-
-    if (request === null) {
+    if (props.request === null) {
       return new CompanyNotFoundError(
         "人事変更申請が見つかりません",
         "personnel_action_request_not_found",
       )
     }
 
-    if (request.status !== "approved" || request.withdrawnAt !== null) {
+    if (props.request.status !== "approved" || props.request.withdrawnAt !== null) {
       return new CompanyConflictError("人事変更申請は実行できません", "already_decided")
     }
 
-    if (request.appliedActionId !== null) {
-      return { actionId: request.appliedActionId }
+    if (props.request.appliedActionId !== null) {
+      return { actionId: props.request.appliedActionId }
     }
 
     const executionGuards = await this.deps.execution.prepare({
-      request,
+      request: props.request,
       session: props.session,
       executedAt: props.completedAt,
     })
@@ -72,14 +70,14 @@ export class CompleteApprovedPersonnelActionRequest {
 
     const prepared = await this.deps.completion.prepare({
       session: props.session,
-      employeeId: request.targetEmployeeId,
-      input: request.action,
-      sourceApplicationId: request.applicationId,
-      requestedByEmployeeId: request.requestedByEmployeeId,
-      expectedEmployeeRevision: request.baseEmployeeRevision,
-      expectedOrganizationRevision: request.baseOrganizationRevision,
-      expectedCompanyRevision: request.baseCompanyRevision ?? undefined,
-      expectedPayloadFingerprint: request.payloadFingerprint,
+      employeeId: props.request.targetEmployeeId,
+      input: props.request.action,
+      sourceApplicationId: props.request.applicationId,
+      requestedByEmployeeId: props.request.requestedByEmployeeId,
+      expectedEmployeeRevision: props.request.baseEmployeeRevision,
+      expectedOrganizationRevision: props.request.baseOrganizationRevision,
+      expectedCompanyRevision: props.request.baseCompanyRevision ?? undefined,
+      expectedPayloadFingerprint: props.request.payloadFingerprint,
     })
 
     if (prepared instanceof CompanyOperationError) {
@@ -94,8 +92,8 @@ export class CompleteApprovedPersonnelActionRequest {
       })
     }
 
-    const caseId = systemCaseIdSchema.safeParse(request.systemCaseId)
-    const digest = proposalDigestSchema.safeParse(request.proposalDigest)
+    const caseId = systemCaseIdSchema.safeParse(props.request.systemCaseId)
+    const digest = proposalDigestSchema.safeParse(props.request.proposalDigest)
 
     if (!caseId.success || !digest.success) {
       return new CompanyUnexpectedError("人事変更申請のSystem証跡が不正です")
@@ -122,7 +120,7 @@ export class CompleteApprovedPersonnelActionRequest {
       executedAt: props.completedAt,
       executionGuards,
       persistence: prepared.persistence,
-      request: { id: request.id, applicationId: request.applicationId },
+      request: { id: props.request.id, applicationId: props.request.applicationId },
     })
 
     if (executed instanceof Error) {
@@ -132,7 +130,7 @@ export class CompleteApprovedPersonnelActionRequest {
       if (
         !(raced instanceof CompanyOperationError) &&
         raced !== null &&
-        raced.sourceApplicationId === request.applicationId
+        raced.sourceApplicationId === props.request.applicationId
       ) {
         return { actionId: raced.id }
       }

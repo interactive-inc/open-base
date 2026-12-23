@@ -394,14 +394,13 @@ export class WhistleblowingReportRevisionRepository {
     key: string,
     access: WhistleblowingReportAccess,
   ) {
-    const id = revision.id
     const next = revision.baseRevision + 1
 
     const stored = await sealRecord(
       access.contents,
       this.toRecord(revision),
       PLAIN,
-      bindingOf(id, next),
+      bindingOf(revision.id, next),
     )
 
     if (stored instanceof Error) {
@@ -419,8 +418,8 @@ export class WhistleblowingReportRevisionRepository {
           new WhistleblowingAccessEventRepository(this.c).prepareAccess({
             action: "revised",
             occurredOn: access.today,
-            reportId: id,
-            records: [{ type: "report_revision", id, revision: next }],
+            reportId: revision.id,
+            records: [{ type: "report_revision", id: revision.id, revision: next }],
           }),
         ],
       })
@@ -429,7 +428,7 @@ export class WhistleblowingReportRevisionRepository {
         {
           command: stored as { id: string; expected_revision: number },
           key,
-          references: [this.requireRevision(id, revision.baseRevision)],
+          references: [this.requireRevision(revision.id, revision.baseRevision)],
           same: async (prior) => {
             const opened = await openRevision(access.contents, prior.record_id, prior)
 

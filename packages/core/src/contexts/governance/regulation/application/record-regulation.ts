@@ -64,28 +64,22 @@ export class RecordRegulation {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "accountId", "procedure", "today", "at"])
     const loaded = await this.deps.regulationsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(RegulationEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(RegulationEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("regulation_revision_conflict")
     }
 
-    const change = props.change
-    const renewal = props.renewal
-
     if (
-      RegulationEntity.requiresRenewalOwner(latest, command) &&
-      renewal !== null &&
+      RegulationEntity.requiresRenewalOwner(loaded.latest, command) &&
+      props.renewal !== null &&
       !(await this.deps.employees.allActiveOn(
-        [renewal.owner_employee_id],
+        [props.renewal.owner_employee_id],
         CalendarDateValue.restore(props.today),
       ))
     ) {
@@ -93,11 +87,11 @@ export class RecordRegulation {
     }
 
     const authorization =
-      change.type === "established" && latest?.status === "draft" && recordedAt
+      props.change.type === "established" && loaded.latest?.status === "draft" && loaded.recordedAt
         ? await this.deps.approval.execute({
-            number: change.application_number,
-            author: latest.drafted_by,
-            submittedAt: recordedAt,
+            number: props.change.application_number,
+            author: loaded.latest.drafted_by,
+            submittedAt: loaded.recordedAt,
             accountId: props.accountId,
             procedure: props.procedure,
             at: props.at,
@@ -114,7 +108,7 @@ export class RecordRegulation {
       return new ConflictError("regulation_approval_invalid", undefined, { cause: authorization })
     }
 
-    const regulation = RegulationEntity.change(latest, command, {
+    const regulation = RegulationEntity.change(loaded.latest, command, {
       accountId: props.accountId,
       approval: authorization?.approval ?? null,
     })

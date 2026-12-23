@@ -51,13 +51,15 @@ export class WhistleblowingEntryEntity {
     }
 
     if (next.corrects_id !== null) {
-      const corrected = context.corrected
-
-      if (!corrected || corrected.report_id !== next.report_id || corrected.id === next.id) {
+      if (
+        !context.corrected ||
+        context.corrected.report_id !== next.report_id ||
+        context.corrected.id === next.id
+      ) {
         return new NotFoundError("whistleblowing_correction_not_found")
       }
 
-      if (corrected.kind !== next.kind) {
+      if (context.corrected.kind !== next.kind) {
         return new ConflictError("whistleblowing_correction_kind_mismatch")
       }
 

@@ -32,23 +32,21 @@ export class ReadCommandsBeyondEmployee {
 
   /** 操作の全対象を、その版が従業員本人のものかで照合する。人物は、その時点で従業員が指していた人物を本人とする。 */
   async execute(props: Props): Promise<ReadonlySet<string>> {
-    const employeeId = props.employeeId
-
     const rows = await toD1Statement(
       this.c.env.DB,
-      sql`SELECT r.command_id, min(coalesce(${employeeId} IS NOT NULL AND (
-            (r.resource_type = 'employee' AND r.resource_id = ${employeeId})
-            OR json_extract(r.attributes_json, '$.employeeId') = ${employeeId}
+      sql`SELECT r.command_id, min(coalesce(${props.employeeId} IS NOT NULL AND (
+            (r.resource_type = 'employee' AND r.resource_id = ${props.employeeId})
+            OR json_extract(r.attributes_json, '$.employeeId') = ${props.employeeId}
             OR (r.resource_type = 'responsibility-assignment'
               AND json_extract(r.attributes_json, '$.holderType') = 'employee'
-              AND json_extract(r.attributes_json, '$.holderId') = ${employeeId})
+              AND json_extract(r.attributes_json, '$.holderId') = ${props.employeeId})
             OR (r.resource_type = 'person' AND EXISTS (
               SELECT 1 FROM ${companyResourceRevisions} e
               WHERE e.organization_id = r.organization_id AND e.resource_type = 'employee'
-                AND e.resource_id = ${employeeId} AND json_extract(e.attributes_json, '$.personId') = r.resource_id
+                AND e.resource_id = ${props.employeeId} AND json_extract(e.attributes_json, '$.personId') = r.resource_id
                 AND e.revision = (SELECT max(prior.revision) FROM ${companyResourceRevisions} prior
                   WHERE prior.organization_id = r.organization_id AND prior.resource_type = 'employee'
-                    AND prior.resource_id = ${employeeId} AND prior.organization_revision <= r.organization_revision)))
+                    AND prior.resource_id = ${props.employeeId} AND prior.organization_revision <= r.organization_revision)))
           ), 0)) AS is_own
           FROM json_each(${JSON.stringify([...new Set(props.commandIds)])}) command
           JOIN ${companyResourceRevisions} r

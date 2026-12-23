@@ -42,12 +42,10 @@ export class RecordShareholderLink {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "decidedByHuman", "isSubjectKnown"])
     const loaded = await this.deps.linksRepository.load(props.shareholder_id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.shareholder_id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.shareholder_id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -55,7 +53,7 @@ export class RecordShareholderLink {
       return new NotFoundError("shareholder_not_found")
     }
 
-    const link = ShareholderLinkEntity.change(latest, command, {
+    const link = ShareholderLinkEntity.change(loaded.latest, command, {
       decidedByHuman: props.decidedByHuman,
     })
 

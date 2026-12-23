@@ -87,13 +87,6 @@ export class InquiryRepository {
    * 引き上げた事案の問い合わせを返さない。読んだ識別子と版を監査に残し、件名と検索語は残さない。
    */
   list(query: InquiryQuery, canReadEscalated: boolean) {
-    const person_id = query.person_id
-    const organization_id = query.organization_id
-    const counterparty_id = query.counterparty_id
-    const employee_id = query.employee_id
-    const assignee_id = query.assignee_id
-    const status = query.status
-
     const page = omitKeys(query, [
       "person_id",
       "organization_id",
@@ -107,12 +100,12 @@ export class InquiryRepository {
       value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
 
     const filters: SQL[] = [
-      ...field("$.requester.person_id", person_id),
-      ...field("$.requester.organization_id", organization_id),
-      ...field("$.requester.counterparty_id", counterparty_id),
-      ...field("$.requester.employee_id", employee_id),
-      ...field("$.assignee_id", assignee_id),
-      ...field("$.status", status),
+      ...field("$.requester.person_id", query.person_id),
+      ...field("$.requester.organization_id", query.organization_id),
+      ...field("$.requester.counterparty_id", query.counterparty_id),
+      ...field("$.requester.employee_id", query.employee_id),
+      ...field("$.assignee_id", query.assignee_id),
+      ...field("$.status", query.status),
       ...(canReadEscalated ? [] : [sql`NOT ${escalatedInquiry(sql`current.record_id`)}`]),
     ]
 
@@ -134,12 +127,11 @@ export class InquiryRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

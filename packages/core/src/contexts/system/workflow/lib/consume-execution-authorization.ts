@@ -8,23 +8,15 @@ export function consumeExecutionAuthorizationSnapshot(
   digest: ProposalDigest,
   at: Date,
 ) {
-  const id = grant.id
-  const caseId = grant.caseId
-  const operationKey = grant.operationKey
-  const proposalDigest = grant.proposalDigest
-  const grantedToAccountId = grant.grantedToAccountId
-  const grantedAt = grant.grantedAt
-  const expiresAt = grant.expiresAt
-  const usedAt = grant.usedAt
   const authorization = ExecutionAuthorizationEntity.create({
-    id,
-    caseId,
-    operationKey,
-    proposalDigest,
-    grantedToAccountId,
-    grantedAt,
-    expiresAt,
-    usedAt,
+    id: grant.id,
+    caseId: grant.caseId,
+    operationKey: grant.operationKey,
+    proposalDigest: grant.proposalDigest,
+    grantedToAccountId: grant.grantedToAccountId,
+    grantedAt: grant.grantedAt,
+    expiresAt: grant.expiresAt,
+    usedAt: grant.usedAt,
   })
   if (authorization instanceof Error) {
     return authorization

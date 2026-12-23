@@ -34,23 +34,21 @@ export class RecordAffiliationNote {
 
   async execute(props: Props) {
     const loaded = await this.deps.notesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const note = AffiliationNoteEntity.change(latest, omitKeys(props, ["key"]))
+    const note = AffiliationNoteEntity.change(loaded.latest, omitKeys(props, ["key"]))
 
     if (note instanceof ApplicationError) {
       return note
     }
 
     if (
-      !latest &&
+      !loaded.latest &&
       (await this.deps.affiliationsRepository.readStatus(props.affiliation_id)) === null
     ) {
       return new NotFoundError("affiliation_not_found")

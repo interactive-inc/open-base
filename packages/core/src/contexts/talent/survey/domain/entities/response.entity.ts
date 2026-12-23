@@ -47,41 +47,36 @@ export class ResponseEntity {
   }
   static change(previous: Previous | null, input: ResponseChangeValue, employeeId: string) {
     const command = new ResponseChangeValue(input)
-    const id = command.id
-    const expected_revision = command.expected_revision
 
     if (
       previous
         ? previous.employee_id !== employeeId ||
-          previous.id !== id ||
-          previous.expected_revision + 1 !== expected_revision
-        : expected_revision !== 0
+          previous.id !== command.id ||
+          previous.expected_revision + 1 !== command.expected_revision
+        : command.expected_revision !== 0
     ) {
       return null
     }
 
-    const survey_id = command.survey_id
-    const action = command.action
-
     if (!previous) {
-      if (action !== "submit") {
+      if (command.action !== "submit") {
         return null
       }
     } else if (
       previous.status === "withdrawn" ||
-      previous.survey_id !== survey_id ||
+      previous.survey_id !== command.survey_id ||
       previous.command.survey_revision !== command.survey_revision ||
-      action === "submit"
+      command.action === "submit"
     ) {
       return null
     }
 
     return new ResponseEntity({
-      id,
-      baseRevision: expected_revision,
+      id: command.id,
+      baseRevision: command.expected_revision,
       employeeId,
-      surveyId: survey_id,
-      status: action === "withdraw" ? "withdrawn" : "submitted",
+      surveyId: command.survey_id,
+      status: command.action === "withdraw" ? "withdrawn" : "submitted",
       surveyRevision: command.survey_revision,
       action: command.action,
       answers: command.answers,

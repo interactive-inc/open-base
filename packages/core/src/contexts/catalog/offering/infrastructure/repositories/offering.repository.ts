@@ -46,12 +46,11 @@ export class OfferingRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? offeringChange.parse(JSON.parse(replay.snapshot_json)) : null,
-      latest: current ? offeringChange.parse(JSON.parse(current.snapshot_json)) : null,
+      replay: loaded.replay ? offeringChange.parse(JSON.parse(loaded.replay.snapshot_json)) : null,
+      latest: loaded.current
+        ? offeringChange.parse(JSON.parse(loaded.current.snapshot_json))
+        : null,
     }
   }
 

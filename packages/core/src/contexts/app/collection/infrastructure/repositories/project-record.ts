@@ -21,14 +21,9 @@ export function projectRecord(
 ) {
   const organizationId = scope[0]
   const appId = scope[1]
-  const collectionId = row.collectionId
-  const recordId = row.recordId
   const source = projectFields(collection, row)
-  const values = source.values
-  const employees = source.employees
-  const links = source.links
-  const predicate = sql`organization_id=${organizationId} AND app_id=${appId} AND collection_id=${collectionId} AND record_id=${recordId}`
-  const key = sql`${organizationId},${appId},${collectionId},${recordId},${version}`
+  const predicate = sql`organization_id=${organizationId} AND app_id=${appId} AND collection_id=${row.collectionId} AND record_id=${row.recordId}`
+  const key = sql`${organizationId},${appId},${row.collectionId},${row.recordId},${version}`
   return [
     toD1Statement(db, sql`DELETE FROM ${collectionRecordLinks} WHERE ${predicate}`),
     toD1Statement(db, sql`DELETE FROM ${collectionEmployeeLinks} WHERE ${predicate}`),
@@ -42,15 +37,15 @@ export function projectRecord(
     ),
     toD1Statement(
       db,
-      sql`INSERT INTO ${collectionValues} SELECT ${key},value->>0,value->>1,value->>2,value->>3 FROM json_each(${JSON.stringify(values)})`,
+      sql`INSERT INTO ${collectionValues} SELECT ${key},value->>0,value->>1,value->>2,value->>3 FROM json_each(${JSON.stringify(source.values)})`,
     ),
     toD1Statement(
       db,
-      sql`INSERT INTO ${collectionRecordLinks} SELECT ${key},value->>0,value->>1,value->>2,value->>3 FROM json_each(${JSON.stringify(links)})`,
+      sql`INSERT INTO ${collectionRecordLinks} SELECT ${key},value->>0,value->>1,value->>2,value->>3 FROM json_each(${JSON.stringify(source.links)})`,
     ),
     toD1Statement(
       db,
-      sql`INSERT INTO ${collectionEmployeeLinks} SELECT ${key},value->>0,value->>1,value->>2 FROM json_each(${JSON.stringify(employees)})`,
+      sql`INSERT INTO ${collectionEmployeeLinks} SELECT ${key},value->>0,value->>1,value->>2 FROM json_each(${JSON.stringify(source.employees)})`,
     ),
   ]
 }

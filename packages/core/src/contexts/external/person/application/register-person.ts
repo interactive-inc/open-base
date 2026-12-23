@@ -147,9 +147,8 @@ export class RegisterPerson {
       return person
     }
 
-    const id = person.id
     const expected_revision = person.baseRevision
-    const receipt = receiptOf(request, id, expected_revision + 1, outcome)
+    const receipt = receiptOf(request, person.id, expected_revision + 1, outcome)
 
     const saved = await this.deps.peopleRepository.save(person, request.key, receipt)
 

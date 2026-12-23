@@ -130,10 +130,9 @@ export class OrganizationStructureValue {
     }
 
     const entity = new OrganizationStructureValue(snapshot)
-    const activePeriods = entity.activePeriods
 
-    for (const entry of activePeriods.entries()) {
-      for (const right of activePeriods.slice(entry[0] + 1)) {
+    for (const entry of entity.activePeriods.entries()) {
+      for (const right of entity.activePeriods.slice(entry[0] + 1)) {
         if (!new HalfOpenPeriod(entry[1]).overlaps(right)) {
           continue
         }
@@ -161,14 +160,14 @@ export class OrganizationStructureValue {
       }
     }
 
-    for (const child of activePeriods) {
+    for (const child of entity.activePeriods) {
       if (child.parentOrganizationUnitId === null) {
         continue
       }
 
       if (
         !new HalfOpenPeriod(child).isCoveredBy(
-          activePeriods.filter(
+          entity.activePeriods.filter(
             (candidate) => candidate.organizationUnitId === child.parentOrganizationUnitId,
           ),
         )

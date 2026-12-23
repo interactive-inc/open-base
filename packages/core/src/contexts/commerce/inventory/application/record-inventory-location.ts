@@ -36,12 +36,10 @@ export class RecordInventoryLocation {
 
   async execute(props: Props) {
     const loaded = await this.deps.inventoryLocationRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -52,7 +50,7 @@ export class RecordInventoryLocation {
       : []
 
     const location = InventoryLocationEntity.change(
-      latest,
+      loaded.latest,
       new InventoryLocationChangeValue(omitKeys(props, ["key"])),
       { entries },
     )

@@ -16,9 +16,6 @@ export class EmployedActorAuditAdapter {
     }>,
   ) {
     const append = new SystemAuditWriter(this.c)
-    const now = props.now
-    const permission = props.permission
-    const requestId = props.requestId
 
     return {
       disclose: async (
@@ -32,11 +29,11 @@ export class EmployedActorAuditAdapter {
           targetId: records.length === 1 ? records[0]!.id : null,
           outcome: "succeeded",
           reasonCode: null,
-          authorizationJson: JSON.stringify({ permission }),
+          authorizationJson: JSON.stringify({ permission: props.permission }),
           beforeJson: null,
           afterJson: null,
-          metadataJson: JSON.stringify({ records, request_id: requestId }),
-          occurredAt: now,
+          metadataJson: JSON.stringify({ records, request_id: props.requestId }),
+          occurredAt: props.now,
         })
 
         if (event instanceof Error) {
@@ -57,11 +54,11 @@ export class EmployedActorAuditAdapter {
           targetId: id,
           outcome: "succeeded",
           reasonCode: null,
-          authorizationJson: JSON.stringify({ permission }),
+          authorizationJson: JSON.stringify({ permission: props.permission }),
           beforeJson: null,
           afterJson: null,
-          metadataJson: JSON.stringify({ revision, request_id: requestId }),
-          occurredAt: now,
+          metadataJson: JSON.stringify({ revision, request_id: props.requestId }),
+          occurredAt: props.now,
         })
 
         if (event instanceof Error) {

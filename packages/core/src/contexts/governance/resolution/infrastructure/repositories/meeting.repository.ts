@@ -35,15 +35,15 @@ export class MeetingRepository {
       limit: number
     }>,
   ) {
-    const body = query.body
-    const status = query.status
     const page = omitKeys(query, ["body", "status"])
 
     const filters: SQL[] = [
-      ...(body === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.body') = ${body}`]),
-      ...(status === undefined
+      ...(query.body === undefined
         ? []
-        : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]),
+        : [sql`json_extract(current.snapshot_json, '$.body') = ${query.body}`]),
+      ...(query.status === undefined
+        ? []
+        : [sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`]),
     ]
 
     return this.c.var.revisions.read<StoredMeetingCommand>(
@@ -98,12 +98,13 @@ export class MeetingRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? { revision: current.revision, snapshot: parse(current) } : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current
+        ? { revision: loaded.current.revision, snapshot: parse(loaded.current) }
+        : null,
     }
   }
 

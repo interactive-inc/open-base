@@ -71,16 +71,14 @@ export class RecordInquiry {
     ])
 
     const loaded = await this.deps.inquiriesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (latest) {
+    if (loaded.latest) {
       const state = await this.deps.inquiriesRepository.readState(props.id)
 
       if (!isInquiryVisibleService.isInquiryVisible(state, props.canReadEscalated)) {
@@ -92,13 +90,13 @@ export class RecordInquiry {
       }
     }
 
-    const inquiry = InquiryEntity.change(latest, command, props.now)
+    const inquiry = InquiryEntity.change(loaded.latest, command, props.now)
 
     if (inquiry instanceof ApplicationError) {
       return inquiry
     }
 
-    const failure = latest ? null : this.checkRequester(props)
+    const failure = loaded.latest ? null : this.checkRequester(props)
 
     if (failure) {
       return failure
@@ -138,27 +136,25 @@ export class RecordInquiry {
 
   /** 台帳の相手が記録されていることを確かめる。台帳にいない相手はそのまま受け付ける。 */
   private checkRequester(props: Props): NotFoundError | null {
-    const requester = props.requester
-
-    if (requester.type === "person") {
+    if (props.requester.type === "person") {
       if (!props.isKnownRequester) {
         return new NotFoundError("person_not_found")
       }
 
-      if (requester.contact_id !== null && !props.isRequesterContact) {
+      if (props.requester.contact_id !== null && !props.isRequesterContact) {
         return new NotFoundError("contact_not_found")
       }
     }
 
-    if (requester.type === "organization" && !props.isKnownRequester) {
+    if (props.requester.type === "organization" && !props.isKnownRequester) {
       return new NotFoundError("organization_not_found")
     }
 
-    if (requester.type === "counterparty" && !props.isKnownRequester) {
+    if (props.requester.type === "counterparty" && !props.isKnownRequester) {
       return new NotFoundError("counterparty_not_found")
     }
 
-    if (requester.type === "employee" && !props.isKnownEmployee) {
+    if (props.requester.type === "employee" && !props.isKnownEmployee) {
       return new NotFoundError("employee_not_found")
     }
 

@@ -52,20 +52,18 @@ export class HandOffPrivacyErasure {
 
   async execute(props: Props) {
     const loaded = await this.deps.actionsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const existing = loaded.existing
 
-    if (replay) {
-      const action = replay.snapshot.action
+    if (loaded.replay) {
+      const action = loaded.replay.snapshot.action
 
-      return replay.snapshot.request_id === props.request_id &&
+      return loaded.replay.snapshot.request_id === props.request_id &&
         action.kind === "erasure" &&
         sameJson(action.target, props.target)
-        ? { id: props.id, revision: replay.revision, outcome: action.outcome }
+        ? { id: props.id, revision: loaded.replay.revision, outcome: action.outcome }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
+    if (loaded.existing) {
       return new ConflictError("privacy_action_exists")
     }
 
@@ -91,25 +89,23 @@ export class HandOffPrivacyErasure {
       return failure
     }
 
-    const target = props.target
-    const blocked = props.blocked
     const requester = state.request.requester
 
     if (
-      target.type === "employee" &&
-      (requester.type !== "employee" || requester.employee_id !== target.employee_id)
+      props.target.type === "employee" &&
+      (requester.type !== "employee" || requester.employee_id !== props.target.employee_id)
     ) {
       return new ConflictError("privacy_erasure_target_mismatch")
     }
 
-    if (target.type === "shareholder" && requester.type !== "person") {
+    if (props.target.type === "shareholder" && requester.type !== "person") {
       return new ConflictError("privacy_erasure_target_mismatch")
     }
 
     const outcome: PrivacyErasureOutcome | ApplicationError =
-      blocked !== null
-        ? { type: "blocked", ...blocked }
-        : await this.handOff(target, props.id, requester)
+      props.blocked !== null
+        ? { type: "blocked", ...props.blocked }
+        : await this.handOff(props.target, props.id, requester)
 
     if (outcome instanceof ApplicationError) {
       return outcome
@@ -120,7 +116,7 @@ export class HandOffPrivacyErasure {
         id: props.id,
         expected_revision: 0,
         request_id: props.request_id,
-        action: { kind: "erasure", target, outcome },
+        action: { kind: "erasure", target: props.target, outcome },
       },
       context,
     )

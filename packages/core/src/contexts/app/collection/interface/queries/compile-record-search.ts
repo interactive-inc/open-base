@@ -35,7 +35,6 @@ export class CompileRecordSearch {
   }
   execute(props: Props) {
     const organizationId = this.options.actor.organizationId
-    const appId = props.query.appId
     const collection = props.definition.collections.find((c) => c.id === props.query.collectionId)
 
     if (
@@ -64,10 +63,10 @@ export class CompileRecordSearch {
 
     const conditions: SQL[] = [
       sql`r.organization_id=${organizationId}`,
-      sql`r.app_id=${appId}`,
+      sql`r.app_id=${props.query.appId}`,
       sql`r.collection_id=${collection.id}`,
       sql`r.state=${props.query.state}`,
-      sql`${props.version}=(SELECT max(version) FROM ${collectionPublications} WHERE organization_id=${organizationId} AND app_id=${appId})`,
+      sql`${props.version}=(SELECT max(version) FROM ${collectionPublications} WHERE organization_id=${organizationId} AND app_id=${props.query.appId})`,
     ]
 
     if (
@@ -97,7 +96,7 @@ export class CompileRecordSearch {
         return new ForbiddenError("", "forbidden")
       }
 
-      const candidates = sql`SELECT v.record_id FROM ${collectionValues} v WHERE v.organization_id=${organizationId} AND v.app_id=${appId} AND v.collection_id=${collection.id} AND v.field_id=${item.field}`
+      const candidates = sql`SELECT v.record_id FROM ${collectionValues} v WHERE v.organization_id=${organizationId} AND v.app_id=${props.query.appId} AND v.collection_id=${collection.id} AND v.field_id=${item.field}`
 
       if (item.operator === "cleared") {
         if (item.value !== undefined) {
@@ -157,7 +156,6 @@ export class CompileRecordSearch {
     if (props.query.occupancy) {
       const collectionId = props.query.occupancy.collectionId
       const field = props.query.occupancy.field
-      const occupied = props.query.occupancy.occupied
       const source = props.definition.collections.find((c) => c.id === collectionId)
       const reference = source?.fields.find((f) => f.id === field)
 
@@ -173,8 +171,8 @@ export class CompileRecordSearch {
 
       occupancy = sql`EXISTS (SELECT 1 FROM ${collectionValues} v WHERE v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=${collectionId} AND v.field_id=${field} AND v.claim=json_quote(r.record_id))`
 
-      if (occupied !== undefined) {
-        conditions.push(sql`${occupancy}=${occupied ? 1 : 0}`)
+      if (props.query.occupancy.occupied !== undefined) {
+        conditions.push(sql`${occupancy}=${props.query.occupancy.occupied ? 1 : 0}`)
       }
     }
 
@@ -215,14 +213,14 @@ export class CompileRecordSearch {
     }
 
     const source = this.options.extensionSource
-      ? sql`(SELECT ${organizationId} AS organization_id,${appId} AS app_id,${collection.id} AS collection_id,b.record_id,
+      ? sql`(SELECT ${organizationId} AS organization_id,${props.query.appId} AS app_id,${collection.id} AS collection_id,b.record_id,
     b.revision as standard_revision,b.name AS base_name,b.status AS base_status,json_object('name',b.name,'status',b.status,'revision',b.revision) AS standard,
     coalesce(x.values_json,'{}') AS values_json,coalesce(x.revision,0) AS revision,coalesce(x.version,${props.version}) AS version,
     coalesce(x.state,'active') AS state,x.created_at,x.ended_at
     FROM (${
       // 拡張の列は所有者が公開する固定の問い合わせで、外から来た値を含まない。
       sql.raw(this.options.extensionSource)
-    }) b LEFT JOIN ${collectionRecords} x ON x.organization_id=${organizationId} AND x.app_id=${appId} AND x.collection_id=${collection.id} AND x.record_id=b.record_id)`
+    }) b LEFT JOIN ${collectionRecords} x ON x.organization_id=${organizationId} AND x.app_id=${props.query.appId} AND x.collection_id=${collection.id} AND x.record_id=b.record_id)`
       : collectionRecords
 
     const statement = sql`${refs.prefix}${this.options.extensionSource ? sql`SELECT r.standard_revision,r.standard,` : sql`SELECT NULL AS standard,`}${refs.select} AS expanded,r.created_at,r.ended_at,r.record_id,r.values_json,r.revision,r.state,r.version,${occupancy} AS occupied FROM ${source} r ${refs.joins} WHERE ${sql.join(conditions, sql` AND `)} ORDER BY ${order} LIMIT ${props.query.limit + 1} OFFSET ${props.query.offset}`

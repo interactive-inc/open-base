@@ -58,13 +58,15 @@ export class MinutesSignatureEntity {
     context: MinutesSignatureContext,
   ): MinutesSignatureEntity | ApplicationError {
     const command = new MinutesSignatureValue(input)
-    const minutes = context.minutes
 
-    if (!minutes || !context.meeting) {
+    if (!context.minutes || !context.meeting) {
       return new NotFoundError("resolution_minutes_not_found")
     }
 
-    if (minutes.revision !== command.minutes_revision || minutes.snapshot.status !== "draft") {
+    if (
+      context.minutes.revision !== command.minutes_revision ||
+      context.minutes.snapshot.status !== "draft"
+    ) {
       return new ConflictError("resolution_signature_target_invalid")
     }
 
@@ -72,7 +74,9 @@ export class MinutesSignatureEntity {
       return new ConflictError("resolution_signer_not_attendee")
     }
 
-    if (!minutesSignaturesRules.signatureMethodFits(minutes.snapshot.form, command.method)) {
+    if (
+      !minutesSignaturesRules.signatureMethodFits(context.minutes.snapshot.form, command.method)
+    ) {
       return new ConflictError("resolution_signature_method_mismatch")
     }
 

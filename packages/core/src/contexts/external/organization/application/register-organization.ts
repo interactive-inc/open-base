@@ -123,9 +123,8 @@ export class RegisterOrganization {
     organization: OrganizationEntity,
     outcome: OrganizationRegistrationOutcome,
   ) {
-    const id = organization.id
     const expected_revision = organization.baseRevision
-    const receipt = receiptOf(request, id, expected_revision + 1, outcome)
+    const receipt = receiptOf(request, organization.id, expected_revision + 1, outcome)
 
     const saved = await this.deps.organizationsRepository.save(organization, request.key, receipt)
 

@@ -36,22 +36,20 @@ export class RecordOrganization {
 
   async execute(props: Props) {
     const loaded = await this.deps.organizationsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return OrganizationEntity.isSameRequest(replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return OrganizationEntity.isSameRequest(loaded.replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const organization = OrganizationEntity.change(latest, omitKeys(props, ["key"]))
+    const organization = OrganizationEntity.change(loaded.latest, omitKeys(props, ["key"]))
 
     if (organization instanceof ApplicationError) {
       return organization
     }
 
-    const claimed = organization.claimedCorporateNumber(latest)
+    const claimed = organization.claimedCorporateNumber(loaded.latest)
 
     if (
       claimed &&
@@ -60,7 +58,7 @@ export class RecordOrganization {
       return new ConflictError("organization_corporate_number_taken")
     }
 
-    const links = organization.claimedLinks(latest)
+    const links = organization.claimedLinks(loaded.latest)
 
     if (
       links.length > 0 &&

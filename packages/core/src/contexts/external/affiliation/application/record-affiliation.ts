@@ -55,22 +55,20 @@ export class RecordAffiliation {
     ])
 
     const loaded = await this.deps.affiliationsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const affiliation = AffiliationEntity.change(latest, command)
+    const affiliation = AffiliationEntity.change(loaded.latest, command)
 
     if (affiliation instanceof ApplicationError) {
       return affiliation
     }
 
-    if (!latest) {
+    if (!loaded.latest) {
       if (!props.isPersonKnown) {
         return new NotFoundError("person_not_found")
       }

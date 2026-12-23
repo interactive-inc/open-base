@@ -52,16 +52,14 @@ export class RecordFixedAssetRun {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "isPeriodClosed", "journal"])
     const loaded = await this.deps.fixedAssetRunRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(FixedAssetRunEntity.commandOf(replay.snapshot), command)
-        ? summaryOf(replay.snapshot, replay.revision)
+    if (loaded.replay) {
+      return sameJson(FixedAssetRunEntity.commandOf(loaded.replay.snapshot), command)
+        ? summaryOf(loaded.replay.snapshot, loaded.replay.revision)
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (latest) {
+    if (loaded.latest) {
       return new ConflictError("fixed_asset_run_revision_conflict")
     }
 

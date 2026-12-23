@@ -338,9 +338,8 @@ export class CompanyEmployeeDirectory {
 
       // SQLite は NFKC を持たないため、氏名と番号を共通の規則で照合してから件数とページを決める。
       // 照合に当たった行だけを検査し、検索の対象外の行の不整合で検索全体を止めない。
-      const query = input.query
-      const nameSearch = toEmployeeSearchKey(query)
-      const codeSearch = query.toLowerCase()
+      const nameSearch = toEmployeeSearchKey(input.query)
+      const codeSearch = input.query.toLowerCase()
 
       const matched = rows.results.filter((row) => {
         const names = z

@@ -347,11 +347,9 @@ export class EmployeeResourceAdoptionEntity {
   }
 
   private matchesExistingHistory(snapshot: EmployeeResourceAdoptionSnapshotValue): boolean {
-    const resources = this.resources
-
-    const heads = resources.filter(
+    const heads = this.resources.filter(
       (resource) =>
-        !resources.some(
+        !this.resources.some(
           (newer) =>
             newer.type === resource.type &&
             newer.id === resource.id &&
@@ -359,7 +357,7 @@ export class EmployeeResourceAdoptionEntity {
         ),
     )
 
-    const confirmedHistory = this.canonicalResources(resources)
+    const confirmedHistory = this.canonicalResources(this.resources)
     const storedHistory = this.canonicalResources(snapshot.value.publicResources)
     const confirmedHeads = this.canonicalResources(heads)
     const storedHeads = this.canonicalResources(snapshot.value.publicHeads)

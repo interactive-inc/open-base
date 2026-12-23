@@ -9,6 +9,7 @@ import {
   inspectInterfaceRoot,
   inspectFailureCodes,
   inspectRelays,
+  inspectPointlessAliases,
   inspectUnusedTypes,
 } from "./check-code-structure"
 
@@ -142,4 +143,20 @@ test("一つの符号を違う型で返すことと、型に合わない符号�
   )
   expect(inspectFailureCodes([conflict, conflict])).toEqual([])
   expect(inspectFailureCodes([conflict, invalid])).toHaveLength(2)
+})
+
+test("項目を変数へ移すだけの行を断り、計算した値と内側の関数で使う変数は許す", () => {
+  const inspect = (body: string) =>
+    inspectPointlessAliases("a.ts", `function run(props: Props) {\n${body}\n}`)
+  expect(inspect("const scope = props.scope\nreturn scope")).toHaveLength(1)
+  expect(inspect("const unit = props.scope.unit\nreturn unit")).toHaveLength(1)
+  expect(inspect("const replay = loaded.replay\nreturn replay")).toHaveLength(1)
+  expect(inspect("const db = this.db\nreturn rows.map((row) => row.db)\n")).toHaveLength(1)
+  expect(inspect("const active = props.status === 'active'\nreturn active")).toEqual([])
+  expect(inspect("const data = parsed.result\nreturn data")).toEqual([])
+  expect(
+    inspect(
+      "const zone = props.zone\nif (!zone) { return null }\nreturn (at: Date) => toDate(at, zone)",
+    ),
+  ).toEqual([])
 })

@@ -39,17 +39,13 @@ export class AuthorizeCollectionAccess {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const authentication = props.authentication
-    const permission = props.permission
-    const target = props.target
-    const archived = props.archived
     const directory = new CompanyEmployeeDirectory(this.c)
     const archive = new AuditArchiveAdapter(this.c)
     const now = this.c.var.now()
     const authorization = new AuthorizeSystemRead(this.c)
 
     const proof = await authorization.execute({
-      authentication,
+      authentication: props.authentication,
       at: now,
     })
 
@@ -57,27 +53,24 @@ export class AuthorizeCollectionAccess {
       throw new UnavailableError("", "collection_unavailable")
     }
 
-    if (!proof?.permissionKeys.has(permission)) {
+    if (!proof?.permissionKeys.has(props.permission)) {
       throw new ForbiddenError("", "collection_forbidden")
     }
 
     const keys = proof.permissionKeys
-    const accountId = authentication.accountId
-    const machineCredentialId = authentication.machineCredentialId
-    const machine = machineCredentialId !== null
+    const machine = props.authentication.machineCredentialId !== null
 
-    const extension = props.extensionAccess(keys, machine, permission, target)
-    const channel = props.channel
+    const extension = props.extensionAccess(keys, machine, props.permission, props.target)
     const grantsRepository = new AgentGrantRepository(this.c)
 
     const grant =
-      machineCredentialId && proof.principalId
+      props.authentication.machineCredentialId && proof.principalId
         ? await grantsRepository.resolve({
-            ...target,
+            ...props.target,
             organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-            credentialId: machineCredentialId,
+            credentialId: props.authentication.machineCredentialId,
             principalId: proof.principalId,
-            channel,
+            channel: props.channel,
             now: now.getTime(),
           })
         : null
@@ -86,7 +79,7 @@ export class AuthorizeCollectionAccess {
       throw new ForbiddenError("", "collection_forbidden")
     }
 
-    const humanId = grant?.sponsorId ?? accountId
+    const humanId = grant?.sponsorId ?? props.authentication.accountId
     const snapshot = new CompanyAuthoritySnapshotGuard(this.c)
 
     const companyGuard = await snapshot.execute({
@@ -113,7 +106,7 @@ export class AuthorizeCollectionAccess {
     const extra: WriteEffect[] = []
 
     if (grant) {
-      const required = grantFields.requiredPermissions(target.action)
+      const required = grantFields.requiredPermissions(props.target.action)
 
       if (!required.every((key) => keys.has(key))) {
         throw new ForbiddenError("", "collection_forbidden")
@@ -142,8 +135,8 @@ export class AuthorizeCollectionAccess {
     }
 
     const actor: AppActor = Object.freeze({
-      accountId,
-      channel,
+      accountId: props.authentication.accountId,
+      channel: props.channel,
       ...(grant
         ? {
             grant: {
@@ -158,7 +151,7 @@ export class AuthorizeCollectionAccess {
       employeeId: grant?.mode === "autonomous" ? null : employee.id,
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       principalId: proof.principalId,
-      credentialId: machineCredentialId,
+      credentialId: props.authentication.machineCredentialId,
       canDesign: keys.has("collection:design"),
       canPublish: !machine && keys.has("collection:publish"),
       canWrite: keys.has("collection:write"),
@@ -185,7 +178,7 @@ export class AuthorizeCollectionAccess {
       companyGuard,
       ...extra,
       ...(extension?.guard ? [extension.guard] : []),
-      ...(archived ? [archive.guard(900000)] : []),
+      ...(props.archived ? [archive.guard(900000)] : []),
     ]
 
     let intentId: string | undefined
@@ -197,28 +190,28 @@ export class AuthorizeCollectionAccess {
       now: now.getTime(),
       guards,
       requireIntent: async (details: Record<string, unknown>) => {
-        if (!archived || machine || !target.appId) {
+        if (!props.archived || machine || !props.target.appId) {
           throw new UnavailableError("", "collection_unavailable")
         }
 
         const event = createAuditEvent(this.c.var.uuid(), {
-          actorAccountId: accountId,
+          actorAccountId: props.authentication.accountId,
           action: "apps.intent",
           targetType: "app",
-          targetId: target.appId,
+          targetId: props.target.appId,
           outcome: "succeeded",
           reasonCode: null,
-          authorizationJson: JSON.stringify({ permission, actor }),
+          authorizationJson: JSON.stringify({ permission: props.permission, actor }),
           beforeJson: null,
           afterJson: null,
           metadataJson: JSON.stringify({
             request_id: props.requestId,
-            operation: target.action,
+            operation: props.target.action,
             ...details,
             command_digest: auditCheckpoint.hex(
               await crypto.subtle.digest(
                 "SHA-256",
-                new TextEncoder().encode(JSON.stringify(target)),
+                new TextEncoder().encode(JSON.stringify(props.target)),
               ),
             ),
           }),
@@ -239,7 +232,7 @@ export class AuthorizeCollectionAccess {
         }
       },
       permissions: keys,
-      tokenVersion: authentication.tokenVersion,
+      tokenVersion: props.authentication.tokenVersion,
       async canReferenceEmployees(ids: readonly string[]) {
         const others = ids.filter((id) => id !== actor.employeeId)
 
@@ -266,13 +259,13 @@ export class AuthorizeCollectionAccess {
       },
       auditRead: (targetId: string, view: string, metadata: Record<string, unknown>) => {
         const event = createAuditEvent(this.c.var.uuid(), {
-          actorAccountId: accountId,
+          actorAccountId: props.authentication.accountId,
           action: "apps." + view,
           targetType: "app",
           targetId,
           outcome: "succeeded",
           reasonCode: null,
-          authorizationJson: JSON.stringify({ permission, actor }),
+          authorizationJson: JSON.stringify({ permission: props.permission, actor }),
           beforeJson: null,
           afterJson: null,
           metadataJson: JSON.stringify({
@@ -291,13 +284,13 @@ export class AuthorizeCollectionAccess {
       },
       audit: (change: AppChangeEntity) => {
         const event = createAuditEvent(this.c.var.uuid(), {
-          actorAccountId: accountId,
+          actorAccountId: props.authentication.accountId,
           action: "apps." + change.action,
           targetType: "app",
           targetId: change.definition.id,
           outcome: "succeeded",
           reasonCode: null,
-          authorizationJson: JSON.stringify({ permission, actor }),
+          authorizationJson: JSON.stringify({ permission: props.permission, actor }),
           beforeJson: null,
           afterJson: null,
           metadataJson: JSON.stringify({

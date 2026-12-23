@@ -47,28 +47,24 @@ export class ExecuteAttachmentErasureAdapter {
   private async run(
     input: Parameters<ExecuteAttachmentErasureAdapter["execute"]>[0],
   ): Promise<AttachmentErasureExecution | AttachmentErasureError> {
-    const authentication = input.authentication
-    const proposal = input.proposal
-    const at = input.at
-
-    if (!Number.isSafeInteger(at.getTime())) {
+    if (!Number.isSafeInteger(input.at.getTime())) {
       return new AttachmentErasureError("invalid")
     }
 
     if (
-      proposal.completionOperationKey !==
+      input.proposal.completionOperationKey !==
       AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
     ) {
       return new AttachmentErasureError("not_found")
     }
 
-    if (authentication.machineCredentialId !== null) {
+    if (input.authentication.machineCredentialId !== null) {
       return new AttachmentErasureError("forbidden")
     }
 
     const proof = await new AuthorizeSystemRead(this.c).execute({
-      authentication: authentication,
-      at: at,
+      authentication: input.authentication,
+      at: input.at,
     })
 
     if (proof instanceof Error) {
@@ -88,7 +84,7 @@ export class ExecuteAttachmentErasureAdapter {
     let body: unknown
 
     try {
-      body = JSON.parse(proposal.bodyJson)
+      body = JSON.parse(input.proposal.bodyJson)
     } catch (cause) {
       return new AttachmentErasureError("unavailable", { cause })
     }
@@ -101,7 +97,7 @@ export class ExecuteAttachmentErasureAdapter {
 
     const destruction = new AttachmentKeyDestructionAdapter(this.c)
 
-    if (proposal.status === "executed") {
+    if (input.proposal.status === "executed") {
       const recorded = await destruction.findDestructionAudit(request.body.requestId)
 
       if (recorded instanceof Error) {
@@ -117,11 +113,11 @@ export class ExecuteAttachmentErasureAdapter {
           }
     }
 
-    if (proposal.status !== "approved") {
+    if (input.proposal.status !== "approved") {
       return new AttachmentErasureError("not_approved")
     }
 
-    const technical = proof.assertions(at)
+    const technical = proof.assertions(input.at)
 
     if (technical instanceof Error) {
       return new AttachmentErasureError("forbidden")
@@ -129,7 +125,7 @@ export class ExecuteAttachmentErasureAdapter {
 
     const destroy = destruction.prepareDestroy({
       attachmentIds: request.body.targetAttachmentIds,
-      erasedAt: at,
+      erasedAt: input.at,
     })
 
     if (destroy instanceof Error) {
@@ -137,26 +133,26 @@ export class ExecuteAttachmentErasureAdapter {
     }
 
     const audit = createAuditEvent(this.c.var.uuid(), {
-      actorAccountId: authentication.accountId,
+      actorAccountId: input.authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemAttachmentKeyDestroyed,
       targetType: "system:attachment-erasure",
       targetId: request.body.requestId,
       outcome: "succeeded",
       reasonCode: null,
       authorizationJson: JSON.stringify({
-        caseId: proposal.caseId,
-        number: proposal.number,
-        proposalDigest: proposal.digest,
+        caseId: input.proposal.caseId,
+        number: input.proposal.number,
+        proposalDigest: input.proposal.digest,
       }),
       beforeJson: null,
       afterJson: JSON.stringify({
         requestId: request.body.requestId,
         scope: request.body.scope,
         attachmentIds: request.body.targetAttachmentIds,
-        erasedAt: at.toISOString(),
+        erasedAt: input.at.toISOString(),
       }),
       metadataJson: null,
-      occurredAt: at,
+      occurredAt: input.at,
     })
 
     if (audit instanceof Error) {
@@ -164,13 +160,13 @@ export class ExecuteAttachmentErasureAdapter {
     }
 
     const authorization = restoreExecutionAuthorizationSnapshot({
-      id: await createExecutionAuthorizationId("attachment-erasure", proposal.caseId),
-      caseId: proposal.caseId,
+      id: await createExecutionAuthorizationId("attachment-erasure", input.proposal.caseId),
+      caseId: input.proposal.caseId,
       operationKey: AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY,
-      proposalDigest: proposal.digest,
-      grantedToAccountId: authentication.accountId,
-      grantedAt: at,
-      expiresAt: new Date(at.getTime() + 60_000),
+      proposalDigest: input.proposal.digest,
+      grantedToAccountId: input.authentication.accountId,
+      grantedAt: input.at,
+      expiresAt: new Date(input.at.getTime() + 60_000),
       usedAt: null,
     })
 
@@ -181,7 +177,7 @@ export class ExecuteAttachmentErasureAdapter {
     const executed = await new ExecuteAuthorizedCase(this.c).execute({
       authorization,
       proposalDigest: authorization.proposalDigest,
-      executedAt: at,
+      executedAt: input.at,
       operationStatements: [
         ...technical,
         ...input.executionGuards,

@@ -165,11 +165,9 @@ export class ApplicationEntity {
       return new ConflictError("recruitment_application_revision_conflict")
     }
 
-    const posting = context.posting
-
     if (
-      posting.snapshot.id !== next.posting_id ||
-      !posting.snapshot.selectors.includes(context.employeeId)
+      context.posting.snapshot.id !== next.posting_id ||
+      !context.posting.snapshot.selectors.includes(context.employeeId)
     ) {
       return new ForbiddenError("recruitment_selector_required")
     }
@@ -185,21 +183,21 @@ export class ApplicationEntity {
         !applicationTransitionService.allowsApplicationTransition(
           command,
           next,
-          posting.snapshot,
+          context.posting.snapshot,
           context.employeeId,
         )
       ) {
         return new ConflictError("invalid_recruitment_application_transition")
       }
     } else {
-      if (posting.snapshot.status !== "open") {
+      if (context.posting.snapshot.status !== "open") {
         return new ConflictError("recruitment_posting_closed")
       }
 
       if (
         next.change.type !== "applied" ||
-        next.posting_revision !== posting.revision ||
-        next.stage !== posting.snapshot.stages[0] ||
+        next.posting_revision !== context.posting.revision ||
+        next.stage !== context.posting.snapshot.stages[0] ||
         next.evaluations.length > 0 ||
         next.offer !== null
       ) {
@@ -228,7 +226,11 @@ export class ApplicationEntity {
               context.shown.conditions,
               next.offer.conditions,
             ),
-      erase_due_on: ApplicationEntity.eraseDueOn(previous, next, posting.snapshot.retention_days),
+      erase_due_on: ApplicationEntity.eraseDueOn(
+        previous,
+        next,
+        context.posting.snapshot.retention_days,
+      ),
     })
 
     const payload = ApplicationEntity.approvalPayload({ ...next, ...derived })

@@ -78,14 +78,13 @@ export class InventoryStocktakeRepository {
       limit: number
     }>,
   ) {
-    const location_id = query.location_id
     const page = omitKeys(query, ["location_id"])
 
     return this.c.var.revisions.read<StocktakeSnapshot>(
       {
         ...storage,
         predicate: () => sql`0`,
-        scope: location_id === undefined ? undefined : atLocations([location_id]),
+        scope: query.location_id === undefined ? undefined : atLocations([query.location_id]),
       },
       page,
     )
@@ -128,12 +127,11 @@ export class InventoryStocktakeRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

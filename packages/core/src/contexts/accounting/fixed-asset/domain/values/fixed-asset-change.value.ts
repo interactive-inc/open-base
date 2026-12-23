@@ -246,18 +246,17 @@ export class FixedAssetChangeValue {
 
   /** 内容の中で成り立つ規則。供用の日は取得日より前にならず、耐用年数と期首の状態は方法に合う。 */
   static isWellFormedContent(this: void, value: FixedAssetContent) {
-    const opening = value.opening
     const lives = FixedAssetChangeValue.usesUsefulLife(value.method)
 
     return (
       value.acquired_on <= value.service_started_on &&
       (value.useful_life_years !== null) === lives &&
-      (opening === null ||
+      (value.opening === null ||
         (lives &&
-          opening.on > value.service_started_on &&
-          opening.on.endsWith("-01") &&
-          opening.accumulated_yen < value.acquisition_cost_yen &&
-          (opening.revised_base_yen === null || value.method === "declining_balance")))
+          value.opening.on > value.service_started_on &&
+          value.opening.on.endsWith("-01") &&
+          value.opening.accumulated_yen < value.acquisition_cost_yen &&
+          (value.opening.revised_base_yen === null || value.method === "declining_balance")))
     )
   }
 
@@ -274,17 +273,15 @@ export class FixedAssetChangeValue {
   /** 版の変更が持つ訂正と除却の内容が揃い、除却の日が供用の日より後で事業年度に入るか。 */
   static isWellFormed(this: void, value: FixedAssetFields) {
     const carries = FixedAssetChangeValue.CARRIES[value.change.type]
-    const disposal = value.disposal
-    const correction = value.correction
 
     return (
       FixedAssetChangeValue.isWellFormedContent(value) &&
-      (correction === null || FixedAssetChangeValue.isWellFormedContent(correction)) &&
-      (correction !== null) === (carries === "correction") &&
-      (disposal !== null) === (carries === "disposal") &&
-      (disposal === null ||
-        (disposal.on >= value.service_started_on &&
-          fixedAssetMonthRules.inFiscalYear(disposal.fiscal_year, disposal.on)))
+      (value.correction === null || FixedAssetChangeValue.isWellFormedContent(value.correction)) &&
+      (value.correction !== null) === (carries === "correction") &&
+      (value.disposal !== null) === (carries === "disposal") &&
+      (value.disposal === null ||
+        (value.disposal.on >= value.service_started_on &&
+          fixedAssetMonthRules.inFiscalYear(value.disposal.fiscal_year, value.disposal.on)))
     )
   }
 

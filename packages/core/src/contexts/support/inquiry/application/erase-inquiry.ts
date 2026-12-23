@@ -48,16 +48,14 @@ export class EraseInquiry {
     }
 
     const loaded = await this.deps.erasuresRepository.load(props.inquiry_id, props.key)
-    const replay = loaded.replay
-    const erased = loaded.erased
 
-    if (replay) {
-      return replay.inquiry_id === props.inquiry_id && replay.basis === props.basis
-        ? replay
+    if (loaded.replay) {
+      return loaded.replay.inquiry_id === props.inquiry_id && loaded.replay.basis === props.basis
+        ? loaded.replay
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (erased) {
+    if (loaded.erased) {
       return new ConflictError("inquiry_erased")
     }
 

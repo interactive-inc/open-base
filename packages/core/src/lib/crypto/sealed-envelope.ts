@@ -27,8 +27,12 @@ export function parseEnvelope(value: unknown) {
   if (record.v !== ENVELOPE_VERSION) {
     return null
   }
-  const kid = record.kid
-  if (typeof kid !== "number" || !Number.isSafeInteger(kid) || kid < 1 || kid > MAX_KEY_ID) {
+  if (
+    typeof record.kid !== "number" ||
+    !Number.isSafeInteger(record.kid) ||
+    record.kid < 1 ||
+    record.kid > MAX_KEY_ID
+  ) {
     return null
   }
   const iv = typeof record.iv === "string" ? decodeBase64(record.iv) : null
@@ -36,5 +40,5 @@ export function parseEnvelope(value: unknown) {
   if (iv === null || iv.length !== NONCE_BYTE_LENGTH || ct === null || ct.length < 16) {
     return null
   }
-  return { kid, iv, ct }
+  return { kid: record.kid, iv, ct }
 }

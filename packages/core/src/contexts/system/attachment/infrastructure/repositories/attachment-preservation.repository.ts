@@ -100,10 +100,9 @@ export class AttachmentPreservationRepository {
     audit: SystemAuditEventProps,
   ): ReadonlyArray<D1PreparedStatement> {
     const value = attachmentPreservationFields(entity)
-    const release = value.release
 
     const statement =
-      release === null
+      value.release === null
         ? toD1Statement(
             this.c.env.DB,
             sql`INSERT INTO system_attachment_preservations
@@ -113,8 +112,8 @@ export class AttachmentPreservationRepository {
         : toD1Statement(
             this.c.env.DB,
             sql`UPDATE system_attachment_preservations SET revision = 2,
-        release_operation_id = ${release.operationId}, released_by_account_id = ${release.actorAccountId}, released_at = ${Date.parse(release.at)}, release_reason = ${release.reason},
-        release_audit_event_id = ${release.auditEventId} WHERE id = ${value.id} AND revision = 1 AND kind = 'hold'`,
+        release_operation_id = ${value.release.operationId}, released_by_account_id = ${value.release.actorAccountId}, released_at = ${Date.parse(value.release.at)}, release_reason = ${value.release.reason},
+        release_audit_event_id = ${value.release.auditEventId} WHERE id = ${value.id} AND revision = 1 AND kind = 'hold'`,
           )
 
     return [

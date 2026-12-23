@@ -48,29 +48,26 @@ export class RecordShift {
     const change = omitKeys(props, ["key", "accountId", "procedure", "employeeId", "now", "zone"])
 
     const loaded = await this.deps.shiftRepository.load(props.id, props.key)
-    const previous = loaded.previous
-    const replay = loaded.replay
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(replay.snapshot.command, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot.command, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.previous ? loaded.previous.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("stale_shift_revision")
     }
 
     const authorization =
       props.action === "apply" &&
-      previous?.approval_payload &&
-      recordedAt &&
+      loaded.previous?.approval_payload &&
+      loaded.recordedAt &&
       props.application_number
         ? await this.deps.approval.execute({
             number: props.application_number,
             author: props.accountId,
-            submittedAt: recordedAt,
+            submittedAt: loaded.recordedAt,
             procedure: props.procedure,
             accountId: props.accountId,
             at: props.now,
@@ -88,7 +85,7 @@ export class RecordShift {
     }
 
     const entity = ShiftEntity.change(
-      previous,
+      loaded.previous,
       change,
       props.employeeId,
       props.now,

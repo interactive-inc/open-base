@@ -24,7 +24,6 @@ export async function resolveProjectReference(
   reference: Reference,
 ): Promise<ReferenceSource> {
   const connector = reference.connector
-  const directory = reference.directory
 
   if (connector === undefined) {
     return { kind: "local" }
@@ -34,7 +33,7 @@ export async function resolveProjectReference(
   const unavailable = () =>
     new HTTPException(409, { message: "client_project_reference_unavailable" })
 
-  if (!directory || !z.uuid().lowercase().safeParse(connector).success) {
+  if (!reference.directory || !z.uuid().lowercase().safeParse(connector).success) {
     throw failed()
   }
 
@@ -48,7 +47,7 @@ export async function resolveProjectReference(
     throw failed()
   }
 
-  const result = await lookup(directory, {
+  const result = await lookup(reference.directory, {
     connector_id: connector,
     kind: reference.kind,
     id: reference.id,

@@ -34,18 +34,16 @@ export class RecordShareClass {
 
   async execute(props: Props) {
     const loaded = await this.deps.classesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const latestMovementOn = await this.deps.movementsRepository.readLatestEffectiveOn()
 
-    const shareClass = ShareClassEntity.change(latest, omitKeys(props, ["key"]), {
+    const shareClass = ShareClassEntity.change(loaded.latest, omitKeys(props, ["key"]), {
       latestMovementOn,
     })
 

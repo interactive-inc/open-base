@@ -117,14 +117,12 @@ export class IncidentRepository {
   }
 
   private read(query: IncidentQuery, history: boolean) {
-    const status = query.status
-    const kind = query.kind
     const page = omitKeys(query, ["status", "kind"])
 
     const field = (path: string, value: string | undefined) =>
       value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
 
-    const filters: SQL[] = [...field("$.status", status), ...field("$.kind", kind)]
+    const filters: SQL[] = [...field("$.status", query.status), ...field("$.kind", query.kind)]
 
     return this.c.var.revisions.read<IncidentRecord>(
       {

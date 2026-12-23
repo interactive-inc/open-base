@@ -254,8 +254,6 @@ export class PersonnelActionAdapter {
     limit: number
   }): Promise<ReadonlyArray<PersonnelActionListRecord> | CompanyOperationError> {
     try {
-      const position = props.position
-
       const rows = await toD1Statement(
         this.c.env.DB,
         sql`SELECT action.rowid AS action_row_id, ${qualifiedActionColumns},
@@ -270,10 +268,10 @@ export class PersonnelActionAdapter {
              AND (${props.to} IS NULL OR action.event_on <= ${props.to})
              AND action.rowid <= ${props.anchorRowId}
              AND (
-               ${position?.eventOn ?? null} IS NULL
-               OR action.event_on < ${position?.eventOn ?? null}
-               OR (action.event_on = ${position?.eventOn ?? null} AND action.recorded_at < ${position?.recordedAt ?? null})
-               OR (action.event_on = ${position?.eventOn ?? null} AND action.recorded_at = ${position?.recordedAt ?? null} AND action.id < ${position?.id ?? null})
+               ${props.position?.eventOn ?? null} IS NULL
+               OR action.event_on < ${props.position?.eventOn ?? null}
+               OR (action.event_on = ${props.position?.eventOn ?? null} AND action.recorded_at < ${props.position?.recordedAt ?? null})
+               OR (action.event_on = ${props.position?.eventOn ?? null} AND action.recorded_at = ${props.position?.recordedAt ?? null} AND action.id < ${props.position?.id ?? null})
              )
            ORDER BY action.event_on DESC, action.recorded_at DESC, action.id DESC
            LIMIT ${props.limit}`,

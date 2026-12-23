@@ -186,14 +186,13 @@ export function oidcSignIn(options: Options) {
 
           await ensureAuthUser(ctx, account)
           const user = await ctx.context.internalAdapter.findUserById(account.accountId)
-          const authenticatedAt = claims.authenticatedAt
           // 認証方式とtoken版はセッション作成のhookが記録する。条件を満たさなければ作らない。
           const session = await ctx.context.internalAdapter
             .createSession(account.accountId, false, {
               authenticatedAt:
-                authenticatedAt === null
+                claims.authenticatedAt === null
                   ? undefined
-                  : Math.min(authenticatedAt.getTime(), now.getTime()),
+                  : Math.min(claims.authenticatedAt.getTime(), now.getTime()),
             })
             .catch(() => null)
           if (user === null || session === null) {

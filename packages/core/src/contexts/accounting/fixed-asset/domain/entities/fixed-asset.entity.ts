@@ -349,18 +349,16 @@ export class FixedAssetEntity {
       return fixedAssetApprovalRules.payload("correct", snapshot, termsOf(snapshot.correction))
     }
 
-    const disposal = snapshot.disposal
-
-    if (!disposal) {
+    if (!snapshot.disposal) {
       return null
     }
 
     return fixedAssetApprovalRules.payload("dispose", snapshot, {
       name: snapshot.name,
       acquisition_cost_yen: snapshot.acquisition_cost_yen,
-      kind: disposal.kind,
-      on: disposal.on,
-      proceeds_yen: disposal.proceeds_yen,
+      kind: snapshot.disposal.kind,
+      on: snapshot.disposal.on,
+      proceeds_yen: snapshot.disposal.proceeds_yen,
     })
   }
 
@@ -401,15 +399,14 @@ export class FixedAssetEntity {
     >,
   ): FixedAssetJournalLine[] {
     const result = snapshot.disposal_result
-    const disposal = snapshot.disposal
 
-    if (!result || !disposal) {
+    if (!result || !snapshot.disposal) {
       return []
     }
 
     if (snapshot.method === "lump_sum") {
       return depreciationLineRules.journalLinesOf([
-        { role: "proceeds", side: "debit", amount_yen: disposal.proceeds_yen },
+        { role: "proceeds", side: "debit", amount_yen: snapshot.disposal.proceeds_yen },
         { role: "gain", side: "credit", amount_yen: result.gain_yen },
       ])
     }
@@ -419,7 +416,7 @@ export class FixedAssetEntity {
     return depreciationLineRules.journalLinesOf([
       { role: "depreciation", side: "debit", amount_yen: catchUp },
       { role: "accumulated", side: "debit", amount_yen: result.accumulated_yen - catchUp },
-      { role: "proceeds", side: "debit", amount_yen: disposal.proceeds_yen },
+      { role: "proceeds", side: "debit", amount_yen: snapshot.disposal.proceeds_yen },
       { role: "loss", side: "debit", amount_yen: result.loss_yen },
       { role: "asset", side: "credit", amount_yen: snapshot.acquisition_cost_yen },
       { role: "gain", side: "credit", amount_yen: result.gain_yen },
@@ -429,16 +426,18 @@ export class FixedAssetEntity {
   /** 除却と売却の記録の版から起こす仕訳の下書き。下書きを結んでいなければ null。 */
   static disposalJournalDraftOf(snapshot: FixedAssetSnapshot): FixedAssetJournalDraft | null {
     const entry = snapshot.disposal_result?.journal_entry
-    const disposal = snapshot.disposal
 
-    if (!entry || !disposal) {
+    if (!entry || !snapshot.disposal) {
       return null
     }
 
     return {
       entry_id: entry.id,
-      entry_date: disposal.on,
-      description: `${snapshot.name}の${disposal.kind === "sold" ? "売却" : "除却"}`.slice(0, 200),
+      entry_date: snapshot.disposal.on,
+      description: `${snapshot.name}の${snapshot.disposal.kind === "sold" ? "売却" : "除却"}`.slice(
+        0,
+        200,
+      ),
       lines: FixedAssetEntity.disposalJournalLinesOf(snapshot),
       source: {
         context: "fixed_asset_disposal",
@@ -602,18 +601,22 @@ export class FixedAssetEntity {
     next: FixedAssetChangeValue,
     context: FixedAssetContext,
   ) {
-    const change = next.change
-
-    if (change.type !== "registered" && change.type !== "corrected" && change.type !== "disposed") {
+    if (
+      next.change.type !== "registered" &&
+      next.change.type !== "corrected" &&
+      next.change.type !== "disposed"
+    ) {
       return null
     }
 
-    const number = change.application_number
-    const before = change.type === "registered" ? null : previous
-    const target = change.type === "corrected" && previous?.correction ? previous.correction : next
+    const number = next.change.application_number
+    const before = next.change.type === "registered" ? null : previous
+
+    const target =
+      next.change.type === "corrected" && previous?.correction ? previous.correction : next
 
     const required = FixedAssetEntity.requiresApproval(
-      change.type,
+      next.change.type,
       before,
       target,
       context.thresholdYen,
@@ -641,18 +644,15 @@ export class FixedAssetEntity {
     rule: FixedAssetRule,
     context: FixedAssetContext,
   ) {
-    const disposal = next.disposal
-
-    if (next.change.type !== "disposed" || !disposal) {
+    if (next.change.type !== "disposed" || !next.disposal) {
       return null
     }
 
-    const last = context.last
     const cost = next.acquisition_cost_yen
     const opening = next.opening?.accumulated_yen ?? 0
-    const month = fixedAssetMonthRules.monthOf(disposal.on)
+    const month = fixedAssetMonthRules.monthOf(next.disposal.on)
 
-    if (last && last.to_month > month) {
+    if (context.last && context.last.to_month > month) {
       return new ConflictError("fixed_asset_disposal_before_depreciation")
     }
 
@@ -662,8 +662,8 @@ export class FixedAssetEntity {
       const line = DepreciationCalculator.computeDepreciation({
         content: next,
         rule,
-        last,
-        fiscalYear: disposal.fiscal_year,
+        last: context.last,
+        fiscalYear: next.disposal.fiscal_year,
         through: month,
       })
 
@@ -676,7 +676,7 @@ export class FixedAssetEntity {
       if (next.method === "immediate_sme" && line && line.amount_yen > 0) {
         const cap = SmallAssetCap.checkSmeCap(
           rule,
-          disposal.fiscal_year,
+          next.disposal.fiscal_year,
           context.smeUsedYen,
           line.amount_yen,
         )
@@ -687,11 +687,11 @@ export class FixedAssetEntity {
       }
     }
 
-    const accumulated = catchUp?.accumulated_yen ?? last?.accumulated_yen ?? opening
+    const accumulated = catchUp?.accumulated_yen ?? context.last?.accumulated_yen ?? opening
     const book = cost - accumulated
     const lump = next.method === "lump_sum"
-    const gain = lump ? disposal.proceeds_yen : Math.max(0, disposal.proceeds_yen - book)
-    const loss = lump ? 0 : Math.max(0, book - disposal.proceeds_yen)
+    const gain = lump ? next.disposal.proceeds_yen : Math.max(0, next.disposal.proceeds_yen - book)
+    const loss = lump ? 0 : Math.max(0, book - next.disposal.proceeds_yen)
 
     const result = {
       catch_up: catchUp,

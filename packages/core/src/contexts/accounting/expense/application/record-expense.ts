@@ -102,22 +102,18 @@ export class RecordExpense {
     ])
 
     const loaded = await this.deps.expenseRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(ExpenseEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(ExpenseEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("expense_revision_conflict")
     }
 
-    const change = props.change
-    const drafting = change.type === "drafted" || change.type === "revised"
+    const drafting = props.change.type === "drafted" || props.change.type === "revised"
 
     const drafted = drafting
       ? await this.deps.expenseTaxAdapter.execute({
@@ -130,15 +126,15 @@ export class RecordExpense {
       return drafted
     }
 
-    const approving = change.type === "approved" || change.type === "voided"
-    const author = change.type === "approved" ? latest?.prepared_by : props.accountId
+    const approving = props.change.type === "approved" || props.change.type === "voided"
+    const author = props.change.type === "approved" ? loaded.latest?.prepared_by : props.accountId
 
     const authorization =
-      approving && latest && recordedAt && author
+      approving && loaded.latest && loaded.recordedAt && author
         ? await this.deps.approval.execute({
-            number: change.application_number,
+            number: props.change.application_number,
             author,
-            submittedAt: recordedAt,
+            submittedAt: loaded.recordedAt,
             procedure: props.procedure,
             accountId: props.accountId,
             at: props.at,
@@ -156,11 +152,11 @@ export class RecordExpense {
     }
 
     const corrected =
-      change.type === "drafted" && props.corrects
+      props.change.type === "drafted" && props.corrects
         ? await this.deps.expenseRepository.findCorrected(props.corrects.expense_id)
         : null
 
-    const expense = ExpenseEntity.change(latest, command, {
+    const expense = ExpenseEntity.change(loaded.latest, command, {
       accountId: props.accountId,
       employeeId: props.employeeId,
       today: props.today,

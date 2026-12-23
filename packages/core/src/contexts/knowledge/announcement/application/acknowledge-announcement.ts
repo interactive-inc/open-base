@@ -31,22 +31,19 @@ export class AcknowledgeAnnouncement {
   }
 
   async execute(props: Props) {
-    const revision = props.revision
-    const target = { id: props.id, revision, employeeId: props.viewer.employeeId }
+    const target = { id: props.id, revision: props.revision, employeeId: props.viewer.employeeId }
     const loaded = await this.deps.acknowledgmentsRepository.load({ ...target, key: props.key })
-    const replay = loaded.replay
-    const existing = loaded.existing
 
-    if (replay) {
-      return replay.announcement_id === props.id &&
-        replay.revision === revision &&
-        replay.employee_id === props.viewer.employeeId
-        ? replay
+    if (loaded.replay) {
+      return loaded.replay.announcement_id === props.id &&
+        loaded.replay.revision === props.revision &&
+        loaded.replay.employee_id === props.viewer.employeeId
+        ? loaded.replay
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
-      return existing
+    if (loaded.existing) {
+      return loaded.existing
     }
 
     const latest = await this.deps.announcementsRepository.latest(props.id)

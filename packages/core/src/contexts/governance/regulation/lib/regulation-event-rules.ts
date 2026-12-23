@@ -77,43 +77,39 @@ function planRegulationEvent(
   command: RegulationEventCommand,
   facts: RegulationEventFacts,
 ): PlannedRegulationEvent | ApplicationError {
-  const head = facts.head
-  const target = facts.target
-  const events = facts.events
-  const today = facts.today
-  if (head === null) {
+  if (facts.head === null) {
     return new NotFoundError("regulation_not_found")
   }
   if (command.kind === "retracted") {
-    const retracted = events.find((event) => event.id === command.event_id)
+    const retracted = facts.events.find((event) => event.id === command.event_id)
     if (!retracted) {
       return new NotFoundError("regulation_event_not_found")
     }
     if (
       retracted.kind === "retracted" ||
       retracted.kind === "reminded" ||
-      !isStandingEvent(retracted, events)
+      !isStandingEvent(retracted, facts.events)
     ) {
       return new ConflictError("regulation_event_not_retractable")
     }
     return {
       id,
-      regulation_id: head.id,
+      regulation_id: facts.head.id,
       revision: retracted.revision,
       kind: "retracted",
-      occurred_on: today,
+      occurred_on: facts.today,
       method: null,
       note: command.note,
       employee_id: null,
       retracts_id: retracted.id,
     }
   }
-  if (target === null) {
+  if (facts.target === null) {
     return new NotFoundError("regulation_revision_not_found")
   }
   const base = {
     id,
-    regulation_id: head.id,
+    regulation_id: facts.head.id,
     revision: command.revision,
     method: null,
     note: command.note,
@@ -121,34 +117,34 @@ function planRegulationEvent(
     retracts_id: null,
   }
   if (command.kind === "consulted") {
-    if (command.occurred_on > today) {
+    if (command.occurred_on > facts.today) {
       return new ConflictError("regulation_event_in_future")
     }
     return { ...base, kind: "consulted", occurred_on: command.occurred_on }
   }
-  if (target.status !== "established") {
+  if (facts.target.status !== "established") {
     return new ConflictError("regulation_not_established")
   }
   if (command.kind === "reminded") {
-    const renewal = target.renewal
+    const renewal = facts.target.renewal
     if (
-      !regulationContentRules.isAgreementKind(target.kind) ||
+      !regulationContentRules.isAgreementKind(facts.target.kind) ||
       renewal === null ||
-      target.effective_until === null ||
-      head.established?.revision !== command.revision ||
-      today > target.effective_until ||
-      today < addDays(target.effective_until, -renewal.notice_days)
+      facts.target.effective_until === null ||
+      facts.head.established?.revision !== command.revision ||
+      facts.today > facts.target.effective_until ||
+      facts.today < addDays(facts.target.effective_until, -renewal.notice_days)
     ) {
       return new ConflictError("regulation_renewal_unavailable")
     }
     return {
       ...base,
       kind: "reminded",
-      occurred_on: today,
+      occurred_on: facts.today,
       employee_id: renewal.owner_employee_id,
     }
   }
-  if (command.occurred_on > today) {
+  if (command.occurred_on > facts.today) {
     return new ConflictError("regulation_event_in_future")
   }
   if (command.kind === "notified") {

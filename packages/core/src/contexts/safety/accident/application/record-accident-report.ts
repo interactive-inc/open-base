@@ -40,23 +40,21 @@ export class RecordAccidentReport {
 
   async execute(props: Props) {
     const loaded = await this.deps.reportsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const state = loaded.state
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "context"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((state?.revision ?? 0) !== props.expected_revision) {
+    if ((loaded.state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
     }
 
     const accidents = await this.deps.accidentsRepository.readStates(props.accident_ids)
 
     const report = AccidentReportEntity.change(
-      state?.report ?? null,
+      loaded.state?.report ?? null,
       omitKeys(props, ["key", "context"]),
       {
         today: props.context.today,

@@ -32,11 +32,10 @@ export class HistoryExceptionRepository {
     const org = item.actor.organizationId
     const account = item.actor.accountId
     const id = item.exceptionId
-    const appId = item.appId
 
     const eligible = await toD1Statement(
       db,
-      sql`SELECT 1 FROM ${collectionHistoryExceptions} x WHERE id=${id} AND organization_id=${org} AND app_id=${appId} AND recipient=${account} AND expires_at>${clock} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id)`,
+      sql`SELECT 1 FROM ${collectionHistoryExceptions} x WHERE id=${id} AND organization_id=${org} AND app_id=${item.appId} AND recipient=${account} AND expires_at>${clock} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id)`,
     ).first()
 
     return !!eligible
@@ -46,50 +45,36 @@ export class HistoryExceptionRepository {
       return new ForbiddenError("", "forbidden")
     }
 
-    const actor = exception.actor
-    const now = exception.now
-    const metadata = exception.metadata
     const db = this.c.env.DB
-    const guards = access.guards
-    const org = actor.organizationId
-    const account = actor.accountId
+    const org = exception.actor.organizationId
+    const account = exception.actor.accountId
     const id = exception.exceptionId
-    const appId = exception.appId
-    const action = exception.action
-    const reason = exception.reason
     const statements: D1PreparedStatement[] = []
 
     if (exception.action === "issue") {
-      const recipient = exception.recipient
-      const expiresAt = exception.expiresAt
-      const incident = exception.incident
-      const recordId = exception.recordId
-      const collectionId = exception.collectionId
-      const recordSequence = exception.recordSequence
-
       statements.push(
         toD1Statement(
           db,
           sql`INSERT INTO ${collectionHistoryExceptions}
- SELECT ${id},organization_id,app_id,collection_id,record_id,sequence,${account},${recipient},${incident},${reason},${now},${expiresAt}
- FROM ${collectionRecords} WHERE organization_id=${org} AND app_id=${appId} AND collection_id=${collectionId} AND record_id=${recordId} AND sequence=${recordSequence} AND ${expiresAt}>${clock}
- AND EXISTS(SELECT 1 FROM system_accounts WHERE id=${recipient} AND status='active' AND closed_at IS NULL)`,
+ SELECT ${id},organization_id,app_id,collection_id,record_id,sequence,${account},${exception.recipient},${exception.incident},${exception.reason},${exception.now},${exception.expiresAt}
+ FROM ${collectionRecords} WHERE organization_id=${org} AND app_id=${exception.appId} AND collection_id=${exception.collectionId} AND record_id=${exception.recordId} AND sequence=${exception.recordSequence} AND ${exception.expiresAt}>${clock}
+ AND EXISTS(SELECT 1 FROM system_accounts WHERE id=${exception.recipient} AND status='active' AND closed_at IS NULL)`,
         ),
       )
     } else {
       const condition =
-        action === "read"
+        exception.action === "read"
           ? sql`recipient=${account} AND issued_at<=${clock} AND expires_at>${clock}
  AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id)
  AND EXISTS(SELECT 1 FROM ${collectionRecords} r WHERE r.organization_id=x.organization_id AND r.app_id=x.app_id AND r.collection_id=x.collection_id AND r.record_id=x.record_id AND r.sequence=x.record_sequence)`
-          : action === "review"
+          : exception.action === "review"
             ? sql`recipient<>${account} AND (expires_at<=${clock} OR EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','revoke')))`
             : sql`recipient<>${account} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','review'))`
 
       statements.push(
         toD1Statement(
           db,
-          sql`INSERT INTO ${collectionExceptionActions} SELECT id,${action},${account},${reason},${clock} FROM ${collectionHistoryExceptions} x WHERE id=${id} AND organization_id=${org} AND app_id=${appId} AND ${condition}`,
+          sql`INSERT INTO ${collectionExceptionActions} SELECT id,${exception.action},${account},${exception.reason},${clock} FROM ${collectionHistoryExceptions} x WHERE id=${id} AND organization_id=${org} AND app_id=${exception.appId} AND ${condition}`,
         ),
       )
     }
@@ -101,7 +86,7 @@ export class HistoryExceptionRepository {
       ),
     )
 
-    if (action === "read") {
+    if (exception.action === "read") {
       statements.push(
         toD1Statement(
           db,
@@ -114,7 +99,11 @@ ORDER BY e.sequence DESC LIMIT 21`,
       )
     }
 
-    const audit = access.auditRead(appId, "exception." + action, metadata)
+    const audit = access.auditRead(
+      exception.appId,
+      "exception." + exception.action,
+      exception.metadata,
+    )
 
     if (!audit.length) {
       return new ForbiddenError("", "forbidden")
@@ -122,16 +111,16 @@ ORDER BY e.sequence DESC LIMIT 21`,
 
     try {
       const result = await db.batch<{ sequence: number; recorded_at: number; snapshot: string }>([
-        ...guards,
+        ...access.guards,
         ...statements,
         ...audit,
       ])
 
-      if (action !== "read") {
-        return { exceptionId: id, action }
+      if (exception.action !== "read") {
+        return { exceptionId: id, action: exception.action }
       }
 
-      const rows = result[guards.length + 2]!.results
+      const rows = result[access.guards.length + 2]!.results
 
       return {
         exceptionId: id,

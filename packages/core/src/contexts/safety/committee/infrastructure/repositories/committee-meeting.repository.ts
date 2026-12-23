@@ -61,7 +61,6 @@ export class CommitteeMeetingRepository {
       limit: number
     }>,
   ) {
-    const committeeId = query.committeeId
     const page = omitKeys(query, ["committeeId"])
 
     return this.c.var.revisions.read<CommitteeMeetingRecord>(
@@ -69,9 +68,9 @@ export class CommitteeMeetingRepository {
         ...storage,
         predicate: () => sql`0`,
         scope:
-          committeeId === undefined
+          query.committeeId === undefined
             ? undefined
-            : sql`json_extract(current.snapshot_json, '$.committee_id') = ${committeeId}`,
+            : sql`json_extract(current.snapshot_json, '$.committee_id') = ${query.committeeId}`,
       },
       page,
     )

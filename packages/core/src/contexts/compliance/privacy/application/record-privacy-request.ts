@@ -107,27 +107,25 @@ export class RecordPrivacyRequest {
     ])
 
     const loaded = await this.deps.requestsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const state = loaded.state
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const latest = state?.request ?? null
+    const latest = loaded.state?.request ?? null
     const applicationNumber = props.response?.application_number ?? null
 
     const authorization =
-      state &&
+      loaded.state &&
       latest?.proposal &&
       PrivacyRequestEntity.isNonCompliance(props.status) &&
       applicationNumber !== null
         ? await this.deps.approval.execute({
             number: applicationNumber,
-            author: state.actorAccountId,
-            submittedAt: state.recordedAt,
+            author: loaded.state.actorAccountId,
+            submittedAt: loaded.state.recordedAt,
             accountId: props.accountId,
             procedure: props.procedure,
             at: props.now,
@@ -147,10 +145,10 @@ export class RecordPrivacyRequest {
     const request = PrivacyRequestEntity.change(latest, command, {
       now: props.now,
       decidedByHuman: props.decidedByHuman,
-      verified: state
+      verified: loaded.state
         ? isIdentityVerifiedService.isIdentityVerified(
-            state.verification,
-            state.request.agent !== null,
+            loaded.state.verification,
+            loaded.state.request.agent !== null,
           )
         : false,
       approval: authorization?.approval ?? null,

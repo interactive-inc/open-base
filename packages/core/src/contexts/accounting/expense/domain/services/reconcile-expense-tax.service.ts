@@ -22,12 +22,9 @@ export class ReconcileExpenseTaxService {
    * 一致する。課税の組ごとに控除の割合が一つあり、その額を足すと組の税込の額になる。
    */
   reconcileExpenseTax(expense: ExpenseChangeValue, taxing: ExpenseTaxing) {
-    const tax = taxing.tax
-    const supplier = taxing.supplier
-
     const lined =
-      tax.lines.length === expense.lines.length &&
-      tax.lines.every((line, index) => {
+      taxing.tax.lines.length === expense.lines.length &&
+      taxing.tax.lines.every((line, index) => {
         const source = expense.lines[index]
 
         return (
@@ -40,19 +37,20 @@ export class ReconcileExpenseTaxService {
       })
 
     const groups = (pick: (group: ExpenseTaxResult["groups"][number]) => number) =>
-      expenseFieldRules.sumMinor(tax.groups.map(pick))
+      expenseFieldRules.sumMinor(taxing.tax.groups.map(pick))
 
     const balanced =
       expenseFieldRules.sumMinor(expense.lines.map((line) => line.amount_minor)) ===
-        BigInt(tax.total_minor) &&
-      groups((group) => group.consideration_minor) === BigInt(tax.consideration_minor) &&
-      groups((group) => group.tax_minor) === BigInt(tax.tax_minor) &&
-      groups((group) => group.total_minor) === BigInt(tax.total_minor) &&
-      BigInt(tax.consideration_minor) + BigInt(tax.tax_minor) === BigInt(tax.total_minor)
+        BigInt(taxing.tax.total_minor) &&
+      groups((group) => group.consideration_minor) === BigInt(taxing.tax.consideration_minor) &&
+      groups((group) => group.tax_minor) === BigInt(taxing.tax.tax_minor) &&
+      groups((group) => group.total_minor) === BigInt(taxing.tax.total_minor) &&
+      BigInt(taxing.tax.consideration_minor) + BigInt(taxing.tax.tax_minor) ===
+        BigInt(taxing.tax.total_minor)
 
-    const covered = tax.groups.flatMap((group) => group.lines).sort((a, b) => a - b)
+    const covered = taxing.tax.groups.flatMap((group) => group.lines).sort((a, b) => a - b)
 
-    const stated = tax.groups.every((group) => {
+    const stated = taxing.tax.groups.every((group) => {
       const values = group.lines.map((index) => expense.lines[index]?.stated_tax_minor ?? null)
 
       if (values.every((value) => value === null)) {
@@ -79,8 +77,8 @@ export class ReconcileExpenseTaxService {
     }
 
     const supplied =
-      supplier.registration_number === expense.payee.registration_number &&
-      (supplier.basis === "receipt" || expense.payee.counterparty !== null)
+      taxing.supplier.registration_number === expense.payee.registration_number &&
+      (taxing.supplier.basis === "receipt" || expense.payee.counterparty !== null)
 
     return supplied
       ? ReconcileExpenseTaxService.reconcileDeductions(expense, taxing)
@@ -92,29 +90,28 @@ export class ReconcileExpenseTaxService {
    * 始まらない。
    */
   private static reconcileDeductions(expense: ExpenseChangeValue, taxing: ExpenseTaxing) {
-    const tax = taxing.tax
-    const supplier = taxing.supplier
-    const deductions = taxing.deductions
-    const tax_period = taxing.tax_period
-    const taxable = tax.groups.flatMap((group, index) => (group.kind === "taxable" ? [index] : []))
-    const counted = supplier.status === "unregistered" && taxable.length > 0
+    const taxable = taxing.tax.groups.flatMap((group, index) =>
+      group.kind === "taxable" ? [index] : [],
+    )
+
+    const counted = taxing.supplier.status === "unregistered" && taxable.length > 0
 
     const period =
-      counted === (tax_period !== null) &&
-      (tax_period === null || tax_period.starts_on <= expense.spent_on)
+      counted === (taxing.tax_period !== null) &&
+      (taxing.tax_period === null || taxing.tax_period.starts_on <= expense.spent_on)
 
     const matched =
       period &&
       sameJson(
-        deductions.map((deduction) => deduction.group),
+        taxing.deductions.map((deduction) => deduction.group),
         taxable,
       ) &&
-      deductions.every((deduction) => {
-        const group = tax.groups[deduction.group]
+      taxing.deductions.every((deduction) => {
+        const group = taxing.tax.groups[deduction.group]
 
         return (
           group !== undefined &&
-          deduction.reason === supplier.status &&
+          deduction.reason === taxing.supplier.status &&
           expenseFieldRules.sumMinor(
             deduction.portions.map((portion) => portion.inclusive_minor),
           ) === BigInt(group.total_minor)

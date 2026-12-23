@@ -50,18 +50,14 @@ export class RecordObjectiveMeasurement {
 
   async execute(props: Props) {
     const loaded = await this.deps.measurementsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.snapshot, ["objective_id", "recorded_by", "status"])
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.snapshot, ["objective_id", "recorded_by", "status"])
 
       return sameJson(stored, omitKeys(props, ["key", "today", "viewer"]))
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
-
-    const viewer = props.viewer
 
     const definition = await this.deps.indicatorsRepository.definition(
       props.indicator_id,
@@ -74,7 +70,10 @@ export class RecordObjectiveMeasurement {
 
     const objective = await this.deps.objectivesRepository.latest(definition.indicator.objective_id)
 
-    if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer)) {
+    if (
+      !objective ||
+      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
+    ) {
       return new ConflictError("objective_unavailable")
     }
 
@@ -83,12 +82,12 @@ export class RecordObjectiveMeasurement {
     }
 
     const measurement = ObjectiveMeasurementEntity.change(
-      latest,
+      loaded.latest,
       omitKeys(props, ["key", "today", "viewer"]),
       definition,
       {
         today: props.today,
-        employeeId: viewer.employeeId,
+        employeeId: props.viewer.employeeId,
       },
     )
 
@@ -96,6 +95,6 @@ export class RecordObjectiveMeasurement {
       return measurement
     }
 
-    return this.deps.measurementsRepository.save(measurement, props.key, viewer)
+    return this.deps.measurementsRepository.save(measurement, props.key, props.viewer)
   }
 }

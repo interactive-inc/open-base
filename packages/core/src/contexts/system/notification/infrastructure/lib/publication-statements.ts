@@ -54,38 +54,37 @@ function toPayload(
     ) {
       return new Error("System Notification publication batch has invalid entities")
     }
-    const message = publication.message
-    if (messageIds.has(message.id) || publication.deliveries.deliveries.length === 0) {
+    if (messageIds.has(publication.message.id) || publication.deliveries.deliveries.length === 0) {
       return new Error("System Notification publication batch has duplicate or empty messages")
     }
-    messageIds.add(message.id)
-    if (message.publicationKey !== null) {
-      if (publicationKeys.has(message.publicationKey)) {
+    messageIds.add(publication.message.id)
+    if (publication.message.publicationKey !== null) {
+      if (publicationKeys.has(publication.message.publicationKey)) {
         return new Error("System Notification publication batch has duplicate keys")
       }
-      publicationKeys.add(message.publicationKey)
+      publicationKeys.add(publication.message.publicationKey)
     }
     messages.push({
-      id: message.id,
-      kind: message.kind,
-      title: message.title,
-      body: message.body,
-      sourceType: message.source?.type ?? null,
-      sourceId: message.source?.id ?? null,
-      actionType: message.action?.type ?? null,
-      actionId: message.action?.id ?? null,
-      resourceType: message.resourceScope?.type ?? null,
-      resourceId: message.resourceScope?.id ?? null,
-      priority: message.priority,
-      publicationKey: message.publicationKey,
-      createdAt: message.createdAt.getTime(),
+      id: publication.message.id,
+      kind: publication.message.kind,
+      title: publication.message.title,
+      body: publication.message.body,
+      sourceType: publication.message.source?.type ?? null,
+      sourceId: publication.message.source?.id ?? null,
+      actionType: publication.message.action?.type ?? null,
+      actionId: publication.message.action?.id ?? null,
+      resourceType: publication.message.resourceScope?.type ?? null,
+      resourceId: publication.message.resourceScope?.id ?? null,
+      priority: publication.message.priority,
+      publicationKey: publication.message.publicationKey,
+      createdAt: publication.message.createdAt.getTime(),
     })
     const recipients = new Set<string>()
     for (const delivery of publication.deliveries.deliveries) {
       if (
-        delivery.messageId !== message.id ||
+        delivery.messageId !== publication.message.id ||
         delivery.isRead ||
-        delivery.deliveredAt.getTime() < message.createdAt.getTime() ||
+        delivery.deliveredAt.getTime() < publication.message.createdAt.getTime() ||
         deliveryIds.has(delivery.id) ||
         recipients.has(delivery.recipientAccountId)
       ) {

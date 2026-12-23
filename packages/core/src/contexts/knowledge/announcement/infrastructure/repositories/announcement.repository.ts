@@ -112,13 +112,6 @@ export class AnnouncementRepository {
     const mine = await this.acknowledgedAt(rows, viewer.employeeId)
 
     return rows.map((row) => {
-      const recipients = row.recipients
-      const audience = row.audience
-      const reason = row.reason
-      const change = row.change
-      const actor_account_id = row.actor_account_id
-      const request_id = row.request_id
-
       const content = omitKeys(row, [
         "recipients",
         "audience",
@@ -128,7 +121,8 @@ export class AnnouncementRepository {
         "request_id",
       ])
 
-      const recipient = recipients?.some((item) => item.employee_id === viewer.employeeId) ?? false
+      const recipient =
+        row.recipients?.some((item) => item.employee_id === viewer.employeeId) ?? false
 
       const acknowledged_at = recipient
         ? (mine.get(`${row.id}:${row.content_revision}`) ?? null)
@@ -137,12 +131,12 @@ export class AnnouncementRepository {
       return viewer.manages
         ? {
             ...content,
-            audience,
-            reason,
-            change,
-            actor_account_id,
-            request_id,
-            recipient_count: recipients?.length ?? 0,
+            audience: row.audience,
+            reason: row.reason,
+            change: row.change,
+            actor_account_id: row.actor_account_id,
+            request_id: row.request_id,
+            recipient_count: row.recipients?.length ?? 0,
             acknowledged_at,
           }
         : { ...content, acknowledged_at }
@@ -200,12 +194,11 @@ export class AnnouncementRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

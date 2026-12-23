@@ -63,21 +63,20 @@ export const POST = factory.createHandlers(
     const recordTarget = new RecordTarget(context, {
       targetRepository,
     })
-    const scope = command.scope
     const recorder = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
     const result = await recordTarget.execute({
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
       isOrganizationActive:
-        scope.kind === "organization" &&
-        (await new ReadOrganizationUnits(c).isActiveOn(scope.organization_id, today)),
+        command.scope.kind === "organization" &&
+        (await new ReadOrganizationUnits(c).isActiveOn(command.scope.organization_id, today)),
       activeEmployeeIds: await c.var.employees.activeOn(
         [
           ...new Set([
             command.owner_id,
             ...(command.visibility?.viewer_ids ?? []),
-            ...(scope.kind === "employee" ? [scope.employee_id] : []),
+            ...(command.scope.kind === "employee" ? [command.scope.employee_id] : []),
           ]),
         ],
         today,

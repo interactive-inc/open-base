@@ -94,12 +94,9 @@ export class TaxDeductionCalculator {
       cap.cap_inclusive_minor,
     )
 
-    const within = source.within
-    const over = source.over
-
     const portions = [
-      { inclusive_minor: within, ratio },
-      { inclusive_minor: over, ratio: TaxDeductionCalculator.NONE },
+      { inclusive_minor: source.within, ratio },
+      { inclusive_minor: source.over, ratio: TaxDeductionCalculator.NONE },
     ].filter((portion) => portion.inclusive_minor > 0)
 
     if (!portions.length) {

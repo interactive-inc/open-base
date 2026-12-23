@@ -39,25 +39,20 @@ export class ReadFixedAssetSchedule {
       return new NotFoundError("fixed_asset_not_found")
     }
 
-    const snapshot = history.snapshot
-    const last = history.last
-    const records = history.records
-    const revision = history.revision
-
     const active =
-      snapshot.status === "in_service" ||
-      (snapshot.method === "lump_sum" &&
-        (snapshot.status === "disposed" || snapshot.status === "sold"))
+      history.snapshot.status === "in_service" ||
+      (history.snapshot.method === "lump_sum" &&
+        (history.snapshot.status === "disposed" || history.snapshot.status === "sold"))
 
     const first = !active
       ? null
-      : last
-        ? last.to_month < fixedAssetMonthRules.monthOf(last.fiscal_year.ends_on)
-          ? last.fiscal_year
-          : DepreciationCalculator.followingFiscalYear(last.fiscal_year)
+      : history.last
+        ? history.last.to_month < fixedAssetMonthRules.monthOf(history.last.fiscal_year.ends_on)
+          ? history.last.fiscal_year
+          : DepreciationCalculator.followingFiscalYear(history.last.fiscal_year)
         : props.query.fiscalYear
 
-    const rule = FixedAssetRuleResolver.resolveFixedAssetRule(snapshot)
+    const rule = FixedAssetRuleResolver.resolveFixedAssetRule(history.snapshot)
     let projection: DepreciationLine[] = []
     let failure: string | null = null
 
@@ -65,9 +60,9 @@ export class ReadFixedAssetSchedule {
       failure = rule.code
     } else if (first && !(rule instanceof ApplicationError)) {
       const projected = DepreciationCalculator.projectDepreciation({
-        content: snapshot,
+        content: history.snapshot,
         rule,
-        last,
+        last: history.last,
         first,
         years: Math.min(props.query.years, MAX_SCHEDULE_YEARS),
       })
@@ -81,13 +76,13 @@ export class ReadFixedAssetSchedule {
 
     return {
       id: props.id,
-      revision,
-      status: snapshot.status,
-      method: snapshot.method,
-      acquisition_cost_yen: snapshot.acquisition_cost_yen,
-      residual_yen: snapshot.residual_yen,
-      rule_version: snapshot.rule_version,
-      records,
+      revision: history.revision,
+      status: history.snapshot.status,
+      method: history.snapshot.method,
+      acquisition_cost_yen: history.snapshot.acquisition_cost_yen,
+      residual_yen: history.snapshot.residual_yen,
+      rule_version: history.snapshot.rule_version,
+      records: history.records,
       projection_starts: first,
       projection,
       projection_failure: failure,

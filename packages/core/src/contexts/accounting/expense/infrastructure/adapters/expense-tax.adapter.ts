@@ -31,14 +31,13 @@ export class ExpenseTaxAdapter {
   }
 
   async execute(props: Props) {
-    const expense = props.expense
-    const supplier = await this.supplierOf(expense)
+    const supplier = await this.supplierOf(props.expense)
 
     if (supplier instanceof ApplicationError) {
       return supplier
     }
 
-    const tax = this.taxOf(expense)
+    const tax = this.taxOf(props.expense)
 
     if (tax instanceof ApplicationError) {
       return tax
@@ -53,10 +52,10 @@ export class ExpenseTaxAdapter {
 
     const period =
       counts && props.taxPeriodStart !== null
-        ? await this.periodOf(expense, props.taxPeriodStart)
+        ? await this.periodOf(props.expense, props.taxPeriodStart)
         : null
 
-    const deductions = this.deductionsOf(expense, supplier, tax.groups, period)
+    const deductions = this.deductionsOf(props.expense, supplier, tax.groups, period)
 
     if (deductions instanceof ApplicationError) {
       return deductions

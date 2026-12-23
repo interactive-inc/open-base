@@ -82,14 +82,15 @@ export class CompanyPersonnelEventEntity {
   }
 
   employmentEffect(): CompanyEmploymentEffect | null | CompanyValidationError {
-    const summary = this.summary
-    const kind = summary.kind === "corrected" ? summary.replacementKind : summary.kind
+    const kind =
+      this.summary.kind === "corrected" ? this.summary.replacementKind : this.summary.kind
 
     if (kind !== "hire" && kind !== "rehire" && kind !== "retired") {
       return null
     }
 
-    const eventOn = summary.kind === "corrected" ? summary.replacementEventOn : summary.eventOn
+    const eventOn =
+      this.summary.kind === "corrected" ? this.summary.replacementEventOn : this.summary.eventOn
 
     if (eventOn === undefined) {
       return new CompanyValidationError(

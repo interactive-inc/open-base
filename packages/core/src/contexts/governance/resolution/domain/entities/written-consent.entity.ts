@@ -67,31 +67,30 @@ export class WrittenConsentEntity {
     context: WrittenConsentContext,
   ): WrittenConsentEntity | ApplicationError {
     const command = new WrittenConsentValue(input)
-    const proposal = context.proposal
 
-    if (!proposal) {
+    if (!context.proposal) {
       return new NotFoundError("resolution_written_not_found")
     }
 
-    if (proposal.snapshot.status !== "proposed") {
+    if (context.proposal.snapshot.status !== "proposed") {
       return new ConflictError("resolution_written_closed")
     }
 
-    if (proposal.revision !== command.proposal_revision) {
+    if (context.proposal.revision !== command.proposal_revision) {
       return new ConflictError("resolution_written_revision_changed")
     }
 
     const asked =
       command.kind === "consent"
-        ? proposal.snapshot.targets.some((target) => target.id === command.target_id)
-        : proposal.snapshot.auditors.some((auditor) => auditor.id === command.target_id)
+        ? context.proposal.snapshot.targets.some((target) => target.id === command.target_id)
+        : context.proposal.snapshot.auditors.some((auditor) => auditor.id === command.target_id)
 
     if (!asked) {
       return new ConflictError("resolution_written_target_invalid")
     }
 
     const state = writtenResolutionStateRules.writtenResolutionState(
-      proposal.snapshot,
+      context.proposal.snapshot,
       context.consents,
       context.dateOf,
     )
@@ -112,7 +111,7 @@ export class WrittenConsentEntity {
       return new ConflictError("resolution_written_declared_in_future")
     }
 
-    if (context.dateOf(command.declared_at) < proposal.snapshot.proposed_on) {
+    if (context.dateOf(command.declared_at) < context.proposal.snapshot.proposed_on) {
       return new ConflictError("resolution_written_declared_before_proposal")
     }
 

@@ -33,16 +33,14 @@ export class RecordShareholder {
 
   async execute(props: Props) {
     const loaded = await this.deps.shareholdersRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const shareholder = ShareholderEntity.change(latest, omitKeys(props, ["key"]))
+    const shareholder = ShareholderEntity.change(loaded.latest, omitKeys(props, ["key"]))
 
     if (shareholder instanceof ApplicationError) {
       return shareholder

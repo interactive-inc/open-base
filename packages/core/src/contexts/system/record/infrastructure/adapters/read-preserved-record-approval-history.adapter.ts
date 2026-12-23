@@ -39,15 +39,14 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
       return new PreservedRecordDisclosureDeniedError()
     }
 
-    const proof = input.proof
-    const creator = zAccountId.safeParse(proof.executedByAccountId)
+    const creator = zAccountId.safeParse(input.proof.executedByAccountId)
 
     if (!creator.success) {
       return new Error("record approval creator is invalid")
     }
 
     const guard = await new RequireSystemCaseAccess(this.c).prepare({
-      caseId: proof.caseId,
+      caseId: input.proof.caseId,
       accountId: input.accountId,
       at: input.at,
     })
@@ -59,8 +58,8 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
     const reader = new SystemProposals(this.c).withVisibility({})
 
     const proposal = await reader.findBySeriesVersion({
-      seriesId: proof.proposalSeriesId,
-      version: proof.proposalVersion,
+      seriesId: input.proof.proposalSeriesId,
+      version: input.proof.proposalVersion,
       creatorAccountId: creator.data,
     })
 
@@ -70,58 +69,55 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
 
     if (
       proposal === null ||
-      proposal.proposalId !== proof.proposalId ||
-      proposal.caseId !== proof.caseId ||
-      proposal.digest !== proof.proposalDigest ||
+      proposal.proposalId !== input.proof.proposalId ||
+      proposal.caseId !== input.proof.caseId ||
+      proposal.digest !== input.proof.proposalDigest ||
       proposal.status !== "executed" ||
-      proposal.updatedAt.toISOString() !== proof.executedAt ||
+      proposal.updatedAt.toISOString() !== input.proof.executedAt ||
       proposal.completionOperationKey !== "system.record.preserve"
     ) {
       return new Error("record approval history does not match execution proof")
     }
 
     const decisions = await new ReadPreservedRecordAttestationsAdapter(this.c).read({
-      caseId: proof.caseId,
-      proposalDigest: proof.proposalDigest,
+      caseId: input.proof.caseId,
+      proposalDigest: input.proof.proposalDigest,
     })
 
     if (decisions instanceof Error) {
       return decisions
     }
 
-    const attestations = decisions.attestations
-    const evidence = await new ReadPreservedRecordCandidatesAdapter(this.c).read(proof.caseId)
+    const evidence = await new ReadPreservedRecordCandidatesAdapter(this.c).read(input.proof.caseId)
 
     if (evidence instanceof Error) {
       return evidence
     }
 
-    const taskHistory = await new ReadPreservedRecordTasksAdapter(this.c).read(proof)
+    const taskHistory = await new ReadPreservedRecordTasksAdapter(this.c).read(input.proof)
 
     if (taskHistory instanceof Error) {
       return taskHistory
     }
-
-    const tasks = taskHistory.tasks
 
     if (
       !canReadSystemProposalHistoryService.allows({
         permissionKeys: input.permissionKeys,
         accountId: input.accountId,
         createdByAccountId: proposal.createdByAccountId,
-        attestations,
+        attestations: decisions.attestations,
       })
     ) {
       return new PreservedRecordDisclosureDeniedError()
     }
 
     for (const row of [...evidence.candidates, ...evidence.exclusions]) {
-      if (!tasks.some((task) => task.key === row.taskKey && task.round === row.round)) {
+      if (!taskHistory.tasks.some((task) => task.key === row.taskKey && task.round === row.round)) {
         return new Error("record candidate task is missing")
       }
     }
 
-    for (const attestation of attestations) {
+    for (const attestation of decisions.attestations) {
       if (
         !evidence.candidates.some(
           (candidate) =>
@@ -134,7 +130,7 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
       }
     }
 
-    for (const task of tasks) {
+    for (const task of taskHistory.tasks) {
       const candidates = evidence.candidates.filter(
         (candidate) => candidate.taskKey === task.key && candidate.round === task.round,
       )
@@ -144,7 +140,7 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
       )
 
       const decisionTask = restoreDecisionTaskSnapshotService.restore({
-        caseId: proof.caseId,
+        caseId: input.proof.caseId,
         key: task.key,
         round: task.round,
         candidateAccountIds: candidates.map((candidate) => candidate.accountId),
@@ -163,9 +159,9 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
         return decisionTask
       }
 
-      const decisions: HumanAttestationSnapshot[] = []
+      const taskDecisions: HumanAttestationSnapshot[] = []
 
-      for (const attestation of attestations.filter(
+      for (const attestation of decisions.attestations.filter(
         (decision) => decision.taskKey === task.key && decision.round === task.round,
       )) {
         const decision = restoreHumanAttestationSnapshotService.restore(attestation)
@@ -189,10 +185,10 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
           return new Error("record attestation does not match task eligibility")
         }
 
-        decisions.push(decision)
+        taskDecisions.push(decision)
       }
 
-      const outcome = decisionTask.evaluate(decisions)
+      const outcome = decisionTask.evaluate(taskDecisions)
 
       if (outcome instanceof Error) {
         return outcome
@@ -204,10 +200,15 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
     }
 
     const delegationHistory = await new ReadPreservedRecordDelegationsAdapter(this.c).read({
-      caseId: proof.caseId,
-      subject: { context: "system", kind: "record-preservation", id: proof.recordId, version: "1" },
+      caseId: input.proof.caseId,
+      subject: {
+        context: "system",
+        kind: "record-preservation",
+        id: input.proof.recordId,
+        version: "1",
+      },
       procedureKey: proposal.procedureKey,
-      attestations,
+      attestations: decisions.attestations,
     })
 
     if (delegationHistory instanceof Error) {
@@ -216,8 +217,8 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
 
     return Object.freeze({
       proposal,
-      tasks,
-      attestations,
+      tasks: taskHistory.tasks,
+      attestations: decisions.attestations,
       guard,
       attestationsGuard: decisions.guard,
       candidates: evidence.candidates,

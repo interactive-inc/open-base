@@ -51,14 +51,12 @@ export class RecordPlanPhase {
     }
 
     const loaded = await this.deps.phasesRepository.load(command.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.snapshot, ["depth", "status"])
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.snapshot, ["depth", "status"])
 
       return sameJson(stored, command)
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -66,7 +64,7 @@ export class RecordPlanPhase {
       return new ConflictError("plan_project_unavailable")
     }
 
-    const projectId = latest?.project_id ?? command.project_id
+    const projectId = loaded.latest?.project_id ?? command.project_id
     const graph = await this.deps.phasesRepository.graph(projectId)
 
     if (graph.truncated) {
@@ -78,13 +76,13 @@ export class RecordPlanPhase {
         ? null
         : (graph.phases.find((phase) => phase.snapshot.id === command.parent_id)?.snapshot ?? null)
 
-    const phase = PlanPhaseEntity.change(latest, command, parent)
+    const phase = PlanPhaseEntity.change(loaded.latest, command, parent)
 
     if (phase instanceof ApplicationError) {
       return phase
     }
 
-    if (!latest && graph.phases.length >= PlanPhaseChangeValue.MAX_PLAN_PHASES) {
+    if (!loaded.latest && graph.phases.length >= PlanPhaseChangeValue.MAX_PLAN_PHASES) {
       return new ConflictError("plan_phase_limit")
     }
 

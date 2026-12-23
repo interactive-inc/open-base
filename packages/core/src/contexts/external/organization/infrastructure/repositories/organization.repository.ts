@@ -56,16 +56,14 @@ export class OrganizationRepository {
    * 識別子と版を監査に残し、外部リンクは残さない。
    */
   list(query: CatalogQuery & { link?: ExternalLink }) {
-    const link = query.link
-
     return this.c.var.revisions.read<OrganizationRecord>(
       {
         ...storage,
-        scope: link
+        scope: query.link
           ? sql`current.record_id IN ${new QueryBuilder()
               .select({ id: links.organizationId })
               .from(links)
-              .where(and(eq(links.kind, link.kind), eq(links.externalId, link.id)))}`
+              .where(and(eq(links.kind, query.link.kind), eq(links.externalId, query.link.id)))}`
           : undefined,
         predicate: (search) =>
           sql`(EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.aliases') alias WHERE instr(lower(alias.value), lower(${search})) > 0) OR json_extract(current.snapshot_json, '$.corporate_number') = ${search})`,
@@ -83,12 +81,11 @@ export class OrganizationRepository {
       head: heads,
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

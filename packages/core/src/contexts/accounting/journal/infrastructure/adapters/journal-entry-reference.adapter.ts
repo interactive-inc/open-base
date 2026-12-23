@@ -18,34 +18,37 @@ export class JournalEntryReferenceAdapter {
   }
 
   async execute(props: Props) {
-    const entry = props.entry
-    const type = entry.change.type
-    const drafting = type === "drafted" || type === "revised"
-    const tax = drafting ? await new JournalTaxAdapter(this.c).execute({ entry }) : null
+    const drafting = props.entry.change.type === "drafted" || props.entry.change.type === "revised"
+
+    const tax = drafting
+      ? await new JournalTaxAdapter(this.c).execute({ entry: props.entry })
+      : null
 
     if (tax instanceof ApplicationError) {
       return tax
     }
 
-    const discarding = type === "discarded"
+    const discarding = props.entry.change.type === "discarded"
 
     const accounts = discarding
       ? []
       : await new JournalAccountRepository(this.c).findActiveByCodes(
-          entry.lines.map((line) => line.account_code),
+          props.entry.lines.map((line) => line.account_code),
         )
 
     const periods =
-      type === "posted"
+      props.entry.change.type === "posted"
         ? await new JournalPeriodRepository(this.c).findOverlapping(
-            entry.entry_date,
-            entry.entry_date,
+            props.entry.entry_date,
+            props.entry.entry_date,
           )
         : []
 
     const original =
-      entry.corrects && !discarding
-        ? await new JournalEntryRepository(this.c).findCorrectionTarget(entry.corrects.entry_id)
+      props.entry.corrects && !discarding
+        ? await new JournalEntryRepository(this.c).findCorrectionTarget(
+            props.entry.corrects.entry_id,
+          )
         : null
 
     return {

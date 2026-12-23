@@ -55,14 +55,12 @@ export class RecordCustomer {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const latest = loaded.latest
-
     if (command.expected_revision !== 0) {
-      if (latest?.expected_revision !== command.expected_revision - 1) {
+      if (loaded.latest?.expected_revision !== command.expected_revision - 1) {
         return new ConflictError("customer_revision_conflict")
       }
 
-      const next = CustomerEntity.change(latest, command)
+      const next = CustomerEntity.change(loaded.latest, command)
 
       return next
         ? this.deps.customersRepository.save(next, props.key)
@@ -77,7 +75,7 @@ export class RecordCustomer {
       return new ConflictError("counterparty_subject_taken")
     }
 
-    if (latest) {
+    if (loaded.latest) {
       return new ConflictError("customer_revision_conflict")
     }
 

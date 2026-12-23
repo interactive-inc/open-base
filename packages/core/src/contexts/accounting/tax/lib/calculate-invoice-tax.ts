@@ -172,11 +172,8 @@ export class InvoiceTaxCalculator {
     }
 
     const source = InvoiceTaxCalculator.taxOf(group, input)
-    const consideration = source.consideration
-    const tax = source.tax
-    const total = source.total
 
-    if (!InvoiceTaxCalculator.safe(total)) {
+    if (!InvoiceTaxCalculator.safe(source.total)) {
       return new UnprocessableError("tax_amount_out_of_range")
     }
 
@@ -188,9 +185,9 @@ export class InvoiceTaxCalculator {
       rate: rate?.rate ?? null,
       rate_percent: rate ? taxRatioRules.taxRatioPercent(rate.rate) : null,
       national_rate: rate?.national ?? null,
-      consideration_minor: Number(consideration),
-      tax_minor: Number(tax),
-      total_minor: Number(total),
+      consideration_minor: Number(source.consideration),
+      tax_minor: Number(source.tax),
+      total_minor: Number(source.total),
       lines: group.lines,
     }
   }
@@ -236,14 +233,11 @@ export class InvoiceTaxCalculator {
     const consideration = fields[0]
     const tax = fields[1]
     const total = fields[2]
-    const currency = input.currency
-    const price_basis = input.price_basis
-    const rounding = input.rounding
 
     return {
-      currency,
-      price_basis,
-      rounding,
+      currency: input.currency,
+      price_basis: input.price_basis,
+      rounding: input.rounding,
       groups,
       consideration_minor: consideration,
       tax_minor: tax,

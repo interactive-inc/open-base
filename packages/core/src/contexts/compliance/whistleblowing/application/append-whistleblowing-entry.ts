@@ -59,16 +59,13 @@ export class AppendWhistleblowingEntry {
       return loaded
     }
 
-    const replay = loaded.replay
-    const existing = loaded.existing
-
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
+    if (loaded.existing) {
       return new ConflictError("whistleblowing_entry_exists")
     }
 

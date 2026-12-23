@@ -117,22 +117,18 @@ export class RecordInvoice {
     }
 
     const loaded = await this.deps.invoiceRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(InvoiceEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(InvoiceEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("invoice_revision_conflict")
     }
 
-    const change = props.change
-    const drafting = change.type === "drafted" || change.type === "revised"
+    const drafting = props.change.type === "drafted" || props.change.type === "revised"
 
     const drafted = drafting
       ? await this.deps.invoiceTaxAdapter.execute({ invoice: command })
@@ -142,15 +138,15 @@ export class RecordInvoice {
       return drafted
     }
 
-    const approving = change.type === "issued" || change.type === "voided"
-    const author = change.type === "issued" ? latest?.prepared_by : props.accountId
+    const approving = props.change.type === "issued" || props.change.type === "voided"
+    const author = props.change.type === "issued" ? loaded.latest?.prepared_by : props.accountId
 
     const authorization =
-      approving && latest && recordedAt && author
+      approving && loaded.latest && loaded.recordedAt && author
         ? await this.deps.approval.execute({
-            number: change.application_number,
+            number: props.change.application_number,
             author,
-            submittedAt: recordedAt,
+            submittedAt: loaded.recordedAt,
             procedure: props.procedure,
             accountId: props.accountId,
             at: props.at,
@@ -167,14 +163,14 @@ export class RecordInvoice {
       return new ConflictError("invoice_approval_invalid", undefined, { cause: authorization })
     }
 
-    const checking = drafting || change.type === "issued"
+    const checking = drafting || props.change.type === "issued"
 
     const original =
       props.original && checking
         ? await this.deps.invoiceRepository.findOriginal(props.original.invoice_id, props.id)
         : null
 
-    const invoice = InvoiceEntity.change(latest, command, {
+    const invoice = InvoiceEntity.change(loaded.latest, command, {
       accountId: props.accountId,
       approval: authorization?.approval ?? null,
       drafting: drafted,

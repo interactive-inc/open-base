@@ -21,7 +21,6 @@ export class AttachmentReadGuardAdapter {
     }>,
   ): ReadonlyArray<D1PreparedStatement> {
     const row = input.attachment
-    const authentication = input.authentication
 
     return [
       toD1Statement(
@@ -31,30 +30,30 @@ export class AttachmentReadGuardAdapter {
         SELECT 1 FROM system_accounts account
         LEFT JOIN system_principals principal ON principal.account_id = account.id
         LEFT JOIN system_machine_credentials credential
-          ON credential.principal_id = principal.id AND credential.id = ${authentication.machineCredentialId ?? null}
-        LEFT JOIN system_identity_bindings identity ON identity.account_id=account.id AND identity.id=${authentication.identityBindingId}
+          ON credential.principal_id = principal.id AND credential.id = ${input.authentication.machineCredentialId ?? null}
+        LEFT JOIN system_identity_bindings identity ON identity.account_id=account.id AND identity.id=${input.authentication.identityBindingId}
         LEFT JOIN system_connectors connector ON connector.id = principal.connector_id
-        WHERE account.id = ${authentication.accountId} AND account.status = 'active' AND account.closed_at IS NULL
-          AND account.token_version = ${authentication.tokenVersion} AND account.created_at <= ${input.at.getTime()}
-          AND ${authentication.issuedAtMs} <= (SELECT at FROM evaluation) AND (SELECT at FROM evaluation) < ${authentication.expiresAtMs}
-          AND (${authentication.sessionFamilyId} IS NULL OR EXISTS (SELECT 1 FROM system_sessions session
-            WHERE session.family_id = ${authentication.sessionFamilyId} AND session.account_id = account.id AND session.revoked_at IS NULL))
-          AND (${authentication.identityBindingId} IS NULL OR (identity.id IS NOT NULL AND identity.revoked_at IS NULL
+        WHERE account.id = ${input.authentication.accountId} AND account.status = 'active' AND account.closed_at IS NULL
+          AND account.token_version = ${input.authentication.tokenVersion} AND account.created_at <= ${input.at.getTime()}
+          AND ${input.authentication.issuedAtMs} <= (SELECT at FROM evaluation) AND (SELECT at FROM evaluation) < ${input.authentication.expiresAtMs}
+          AND (${input.authentication.sessionFamilyId} IS NULL OR EXISTS (SELECT 1 FROM system_sessions session
+            WHERE session.family_id = ${input.authentication.sessionFamilyId} AND session.account_id = account.id AND session.revoked_at IS NULL))
+          AND (${input.authentication.identityBindingId} IS NULL OR (identity.id IS NOT NULL AND identity.revoked_at IS NULL
             AND identity.created_at <= (SELECT at FROM evaluation) AND identity.activated_at IS NOT NULL
             AND identity.activated_at <= (SELECT at FROM evaluation)))
-          AND ((${authentication.machineCredentialId ?? null} IS NULL AND (principal.id IS NULL OR principal.kind = 'human'))
-            OR (${authentication.machineCredentialId ?? null} IS NOT NULL AND principal.kind IN ('agent', 'service', 'connector')
+          AND ((${input.authentication.machineCredentialId ?? null} IS NULL AND (principal.id IS NULL OR principal.kind = 'human'))
+            OR (${input.authentication.machineCredentialId ?? null} IS NOT NULL AND principal.kind IN ('agent', 'service', 'connector')
               AND credential.status = 'active' AND credential.revoked_at IS NULL
-              AND credential.created_at <= ${authentication.issuedAtMs} AND credential.created_at <= ${input.at.getTime()}
-              AND credential.last_used_at >= ${authentication.issuedAtMs}
-              AND (credential.expires_at IS NULL OR (credential.expires_at > ${authentication.issuedAtMs} AND credential.expires_at > (SELECT at FROM evaluation)))
+              AND credential.created_at <= ${input.authentication.issuedAtMs} AND credential.created_at <= ${input.at.getTime()}
+              AND credential.last_used_at >= ${input.authentication.issuedAtMs}
+              AND (credential.expires_at IS NULL OR (credential.expires_at > ${input.authentication.issuedAtMs} AND credential.expires_at > (SELECT at FROM evaluation)))
               AND (principal.kind <> 'connector' OR connector.status = 'active')))
         ) THEN 1 ELSE json_extract('{}', 'attachment_read_actor_changed') END`,
       ),
       toD1Statement(
         this.c.env.DB,
         sql`SELECT CASE WHEN EXISTS (
-        SELECT 1 FROM system_attachments WHERE id = ${row.id} AND owner_account_id = ${authentication.accountId}
+        SELECT 1 FROM system_attachments WHERE id = ${row.id} AND owner_account_id = ${input.authentication.accountId}
           AND status = ${row.status} AND status IN ('uploading', 'pending')
           AND plaintext_sha256 = ${row.plaintextSha256} AND file_name = ${row.fileName} AND content_type = ${row.contentType} AND byte_size = ${row.byteSize}
           AND object_key = ${row.objectKey} AND wrapped_dek = ${row.wrappedDek} AND wrapped_dek_iv = ${row.wrappedDekIv} AND content_iv = ${row.contentIv}

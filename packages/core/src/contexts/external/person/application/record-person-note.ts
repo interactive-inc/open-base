@@ -34,22 +34,20 @@ export class RecordPersonNote {
 
   async execute(props: Props) {
     const loaded = await this.deps.notesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const note = PersonNoteEntity.change(latest, omitKeys(props, ["key"]))
+    const note = PersonNoteEntity.change(loaded.latest, omitKeys(props, ["key"]))
 
     if (note instanceof ApplicationError) {
       return note
     }
 
-    if (!latest && !(await this.deps.peopleRepository.exists(props.person_id))) {
+    if (!loaded.latest && !(await this.deps.peopleRepository.exists(props.person_id))) {
       return new NotFoundError("person_not_found")
     }
 

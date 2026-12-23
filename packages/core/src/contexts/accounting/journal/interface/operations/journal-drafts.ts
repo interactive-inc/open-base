@@ -43,11 +43,10 @@ export class JournalDrafts {
 
     const command = parsed.data
     const loaded = await this.entries.load(command.id, key)
-    const replay = loaded.replay
 
-    if (replay) {
-      return sameJson(JournalEntryEntity.commandOf(replay.snapshot), command)
-        ? { replay: { id: command.id, revision: replay.revision } }
+    if (loaded.replay) {
+      return sameJson(JournalEntryEntity.commandOf(loaded.replay.snapshot), command)
+        ? { replay: { id: command.id, revision: loaded.replay.revision } }
         : new ConflictError("idempotency_key_reused")
     }
 

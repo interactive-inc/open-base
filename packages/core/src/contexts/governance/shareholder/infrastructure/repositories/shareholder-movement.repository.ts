@@ -91,8 +91,6 @@ export class ShareholderMovementRepository {
       limit: number
     }>,
   ) {
-    const shareholder_id = query.shareholder_id
-    const class_id = query.class_id
     const page = omitKeys(query, ["shareholder_id", "class_id"])
 
     const line = (path: string, value: string | undefined) =>
@@ -103,7 +101,10 @@ export class ShareholderMovementRepository {
               WHERE json_extract(line.value, ${path}) = ${value})`,
           ]
 
-    const filters = [...line("$.shareholder_id", shareholder_id), ...line("$.class_id", class_id)]
+    const filters = [
+      ...line("$.shareholder_id", query.shareholder_id),
+      ...line("$.class_id", query.class_id),
+    ]
 
     return this.c.var.revisions.read<ShareholderMovementRecord>(
       {
@@ -162,12 +163,11 @@ export class ShareholderMovementRepository {
       compare: "first",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      existing: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      existing: loaded.current ? parse(loaded.current) : null,
     }
   }
 

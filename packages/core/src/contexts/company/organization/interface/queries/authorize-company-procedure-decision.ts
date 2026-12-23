@@ -47,18 +47,17 @@ export class AuthorizeCompanyProcedureDecision {
   }
 
   async execute(props: Props) {
-    const proposal = props.proposal
     const expected = SystemDecisionTargetValue.create(props.decisionTarget)
 
     const current = SystemDecisionTargetValue.create({
-      proposalVersion: proposal.version,
-      proposalDigest: proposal.digest,
-      taskKey: proposal.currentTaskKey,
-      taskRound: proposal.currentTaskRound,
+      proposalVersion: props.proposal.version,
+      proposalDigest: props.proposal.digest,
+      taskKey: props.proposal.currentTaskKey,
+      taskRound: props.proposal.currentTaskRound,
     })
 
     if (
-      proposal.status !== "pending" ||
+      props.proposal.status !== "pending" ||
       expected instanceof Error ||
       current instanceof Error ||
       !expected.equals(current)
@@ -66,20 +65,18 @@ export class AuthorizeCompanyProcedureDecision {
       return new CompanyConflictError("判断対象が更新されています", "decision_target_changed")
     }
 
-    if (proposal.currentTaskKey === null || proposal.currentTaskRound === null) {
+    if (props.proposal.currentTaskKey === null || props.proposal.currentTaskRound === null) {
       return new CompanyConflictError("判断段階がありません", "decision_target_changed")
     }
 
-    const parsed = this.parse(proposal)
+    const parsed = this.parse(props.proposal)
 
     if (parsed instanceof CompanyOperationError) {
       return parsed
     }
 
-    const policy = parsed.policy
-
-    const step = policy.workflow?.steps.find(
-      (candidate) => candidate.key === proposal.currentTaskKey,
+    const step = parsed.policy.workflow?.steps.find(
+      (candidate) => candidate.key === props.proposal.currentTaskKey,
     )
 
     if (step === undefined) {
@@ -87,7 +84,7 @@ export class AuthorizeCompanyProcedureDecision {
     }
 
     const query = new SystemProposals(this.c).withVisibility({})
-    const tasks = await query.listTasks(proposal.caseId)
+    const tasks = await query.listTasks(props.proposal.caseId)
 
     if (tasks instanceof Error) {
       return new CompanyUnexpectedError("判断段階を取得できません", { cause: tasks })
@@ -95,7 +92,8 @@ export class AuthorizeCompanyProcedureDecision {
 
     const task = tasks.find(
       (candidate) =>
-        candidate.key === proposal.currentTaskKey && candidate.round === proposal.currentTaskRound,
+        candidate.key === props.proposal.currentTaskKey &&
+        candidate.round === props.proposal.currentTaskRound,
     )
 
     if (task === undefined) {
@@ -103,7 +101,7 @@ export class AuthorizeCompanyProcedureDecision {
     }
 
     const candidates = await query.listTaskCandidateAccountIds({
-      caseId: proposal.caseId,
+      caseId: props.proposal.caseId,
       taskKey: task.key,
       round: task.round,
       at: props.decidedAt,
@@ -114,8 +112,8 @@ export class AuthorizeCompanyProcedureDecision {
     }
 
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
-      accountIds: [...candidates, props.actorAccountId, proposal.createdByAccountId],
-      employeeCodes: (policy.workflow?.steps ?? []).flatMap((stage) =>
+      accountIds: [...candidates, props.actorAccountId, props.proposal.createdByAccountId],
+      employeeCodes: (parsed.policy.workflow?.steps ?? []).flatMap((stage) =>
         [...stage.approvers, ...stage.escalation_approvers].flatMap((selector) =>
           selector.type === "employee" ? [selector.employee_code] : [],
         ),
@@ -126,7 +124,7 @@ export class AuthorizeCompanyProcedureDecision {
       return new CompanyUnexpectedError("会社資格を固定できません", { cause: guard })
     }
 
-    const attestations = await query.listAttestations(proposal.caseId)
+    const attestations = await query.listAttestations(props.proposal.caseId)
 
     if (attestations instanceof Error) {
       return new CompanyUnexpectedError("判断履歴を取得できません", { cause: attestations })
@@ -144,7 +142,7 @@ export class AuthorizeCompanyProcedureDecision {
     const delegation = candidates.includes(props.actorAccountId)
       ? null
       : await query.findDelegation({
-          caseId: proposal.caseId,
+          caseId: props.proposal.caseId,
           taskKey: task.key,
           round: task.round,
           actorAccountId: props.actorAccountId,
@@ -171,7 +169,7 @@ export class AuthorizeCompanyProcedureDecision {
     })
 
     const people = await directory.findForAccountIds([
-      ...new Set([props.actorAccountId, representedAccountId, proposal.createdByAccountId]),
+      ...new Set([props.actorAccountId, representedAccountId, props.proposal.createdByAccountId]),
     ])
 
     if (people instanceof Error) {
@@ -182,7 +180,7 @@ export class AuthorizeCompanyProcedureDecision {
     const represented = people.find((person) => person.accountId === representedAccountId)?.employee
 
     const applicant = people.find(
-      (person) => person.accountId === proposal.createdByAccountId,
+      (person) => person.accountId === props.proposal.createdByAccountId,
     )?.employee
 
     if (
@@ -222,7 +220,7 @@ export class AuthorizeCompanyProcedureDecision {
       return new CompanyForbiddenError("差戻しは許可されていません")
     }
 
-    const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
+    const caseId = systemCaseIdSchema.safeParse(props.proposal.caseId)
 
     if (!caseId.success) {
       return new CompanyUnexpectedError("案件IDが不正です")
@@ -236,11 +234,11 @@ export class AuthorizeCompanyProcedureDecision {
       action === "approve" ||
       (action === "reject" && task.negativeDecisionRule === "approval-impossible")
     ) {
-      const approvalTask = { caseId: proposal.caseId, taskKey: task.key, round: task.round }
+      const approvalTask = { caseId: props.proposal.caseId, taskKey: task.key, round: task.round }
 
       const next = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
         approvalTask,
-        policy,
+        policy: parsed.policy,
         payload: parsed.payload,
         activatedAt: props.decidedAt,
         afterTaskKey: task.key,
@@ -268,8 +266,8 @@ export class AuthorizeCompanyProcedureDecision {
         const bundle = decisionTaskService.create({
           task: next.task,
           caseId: caseId.data,
-          createdByAccountId: proposal.createdByAccountId,
-          proposalDigest: proposal.digest,
+          createdByAccountId: props.proposal.createdByAccountId,
+          proposalDigest: props.proposal.digest,
         })
 
         if (bundle instanceof Error) {
@@ -293,7 +291,7 @@ export class AuthorizeCompanyProcedureDecision {
       representedAccountId,
       delegationId: delegation?.id ?? null,
       action,
-      proposalDigest: proposal.digest,
+      proposalDigest: props.proposal.digest,
       nextTask,
       guards: [guard],
       approvalGuards: nextGuards,

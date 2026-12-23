@@ -34,16 +34,15 @@ function shapeFailure(next: PrivacyRequestValue): ApplicationError | null {
   if (!isDecision(next.status)) {
     return next.response === null ? null : new ConflictError("privacy_response_invalid")
   }
-  const response = next.response
-  if (response === null) {
+  if (next.response === null) {
     return new ConflictError("privacy_response_invalid")
   }
   if (PrivacyRequestEntity.isNonCompliance(next.status)) {
-    return response.non_compliance_reason !== null && response.application_number !== null
+    return next.response.non_compliance_reason !== null && next.response.application_number !== null
       ? null
       : new ConflictError("privacy_response_invalid")
   }
-  return response.non_compliance_reason === null && response.application_number === null
+  return next.response.non_compliance_reason === null && next.response.application_number === null
     ? null
     : new ConflictError("privacy_response_invalid")
 }
@@ -204,12 +203,10 @@ export class PrivacyRequestEntity {
     }
 
     if (PrivacyRequestEntity.isNonCompliance(next.status)) {
-      const proposal = previous.proposal
-
       if (
-        proposal === null ||
-        proposal.status !== next.status ||
-        proposal.non_compliance_reason !== next.response?.non_compliance_reason
+        previous.proposal === null ||
+        previous.proposal.status !== next.status ||
+        previous.proposal.non_compliance_reason !== next.response?.non_compliance_reason
       ) {
         return new ConflictError("privacy_proposal_mismatch")
       }

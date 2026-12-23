@@ -151,19 +151,19 @@ export class PersonnelActionPersistenceAdapter {
       return prepared
     }
 
-    const statements = prepared.statements
-    const action = prepared.action
-
-    statements.unshift(...authorizationAssertions)
+    prepared.statements.unshift(...authorizationAssertions)
 
     try {
-      const results = await this.c.env.DB.batch(statements)
+      const results = await this.c.env.DB.batch(prepared.statements)
 
-      if (results.length !== statements.length || results.some((result) => !result.success)) {
+      if (
+        results.length !== prepared.statements.length ||
+        results.some((result) => !result.success)
+      ) {
         throw new Error("employee lifecycle batch did not succeed")
       }
 
-      return action
+      return prepared.action
     } catch (cause) {
       if (isAuthorizationRejected("human", cause) || isAuthorizationRejected("machine", cause)) {
         return new CompanyForbiddenError("人事発令の権限を確認してください。", "forbidden")

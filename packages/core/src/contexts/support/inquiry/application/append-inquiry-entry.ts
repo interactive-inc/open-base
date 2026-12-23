@@ -40,16 +40,14 @@ export class AppendInquiryEntry {
 
   async execute(props: Props) {
     const loaded = await this.deps.entriesRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const existing = loaded.existing
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key", "canReadEscalated"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "canReadEscalated"]))
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
+    if (loaded.existing) {
       return new ConflictError("inquiry_entry_exists")
     }
 

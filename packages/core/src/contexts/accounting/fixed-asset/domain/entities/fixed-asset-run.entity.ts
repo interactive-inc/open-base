@@ -171,15 +171,14 @@ export class FixedAssetRunEntity {
     let smeRule: ReturnType<typeof FixedAssetRuleResolver.resolveFixedAssetRule> | null = null
 
     for (const candidate of candidates.slice(0, FixedAssetRunChangeValue.MAX_RUN_LINES)) {
-      const snapshot = candidate.snapshot
-      const rule = FixedAssetRuleResolver.resolveFixedAssetRule(snapshot)
+      const rule = FixedAssetRuleResolver.resolveFixedAssetRule(candidate.snapshot)
 
       if (rule instanceof ApplicationError) {
-        return FixedAssetRunEntity.failureFor(snapshot.id, rule)
+        return FixedAssetRunEntity.failureFor(candidate.snapshot.id, rule)
       }
 
       const line = DepreciationCalculator.computeDepreciation({
-        content: snapshot,
+        content: candidate.snapshot,
         rule,
         last: candidate.last,
         fiscalYear: command.fiscal_year,
@@ -187,14 +186,14 @@ export class FixedAssetRunEntity {
       })
 
       if (line instanceof ApplicationError) {
-        return FixedAssetRunEntity.failureFor(snapshot.id, line)
+        return FixedAssetRunEntity.failureFor(candidate.snapshot.id, line)
       }
 
       if (!line) {
         continue
       }
 
-      if (snapshot.method === "immediate_sme") {
+      if (candidate.snapshot.method === "immediate_sme") {
         sme += line.amount_yen
 
         if (
@@ -207,9 +206,9 @@ export class FixedAssetRunEntity {
       }
 
       lines.push({
-        fixed_asset_id: snapshot.id,
+        fixed_asset_id: candidate.snapshot.id,
         fixed_asset_revision: candidate.revision,
-        method: snapshot.method,
+        method: candidate.snapshot.method,
         ...line,
       })
     }

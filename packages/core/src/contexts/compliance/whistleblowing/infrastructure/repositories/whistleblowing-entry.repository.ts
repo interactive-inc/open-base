@@ -82,25 +82,23 @@ export class WhistleblowingEntryRepository {
       compare: "first",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
-    const replayed = replay
-      ? await this.open(replay, JSON.parse(replay.snapshot_json).id, access)
+    const replayed = loaded.replay
+      ? await this.open(loaded.replay, JSON.parse(loaded.replay.snapshot_json).id, access)
       : null
 
     if (replayed instanceof Error) {
       return replayed
     }
 
-    const existing = current ? await this.open(current, id, access) : null
+    const existing = loaded.current ? await this.open(loaded.current, id, access) : null
 
     if (existing instanceof Error) {
       return existing
     }
 
     return {
-      replay: replay && replayed ? { snapshot: replayed, revision: replay.revision } : null,
+      replay:
+        loaded.replay && replayed ? { snapshot: replayed, revision: loaded.replay.revision } : null,
       existing,
     }
   }
@@ -146,9 +144,12 @@ export class WhistleblowingEntryRepository {
    * `whistleblowing_content_unavailable` を返す。
    */
   async save(entry: WhistleblowingEntryEntity, key: string, access: WhistleblowingReportAccess) {
-    const id = entry.id
-    const reportId = entry.reportId
-    const stored = await sealRecord(access.contents, this.toRecord(entry), PLAIN, bindingOf(id))
+    const stored = await sealRecord(
+      access.contents,
+      this.toRecord(entry),
+      PLAIN,
+      bindingOf(entry.id),
+    )
 
     if (stored instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
@@ -165,8 +166,8 @@ export class WhistleblowingEntryRepository {
           new WhistleblowingAccessEventRepository(this.c).prepareAccess({
             action: "entry_appended",
             occurredOn: access.today,
-            reportId,
-            records: [{ type: "entry", id, revision: 1 }],
+            reportId: entry.reportId,
+            records: [{ type: "entry", id: entry.id, revision: 1 }],
           }),
         ],
       })

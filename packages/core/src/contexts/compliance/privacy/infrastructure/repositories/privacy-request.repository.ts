@@ -131,20 +131,16 @@ export class PrivacyRequestRepository {
    * 読んだ識別子と版だけを監査に残す。
    */
   async list(query: PrivacyRequestQuery) {
-    const person_id = query.person_id
-    const employee_id = query.employee_id
-    const kind = query.kind
-    const status = query.status
     const page = omitKeys(query, ["person_id", "employee_id", "kind", "status"])
 
     const field = (path: string, value: string | undefined) =>
       value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
 
     const filters: SQL[] = [
-      ...field("$.requester.person_id", person_id),
-      ...field("$.requester.employee_id", employee_id),
-      ...field("$.kind", kind),
-      ...field("$.status", status),
+      ...field("$.requester.person_id", query.person_id),
+      ...field("$.requester.employee_id", query.employee_id),
+      ...field("$.kind", query.kind),
+      ...field("$.status", query.status),
     ]
 
     const rows = await this.c.var.revisions.read<PrivacyRequestRecord>(

@@ -32,30 +32,35 @@ export class RequestSystemWorkHandover {
   }
 
   async execute(props: Props) {
-    const proof = props.authorization
     const command = omitKeys(props, ["authorization"])
 
     if (
-      proof.permission !== "system:work:manage" ||
-      proof.actor.kind !== "human" ||
-      proof.authentication.stepUpGrantId === null
+      props.authorization.permission !== "system:work:manage" ||
+      props.authorization.actor.kind !== "human" ||
+      props.authorization.authentication.stepUpGrantId === null
     ) {
       return new SystemWorkItemError("forbidden")
     }
 
-    const existing = await this.deps.systemWorkItemRepository.findCommand(proof, props.commandId)
+    const existing = await this.deps.systemWorkItemRepository.findCommand(
+      props.authorization,
+      props.commandId,
+    )
 
     if (existing instanceof Error) {
       return existing
     }
 
     if (existing !== null) {
-      return (await existing.matches(command, proof.actor))
+      return (await existing.matches(command, props.authorization.actor))
         ? { workItem: existing, replayed: true }
         : new SystemWorkItemError("conflict")
     }
 
-    const before = await this.deps.systemWorkItemRepository.findCurrent(proof, props.id)
+    const before = await this.deps.systemWorkItemRepository.findCurrent(
+      props.authorization,
+      props.id,
+    )
 
     if (before instanceof Error) {
       return before
@@ -74,18 +79,22 @@ export class RequestSystemWorkHandover {
     const workItem = await before.transition({
       auditEventId: this.c.var.uuid(),
       command,
-      actor: proof.actor,
-      authentication: proof.authentication,
+      actor: props.authorization.actor,
+      authentication: props.authorization.authentication,
       now: this.c.var.now(),
       recipient,
-      recovery: proof.isAdmin,
+      recovery: props.authorization.isAdmin,
     })
 
     if (workItem instanceof Error) {
       return workItem
     }
 
-    const saved = await this.deps.systemWorkItemRepository.append(proof, workItem, before)
+    const saved = await this.deps.systemWorkItemRepository.append(
+      props.authorization,
+      workItem,
+      before,
+    )
 
     if (saved === undefined) {
       return { workItem, replayed: false }
@@ -95,13 +104,16 @@ export class RequestSystemWorkHandover {
       return saved
     }
 
-    const raced = await this.deps.systemWorkItemRepository.findCommand(proof, props.commandId)
+    const raced = await this.deps.systemWorkItemRepository.findCommand(
+      props.authorization,
+      props.commandId,
+    )
 
     if (raced instanceof Error) {
       return raced
     }
 
-    return raced !== null && (await raced.matches(command, proof.actor))
+    return raced !== null && (await raced.matches(command, props.authorization.actor))
       ? { workItem: raced, replayed: true }
       : saved
   }

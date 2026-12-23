@@ -55,16 +55,14 @@ export class RecordAlcoholCheck {
     ])
 
     const loaded = await this.deps.checksRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const state = loaded.state
 
-    if (replay) {
-      return sameJson(replay.snapshot, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((state?.revision ?? 0) !== props.expected_revision) {
+    if ((loaded.state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
     }
 
@@ -72,7 +70,7 @@ export class RecordAlcoholCheck {
       ? await this.deps.detectorsRepository.readState(props.detector.detector_id)
       : null
 
-    const check = AlcoholCheckEntity.change(state?.check ?? null, change, {
+    const check = AlcoholCheckEntity.change(loaded.state?.check ?? null, change, {
       today: props.today,
       now: props.now,
       detector: detector?.detector ?? null,

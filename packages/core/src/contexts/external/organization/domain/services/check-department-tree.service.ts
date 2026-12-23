@@ -65,10 +65,8 @@ export class CheckDepartmentTreeService {
         }
       }
 
-      const ending = department.ending
-
-      if (ending?.type === "merged") {
-        const target = byId.get(ending.into_id)
+      if (department.ending?.type === "merged") {
+        const target = byId.get(department.ending.into_id)
         const endedOn = department.periods.at(-1)?.ends_on ?? null
 
         if (!target || target.id === department.id || endedOn === null) {

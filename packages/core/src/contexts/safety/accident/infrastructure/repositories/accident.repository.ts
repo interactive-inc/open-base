@@ -62,7 +62,6 @@ export class AccidentRepository {
       limit: number
     }>,
   ) {
-    const employeeId = query.employeeId
     const page = omitKeys(query, ["employeeId"])
 
     return this.c.var.revisions.read<AccidentRecord>(
@@ -70,9 +69,9 @@ export class AccidentRepository {
         ...storage,
         predicate: () => sql`0`,
         scope:
-          employeeId === undefined
+          query.employeeId === undefined
             ? undefined
-            : sql`json_extract(current.snapshot_json, '$.employee_id') = ${employeeId}`,
+            : sql`json_extract(current.snapshot_json, '$.employee_id') = ${query.employeeId}`,
       },
       page,
     )

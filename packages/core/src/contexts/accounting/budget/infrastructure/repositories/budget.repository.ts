@@ -67,8 +67,6 @@ export class BudgetRepository {
     )
 
     return rows.map((row) => {
-      const revision = row.revision
-
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -77,7 +75,10 @@ export class BudgetRepository {
         "request_id",
       ])
 
-      const parsed = budgetSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
+      const parsed = budgetSnapshotSchema.parse({
+        ...snapshot,
+        expected_revision: row.revision - 1,
+      })
 
       return { ...row, approval_payload: BudgetEntity.approvalPayloadOf(parsed) }
     })
@@ -90,13 +91,12 @@ export class BudgetRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
-      recordedAt: current?.recorded_at ?? null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
+      recordedAt: loaded.current?.recorded_at ?? null,
     }
   }
 

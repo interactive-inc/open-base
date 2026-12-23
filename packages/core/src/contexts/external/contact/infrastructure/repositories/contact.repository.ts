@@ -87,7 +87,6 @@ export class ContactRepository {
    * 残し、アドレス、番号、検索語は残さない。
    */
   list(query: ContactQuery) {
-    const owner = query.owner
     const page = omitKeys(query, ["owner"])
 
     return this.c.var.revisions.read<ContactRecord>(
@@ -95,7 +94,7 @@ export class ContactRepository {
         ...storage,
         predicate: (search) =>
           sql`instr(lower(coalesce(json_extract(current.snapshot_json, '$.channel.address'), json_extract(current.snapshot_json, '$.channel.number'), '')), lower(${search})) > 0`,
-        scope: owner ? ownedBy(owner) : undefined,
+        scope: query.owner ? ownedBy(query.owner) : undefined,
       },
       page,
     )
@@ -108,12 +107,11 @@ export class ContactRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      latest: current ? parse(current) : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      latest: loaded.current ? parse(loaded.current) : null,
     }
   }
 

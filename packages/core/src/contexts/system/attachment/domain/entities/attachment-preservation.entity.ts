@@ -131,13 +131,11 @@ export class AttachmentPreservationEntity {
   }
 
   audit(before: AttachmentPreservationEntity | null): SystemAuditEventProps | Error {
-    const release = this.release
-
     return restoreAuditEvent({
-      eventId: release?.auditEventId ?? this.auditEventId,
-      actorAccountId: release?.actorAccountId ?? this.actorAccountId,
+      eventId: this.release?.auditEventId ?? this.auditEventId,
+      actorAccountId: this.release?.actorAccountId ?? this.actorAccountId,
       action:
-        release === null
+        this.release === null
           ? SYSTEM_AUDIT_ACTIONS.systemAttachmentPreservationCreated
           : SYSTEM_AUDIT_ACTIONS.systemAttachmentPreservationReleased,
       targetType: "system:attachment-preservation",
@@ -152,7 +150,7 @@ export class AttachmentPreservationEntity {
       beforeJson: before === null ? null : JSON.stringify(attachmentPreservationFields(before)),
       afterJson: JSON.stringify(attachmentPreservationFields(this)),
       metadataJson: null,
-      occurredAtEpochMilliseconds: Date.parse(release?.at ?? this.createdAt),
+      occurredAtEpochMilliseconds: Date.parse(this.release?.at ?? this.createdAt),
     })
   }
 }

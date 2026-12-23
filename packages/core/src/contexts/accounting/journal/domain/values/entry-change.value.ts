@@ -193,10 +193,12 @@ export class EntryChangeValue {
   /** 借方と貸方の合計が一致し、どちらも正で、合計が安全な整数に収まる。 */
   static isBalanced(this: void, entry: Pick<JournalEntryFields, "lines">) {
     const source = EntryChangeValue.sides(entry.lines)
-    const debit = source.debit
-    const credit = source.credit
 
-    return debit > 0n && debit === credit && debit <= BigInt(Number.MAX_SAFE_INTEGER)
+    return (
+      source.debit > 0n &&
+      source.debit === source.credit &&
+      source.debit <= BigInt(Number.MAX_SAFE_INTEGER)
+    )
   }
 
   /** 一つの版の中で成り立つ、貸借の一致の他の規則。税の設定と明細が食い違わない。 */

@@ -60,19 +60,18 @@ export class RecordObjective {
     }
 
     const loaded = await this.deps.objectivesRepository.load(command.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      const stored = omitKeys(replay.snapshot, ["created_by", "status"])
+    if (loaded.replay) {
+      const stored = omitKeys(loaded.replay.snapshot, ["created_by", "status"])
 
       return sameJson(stored, command)
-        ? { id: stored.id, revision: replay.revision }
+        ? { id: stored.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const viewer = props.viewer
-    const objective = ObjectiveEntity.change(latest, command, { employeeId: viewer.employeeId })
+    const objective = ObjectiveEntity.change(loaded.latest, command, {
+      employeeId: props.viewer.employeeId,
+    })
 
     if (objective instanceof ApplicationError) {
       return objective
@@ -111,7 +110,7 @@ export class RecordObjective {
         !parent ||
         parent.revision !== command.parent.revision ||
         parent.snapshot.status !== "active" ||
-        !objectiveVisibilityService.canViewObjective(parent.snapshot, viewer)
+        !objectiveVisibilityService.canViewObjective(parent.snapshot, props.viewer)
       ) {
         return new ConflictError("objective_parent_unavailable")
       }

@@ -173,12 +173,14 @@ export class BudgetEntity {
     }
 
     const year = snapshot.fiscal_year
-    const scope = snapshot.scope
 
     return budgetApprovalRules.payload(snapshot, {
       title: snapshot.title,
       fiscal_year: `${year.starts_month}..${year.ends_month}`,
-      scope: scope.kind === "company" ? "company" : `organization:${scope.organization_id}`,
+      scope:
+        snapshot.scope.kind === "company"
+          ? "company"
+          : `organization:${snapshot.scope.organization_id}`,
       lines: snapshot.lines.length,
       total_yen: snapshot.total_yen,
     })

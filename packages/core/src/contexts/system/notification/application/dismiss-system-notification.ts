@@ -56,16 +56,14 @@ export class DismissSystemNotification {
       return Object.freeze({ kind: "rejected" as const, reason: dismissed.reason })
     }
 
-    const dismissedAt = dismissed.dismissedAt
-
-    if (dismissedAt === null) {
+    if (dismissed.dismissedAt === null) {
       return new Error("System Notification dismissal time is missing")
     }
 
     const persisted = await this.deps.notificationRepository.dismissDelivery(
       dismissed.id,
       dismissed.recipientAccountId,
-      dismissedAt,
+      dismissed.dismissedAt,
     )
 
     if (persisted instanceof Error) {

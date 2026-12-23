@@ -75,16 +75,14 @@ export class RecordPosting {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "employeeId", "areSelectorsActive"])
     const loaded = await this.deps.postingRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const posting = PostingEntity.change(latest, change, props.employeeId)
+    const posting = PostingEntity.change(loaded.latest, change, props.employeeId)
 
     if (posting instanceof ApplicationError) {
       return posting

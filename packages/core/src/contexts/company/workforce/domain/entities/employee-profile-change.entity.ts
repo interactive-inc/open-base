@@ -79,12 +79,10 @@ export class EmployeeProfileChangeEntity {
   }
 
   toResourceChange(snapshot: EmployeeProfileSnapshot) {
-    const profile = this.profile
-
     if (
-      snapshot.version.employeeId !== profile.employeeId ||
-      snapshot.version.organizationRevision !== profile.organizationRevision ||
-      snapshot.version.personRevision !== profile.personRevision ||
+      snapshot.version.employeeId !== this.profile.employeeId ||
+      snapshot.version.organizationRevision !== this.profile.organizationRevision ||
+      snapshot.version.personRevision !== this.profile.personRevision ||
       (this.employeeCode !== null && snapshot.employeeCode !== this.employeeCode)
     ) {
       return new CompanyConflictError(
@@ -93,24 +91,22 @@ export class EmployeeProfileChangeEntity {
       )
     }
 
-    const person = snapshot.person
-
     return CompanyChangeValue.create({
       commandId: `employee-profile:${this.commandId}`,
-      expectedRevision: profile.organizationRevision,
+      expectedRevision: this.profile.organizationRevision,
       actorAccountId: this.actorAccountId,
       recordedAt: this.recordedAt,
       reason: `${this.field}: ${this.reason}`,
       resources: [
         {
-          organizationId: person.organizationId,
+          organizationId: snapshot.person.organizationId,
           type: "person",
-          id: person.id,
-          revision: profile.personRevision + 1,
+          id: snapshot.person.id,
+          revision: this.profile.personRevision + 1,
           state: "active",
-          effectiveFrom: CalendarDateValue.restore(profile.effectiveOn),
-          effectiveTo: person.effectiveTo,
-          attributes: { ...person.attributes, [this.field]: this.value },
+          effectiveFrom: CalendarDateValue.restore(this.profile.effectiveOn),
+          effectiveTo: snapshot.person.effectiveTo,
+          attributes: { ...snapshot.person.attributes, [this.field]: this.value },
         },
       ],
     })

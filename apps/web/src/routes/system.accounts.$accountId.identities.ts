@@ -146,7 +146,6 @@ export const POST = systemFactory.createHandlers(
         : body.provider === "password"
           ? body.email
           : body.subject
-    const email = body.email
     const isEmailVerified =
       body.provider === "password" || body.provider === "passkey" ? true : body.email_verified
     const binding = IdentityBindingEntity.create({
@@ -179,7 +178,7 @@ export const POST = systemFactory.createHandlers(
     }
     const afterJson = StableSystemAuditJsonValue.create({
       account_id: binding.accountId,
-      email,
+      email: body.email,
       email_verified: isEmailVerified,
       provider: binding.provider,
       subject: binding.subject,
@@ -223,7 +222,7 @@ export const POST = systemFactory.createHandlers(
     const creation = await systemIdentityCatalogRepository.create({
       actorAccountId: actorAccountId.data,
       binding,
-      email,
+      email: body.email,
       isEmailVerified,
       passwordHash,
       auditStatements: [...auditStatements, ...(enrollment?.statements ?? [])],
@@ -245,7 +244,7 @@ export const POST = systemFactory.createHandlers(
         provider: binding.provider,
         subject: binding.subject,
         state: binding.state,
-        email,
+        email: body.email,
         email_verified: isEmailVerified,
         last_used_at: null,
         created_at: binding.createdAt.toISOString(),

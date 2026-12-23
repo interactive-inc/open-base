@@ -22,18 +22,16 @@ export class CompareTargetSnapshotService {
     snapshot: Readonly<{ id: string; outlook: TargetOutlook }>,
     current: Pick<TargetOutlook, "actual">,
   ): TargetSnapshotComparison {
-    const outlook = snapshot.outlook
-
     return {
       snapshot_id: snapshot.id,
-      as_of: outlook.as_of,
-      target_revision: outlook.target.revision,
-      probability_revision: outlook.probability.revision,
-      forecast_yen: outlook.forecast.total_yen,
-      actual_yen_then: outlook.actual.total_yen,
-      projected_yen: outlook.projected_yen,
+      as_of: snapshot.outlook.as_of,
+      target_revision: snapshot.outlook.target.revision,
+      probability_revision: snapshot.outlook.probability.revision,
+      forecast_yen: snapshot.outlook.forecast.total_yen,
+      actual_yen_then: snapshot.outlook.actual.total_yen,
+      projected_yen: snapshot.outlook.projected_yen,
       actual_yen_now: current.actual.total_yen,
-      difference_yen: current.actual.total_yen - outlook.projected_yen,
+      difference_yen: current.actual.total_yen - snapshot.outlook.projected_yen,
     }
   }
 }

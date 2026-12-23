@@ -65,8 +65,6 @@ export class PersonRegistrationRepository {
     const idempotency_key = receipt.idempotencyKey
     const request_digest = receipt.requestDigest
     const person_id = receipt.personId
-    const revision = receipt.revision
-    const outcome = receipt.outcome
 
     return toD1Statement(
       this.c.env.DB,
@@ -82,7 +80,7 @@ export class PersonRegistrationRepository {
           receipts.recordedAt,
         ].map((column) => sql.identifier(column.name)),
         sql`, `,
-      )}) VALUES (${this.c.var.revisions.access.accountId}, ${idempotency_key}, ${request_digest}, ${person_id}, ${revision}, ${outcome}, ${this.c.var.revisions.access.requestId}, ${this.c.var.revisions.access.now.toISOString()})`,
+      )}) VALUES (${this.c.var.revisions.access.accountId}, ${idempotency_key}, ${request_digest}, ${person_id}, ${receipt.revision}, ${receipt.outcome}, ${this.c.var.revisions.access.requestId}, ${this.c.var.revisions.access.now.toISOString()})`,
     )
   }
 

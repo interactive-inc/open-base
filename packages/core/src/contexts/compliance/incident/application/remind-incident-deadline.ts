@@ -46,20 +46,18 @@ export class RemindIncidentDeadline {
       return new NotFoundError("incident_not_found")
     }
 
-    const incident = state.incident
-
-    if (incident.status === "closed") {
+    if (state.incident.status === "closed") {
       return new ConflictError("incident_closed")
     }
 
-    if (incident.assignee_employee_id === null) {
+    if (state.incident.assignee_employee_id === null) {
       return new ConflictError("incident_assignee_unset")
     }
 
     const reports = await this.deps.reportsRepository.listFor([props.incidentId])
 
     const deadlines = new IncidentDeadlines({
-      incident,
+      incident: state.incident,
       reports,
       dateOf: (instant) => calendarDate(instant, timeZone),
       gdprApplies: props.gdprApplies,
@@ -74,7 +72,7 @@ export class RemindIncidentDeadline {
     }
 
     const accountId = await this.deps.directoryAdapter.recipientOf(
-      incident.assignee_employee_id,
+      state.incident.assignee_employee_id,
       props.today,
     )
 

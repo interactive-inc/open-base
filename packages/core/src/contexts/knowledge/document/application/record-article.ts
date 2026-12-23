@@ -60,15 +60,12 @@ export class RecordArticle {
     const change = omitKeys(props, ["key", "employeeId", "canVerify", "areReadersActive"])
     const loaded = await this.deps.articleRepository.load(change, props.key)
 
-    const previous = loaded.previous
-    const replay = loaded.replay
-
-    if (replay) {
-      const id = replay.snapshot.id
-      const expected_revision = replay.snapshot.expected_revision
-      const action = replay.snapshot.action
-      const content = replay.snapshot.content
-      const reason = replay.snapshot.reason
+    if (loaded.replay) {
+      const id = loaded.replay.snapshot.id
+      const expected_revision = loaded.replay.snapshot.expected_revision
+      const action = loaded.replay.snapshot.action
+      const content = loaded.replay.snapshot.content
+      const reason = loaded.replay.snapshot.reason
 
       const same =
         props.id === id &&
@@ -77,17 +74,20 @@ export class RecordArticle {
         props.reason === reason &&
         (action !== "draft" || sameJson(props.content, content))
 
-      return same ? { id, revision: replay.revision } : new ConflictError("idempotency_key_reused")
+      return same
+        ? { id, revision: loaded.replay.revision }
+        : new ConflictError("idempotency_key_reused")
     }
 
     if (
       props.reason === undefined &&
-      (ArticleEntity.isDecision(previous?.content) || ArticleEntity.isDecision(props.content))
+      (ArticleEntity.isDecision(loaded.previous?.content) ||
+        ArticleEntity.isDecision(props.content))
     ) {
       return new ConflictError("article_reason_required")
     }
 
-    const entity = ArticleEntity.change(previous, change, props.employeeId, props.canVerify)
+    const entity = ArticleEntity.change(loaded.previous, change, props.employeeId, props.canVerify)
 
     if (!entity) {
       return new ConflictError("article_unavailable")

@@ -20,13 +20,11 @@ export class CheckIncidentCorrectionService {
       return null
     }
 
-    const corrected = correction.corrected
-
-    if (!corrected || corrected.incident_id !== next.incident_id) {
+    if (!correction.corrected || correction.corrected.incident_id !== next.incident_id) {
       return new NotFoundError("incident_correction_not_found")
     }
 
-    if (corrected.kind !== next.kind) {
+    if (correction.corrected.kind !== next.kind) {
       return new ConflictError("incident_correction_kind_mismatch")
     }
 

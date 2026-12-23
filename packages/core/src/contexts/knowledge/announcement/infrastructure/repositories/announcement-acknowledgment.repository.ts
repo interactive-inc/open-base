@@ -149,19 +149,17 @@ export class AnnouncementAcknowledgmentRepository {
       }
     } catch (error) {
       const loaded = await this.load({ ...input, key })
-      const replay = loaded.replay
-      const existing = loaded.existing
 
-      if (replay) {
-        return replay.announcement_id === input.id &&
-          replay.revision === input.revision &&
-          replay.employee_id === input.employeeId
-          ? replay
+      if (loaded.replay) {
+        return loaded.replay.announcement_id === input.id &&
+          loaded.replay.revision === input.revision &&
+          loaded.replay.employee_id === input.employeeId
+          ? loaded.replay
           : new ConflictError("idempotency_key_reused")
       }
 
-      if (existing) {
-        return existing
+      if (loaded.existing) {
+        return loaded.existing
       }
 
       if (

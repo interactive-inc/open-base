@@ -34,11 +34,9 @@ function monthRange(year: number, month: number) {
 function range(period: JournalPeriod): JournalPeriodRange | null {
   if (period.type === "month") {
     const source = monthOf(`${period.month}-01`)
-    const year = source.year
-    const month = source.month
     return {
       period_key: `month:${period.month}`,
-      ...monthRange(year, month),
+      ...monthRange(source.year, source.month),
       month_count: 1,
     }
   }

@@ -25,24 +25,23 @@ export function readSignedInSession(
   if (state === null) {
     return null
   }
-  const session = state.session
-  const method = session.authenticationMethod
+  const method = state.session.authenticationMethod
   if (
     selectedMethod === null ||
     (selectedMethod !== undefined && method !== "device" && method !== selectedMethod)
   ) {
     return null
   }
-  const tokenVersion = session.accountTokenVersion
+  const tokenVersion = state.session.accountTokenVersion
   if (method !== "password" && method !== "passkey" && method !== "oidc" && method !== "device") {
     return null
   }
   if (typeof tokenVersion !== "number" || !Number.isSafeInteger(tokenVersion) || tokenVersion < 0) {
     return null
   }
-  const authenticatedAt = readSessionAuthenticatedAt(session)
-  const expiresAt = new Date(session.expiresAt)
-  const createdAt = new Date(session.createdAt)
+  const authenticatedAt = readSessionAuthenticatedAt(state.session)
+  const expiresAt = new Date(state.session.expiresAt)
+  const createdAt = new Date(state.session.createdAt)
   if (
     (authenticatedAt !== null && !Number.isSafeInteger(authenticatedAt.getTime())) ||
     !Number.isSafeInteger(createdAt.getTime()) ||
@@ -51,8 +50,8 @@ export function readSignedInSession(
     return null
   }
   return Object.freeze({
-    accountId: session.userId,
-    sessionId: session.id,
+    accountId: state.session.userId,
+    sessionId: state.session.id,
     authenticatedAt,
     createdAt,
     expiresAt,

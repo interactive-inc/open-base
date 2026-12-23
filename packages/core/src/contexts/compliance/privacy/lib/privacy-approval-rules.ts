@@ -28,18 +28,17 @@ const ACTIONS: Readonly<
 
 /** 案を書いた版の承認の本文。案が無ければ null。 */
 function privacyApprovalPayloadOf(request: PrivacyApprovalSource): PrivacyApprovalPayload | null {
-  const proposal = request.proposal
-  if (proposal === null) {
+  if (request.proposal === null) {
     return null
   }
   return {
-    privacy_action: ACTIONS[proposal.status],
+    privacy_action: ACTIONS[request.proposal.status],
     privacy_record_id: request.id,
     privacy_record_revision: request.expected_revision + 1,
     privacy_terms: JSON.stringify({
       kind: request.kind,
-      status: proposal.status,
-      non_compliance_reason: proposal.non_compliance_reason,
+      status: request.proposal.status,
+      non_compliance_reason: request.proposal.non_compliance_reason,
     }),
   }
 }

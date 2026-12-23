@@ -51,13 +51,11 @@ export class RecordPrivacyDisclosure {
 
   async execute(props: Props) {
     const loaded = await this.deps.actionsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const existing = loaded.existing
 
-    if (replay) {
-      const action = replay.snapshot.action
+    if (loaded.replay) {
+      const action = loaded.replay.snapshot.action
 
-      return replay.snapshot.request_id === props.request_id &&
+      return loaded.replay.snapshot.request_id === props.request_id &&
         action.kind === "disclosure" &&
         sameJson(
           action.references.map((reference) => reference.source),
@@ -65,14 +63,14 @@ export class RecordPrivacyDisclosure {
         )
         ? {
             id: props.id,
-            revision: replay.revision,
+            revision: loaded.replay.revision,
             references: action.references,
             exported: null,
           }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
+    if (loaded.existing) {
       return new ConflictError("privacy_action_exists")
     }
 

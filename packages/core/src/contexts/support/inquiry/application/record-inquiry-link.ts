@@ -54,12 +54,10 @@ export class RecordInquiryLink {
     ])
 
     const loaded = await this.deps.linksRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -81,7 +79,7 @@ export class RecordInquiryLink {
       return new NotFoundError("organization_not_found")
     }
 
-    const link = InquiryLinkEntity.change(latest, command, state.inquiry, {
+    const link = InquiryLinkEntity.change(loaded.latest, command, state.inquiry, {
       confirmedByHuman: props.confirmedByHuman,
       organizationCorporateNumber: props.organization?.corporate_number ?? null,
     })

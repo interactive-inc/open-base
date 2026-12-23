@@ -130,37 +130,39 @@ export class ArticleEntity {
     canVerify: boolean,
   ) {
     const parsed = new ArticleChangeValue(input)
-    const id = parsed.id
-    const expected_revision = parsed.expected_revision
-    const action = parsed.action
     const content = parsed.content
-    const reason = parsed.reason
 
     if (
       previous
-        ? previous.id !== id ||
-          previous.expected_revision + 1 !== expected_revision ||
+        ? previous.id !== parsed.id ||
+          previous.expected_revision + 1 !== parsed.expected_revision ||
           // 撤回は、決定の記録でない資料の作成者が下書きを足して戻せる。決定の記録の撤回は戻せない。
           (previous.status === "withdrawn" &&
-            (action !== "draft" ||
+            (parsed.action !== "draft" ||
               previous.owner_id !== employeeId ||
               ArticleEntity.isDecision(previous.content) ||
               ArticleEntity.isDecision(content)))
-        : expected_revision !== 0
+        : parsed.expected_revision !== 0
     ) {
       return null
     }
 
     if (
-      reason === undefined &&
+      parsed.reason === undefined &&
       (ArticleEntity.isDecision(previous?.content) || ArticleEntity.isDecision(content))
     ) {
       return null
     }
 
-    const change = { id, expected_revision, action, reason, editor_id: employeeId }
+    const change = {
+      id: parsed.id,
+      expected_revision: parsed.expected_revision,
+      action: parsed.action,
+      reason: parsed.reason,
+      editor_id: employeeId,
+    }
 
-    if (action === "draft" && content) {
+    if (parsed.action === "draft" && content) {
       if ((previous && previous.owner_id !== employeeId) || content.readers.includes(employeeId)) {
         return null
       }
@@ -182,7 +184,7 @@ export class ArticleEntity {
         ...change,
         owner_id: employeeId,
         content,
-        content_revision: expected_revision + 1,
+        content_revision: parsed.expected_revision + 1,
         status: "draft",
         verification: "unchecked",
         reviewer_id: null,
@@ -193,7 +195,7 @@ export class ArticleEntity {
       return null
     }
 
-    if (action === "verify" || action === "dispute") {
+    if (parsed.action === "verify" || parsed.action === "dispute") {
       if (
         !canVerify ||
         previous.owner_id === employeeId ||
@@ -206,7 +208,7 @@ export class ArticleEntity {
       return ArticleEntity.fromVersion({
         ...previous,
         ...change,
-        verification: action === "verify" ? "verified" : "disputed",
+        verification: parsed.action === "verify" ? "verified" : "disputed",
         reviewer_id: employeeId,
       })
     }
@@ -215,11 +217,11 @@ export class ArticleEntity {
       return null
     }
 
-    if (action === "withdraw") {
+    if (parsed.action === "withdraw") {
       return ArticleEntity.fromVersion({ ...previous, ...change, status: "withdrawn" })
     }
 
-    if (action !== "publish" || previous.status !== "draft") {
+    if (parsed.action !== "publish" || previous.status !== "draft") {
       return null
     }
 

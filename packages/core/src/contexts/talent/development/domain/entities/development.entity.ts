@@ -67,51 +67,45 @@ export class DevelopmentEntity {
     today: string,
   ) {
     const command = new DevelopmentChangeValue(input)
-    const id = command.id
-    const expected_revision = command.expected_revision
 
     if (
       previous
         ? previous.employee_id !== employeeId ||
-          previous.id !== id ||
-          previous.expected_revision + 1 !== expected_revision
-        : expected_revision !== 0
+          previous.id !== command.id ||
+          previous.expected_revision + 1 !== command.expected_revision
+        : command.expected_revision !== 0
     ) {
       return null
     }
 
-    const action = command.action
-    const kind = command.kind
-    const name = command.name
-    const on = command.on
-    const evidence = command.evidence
-
     if (!previous) {
-      if (action !== (kind === "training" ? "enroll" : "record")) {
+      if (command.action !== (command.kind === "training" ? "enroll" : "record")) {
         return null
       }
     } else {
       if (
-        previous.kind !== kind ||
+        previous.kind !== command.kind ||
         previous.status === "withdrawn" ||
-        !["amend", "complete", "withdraw"].includes(action)
+        !["amend", "complete", "withdraw"].includes(command.action)
       ) {
         return null
       }
 
       if (
-        action === "complete" &&
-        (previous.status !== "enrolled" || name !== previous.name || on < previous.command.on)
+        command.action === "complete" &&
+        (previous.status !== "enrolled" ||
+          command.name !== previous.name ||
+          command.on < previous.command.on)
       ) {
         return null
       }
 
       if (
-        action === "withdraw" &&
-        (name !== previous.name ||
-          on !== previous.command.on ||
+        command.action === "withdraw" &&
+        (command.name !== previous.name ||
+          command.on !== previous.command.on ||
           command.level !== previous.command.level ||
-          evidence !== previous.command.evidence ||
+          command.evidence !== previous.command.evidence ||
           command.expires_on !== previous.command.expires_on)
       ) {
         return null
@@ -119,26 +113,26 @@ export class DevelopmentEntity {
     }
 
     const status =
-      action === "withdraw"
+      command.action === "withdraw"
         ? "withdrawn"
-        : action === "complete"
+        : command.action === "complete"
           ? "completed"
-          : (previous?.status ?? (kind === "training" ? "enrolled" : "recorded"))
+          : (previous?.status ?? (command.kind === "training" ? "enrolled" : "recorded"))
 
-    if (status === "completed" && !evidence) {
+    if (status === "completed" && !command.evidence) {
       return null
     }
 
-    if ((status === "completed" || status === "recorded") && on > today) {
+    if ((status === "completed" || status === "recorded") && command.on > today) {
       return null
     }
 
     return new DevelopmentEntity({
-      id,
-      baseRevision: expected_revision,
+      id: command.id,
+      baseRevision: command.expected_revision,
       employeeId,
-      name,
-      kind,
+      name: command.name,
+      kind: command.kind,
       status,
       action: command.action,
       on: command.on,

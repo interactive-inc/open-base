@@ -59,39 +59,31 @@ export class SurveyEntity {
     now: Date,
   ) {
     const command = new SurveyChangeValue(input)
-    const id = command.id
-    const expected_revision = command.expected_revision
 
     if (
       previous
         ? previous.employee_id !== employeeId ||
-          previous.id !== id ||
-          previous.expected_revision + 1 !== expected_revision
-        : expected_revision !== 0
+          previous.id !== command.id ||
+          previous.expected_revision + 1 !== command.expected_revision
+        : command.expected_revision !== 0
     ) {
       return null
     }
 
-    const action = command.action
-    const participants = command.participants
-    const questions = command.questions
-    const deadline = command.deadline
-    const name = command.name
-
-    if (participants.includes(employeeId)) {
+    if (command.participants.includes(employeeId)) {
       return null
     }
 
     if (!previous) {
-      if (action !== "draft") {
+      if (command.action !== "draft") {
         return null
       }
     } else {
-      if (previous.status === "open" && action !== "close" && action !== "cancel") {
+      if (previous.status === "open" && command.action !== "close" && command.action !== "cancel") {
         return null
       }
 
-      if (previous.status === "draft" && action === "close") {
+      if (previous.status === "draft" && command.action === "close") {
         return null
       }
 
@@ -102,26 +94,34 @@ export class SurveyEntity {
       const old = previous.command
 
       if (
-        action !== "draft" &&
-        (name !== old.name ||
-          deadline !== old.deadline ||
-          JSON.stringify(questions) !== JSON.stringify(old.questions) ||
-          JSON.stringify(participants) !== JSON.stringify(old.participants))
+        command.action !== "draft" &&
+        (command.name !== old.name ||
+          command.deadline !== old.deadline ||
+          JSON.stringify(command.questions) !== JSON.stringify(old.questions) ||
+          JSON.stringify(command.participants) !== JSON.stringify(old.participants))
       ) {
         return null
       }
     }
 
-    if ((action === "open" || action === "draft") && deadline <= now.toISOString()) {
+    if (
+      (command.action === "open" || command.action === "draft") &&
+      command.deadline <= now.toISOString()
+    ) {
       return null
     }
 
     return new SurveyEntity({
-      id,
-      baseRevision: expected_revision,
+      id: command.id,
+      baseRevision: command.expected_revision,
       employeeId,
-      name,
-      status: action === "close" ? "closed" : action === "cancel" ? "cancelled" : action,
+      name: command.name,
+      status:
+        command.action === "close"
+          ? "closed"
+          : command.action === "cancel"
+            ? "cancelled"
+            : command.action,
       action: command.action,
       questions: command.questions,
       participants: command.participants,

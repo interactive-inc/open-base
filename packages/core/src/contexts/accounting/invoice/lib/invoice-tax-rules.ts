@@ -58,9 +58,10 @@ const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 
 /** 税率の組を一つに決める鍵。返還の請求書を元の請求書の組と突き合わせるのに使う。 */
 function groupKey(group: Pick<InvoiceTaxGroup, "kind" | "reduced" | "rate">) {
-  const rate = group.rate
-  const divisor = rate ? gcd(rate.numerator, rate.denominator) || 1 : 1
-  const fraction = rate ? `${rate.numerator / divisor}/${rate.denominator / divisor}` : "-"
+  const divisor = group.rate ? gcd(group.rate.numerator, group.rate.denominator) || 1 : 1
+  const fraction = group.rate
+    ? `${group.rate.numerator / divisor}/${group.rate.denominator / divisor}`
+    : "-"
   return `${group.kind}:${group.reduced}:${fraction}`
 }
 export const invoiceTaxRules = Object.freeze({ resultSchema, groupKey })

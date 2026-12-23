@@ -31,9 +31,7 @@ export class CheckEntryCorrectionService {
    * 取り消さない。新しい仕訳は、元の仕訳の取消を計上した後に計上できる。
    */
   checkEntryCorrection(entry: Entry, target: JournalCorrectionTarget | null): ConflictError | null {
-    const corrects = entry.corrects
-
-    if (corrects === null) {
+    if (entry.corrects === null) {
       return null
     }
 
@@ -43,7 +41,7 @@ export class CheckEntryCorrectionService {
       return new ConflictError("journal_correction_invalid")
     }
 
-    if (corrects.kind === "reversal") {
+    if (entry.corrects.kind === "reversal") {
       return original.corrects?.kind !== "reversal" &&
         !target.reversed &&
         CheckEntryCorrectionService.mirrors(original, entry)

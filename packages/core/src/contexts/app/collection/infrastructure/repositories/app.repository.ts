@@ -97,8 +97,8 @@ export class AppRepository {
       throw new Error("Missing app snapshot")
     }
 
-    const operation = command.operation
-    const version = operation.action === "publish" ? operation.version : head.published
+    const version =
+      command.operation.action === "publish" ? command.operation.version : head.published
 
     const definition = version
       ? await toD1Statement(
@@ -108,10 +108,10 @@ export class AppRepository {
       : null
 
     const record =
-      "recordId" in operation
+      "recordId" in command.operation
         ? await toD1Statement(
             db,
-            sql`SELECT revision,state,values_json,owner_id FROM ${collectionRecords} ${predicate} AND collection_id=${operation.collectionId} AND record_id=${operation.recordId}`,
+            sql`SELECT revision,state,values_json,owner_id FROM ${collectionRecords} ${predicate} AND collection_id=${command.operation.collectionId} AND record_id=${command.operation.recordId}`,
           ).first<{
             revision: number
             state: AppRow["state"]
@@ -124,10 +124,10 @@ export class AppRepository {
       ...head,
       definition: definition ? collectionRules.appDefinition.parse(JSON.parse(definition)) : null,
       row:
-        record && "recordId" in operation
+        record && "recordId" in command.operation
           ? {
-              collectionId: operation.collectionId,
-              recordId: operation.recordId,
+              collectionId: command.operation.collectionId,
+              recordId: command.operation.recordId,
               revision: record.revision,
               state: record.state,
               owner: record.owner_id,
@@ -141,15 +141,9 @@ export class AppRepository {
       return new ForbiddenError("forbidden")
     }
 
-    const actor = change.actor
-    const definition = change.definition
-    const row = change.row
-    const sequence = change.sequence
-    const now = change.now
     const db = this.c.env.DB
-    const scope = [actor.organizationId, change.appId]
-    const app = sql`${actor.organizationId},${change.appId}`
-    const version = change.version
+    const scope = [change.actor.organizationId, change.appId]
+    const app = sql`${change.actor.organizationId},${change.appId}`
 
     const statements = [
       ...access.guards,
@@ -157,37 +151,37 @@ export class AppRepository {
         db,
         sql`INSERT INTO ${collectionEvents}
  (organization_id,app_id,sequence,command_id,fingerprint,actor_account_id,actor_json,reason,action,recorded_at,effective_at,snapshot_json)
- VALUES(${app},${sequence},${change.commandId},${fingerprint},${actor.accountId},${JSON.stringify(actor)},${change.reason},${change.action},${now},${change.effectiveAt ?? now},${JSON.stringify({ version, row })})`,
+ VALUES(${app},${change.sequence},${change.commandId},${fingerprint},${change.actor.accountId},${JSON.stringify(change.actor)},${change.reason},${change.action},${change.now},${change.effectiveAt ?? change.now},${JSON.stringify({ version: change.version, row: change.row })})`,
       ),
     ]
 
     if (change.action === "draft") {
-      const fields = definition.collections.flatMap((c) =>
+      const fields = change.definition.collections.flatMap((c) =>
         c.fields.map((f) => [c.id, f.id, f.kind, f.many ? 32 : 1, f.target ?? null]),
       )
 
       statements.push(
         toD1Statement(
           db,
-          sql`INSERT INTO ${collectionVersions} VALUES(${app},${version},${sequence},${JSON.stringify(definition)})`,
+          sql`INSERT INTO ${collectionVersions} VALUES(${app},${change.version},${change.sequence},${JSON.stringify(change.definition)})`,
         ),
         toD1Statement(
           db,
-          sql`INSERT INTO ${collectionFields} SELECT ${app},value->>0,${version},value->>1,value->>2,value->>3,value->>4 FROM json_each(${JSON.stringify(fields)})`,
+          sql`INSERT INTO ${collectionFields} SELECT ${app},value->>0,${change.version},value->>1,value->>2,value->>3,value->>4 FROM json_each(${JSON.stringify(fields)})`,
         ),
       )
     } else if (change.action === "publish") {
       statements.push(
         toD1Statement(
           db,
-          sql`INSERT INTO ${collectionPublications} VALUES(${app},${version},${sequence})`,
+          sql`INSERT INTO ${collectionPublications} VALUES(${app},${change.version},${change.sequence})`,
         ),
       )
 
       if (change.expectedPublishedVersion) {
         const raw = await toD1Statement(
           db,
-          sql`SELECT definition_json FROM ${collectionVersions} WHERE organization_id=${actor.organizationId} AND app_id=${change.appId} AND version=${change.expectedPublishedVersion}`,
+          sql`SELECT definition_json FROM ${collectionVersions} WHERE organization_id=${change.actor.organizationId} AND app_id=${change.appId} AND version=${change.expectedPublishedVersion}`,
         ).first<string>("definition_json")
 
         if (!raw) {
@@ -202,9 +196,9 @@ export class AppRepository {
           const migration = await migrations.statements({
             scope,
             previous,
-            definition,
-            version,
-            sequence,
+            definition: change.definition,
+            version: change.version,
+            sequence: change.sequence,
             plan: change.migration,
             canReferenceEmployees: access.canReferenceEmployees,
           })
@@ -214,26 +208,38 @@ export class AppRepository {
           }
 
           statements.push(...migration)
-        } else if (!definitionImpactService.isCompatible(previous, definition)) {
+        } else if (!definitionImpactService.isCompatible(previous, change.definition)) {
           return new ConflictError("migration_required")
         }
       }
     } else {
-      const collection = definition.collections.find((c) => c.id === row?.collectionId)
+      const collection = change.definition.collections.find(
+        (c) => c.id === change.row?.collectionId,
+      )
 
-      if (!row || !collection) {
+      if (!change.row || !collection) {
         return new UnprocessableError("invalid")
       }
 
-      if (row.state === "active") {
-        const ids = employeeReferencesService.collect(collection, row)
+      if (change.row.state === "active") {
+        const ids = employeeReferencesService.collect(collection, change.row)
 
         if (ids.length && !(await access.canReferenceEmployees(ids))) {
           return new ForbiddenError("forbidden")
         }
       }
 
-      statements.push(...projectRecord(db, scope, version, sequence, collection, row, now))
+      statements.push(
+        ...projectRecord(
+          db,
+          scope,
+          change.version,
+          change.sequence,
+          collection,
+          change.row,
+          change.now,
+        ),
+      )
     }
 
     const audit = access.audit(change)
@@ -247,7 +253,7 @@ export class AppRepository {
     try {
       await db.batch(statements)
 
-      return { sequence, replayed: false }
+      return { sequence: change.sequence, replayed: false }
     } catch (error) {
       const replay = await this.receipt(access, change, fingerprint)
 

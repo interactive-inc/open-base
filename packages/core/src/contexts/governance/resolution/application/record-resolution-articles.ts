@@ -33,16 +33,14 @@ export class RecordResolutionArticles {
 
   async execute(props: Props) {
     const loaded = await this.deps.articlesRepository.load(props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+        ? { id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const articles = ResolutionArticlesEntity.change(latest, omitKeys(props, ["key"]))
+    const articles = ResolutionArticlesEntity.change(loaded.latest, omitKeys(props, ["key"]))
 
     if (articles instanceof ApplicationError) {
       return articles

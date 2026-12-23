@@ -59,20 +59,19 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("privacy:write", "privacy:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
-    const requester = command.requester
     const isFirst = command.expected_revision === 0
-    if (isFirst && requester.type === "person") {
+    if (isFirst && command.requester.type === "person") {
       requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
     const isRequesterEmployeeKnown =
       isFirst &&
-      requester.type === "employee" &&
-      (await c.var.employees.exists(requester.employee_id, today))
+      command.requester.type === "employee" &&
+      (await c.var.employees.exists(command.requester.employee_id, today))
     const context = withRevisionAccess(c, actor)
     const isRequesterPersonKnown =
       isFirst &&
-      requester.type === "person" &&
-      (await new IsKnownPerson(context).execute({ id: requester.person_id }))
+      command.requester.type === "person" &&
+      (await new IsKnownPerson(context).execute({ id: command.requester.person_id }))
     const requestsRepository = new PrivacyRequestRepository(context)
     const recordPrivacyRequest = new RecordPrivacyRequest(context, {
       requestsRepository,

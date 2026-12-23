@@ -26,30 +26,31 @@ export const GET = factory.createHandlers(
     const actor = await requireWhistleblowingHandler(c, "summary_read")
     const context = withRevisionAccess(c, actor)
     const settings = await readWhistleblowingSummarySettings(c, actor.handler.today)
-    const minimum = settings.minimum
-    const startMonth = settings.startMonth
     const whistleblowingSummaryAdapter = new WhistleblowingSummaryAdapter(context)
     const counts = await whistleblowingSummaryAdapter.count(
       {
         fromYear: query.from_year,
         toYear: query.to_year,
-        startMonth,
+        startMonth: settings.startMonth,
       },
       actor.handler,
     )
     const periods = []
     for (let value = query.from_year; value <= query.to_year; value += 1) {
       periods.push({
-        ...suppressWhistleblowingSummaryService.whistleblowingSummaryPeriod(value, startMonth),
+        ...suppressWhistleblowingSummaryService.whistleblowingSummaryPeriod(
+          value,
+          settings.startMonth,
+        ),
         ...suppressWhistleblowingSummaryService.suppressWhistleblowingSummary(
           counts.get(value) ?? empty,
-          minimum,
+          settings.minimum,
         ),
       })
     }
     return c.json({
-      fiscal_year_start_month: startMonth,
-      minimum_count: minimum,
+      fiscal_year_start_month: settings.startMonth,
+      minimum_count: settings.minimum,
       kinds: actor.handler.kinds,
       periods,
     })

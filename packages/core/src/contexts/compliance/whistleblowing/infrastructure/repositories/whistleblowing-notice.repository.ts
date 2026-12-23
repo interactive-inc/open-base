@@ -55,12 +55,13 @@ export class WhistleblowingNoticeRepository {
       compare: "latest",
     })
 
-    const replay = loaded.replay
-    const current = loaded.current
-
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      current: current ? { notice: parse(current), revision: current.revision } : null,
+      replay: loaded.replay
+        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
+        : null,
+      current: loaded.current
+        ? { notice: parse(loaded.current), revision: loaded.current.revision }
+        : null,
     }
   }
 

@@ -38,30 +38,31 @@ export class RecordPerson {
 
   async execute(props: Props) {
     const loaded = await this.deps.peopleRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return PersonEntity.isSameRequest(replay.snapshot, omitKeys(props, ["key", "internalEmails"]))
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return PersonEntity.isSameRequest(
+        loaded.replay.snapshot,
+        omitKeys(props, ["key", "internalEmails"]),
+      )
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const candidate = PersonEntity.change(latest, omitKeys(props, ["key", "internalEmails"]))
+    const candidate = PersonEntity.change(loaded.latest, omitKeys(props, ["key", "internalEmails"]))
 
     if (candidate instanceof ApplicationError) {
       return candidate
     }
 
     const person = candidate.refuseInternalEmail(
-      candidate.claimedEmails(latest).some((email) => props.internalEmails.includes(email)),
+      candidate.claimedEmails(loaded.latest).some((email) => props.internalEmails.includes(email)),
     )
 
     if (person instanceof ApplicationError) {
       return person
     }
 
-    const links = person.claimedLinks(latest)
+    const links = person.claimedLinks(loaded.latest)
 
     if (
       links.length > 0 &&

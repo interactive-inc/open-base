@@ -46,16 +46,14 @@ export class RecordWrittenConsent {
     const command = omitKeys(props, ["key", "now", "timeZone", "decidedByHuman"])
     const timeZone = props.timeZone
     const loaded = await this.deps.consentsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const existing = loaded.existing
 
-    if (replay) {
-      return sameJson(replay.snapshot, command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot, command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (existing) {
+    if (loaded.existing) {
       return new ConflictError("resolution_consent_exists")
     }
 

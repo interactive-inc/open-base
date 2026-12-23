@@ -29,13 +29,11 @@ export class ReadBudgetVariance {
       return new NotFoundError("budget_not_found")
     }
 
-    const chosen = found.chosen
-
-    if (!chosen || chosen.snapshot.confirmation?.revision !== chosen.revision) {
+    if (!found.chosen || found.chosen.snapshot.confirmation?.revision !== found.chosen.revision) {
       return new ConflictError("budget_not_confirmed")
     }
 
-    const snapshot = chosen.snapshot
+    const snapshot = found.chosen.snapshot
 
     if (snapshot.scope.kind !== "company") {
       return new ConflictError("budget_actuals_unattributed")
@@ -51,7 +49,7 @@ export class ReadBudgetVariance {
     }
 
     return new CompareBudgetActualsService().compareBudgetActuals({
-      budget: chosen,
+      budget: found.chosen,
       journal,
       asOf: props.asOf,
     })

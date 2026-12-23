@@ -34,20 +34,18 @@ export class RecordResponse {
   async execute(props: Props) {
     const change = omitKeys(props, ["key", "employeeId", "now"])
     const loaded = await this.deps.responseRepository.load(props.id, props.key)
-    const previous = loaded.previous
-    const replay = loaded.replay
 
-    if (replay) {
-      return sameJson(replay.snapshot.command, change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(loaded.replay.snapshot.command, change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.previous ? loaded.previous.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("stale_response_revision")
     }
 
-    const entity = ResponseEntity.change(previous, change, props.employeeId)
+    const entity = ResponseEntity.change(loaded.previous, change, props.employeeId)
 
     if (!entity) {
       return new ConflictError("invalid_response_transition")

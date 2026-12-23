@@ -127,17 +127,14 @@ export class RecordApplication {
     ])
 
     const loaded = await this.deps.applicationsRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
-    const recordedAt = loaded.recordedAt
 
-    if (replay) {
-      return sameJson(ApplicationEntity.commandOf(replay.snapshot), change)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(ApplicationEntity.commandOf(loaded.replay.snapshot), change)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("recruitment_application_revision_conflict")
     }
 
@@ -155,11 +152,11 @@ export class RecordApplication {
     }
 
     const authorization =
-      props.change.type === "offered" && latest?.proposed_by && recordedAt
+      props.change.type === "offered" && loaded.latest?.proposed_by && loaded.recordedAt
         ? await this.deps.approval.execute({
             number: props.change.application_number,
-            author: latest.proposed_by,
-            submittedAt: recordedAt,
+            author: loaded.latest.proposed_by,
+            submittedAt: loaded.recordedAt,
             accountId: props.accountId,
             procedure: props.procedure,
             at: props.at,
@@ -178,7 +175,7 @@ export class RecordApplication {
       })
     }
 
-    const application = ApplicationEntity.change(latest, change, {
+    const application = ApplicationEntity.change(loaded.latest, change, {
       accountId: props.accountId,
       employeeId: props.employeeId,
       posting: posting.latest,

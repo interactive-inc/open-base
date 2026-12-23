@@ -48,16 +48,14 @@ export class RecordInvoicePayment {
   async execute(props: Props) {
     const command = omitKeys(props, ["key", "isPayerCurrent", "journal"])
     const loaded = await this.deps.invoicePaymentRepository.load(props.id, props.key)
-    const replay = loaded.replay
-    const latest = loaded.latest
 
-    if (replay) {
-      return sameJson(InvoicePaymentEntity.commandOf(replay.snapshot), command)
-        ? { id: props.id, revision: replay.revision }
+    if (loaded.replay) {
+      return sameJson(InvoicePaymentEntity.commandOf(loaded.replay.snapshot), command)
+        ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("invoice_payment_revision_conflict")
     }
 
@@ -66,7 +64,7 @@ export class RecordInvoicePayment {
       props.id,
     )
 
-    const payment = InvoicePaymentEntity.change(latest, command, targets)
+    const payment = InvoicePaymentEntity.change(loaded.latest, command, targets)
 
     if (payment instanceof ApplicationError) {
       return payment
