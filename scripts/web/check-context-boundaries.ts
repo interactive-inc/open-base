@@ -1,17 +1,8 @@
-import {
-  contextsRoot,
-  coreRoot,
-  webRoot,
-  owners,
-  routeOwner,
-  composed,
-  httpOwner,
-  httpTopics,
-} from "./ownership"
+import { coreRoot, webRoot, owners, routeOwner, composed, httpOwner, httpTopics } from "./ownership"
 import { isCorePackageSpecifier, toCoreSourceSpecifier } from "./core-specifier"
 import { readModuleReferences } from "./module-references"
 import { globSync } from "node:fs"
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { relative, resolve } from "node:path"
 import process from "node:process"
 import ts from "typescript"

@@ -1,7 +1,7 @@
 import { owners, contextsRoot, composed } from "./ownership"
 import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { relative, resolve } from "node:path"
 import process from "node:process"
 import ts from "typescript"

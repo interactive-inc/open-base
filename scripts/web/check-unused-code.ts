@@ -276,9 +276,6 @@ function main(): void {
         : { resolvedModule: { resolvedFileName: file, extension: ts.Extension.Ts } }
     })
   const program = ts.createProgram([...new Set([...live, ...supported])], options, host)
-  const published = new Set(
-    [...publishedOperations.keys()].map((file) => resolve(repositoryRoot, file)),
-  )
   const unused = findUnusedDeclarations(program, live).filter((it) => !roots.has(it.file))
 
   const lines = [
