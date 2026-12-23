@@ -1,9 +1,8 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import type { BudgetSnapshot } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
-import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
+import type { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 
 /** 予算の科目の、読んだ時点の最新の版。照会が仕訳と帳簿の公開操作から渡す。 */
-export type BudgetJournalAccount = Readonly<{
+type BudgetJournalAccount = Readonly<{
   id: string
   revision: number
   code: string
@@ -22,7 +21,7 @@ type BudgetJournalTotal = Readonly<{
 }>
 
 /** 照会が仕訳と帳簿の公開操作で一度に読む実績の元。 */
-export type BudgetJournalFacts = Readonly<{
+type BudgetJournalFacts = Readonly<{
   accounts: readonly BudgetJournalAccount[]
   /** 年度の月のうち、読んだ時点で締めてある月。 */
   closed_months: readonly string[]
@@ -32,7 +31,7 @@ export type BudgetJournalFacts = Readonly<{
 }>
 
 type BudgetVarianceInput = Readonly<{
-  budget: Readonly<{ revision: number; snapshot: BudgetSnapshot }>
+  budget: BudgetEntity
   journal: BudgetJournalFacts
   /** 仕訳を読んだ時刻。 */
   asOf: string
@@ -52,30 +51,30 @@ export class CompareBudgetActualsService {
    * 読んだ範囲と時刻、最後に計上した仕訳の番号を残す。
    */
   compareBudgetActuals(input: BudgetVarianceInput) {
-    const snapshot = input.budget.snapshot
-    const revision = input.budget.revision
+    const command = input.budget.command
+    const confirmation = input.budget.confirmation
 
-    if (snapshot.status !== "confirmed" || snapshot.confirmation?.revision !== revision) {
+    if (!confirmation || !input.budget.isConfirmed) {
       return new ConflictError("budget_not_confirmed")
     }
 
-    if (snapshot.scope.kind !== "company") {
+    if (command.scope.kind !== "company") {
       return new ConflictError("budget_actuals_unattributed")
     }
 
-    const months = budgetMonthRules.list(snapshot.fiscal_year)
+    const months = command.fiscal_year.months
     const closed = new Set(input.journal.closed_months.filter((month) => months.includes(month)))
     const accounts = new Map(input.journal.accounts.map((account) => [account.id, account]))
 
     const planned = new Map(
-      snapshot.lines.map((line) => [`${line.account_id}:${line.month}`, line.amount_yen]),
+      command.lines.map((line) => [`${line.account_id}:${line.month}`, line.amount_yen]),
     )
 
     const totals = new Map(
       input.journal.totals.map((total) => [`${total.account_id}:${total.month}`, total]),
     )
 
-    const ids = [...new Set(snapshot.lines.map((line) => line.account_id))]
+    const ids = [...new Set(command.lines.map((line) => line.account_id))]
 
     if (ids.some((id) => !accounts.has(id))) {
       return new ConflictError("budget_account_unavailable")
@@ -156,22 +155,19 @@ export class CompareBudgetActualsService {
 
     rows.sort((left, right) => (left.code < right.code ? -1 : left.code > right.code ? 1 : 0))
 
-    const first = months[0]!
-    const last = months[months.length - 1]!
-
     return {
       budget: {
-        id: snapshot.id,
-        revision,
-        title: snapshot.title,
-        fiscal_year: snapshot.fiscal_year,
-        scope: snapshot.scope,
-        application_number: snapshot.confirmation.application_number,
-        organization_unit: snapshot.confirmation.organization_unit,
+        id: command.id,
+        revision: input.budget.revision,
+        title: command.title,
+        fiscal_year: command.fiscal_year,
+        scope: command.scope,
+        application_number: confirmation.application_number,
+        organization_unit: confirmation.organization_unit,
       },
       journal: {
-        from: budgetMonthRules.range(first).starts_on,
-        to: budgetMonthRules.range(last).ends_on,
+        from: command.fiscal_year.startsOn,
+        to: command.fiscal_year.endsOn,
         closed_months: months.filter((month) => closed.has(month)),
         last_posting_number: input.journal.last_posting_number,
         read_at: input.asOf,

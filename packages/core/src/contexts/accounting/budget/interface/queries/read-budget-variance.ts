@@ -3,7 +3,6 @@ import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructu
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadPostedAccountTotals } from "@open-base/core/accounting/journal/interface/queries/read-posted-account-totals"
 import { CompareBudgetActualsService } from "@open-base/core/accounting/budget/domain/services/compare-budget-actuals.service"
-import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
 
 type Props = Readonly<{ id: string; revision: number | undefined; asOf: string }>
 
@@ -29,19 +28,17 @@ export class ReadBudgetVariance {
       return new NotFoundError("budget_not_found")
     }
 
-    if (!found.chosen || found.chosen.snapshot.confirmation?.revision !== found.chosen.revision) {
+    if (!found.chosen?.isConfirmed) {
       return new ConflictError("budget_not_confirmed")
     }
 
-    const snapshot = found.chosen.snapshot
-
-    if (snapshot.scope.kind !== "company") {
+    if (found.chosen.command.scope.kind !== "company") {
       return new ConflictError("budget_actuals_unattributed")
     }
 
     const journal = await this.readPostedAccountTotals.execute({
-      accountIds: [...new Set(snapshot.lines.map((line) => line.account_id))],
-      months: budgetMonthRules.list(snapshot.fiscal_year),
+      accountIds: [...new Set(found.chosen.command.lines.map((line) => line.account_id))],
+      months: found.chosen.command.fiscal_year.months,
     })
 
     if (journal instanceof ApplicationError) {

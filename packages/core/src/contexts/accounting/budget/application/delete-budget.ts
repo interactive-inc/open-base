@@ -2,7 +2,6 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 
 type Deps = Readonly<{
   budgetRepository: BudgetRepository
@@ -31,7 +30,7 @@ export class DeleteBudget {
       return new NotFoundError("budget_not_found")
     }
 
-    if (!BudgetEntity.isDeletable(found.latest.snapshot)) {
+    if (!found.latest.isDeletable) {
       return new ConflictError("budget_confirmed_retained")
     }
 

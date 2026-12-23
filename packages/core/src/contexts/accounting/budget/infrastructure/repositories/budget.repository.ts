@@ -3,32 +3,64 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { budgetRevisions as budgets } from "@open-base/core/database/schema/accounting/budget"
-import {
-  budgetSnapshotSchema,
-  type BudgetSnapshot,
-  BudgetEntity,
-} from "@open-base/core/accounting/budget/domain/entities/budget.entity"
-import { type BudgetScope } from "@open-base/core/accounting/budget/lib/budget-scope-rules"
-import { type BudgetFiscalYear } from "@open-base/core/accounting/budget/lib/budget-fiscal-year-rules"
+import { z } from "zod"
+import { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
+import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: budgets, target: "budget" }
-const parse = (row: { snapshot_json: string }) =>
-  budgetSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  title: z.string(),
+  fiscal_year: z.strictObject({ starts_month: z.string(), ends_month: z.string() }),
+  scope: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("company") }),
+    z.strictObject({ kind: z.literal("organization"), organization_id: z.string() }),
+  ]),
+  lines: z.array(
+    z.strictObject({ account_id: z.string(), month: z.string(), amount_yen: z.number() }),
+  ),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
+    z.strictObject({ type: z.literal("confirmed"), application_number: z.number() }),
+    z.strictObject({ type: z.literal("cancelled") }),
+  ]),
+  status: z.enum(["draft", "confirmed", "cancelled"]),
+  drafted_by: z.uuid(),
+  total_yen: z.number(),
+  confirmation: z
+    .strictObject({
+      revision: z.number().int().positive(),
+      application_number: z.number().int().positive(),
+      organization_unit: z
+        .strictObject({
+          id: z.string(),
+          period_id: z.string(),
+          period_revision: z.number(),
+          code: z.string(),
+          name: z.string(),
+          organization_revision: z.number(),
+          as_of: z.iso.date(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+  reason: z.string().optional(),
+})
 
 type BudgetQuery = CatalogQuery &
   Readonly<{
-    status?: BudgetSnapshot["status"]
-    scope?: BudgetScope["kind"]
+    status?: "draft" | "confirmed" | "cancelled"
+    scope?: "company" | "organization"
     organization_id?: string
     /** その月を年度に含む予算に絞る。 */
     month?: string
   }>
-
-/** 予算の一つの版と版の番号。 */
-type BudgetRevision = Readonly<{ revision: number; snapshot: BudgetSnapshot }>
 
 export class BudgetRepository {
   constructor(private readonly c: Context) {}
@@ -56,7 +88,7 @@ export class BudgetRepository {
         AND json_extract(current.snapshot_json, '$.fiscal_year.ends_month') >= ${query.month}`)
     }
 
-    const rows = await this.c.var.revisions.read<BudgetSnapshot>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -75,12 +107,9 @@ export class BudgetRepository {
         "request_id",
       ])
 
-      const parsed = budgetSnapshotSchema.parse({
-        ...snapshot,
-        expected_revision: row.revision - 1,
-      })
+      const budget = this.restore({ ...snapshot, expected_revision: row.revision - 1 })
 
-      return { ...row, approval_payload: BudgetEntity.approvalPayloadOf(parsed) }
+      return { ...row, approval_payload: budget.approvalPayload }
     })
   }
 
@@ -92,18 +121,17 @@ export class BudgetRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
       recordedAt: loaded.current?.recorded_at ?? null,
     }
   }
 
-  /** 同じ組織の単位で年度が重なり、取り消していない予算の最新の版。重複の照合に使い、利用者には返さない。 */
-  async findOverlapping(scope: BudgetScope, year: BudgetFiscalYear): Promise<BudgetSnapshot[]> {
+  /** 送られた版と同じ組織の単位で年度が重なり、取り消していない予算の最新の版。利用者には返さない。 */
+  async findOverlapping(command: BudgetChangeValue) {
     const latest = alias(budgets, "latest")
-    const organization = scope.kind === "organization" ? scope.organization_id : null
+    const organization =
+      command.scope.kind === "organization" ? command.scope.organization_id : null
 
     const statement = toD1Statement(
       this.c.env.DB,
@@ -112,10 +140,10 @@ export class BudgetRepository {
         .from(budgets)
         .where(
           and(
-            sql`json_extract(${budgets.snapshotJson}, '$.scope.kind') = ${scope.kind}`,
+            sql`json_extract(${budgets.snapshotJson}, '$.scope.kind') = ${command.scope.kind}`,
             sql`json_extract(${budgets.snapshotJson}, '$.scope.organization_id') IS ${organization}`,
-            sql`json_extract(${budgets.snapshotJson}, '$.fiscal_year.starts_month') <= ${year.ends_month}`,
-            sql`json_extract(${budgets.snapshotJson}, '$.fiscal_year.ends_month') >= ${year.starts_month}`,
+            sql`json_extract(${budgets.snapshotJson}, '$.fiscal_year.starts_month') <= ${command.fiscal_year.ends_month}`,
+            sql`json_extract(${budgets.snapshotJson}, '$.fiscal_year.ends_month') >= ${command.fiscal_year.starts_month}`,
             sql`json_extract(${budgets.snapshotJson}, '$.status') != ${"cancelled"}`,
             eq(
               budgets.revision,
@@ -139,14 +167,11 @@ export class BudgetRepository {
       throw new Error("budget_read_unavailable")
     }
 
-    return result.results.map(parse)
+    return result.results.map((row) => this.parse(row))
   }
 
   /** 最新の版と、指定した版（省略すると最後に確定した版）。予実の比較に使う。 */
-  async find(
-    id: string,
-    revision: number | undefined,
-  ): Promise<Readonly<{ latest: BudgetRevision; chosen: BudgetRevision | null }> | null> {
+  async find(id: string, revision: number | undefined) {
     const read = (chosen: SQL | undefined) =>
       toD1Statement(
         this.c.env.DB,
@@ -179,17 +204,11 @@ export class BudgetRepository {
 
     const chosen = picked?.results[0]
 
-    return {
-      latest: { revision: latest.revision, snapshot: parse(latest) },
-      chosen: chosen ? { revision: chosen.revision, snapshot: parse(chosen) } : null,
-    }
+    return { latest: this.parse(latest), chosen: chosen ? this.parse(chosen) : null }
   }
 
   save(budget: BudgetEntity, key: string) {
-    return this.c.var.revisions.save(storage, {
-      command: budget.toSnapshot(),
-      key,
-    })
+    return this.c.var.revisions.save(storage, { command: this.toRow(budget), key })
   }
 
   /**
@@ -197,5 +216,45 @@ export class BudgetRepository {
    */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
+  }
+
+  private toRow(budget: BudgetEntity): z.infer<typeof rowSchema> {
+    return {
+      id: budget.id,
+      expected_revision: budget.command.expected_revision,
+      title: budget.command.title,
+      fiscal_year: budget.command.fiscal_year,
+      scope: budget.command.scope,
+      lines: budget.command.lines,
+      change: budget.command.change,
+      status: budget.status,
+      drafted_by: budget.draftedBy,
+      total_yen: budget.totalYen,
+      confirmation: budget.confirmation,
+      reason: budget.command.reason,
+    }
+  }
+
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  /** 保存したJSONから予算の版を組み立てる。状態と合計は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    const budget = new BudgetEntity({
+      command: new BudgetChangeValue(
+        omitKeys(row, ["status", "drafted_by", "total_yen", "confirmation"]),
+      ),
+      draftedBy: row.drafted_by,
+      confirmation: row.confirmation,
+    })
+
+    if (budget.status !== row.status || budget.totalYen !== row.total_yen) {
+      throw new Error("inconsistent budget")
+    }
+
+    return budget
   }
 }

@@ -12,7 +12,6 @@ import { ReadOrganizationUnits } from "@open-base/core/company/organization/inte
 import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { budgetInputSchema } from "@/api/http/accounting/budget-input"
-import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
 import { RecordBudget } from "@open-base/core/accounting/budget/application/record-budget"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 
@@ -20,7 +19,10 @@ const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["draft", "confirmed", "cancelled"]).optional(),
   scope: z.enum(["company", "organization"]).optional(),
   organization_id: z.uuid().lowercase().optional(),
-  month: z.string().regex(budgetMonthRules.BUDGET_MONTH_PATTERN).optional(),
+  month: z
+    .string()
+    .regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
+    .optional(),
 })
 
 // @authorization permission - 在籍と予算の参照権限を検査し、読んだ版を監査に残す

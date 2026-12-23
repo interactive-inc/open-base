@@ -1,18 +1,16 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import { expect, test } from "vitest"
 import { RecordBudget } from "@open-base/core/accounting/budget/application/record-budget"
-import {
-  type BudgetSnapshot,
-  BudgetEntity,
-} from "@open-base/core/accounting/budget/domain/entities/budget.entity"
-import type { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
+import type { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import {
   submissionFor,
   approver,
   draftOf,
   drafter,
+  nextOf,
+  openOf,
   unitId,
   unitOf,
 } from "@open-base/core/accounting/budget/test/budget.test-support"
@@ -26,23 +24,10 @@ const inputs = {
   organizationUnit: null,
 }
 
-function draftSnapshot(command: Readonly<BudgetChangeValue> = draftOf()) {
-  const entity = BudgetEntity.change(null, command, {
-    accountId: drafter,
-    approval: null,
-    organizationUnit: null,
-    others: [],
-  })
-  if (entity instanceof ApplicationError) {
-    throw entity
-  }
-  return entity.toSnapshot()
-}
-
 function fake(state: {
-  latest?: BudgetSnapshot | null
-  replay?: { snapshot: BudgetSnapshot; revision: number }
-  others?: BudgetSnapshot[]
+  latest?: BudgetEntity | null
+  replay?: BudgetEntity
+  others?: BudgetEntity[]
 }) {
   const saved: BudgetEntity[] = []
   const calls: string[] = []
@@ -59,7 +44,7 @@ function fake(state: {
       },
       save: async (budget: BudgetEntity) => {
         saved.push(budget)
-        return { id: budget.id, revision: budget.expectedRevision + 1 }
+        return { id: budget.id, revision: budget.revision }
       },
     }),
   }
@@ -112,19 +97,15 @@ test("無いか取り消した科目と、今日ない組織の単位では保�
 
 test("確定は下書きを記録した人と下書きの版の時刻で承認を確かめ、今日の組織の単位の版を固定する", async () => {
   const scope = { kind: "organization" as const, organization_id: unitId }
-  const latest = draftSnapshot(draftOf({ scope }))
+  const latest = openOf(draftOf({ scope }))
   const { context, saved, calls } = fake({ latest })
-  const command = {
-    ...BudgetEntity.commandOf(latest),
-    expected_revision: 1,
-    change: { type: "confirmed" as const, application_number: 7 },
-  }
+  const command = nextOf(latest, { change: { type: "confirmed", application_number: 7 } })
   expect(
     await new RecordBudget(unitContext, { ...context }).execute({
       ...command,
       ...inputs,
       organizationUnit: unitOf(),
-      submission: submissionFor(BudgetEntity.approvalPayloadOf(latest)!),
+      submission: submissionFor(latest.approvalPayload!),
       key: crypto.randomUUID(),
     }),
   ).toEqual({
@@ -134,8 +115,8 @@ test("確定は下書きを記録した人と下書きの版の時刻で承認�
   expect(calls).toEqual([])
   expect(saved[0]?.confirmation?.organization_unit).toEqual(unitOf())
   for (const submission of [
-    submissionFor(BudgetEntity.approvalPayloadOf(latest)!, { author: approver, decider: drafter }),
-    submissionFor(BudgetEntity.approvalPayloadOf(latest)!, { decider: drafter }),
+    submissionFor(latest.approvalPayload!, { author: approver, decider: drafter }),
+    submissionFor(latest.approvalPayload!, { decider: drafter }),
     null,
   ]) {
     expect(
@@ -152,9 +133,9 @@ test("確定は下書きを記録した人と下書きの版の時刻で承認�
 })
 
 test("取消は科目を確かめず、下書きでない版は承認を求めずに拒否する", async () => {
-  const latest = draftSnapshot()
+  const latest = openOf()
   const cancel = fake({ latest })
-  const command = { ...BudgetEntity.commandOf(latest), expected_revision: 1 }
+  const command = nextOf(latest, {})
   expect(
     await new RecordBudget(unitContext, {
       ...cancel.context,
@@ -166,7 +147,7 @@ test("取消は科目を確かめず、下書きでない版は承認を求め�
     }),
   ).toEqual({ id: latest.id, revision: 2 })
   expect(cancel.calls).toEqual([])
-  const cancelled = cancel.saved[0]!.toSnapshot()
+  const cancelled = cancel.saved[0]!
   const after = fake({ latest: cancelled })
   expect(
     await new RecordBudget(unitContext, {
@@ -183,9 +164,9 @@ test("取消は科目を確かめず、下書きでない版は承認を求め�
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、古い版は競合にする", async () => {
-  const stored = draftSnapshot()
-  const command = BudgetEntity.commandOf(stored)
-  const replay = fake({ replay: { snapshot: stored, revision: 1 } })
+  const stored = openOf()
+  const command = stored.command
+  const replay = fake({ replay: stored })
   expect(
     await new RecordBudget(unitContext, {
       ...replay.context,

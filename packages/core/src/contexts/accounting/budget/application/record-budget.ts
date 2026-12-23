@@ -1,10 +1,11 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
+import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 
 type Deps = Readonly<{
   budgetRepository: BudgetRepository
@@ -55,30 +56,30 @@ export class RecordBudget {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "accountId",
-      "procedure",
-      "submission",
-      "areAccountsActive",
-      "organizationUnit",
-    ])
+    const command = new BudgetChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      title: props.title,
+      fiscal_year: props.fiscal_year,
+      scope: props.scope,
+      lines: props.lines,
+      change: props.change,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.budgetRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(BudgetEntity.commandOf(loaded.replay.snapshot), command)
+      return sameJson(loaded.replay.command, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("budget_revision_conflict")
     }
 
-    const requiresUnit = BudgetEntity.requiresOrganizationUnit(loaded.latest, command)
-
-    if (requiresUnit && !props.organizationUnit) {
+    if (command.requiresOrganizationUnit && !props.organizationUnit) {
       return new ConflictError("budget_organization_unavailable")
     }
 
@@ -86,7 +87,7 @@ export class RecordBudget {
       props.change.type === "confirmed" && loaded.latest?.status === "draft" && loaded.recordedAt
         ? ApprovedSubmission.verify({
             submission: props.submission,
-            author: loaded.latest.drafted_by,
+            author: loaded.latest.draftedBy,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
           })
@@ -102,16 +103,16 @@ export class RecordBudget {
       return new ConflictError("budget_approval_invalid", undefined, { cause: approval })
     }
 
-    const others = loaded.latest
-      ? []
-      : await this.deps.budgetRepository.findOverlapping(props.scope, props.fiscal_year)
-
-    const budget = BudgetEntity.change(loaded.latest, command, {
-      accountId: props.accountId,
-      approval,
-      organizationUnit: requiresUnit ? props.organizationUnit : null,
-      others,
-    })
+    const budget = loaded.latest
+      ? loaded.latest.change(command, {
+          accountId: props.accountId,
+          approval,
+          organizationUnit: props.organizationUnit,
+        })
+      : BudgetEntity.open(command, {
+          accountId: props.accountId,
+          others: await this.deps.budgetRepository.findOverlapping(command),
+        })
 
     if (budget instanceof ApplicationError) {
       return budget

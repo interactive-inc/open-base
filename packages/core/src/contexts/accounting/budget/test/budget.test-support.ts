@@ -1,9 +1,8 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
-import type { BudgetApprovalPayload } from "@open-base/core/accounting/budget/lib/budget-approval-rules"
-import type { BudgetOrganizationUnit } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
+import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
+import { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 
 export const drafter = crypto.randomUUID()
 export const approver = crypto.randomUUID()
@@ -11,8 +10,10 @@ export const sales = crypto.randomUUID()
 export const supplies = crypto.randomUUID()
 export const unitId = crypto.randomUUID()
 
-export function draftOf(extra: Partial<BudgetChangeValue> = {}): Readonly<BudgetChangeValue> {
-  return {
+type Fields = ConstructorParameters<typeof BudgetChangeValue>[0]
+
+export function draftOf(extra: Partial<Fields> = {}) {
+  return new BudgetChangeValue({
     id: crypto.randomUUID(),
     expected_revision: 0,
     title: "Fiscal 2027 budget",
@@ -26,10 +27,42 @@ export function draftOf(extra: Partial<BudgetChangeValue> = {}): Readonly<Budget
     change: { type: "drafted" },
     reason: "Plan the year",
     ...extra,
-  }
+  })
 }
 
-export const unitOf = (id = unitId): BudgetOrganizationUnit => ({
+/** 予算の次の版。変えない項目は前の版から写す。 */
+export function nextOf(budget: BudgetEntity, extra: Partial<Fields>) {
+  return new BudgetChangeValue({
+    ...budget.command,
+    expected_revision: budget.revision,
+    ...extra,
+  })
+}
+
+/** 失敗を投げて、足した版を返す。 */
+export function savedOf(result: BudgetEntity | ApplicationError) {
+  if (result instanceof ApplicationError) {
+    throw result
+  }
+  return result
+}
+
+export function openOf(command = draftOf()) {
+  return savedOf(BudgetEntity.open(command, { accountId: drafter, others: [] }))
+}
+
+/** 下書きを承認に回し、承認を受けて確定した版。 */
+export function confirmedOf(draft: BudgetEntity) {
+  return savedOf(
+    draft.change(nextOf(draft, { change: { type: "confirmed", application_number: 7 } }), {
+      accountId: approver,
+      approval: approvalFor(draft.approvalPayload!),
+      organizationUnit: unitOf(),
+    }),
+  )
+}
+
+export const unitOf = (id = unitId) => ({
   id,
   period_id: "period-1",
   period_revision: 2,
@@ -41,7 +74,7 @@ export const unitOf = (id = unitId): BudgetOrganizationUnit => ({
 
 /** 本文を作った人以外が最後に承認した申請。 */
 export function submissionFor(
-  body: BudgetApprovalPayload,
+  body: NonNullable<BudgetEntity["approvalPayload"]>,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const author = options.author ?? drafter
@@ -74,7 +107,7 @@ export function submissionFor(
 
 /** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
 export function approvalFor(
-  body: BudgetApprovalPayload,
+  body: NonNullable<BudgetEntity["approvalPayload"]>,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const approval = ApprovedSubmission.verify({

@@ -5,7 +5,6 @@ import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { budgetInputSchema } from "@/api/http/accounting/budget-input"
-import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
 
 /** 予算の版と、確定した予算と締めた月の仕訳の実績との差。確定は承認を受けてから記録し、このツールは承認しない。 */
 export function registerBudgetTools(server: McpServer) {
@@ -21,7 +20,10 @@ export function registerBudgetTools(server: McpServer) {
       status: z.enum(["draft", "confirmed", "cancelled"]).optional(),
       scope: z.enum(["company", "organization"]).optional(),
       organization_id: z.uuid().optional(),
-      month: z.string().regex(budgetMonthRules.BUDGET_MONTH_PATTERN).optional(),
+      month: z
+        .string()
+        .regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
+        .optional(),
     },
     readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/budgets", { query })),

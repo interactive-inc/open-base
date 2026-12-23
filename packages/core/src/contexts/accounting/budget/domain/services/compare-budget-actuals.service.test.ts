@@ -1,58 +1,22 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
+import { CompareBudgetActualsService } from "@open-base/core/accounting/budget/domain/services/compare-budget-actuals.service"
 import {
-  type BudgetSnapshot,
-  BudgetEntity,
-} from "@open-base/core/accounting/budget/domain/entities/budget.entity"
-import {
-  type BudgetJournalAccount,
-  type BudgetJournalFacts,
-  CompareBudgetActualsService,
-} from "@open-base/core/accounting/budget/domain/services/compare-budget-actuals.service"
-import {
-  approvalFor,
-  approver,
+  confirmedOf,
   draftOf,
-  drafter,
+  openOf,
   sales,
   supplies,
   unitId,
-  unitOf,
 } from "@open-base/core/accounting/budget/test/budget.test-support"
-import type { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 
-function confirmedOf(command: Readonly<BudgetChangeValue> = draftOf()): BudgetSnapshot {
-  const draft = BudgetEntity.change(null, command, {
-    accountId: drafter,
-    approval: null,
-    organizationUnit: null,
-    others: [],
-  })
-  if (draft instanceof ApplicationError) {
-    throw draft
-  }
-  const payload = BudgetEntity.approvalPayloadOf(draft.toSnapshot())!
-  const confirmed = BudgetEntity.change(
-    draft.toSnapshot(),
-    {
-      ...BudgetEntity.commandOf(draft.toSnapshot()),
-      expected_revision: 1,
-      change: { type: "confirmed", application_number: 7 },
-    },
-    {
-      accountId: approver,
-      approval: approvalFor(payload),
-      organizationUnit: command.scope.kind === "organization" ? unitOf() : null,
-      others: [],
-    },
-  )
-  if (confirmed instanceof ApplicationError) {
-    throw confirmed
-  }
-  return confirmed.toSnapshot()
-}
+type Facts = Parameters<CompareBudgetActualsService["compareBudgetActuals"]>[0]["journal"]
 
-const account = (id: string, code: string, side: "debit" | "credit"): BudgetJournalAccount => ({
+const account = (
+  id: string,
+  code: string,
+  side: "debit" | "credit",
+): Facts["accounts"][number] => ({
   id,
   revision: 1,
   code,
@@ -61,7 +25,7 @@ const account = (id: string, code: string, side: "debit" | "credit"): BudgetJour
   status: "active",
 })
 
-const facts = (extra: Partial<BudgetJournalFacts> = {}): BudgetJournalFacts => ({
+const facts = (extra: Partial<Facts> = {}): Facts => ({
   accounts: [account(sales, "400", "credit"), account(supplies, "500", "debit")],
   closed_months: ["2027-04"],
   totals: [
@@ -74,9 +38,9 @@ const facts = (extra: Partial<BudgetJournalFacts> = {}): BudgetJournalFacts => (
 })
 
 test("締めた月だけ、科目が残高を持つ側の増減を実績にして、実績から予算を引いた差を返す", () => {
-  const snapshot = confirmedOf()
+  const budget = confirmedOf(openOf())
   const result = new CompareBudgetActualsService().compareBudgetActuals({
-    budget: { revision: 2, snapshot },
+    budget,
     journal: facts(),
     asOf: "2027-05-10T00:00:00.000Z",
   })
@@ -84,10 +48,10 @@ test("締めた月だけ、科目が残高を持つ側の増減を実績にし�
     throw result
   }
   expect(result.budget).toEqual({
-    id: snapshot.id,
+    id: budget.id,
     revision: 2,
-    title: snapshot.title,
-    fiscal_year: snapshot.fiscal_year,
+    title: budget.command.title,
+    fiscal_year: budget.command.fiscal_year,
     scope: { kind: "company" },
     application_number: 7,
     organization_unit: null,
@@ -129,9 +93,9 @@ test("締めた月だけ、科目が残高を持つ側の増減を実績にし�
 })
 
 test("予算の無い締めた月の実績も差に数え、取り消した科目の実績は0にする", () => {
-  const snapshot = confirmedOf()
+  const budget = confirmedOf(openOf())
   const result = new CompareBudgetActualsService().compareBudgetActuals({
-    budget: { revision: 2, snapshot },
+    budget,
     journal: facts({
       accounts: [
         account(sales, "400", "credit"),
@@ -156,23 +120,25 @@ test("予算の無い締めた月の実績も差に数え、取り消した科�
 })
 
 test("確定していない版、組織の単位の予算、読めない科目、安全な整数を超える額は比べない", () => {
-  const snapshot = confirmedOf()
+  const budget = confirmedOf(openOf())
   const input = {
-    budget: { revision: 2, snapshot },
+    budget,
     journal: facts(),
     asOf: "2027-05-10T00:00:00Z",
   }
   expect(
     new CompareBudgetActualsService().compareBudgetActuals({
       ...input,
-      budget: { revision: 1, snapshot },
+      budget: openOf(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "budget_not_confirmed" })
-  const unit = confirmedOf(draftOf({ scope: { kind: "organization", organization_id: unitId } }))
+  const unit = confirmedOf(
+    openOf(draftOf({ scope: { kind: "organization", organization_id: unitId } })),
+  )
   expect(
     new CompareBudgetActualsService().compareBudgetActuals({
       ...input,
-      budget: { revision: 2, snapshot: unit },
+      budget: unit,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "budget_actuals_unattributed" })
   expect(
